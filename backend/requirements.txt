@@ -15,3 +15,5 @@ gunicorn==21.2.0
 holidays==0.100
 reportlab==5.0.1
 pillow==12.3.0
+pytest==8.3.4
+httpx==0.28.1

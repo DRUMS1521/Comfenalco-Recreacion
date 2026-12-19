@@ -47,6 +47,13 @@ class Solicitud(Base):
     categoria_origen = Column(String, nullable=True, index=True)
     categoria_origen_motivo = Column(String, nullable=True)
     categoria_revisada = Column(Boolean, default=False, server_default=false())
+    # Trazabilidad del flujo comercial (validación del Gestor y devoluciones).
+    gestor_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    motivo_devolucion = Column(Text, nullable=True)
+    fecha_entrada_validacion = Column(DateTime(timezone=True), nullable=True)
+    fecha_validacion_comercial = Column(DateTime(timezone=True), nullable=True)
+    veces_devuelta = Column(Integer, default=0, server_default="0")
+    aprobada_primer_intento = Column(Boolean, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relación many-to-many con todos los recreadores asignados
@@ -70,3 +77,27 @@ class Solicitud(Base):
         lazy="selectin",
         order_by="HorasExtraClasificada.id",
     )
+
+    eventos = relationship(
+        "SolicitudEvento",
+        primaryjoin="Solicitud.id == SolicitudEvento.solicitud_id",
+        foreign_keys="SolicitudEvento.solicitud_id",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        order_by="SolicitudEvento.id",
+    )
+
+
+class SolicitudEvento(Base):
+    """Historial de radicación, validación y devoluciones de una solicitud."""
+
+    __tablename__ = "solicitud_eventos"
+
+    id = Column(Integer, primary_key=True, index=True)
+    solicitud_id = Column(Integer, ForeignKey("solicitudes.id"), nullable=False, index=True)
+    actor_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    accion = Column(String, nullable=False)
+    estado_anterior = Column(String, nullable=True)
+    estado_nuevo = Column(String, nullable=True)
+    motivo = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

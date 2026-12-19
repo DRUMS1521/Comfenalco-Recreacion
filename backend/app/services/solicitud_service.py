@@ -73,8 +73,22 @@ def _enrich_many(solicitudes: List[Solicitud], db: Session) -> List[SolicitudRes
 
 
 def create_solicitud(db: Session, data: SolicitudCreate, user_id: int) -> SolicitudResponse:
+    from app.core.roles import es_gestor_comercial, es_jefe_mercadeo, es_promotor_comercial
+    from app.services.comercial_service import iniciar_flujo_comercial
+
+    creador = db.query(User).filter(User.id == user_id).first()
+    if creador and (es_gestor_comercial(creador) or es_jefe_mercadeo(creador)):
+        raise PermissionError("Este rol comercial no radica solicitudes")
+
     solicitud = Solicitud(**data.model_dump(), user_id=user_id)
     db.add(solicitud)
+    db.flush()
+    if creador and es_promotor_comercial(creador):
+        try:
+            iniciar_flujo_comercial(db, solicitud, creador)
+        except ValueError:
+            db.rollback()
+            raise
     db.commit()
     db.refresh(solicitud)
     try:
@@ -88,10 +102,24 @@ def _scope_query(
     db: Session,
     user_id: Optional[int] = None,
     recreador_id: Optional[int] = None,
+    current_user: Optional[User] = None,
 ):
     """Aplica el alcance por rol: el recreador ve lo asignado (campo primario y
     M2M), la empresa/promotor ve lo que creó, el admin ve todo."""
     query = db.query(Solicitud)
+    if current_user is not None:
+        from app.core.roles import es_rol_comercial
+        from app.core.estados import ESTADOS_OCULTOS_RECREACION
+        from app.services.comercial_service import aplicar_alcance_comercial
+        if current_user.is_admin:
+            # Recreación no opera solicitudes que siguen en el circuito comercial.
+            return query.filter(~Solicitud.estado.in_(list(ESTADOS_OCULTOS_RECREACION)))
+        if es_rol_comercial(current_user):
+            return aplicar_alcance_comercial(query, db, current_user)
+        if current_user.is_recreador:
+            recreador_id = current_user.id
+        else:
+            user_id = current_user.id
     if recreador_id:
         query = query.filter(
             or_(
@@ -167,8 +195,9 @@ def get_solicitudes(
     fecha_hasta: Optional[str] = None,
     sort_dir: str = "asc",
     incluir_administrativo: bool = False,
+    current_user: Optional[User] = None,
 ) -> List[SolicitudResponse]:
-    query = _scope_query(db, user_id, recreador_id)
+    query = _scope_query(db, user_id, recreador_id, current_user)
     query = _apply_filters(query, estado, search, fecha_desde, fecha_hasta, incluir_administrativo)
     solicitudes = _ordenar(query, sort_dir).all()
     return _enrich_many(solicitudes, db)
@@ -186,13 +215,14 @@ def get_solicitudes_paginadas(
     fecha_hasta: Optional[str] = None,
     sort_dir: str = "asc",
     incluir_administrativo: bool = False,
+    current_user: Optional[User] = None,
 ) -> Dict[str, Any]:
     """Listado paginado en servidor: filtra, ordena y cuenta en SQL y solo
     materializa la página pedida (evita transferir y resolver miles de filas)."""
     page = max(1, int(page))
     page_size = min(max(1, int(page_size)), PAGE_SIZE_MAX)
 
-    query = _scope_query(db, user_id, recreador_id)
+    query = _scope_query(db, user_id, recreador_id, current_user)
     query = _apply_filters(query, estado, search, fecha_desde, fecha_hasta, incluir_administrativo)
 
     total = query.with_entities(sqlfunc.count(Solicitud.id)).scalar() or 0
@@ -226,10 +256,11 @@ def get_resumen_solicitudes(
     user_id: Optional[int] = None,
     recreador_id: Optional[int] = None,
     incluir_administrativo: bool = False,
+    current_user: Optional[User] = None,
 ) -> Dict[str, Any]:
     """Conteos por estado para los contadores del dashboard, resueltos con
     GROUP BY en la base de datos (antes el frontend contaba sobre la lista completa)."""
-    base = excluir_administrativas(_scope_query(db, user_id, recreador_id), incluir_administrativo)
+    base = excluir_administrativas(_scope_query(db, user_id, recreador_id, current_user), incluir_administrativo)
 
     filas = (
         base.with_entities(Solicitud.estado, sqlfunc.count(Solicitud.id))
@@ -251,7 +282,7 @@ def get_resumen_solicitudes(
     )
 
     administrativas = (
-        _scope_query(db, user_id, recreador_id)
+        _scope_query(db, user_id, recreador_id, current_user)
         .filter(Solicitud.categoria_origen == "administrativo")
         .with_entities(sqlfunc.count(Solicitud.id))
         .scalar()
@@ -285,13 +316,17 @@ def get_solicitud_by_id(db: Session, solicitud_id: int) -> Optional[SolicitudRes
     return _enrich(sol, db=db)
 
 
-def usuario_puede_ver_solicitud(sol: Solicitud, user: User) -> bool:
+def usuario_puede_ver_solicitud(sol: Solicitud, user: User, db: Optional[Session] = None) -> bool:
     """Un recreador puede ver la solicitud si está en la asignación M2M o es el
     recreador primario; el creador la ve; el admin ve todo. Antes solo se
     comprobaba `recreador_id` (primario), así que del 2.º recreador asignado en
     adelante recibía 403 al abrir el detalle."""
     if user.is_admin:
         return True
+    from app.core.roles import es_rol_comercial
+    from app.services.comercial_service import usuario_puede_ver_comercial
+    if es_rol_comercial(user) and db is not None:
+        return usuario_puede_ver_comercial(db, sol, user)
     if sol.user_id == user.id or sol.recreador_id == user.id:
         return True
     return any(r.id == user.id for r in sol.recreadores)

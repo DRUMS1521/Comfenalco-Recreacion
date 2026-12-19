@@ -31,6 +31,24 @@ const NAV_ICONS = {
         d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
     </svg>
   ),
+  resumen: (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+        d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+    </svg>
+  ),
+  validacion: (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+        d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+    </svg>
+  ),
+  inicio: (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+        d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+    </svg>
+  ),
   lista: (
     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
@@ -75,7 +93,7 @@ const NAV_ICONS = {
   ),
 }
 
-export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor, isSuperAdmin, isCotizador, badgeCount = 0, onNuevaSolicitud }) {
+export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor, isGestor = false, isJefeMercadeo = false, isSuperAdmin, isCotizador, badgeCount = 0, onNuevaSolicitud }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   // En móvil/tablet la navegación es una barra superior + cajón lateral: el rail
@@ -103,15 +121,29 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
     }
   }, [abierto])
 
-  const puedeCotizar = isAdmin || isPromotor || isCotizador
+  const puedeCotizar = isAdmin || isPromotor || isGestor || isCotizador
   // Un usuario solo de cotizaciones no ve el módulo de recreación
-  const soloCotizaciones = isCotizador && !isAdmin && !isPromotor && !isRecreador
+  const soloCotizaciones = isCotizador && !isAdmin && !isPromotor && !isRecreador && !isGestor && !isJefeMercadeo
 
   const navItems = soloCotizaciones
     ? [{ key: 'cotizaciones', label: 'Cotizaciones' }]
-    : isPromotor
+    : isJefeMercadeo
       ? [
-          { key: 'lista', label: 'Mis Solicitudes' },
+          { key: 'resumen', label: 'Estadísticas' },
+          { key: 'empresas', label: 'Empresas' },
+          { key: 'calendario', label: 'Calendario completo' },
+        ]
+      : isGestor
+        ? [
+            { key: 'validacion', label: 'Validación de mi equipo' },
+            { key: 'estadisticas', label: 'Estadísticas de mi equipo' },
+            { key: 'calendario', label: 'Calendario completo' },
+            ...(puedeCotizar ? [{ key: 'cotizaciones', label: 'Cotizaciones' }] : []),
+          ]
+      : isPromotor
+      ? [
+          { key: 'inicio', label: 'Mi gestión' },
+          { key: 'calendario', label: 'Mi calendario' },
           ...(puedeCotizar ? [{ key: 'cotizaciones', label: 'Cotizaciones' }] : []),
         ]
       : [
@@ -233,7 +265,7 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
         ))}
 
         {/* Nueva solicitud (solo no-recreadores y no-promotores — promotor lo tiene en su dashboard) */}
-        {!isRecreador && !isPromotor && !soloCotizaciones && (
+        {!isRecreador && !isPromotor && !isGestor && !isJefeMercadeo && !soloCotizaciones && (
           <>
             <div className="my-2 border-t border-white/10" />
             <button

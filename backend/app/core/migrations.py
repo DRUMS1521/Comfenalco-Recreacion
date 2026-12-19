@@ -23,13 +23,24 @@ _COLUMNAS = [
     ("users", "is_super_admin", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
     ("users", "cargo", "TEXT", "TEXT"),
     ("users", "is_cotizador", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
+    ("users", "is_gestor", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
+    ("users", "is_jefe_mercadeo", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
+    ("users", "gestor_id", "INTEGER", "INTEGER"),
     ("solicitudes", "categoria_origen", "VARCHAR", "VARCHAR"),
     ("solicitudes", "categoria_origen_motivo", "VARCHAR", "VARCHAR"),
     ("solicitudes", "categoria_revisada", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
+    ("solicitudes", "gestor_id", "INTEGER", "INTEGER"),
+    ("solicitudes", "motivo_devolucion", "TEXT", "TEXT"),
+    ("solicitudes", "fecha_entrada_validacion", "DATETIME", "TIMESTAMPTZ"),
+    ("solicitudes", "fecha_validacion_comercial", "DATETIME", "TIMESTAMPTZ"),
+    ("solicitudes", "veces_devuelta", "INTEGER DEFAULT 0", "INTEGER DEFAULT 0"),
+    ("solicitudes", "aprobada_primer_intento", "BOOLEAN", "BOOLEAN"),
 ]
 
 _INDICES = [
     ("ix_solicitudes_categoria_origen", "solicitudes", "categoria_origen"),
+    ("ix_users_gestor_id", "users", "gestor_id"),
+    ("ix_solicitudes_gestor_id", "solicitudes", "gestor_id"),
 ]
 
 
@@ -37,8 +48,36 @@ def _tipo_para(dialecto: str, sqlite_tipo: str, postgres_tipo: str) -> str:
     return postgres_tipo if dialecto.startswith("postgres") else sqlite_tipo
 
 
+def _ddl_eventos(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS solicitud_eventos (
+            id SERIAL PRIMARY KEY,
+            solicitud_id INTEGER NOT NULL REFERENCES solicitudes(id),
+            actor_id INTEGER REFERENCES users(id),
+            accion VARCHAR NOT NULL,
+            estado_anterior VARCHAR,
+            estado_nuevo VARCHAR,
+            motivo TEXT,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS solicitud_eventos (
+        id INTEGER PRIMARY KEY,
+        solicitud_id INTEGER NOT NULL,
+        actor_id INTEGER,
+        accion VARCHAR NOT NULL,
+        estado_anterior VARCHAR,
+        estado_nuevo VARCHAR,
+        motivo TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+    """
+
+
 def aplicar_migraciones(engine) -> dict:
-    """Crea las columnas/índices que falten. Devuelve un resumen de lo aplicado."""
+    """Crea las columnas/índices/tablas que falten. Devuelve un resumen de lo aplicado."""
     resumen = {"aplicadas": [], "omitidas": [], "errores": []}
     dialecto = engine.dialect.name
 
@@ -58,6 +97,35 @@ def aplicar_migraciones(engine) -> dict:
             return set()
 
     with engine.connect() as conn:
+        if "solicitud_eventos" not in tablas and "solicitudes" in tablas:
+            try:
+                conn.execute(text(_ddl_eventos(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("solicitud_eventos")
+                logger.info("Tabla creada: solicitud_eventos")
+                tablas.add("solicitud_eventos")
+            except Exception as e:
+                resumen["errores"].append(f"solicitud_eventos: {e}")
+                logger.error("No se pudo crear solicitud_eventos: %s", e)
+        elif "solicitud_eventos" in tablas:
+            resumen["omitidas"].append("solicitud_eventos (ya existe)")
+
+        if "solicitud_eventos" in tablas:
+            try:
+                existentes_idx = indices_de("solicitud_eventos")
+            except Exception:
+                existentes_idx = set()
+            if "ix_solicitud_eventos_solicitud_id" not in existentes_idx:
+                try:
+                    conn.execute(text(
+                        "CREATE INDEX IF NOT EXISTS ix_solicitud_eventos_solicitud_id "
+                        "ON solicitud_eventos (solicitud_id)"
+                    ))
+                    conn.commit()
+                    resumen["aplicadas"].append("ix_solicitud_eventos_solicitud_id")
+                except Exception as e:
+                    resumen["errores"].append(f"ix_solicitud_eventos_solicitud_id: {e}")
+
         for tabla, columna, sqlite_tipo, postgres_tipo in _COLUMNAS:
             if tabla not in tablas:
                 resumen["omitidas"].append(f"{tabla}.{columna} (la tabla no existe)")
@@ -94,5 +162,28 @@ def aplicar_migraciones(engine) -> dict:
             except Exception as e:
                 resumen["errores"].append(f"{nombre}: {e}")
                 logger.error("No se pudo crear el índice %s: %s", nombre, e)
+
+        # Backfill idempotente de flags comerciales a partir del cargo existente.
+        if "users" in tablas:
+            cols_users = columnas_de("users")
+            verdadero = "TRUE" if dialecto.startswith("postgres") else "1"
+            falso = "FALSE" if dialecto.startswith("postgres") else "0"
+            try:
+                if "is_gestor" in cols_users:
+                    conn.execute(text(
+                        f"UPDATE users SET is_gestor = {verdadero} "
+                        f"WHERE cargo = 'Gestor Comercial' "
+                        f"AND (is_gestor IS NULL OR is_gestor = {falso})"
+                    ))
+                if "is_jefe_mercadeo" in cols_users:
+                    conn.execute(text(
+                        f"UPDATE users SET is_jefe_mercadeo = {verdadero} "
+                        f"WHERE cargo = 'Jefe de Mercadeo' "
+                        f"AND (is_jefe_mercadeo IS NULL OR is_jefe_mercadeo = {falso})"
+                    ))
+                conn.commit()
+            except Exception as e:
+                resumen["errores"].append(f"backfill roles comerciales: {e}")
+                logger.error("No se pudo completar el backfill de roles comerciales: %s", e)
 
     return resumen

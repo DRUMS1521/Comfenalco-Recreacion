@@ -45,6 +45,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
     return inicial
   })
   const [loading, setLoading]           = useState(false)
+  const [motivo, setMotivo]             = useState('')
 
   const needsRecreador = selected === 'programado'
 
@@ -171,7 +172,8 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
     )
   const changed = selected !== solicitud.estado || cambioAsignacion || clasificacionCambiada
   const canContinue = changed && (!needsRecreador || selectedIds.length > 0)
-  const canProceed  = canContinue && (!hayExceso || clasificacionCompleta)
+  const necesitaMotivo = selected === 'por corregir'
+  const canProceed  = canContinue && (!hayExceso || clasificacionCompleta) && (!necesitaMotivo || motivo.trim())
 
   const selectedRecreadores = recreadores.filter((r) => selectedIds.includes(r.id))
   const cfg = ESTADO_CONFIG[selected]
@@ -207,6 +209,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
         needsRecreador && selectedIds.length > 0 ? selectedIds : null,
         tiposUsados.length === 1 ? tiposUsados[0] : null,
         horasExtra,
+        necesitaMotivo ? motivo.trim() : null,
       )
       onClose()
     } finally {
@@ -262,6 +265,22 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                   })}
                 </div>
               </div>
+
+              {necesitaMotivo && (
+                <div>
+                  <label className="field-label">Motivo de la devolución *</label>
+                  <textarea
+                    value={motivo}
+                    onChange={(e) => setMotivo(e.target.value)}
+                    rows={3}
+                    className="field-input resize-none"
+                    placeholder="Explica por qué Recreación devuelve esta solicitud"
+                  />
+                  <p className="text-[11px] text-ink-400 mt-1">
+                    Si la solicitud es comercial, vuelve al Gestor del promotor como Devuelta por Recreación.
+                  </p>
+                </div>
+              )}
 
               {/* Asignación de recreadores (multi-select) */}
               {needsRecreador && (

@@ -26,6 +26,15 @@ from app.services.solicitud_service import (
 )
 from app.models.user import User
 from app.core.config import settings
+from app.core.estados import ESTADO_POR_CORREGIR, ESTADOS_OCULTOS_RECREACION
+from app.core.roles import es_rol_comercial
+from app.services.comercial_service import (
+    aplicar_alcance_comercial,
+    ocultar_de_recreacion,
+    recreacion_devuelve,
+    solicitud_es_comercial,
+)
+from app.services.solicitud_service import get_solicitud_orm as _get_sol
 
 router = APIRouter(prefix="/solicitudes", tags=["solicitudes"])
 
@@ -50,7 +59,12 @@ def crear_solicitud(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return create_solicitud(db, solicitud, current_user.id)
+    try:
+        return create_solicitud(db, solicitud, current_user.id)
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 # ── Rutas estáticas ANTES de /{solicitud_id} para que FastAPI no intente
@@ -81,6 +95,7 @@ def listar_solicitudes_paginadas(
         fecha_hasta=fecha_hasta,
         sort_dir=sort_dir,
         incluir_administrativo=incluir_administrativo,
+        current_user=current_user,
         **_alcance(current_user),
     )
 
@@ -93,7 +108,7 @@ def resumen_solicitudes(
 ):
     """Conteos por estado y finalizadas de la semana, calculados con GROUP BY."""
     return get_resumen_solicitudes(
-        db, incluir_administrativo=incluir_administrativo, **_alcance(current_user)
+        db, incluir_administrativo=incluir_administrativo, current_user=current_user, **_alcance(current_user)
     )
 
 
@@ -118,6 +133,7 @@ def listar_solicitudes(
         fecha_hasta=fecha_hasta,
         sort_dir=sort_dir,
         incluir_administrativo=incluir_administrativo,
+        current_user=current_user,
         **_alcance(current_user),
     )
 
@@ -132,7 +148,7 @@ def obtener_solicitud(
     if not sol:
         raise HTTPException(status_code=404, detail="Solicitud no encontrada")
     # Comprueba también la asignación many-to-many (no solo el recreador primario).
-    if not usuario_puede_ver_solicitud(sol, current_user):
+    if not usuario_puede_ver_solicitud(sol, current_user, db):
         raise HTTPException(status_code=403, detail="No autorizado")
     return solicitud_to_response(sol, db)
 
@@ -201,6 +217,23 @@ def cambiar_estado(
 ):
     if not current_user.is_admin:
         raise HTTPException(status_code=403, detail="No autorizado")
+    actual = get_solicitud_orm(db, solicitud_id)
+    if not actual:
+        raise HTTPException(status_code=404, detail="Solicitud no encontrada")
+    if actual.estado in ESTADOS_OCULTOS_RECREACION:
+        raise HTTPException(
+            status_code=400,
+            detail="Esta solicitud aún está en el circuito comercial",
+        )
+    # Recreación devuelve una solicitud comercial al Gestor, no al Promotor.
+    if data.estado == ESTADO_POR_CORREGIR and solicitud_es_comercial(db, actual):
+        try:
+            recreacion_devuelve(db, actual, current_user, data.motivo)
+            db.commit()
+            db.refresh(actual)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        return solicitud_to_response(actual, db)
     try:
         sol = update_solicitud_estado(
             db,
