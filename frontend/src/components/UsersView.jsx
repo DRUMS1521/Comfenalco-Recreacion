@@ -9,6 +9,7 @@ const CARGO_BADGE = {
   'Recreador':                { cls: 'border-primary-700 text-primary-800' },
   'Promotor Comercial':       { cls: 'border-amber-600 text-amber-800' },
   'Gestor Comercial':         { cls: 'border-orange-600 text-orange-800' },
+  'Jefe de Mercadeo':         { cls: 'border-primary-700 text-primary-800' },
 }
 
 function getInitials(name) {
@@ -307,6 +308,7 @@ export default function UsersView() {
           onClose={() => setModalUser(undefined)}
           onSave={handleSave}
           saving={saving}
+          gestores={users.filter((u) => u.cargo === 'Gestor Comercial' || u.is_gestor)}
         />
       )}
     </div>

@@ -4,7 +4,7 @@ import EmpresaModal from './EmpresaModal'
 
 const PER_PAGE = 10
 
-export default function EmpresasView() {
+export default function EmpresasView({ soloCrear = false }) {
   const [empresas, setEmpresas] = useState([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
@@ -40,7 +40,7 @@ export default function EmpresasView() {
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
-          Registrar empresa
+          {soloCrear ? 'Crear empresa' : 'Registrar empresa'}
         </button>
       </div>
 
@@ -62,7 +62,7 @@ export default function EmpresasView() {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-            Registrar empresa
+            {soloCrear ? 'Crear empresa' : 'Registrar empresa'}
           </button>
         </div>
       ) : (

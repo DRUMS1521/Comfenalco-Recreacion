@@ -2,7 +2,15 @@ from pydantic import BaseModel, validator
 from typing import Optional, List, Dict
 from datetime import datetime
 
-ESTADOS_VALIDOS = ["pendiente", "programado", "por corregir", "eliminado", "finalizado"]
+ESTADOS_VALIDOS = [
+    "pendiente",
+    "programado",
+    "por corregir",
+    "eliminado",
+    "finalizado",
+    "en validacion comercial",
+    "devuelta por recreacion",
+]
 
 # Tipos con los que se clasifica el exceso sobre el límite semanal
 TIPOS_HORA_EXTRA_CLASIFICADA = ["diurnas", "dominicales", "festivas"]
@@ -17,7 +25,7 @@ class RecreadorInfo(BaseModel):
         from_attributes = True
 
 
-class SolicitudCreate(BaseModel):
+class SolicitudCampos(BaseModel):
     empresa: str
     fecha_evento: str
     hora_inicio: str
@@ -38,6 +46,25 @@ class SolicitudCreate(BaseModel):
         if v <= 0:
             raise ValueError("Debe ser mayor a 0")
         return v
+
+
+class SolicitudCreate(SolicitudCampos):
+    pass
+
+
+class SolicitudCorreccion(SolicitudCampos):
+    """Campos editables al corregir o solucionar una solicitud comercial."""
+    nota: Optional[str] = None
+
+
+class MotivoRequest(BaseModel):
+    motivo: str
+
+    @validator("motivo")
+    def motivo_obligatorio(cls, v):
+        if not v or not str(v).strip():
+            raise ValueError("El motivo es obligatorio")
+        return str(v).strip()
 
 
 class HoraExtraClasificadaIn(BaseModel):
@@ -92,6 +119,12 @@ class SolicitudResponse(BaseModel):
     categoria_origen: Optional[str] = None
     categoria_origen_motivo: Optional[str] = None
     categoria_revisada: bool = False
+    gestor_id: Optional[int] = None
+    motivo_devolucion: Optional[str] = None
+    fecha_entrada_validacion: Optional[datetime] = None
+    fecha_validacion_comercial: Optional[datetime] = None
+    veces_devuelta: int = 0
+    aprobada_primer_intento: Optional[bool] = None
     user_id: int
     user_username: Optional[str] = None
     user_full_name: Optional[str] = None
@@ -170,6 +203,7 @@ class SolicitudUpdate(BaseModel):
     tipo_hora_extra: Optional[str] = None       # legado: un solo tipo para toda la solicitud
     # Clasificación del exceso por recreador: [{recreador_id, tipo, horas}]
     horas_extra: Optional[List[HoraExtraClasificadaIn]] = None
+    motivo: Optional[str] = None
 
     @validator("estado")
     def estado_valido(cls, v):

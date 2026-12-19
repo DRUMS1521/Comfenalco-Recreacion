@@ -1,0 +1,144 @@
+import os
+import tempfile
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+# Base aislada por sesión de pruebas: no toca backend/comfenalco.db.
+_fd, _DB_PATH = tempfile.mkstemp(suffix=".db")
+os.close(_fd)
+os.environ["DATABASE_URL"] = f"sqlite:///{_DB_PATH}"
+os.environ["SEED_PASSWORD_DEFAULT"] = "test1234"
+os.environ["SECRET_KEY"] = "test-secret"
+
+from app.core.database import Base, get_db  # noqa: E402
+from app.core.migrations import aplicar_migraciones  # noqa: E402
+from app.core.security import get_password_hash  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models.empresa import Empresa  # noqa: E402
+from app.models.solicitud import Solicitud  # noqa: E402,F401
+from app.models.user import User  # noqa: E402
+
+
+@pytest.fixture(scope="session")
+def engine():
+    eng = create_engine(f"sqlite:///{_DB_PATH}", connect_args={"check_same_thread": False})
+    Base.metadata.create_all(bind=eng)
+    aplicar_migraciones(eng)
+    aplicar_migraciones(eng)  # idempotente
+    yield eng
+    try:
+        os.remove(_DB_PATH)
+    except OSError:
+        pass
+
+
+@pytest.fixture()
+def db(engine):
+    Session = sessionmaker(bind=engine)
+    session = Session()
+    try:
+        yield session
+    finally:
+        session.close()
+
+
+@pytest.fixture()
+def client(engine, db):
+    Session = sessionmaker(bind=engine)
+
+    def _get_db():
+        s = Session()
+        try:
+            yield s
+        finally:
+            s.close()
+
+    app.dependency_overrides[get_db] = _get_db
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+def _user(db, **kwargs) -> User:
+    defaults = dict(
+        hashed_password=get_password_hash("test1234"),
+        empresa="Comfenalco Tolima",
+        is_active=True,
+        is_admin=False,
+        is_recreador=False,
+        is_promotor=False,
+        is_super_admin=False,
+        is_cotizador=False,
+        is_gestor=False,
+        is_jefe_mercadeo=False,
+    )
+    defaults.update(kwargs)
+    user = User(**defaults)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@pytest.fixture()
+def mundo(db):
+    # Limpia datos de la prueba anterior en la misma BD de sesión.
+    for table in reversed(Base.metadata.sorted_tables):
+        db.execute(table.delete())
+    db.commit()
+
+    admin = _user(
+        db, username="admin", email="admin@t.com", full_name="Admin",
+        cargo="Secretaria de Recreación", is_admin=True,
+    )
+    jefe = _user(
+        db, username="jefe", email="jefe@t.com", full_name="Diana Herrera",
+        cargo="Jefe de Mercadeo", is_jefe_mercadeo=True,
+    )
+    g1 = _user(
+        db, username="gestor1", email="g1@t.com", full_name="Carolina Vargas",
+        cargo="Gestor Comercial", is_gestor=True, is_promotor=True,
+    )
+    g2 = _user(
+        db, username="gestor2", email="g2@t.com", full_name="Andrés Morales",
+        cargo="Gestor Comercial", is_gestor=True, is_promotor=True,
+    )
+    p1 = _user(
+        db, username="promo1", email="p1@t.com", full_name="Laura Gómez",
+        cargo="Promotor Comercial", is_promotor=True, gestor_id=g1.id,
+    )
+    p2 = _user(
+        db, username="promo2", email="p2@t.com", full_name="Sofía Ruiz",
+        cargo="Promotor Comercial", is_promotor=True, gestor_id=g2.id,
+    )
+    db.add(Empresa(nombre="Banco Agrario", nit="860.003.020-1"))
+    db.add(Empresa(nombre="Alpina S.A.", nit="860.025.900-2"))
+    db.commit()
+    return {
+        "admin": admin, "jefe": jefe, "g1": g1, "g2": g2, "p1": p1, "p2": p2,
+    }
+
+
+def login(client, username):
+    r = client.post("/auth/login", json={"username": username, "password": "test1234"})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+SOLICITUD = {
+    "empresa": "Banco Agrario",
+    "fecha_evento": "2026-12-22",
+    "hora_inicio": "18:00",
+    "hora_fin": "19:00",
+    "ciudad": "Ibagué",
+    "direccion": "Cra 5 #10-20",
+    "cantidad_recreadores": 2,
+    "cantidad_personas": 40,
+    "tipo_publico": "Adultos",
+    "tipo_servicio": "Dance Ball Fit",
+    "contacto": "Ana Pérez",
+    "telefono_email": "3001234567",
+}

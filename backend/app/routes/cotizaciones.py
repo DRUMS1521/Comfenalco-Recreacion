@@ -47,7 +47,8 @@ catalogo_router = APIRouter(prefix="/catalogo", tags=["catalogo"])
 
 # ── Permisos ─────────────────────────────────────────────────────────────────
 def puede_cotizar(current_user: User = Depends(get_current_user)) -> User:
-    if not (current_user.is_admin or current_user.is_promotor or current_user.is_cotizador):
+    from app.core.roles import puede_cotizar_usuario
+    if not puede_cotizar_usuario(current_user):
         raise HTTPException(status_code=403, detail="No autorizado para cotizaciones")
     return current_user
 

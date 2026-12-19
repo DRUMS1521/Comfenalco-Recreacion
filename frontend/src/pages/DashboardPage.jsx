@@ -19,6 +19,7 @@ import { notify } from '../utils/notify'
 import { formatHora } from '../utils/timeFormat'
 import WelcomeModal from '../components/WelcomeModal'
 import AsistenteChat from '../components/AsistenteChat'
+import ComercialApp from '../comercial/ComercialApp'
 
 // Diferidas: recharts pesa más que todo el resto de la app y solo se necesita al
 // abrir Estadísticas; Viáticos solo lo usa el jefe de recreación.
@@ -377,13 +378,14 @@ export default function DashboardPage() {
     return () => clearTimeout(t)
   }, [search])
 
-  const handleEstadoChange = async (id, estado, recreadorIds = null, tipoHoraExtra = null, horasExtra = null) => {
+  const handleEstadoChange = async (id, estado, recreadorIds = null, tipoHoraExtra = null, horasExtra = null, motivo = null) => {
     try {
       const body = { estado }
       if (recreadorIds?.length) body.recreador_ids = recreadorIds
       if (tipoHoraExtra) body.tipo_hora_extra = tipoHoraExtra
       // Clasificación del exceso por recreador: [{recreador_id, tipo, horas}]
       if (horasExtra?.length) body.horas_extra = horasExtra
+      if (motivo) body.motivo = motivo
       await api.patch(`/solicitudes/${id}/estado`, body)
       // El cambio puede sacar la fila del filtro actual: se recarga desde el servidor
       await refrescar()
@@ -497,6 +499,11 @@ export default function DashboardPage() {
     viaticos:     'Mis Viáticos',
     cotizaciones: 'Cotizaciones',
   }
+
+  const esComercial = user?.is_jefe_mercadeo || user?.is_gestor
+    || user?.cargo === 'Jefe de Mercadeo' || user?.cargo === 'Gestor Comercial'
+    || (user?.is_promotor && user?.cargo !== 'Gestor Comercial')
+  if (esComercial) return <ComercialApp />
 
   return (
     <div className="flex min-h-screen bg-ink-50">

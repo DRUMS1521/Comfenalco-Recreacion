@@ -28,6 +28,9 @@ def authenticate_user(db: Session, username: str, password: str):
         is_promotor=user.is_promotor,
         is_super_admin=user.is_super_admin,
         is_cotizador=user.is_cotizador,
+        is_gestor=bool(getattr(user, "is_gestor", False)) or user.cargo == "Gestor Comercial",
+        is_jefe_mercadeo=bool(getattr(user, "is_jefe_mercadeo", False)) or user.cargo == "Jefe de Mercadeo",
+        gestor_id=getattr(user, "gestor_id", None),
         cargo=user.cargo,
     )
 

@@ -1,0 +1,217 @@
+import { useCallback, useEffect, useState } from 'react'
+import api from '../services/api'
+import SolicitudModal from '../components/SolicitudModal'
+import { notify } from '../utils/notify'
+import { formatHora } from '../utils/timeFormat'
+import Filtros, { filtrosVacios, paramsDeFiltros } from './Filtros'
+import CalendarioComercial from './CalendarioComercial'
+import { rangoPeriodo, pct, iniciales } from './constants'
+import { Card, EstadoBadge, Kpi, MixBarras, MotivoModal } from './ui'
+
+export default function GestorComercialView({ tab }) {
+  const [filtros, setFiltros] = useState(filtrosVacios)
+  const [catalogos, setCatalogos] = useState(null)
+  const [dash, setDash] = useState(null)
+  const [cola, setCola] = useState({ en_validacion: [], devueltas_recreacion: [], en_correccion: [] })
+  const [loading, setLoading] = useState(true)
+  const [motivo, setMotivo] = useState(null)
+  const [solucionar, setSolucionar] = useState(null)
+  const rango = rangoPeriodo(filtros.periodo)
+
+  const cargar = useCallback(async () => {
+    setLoading(true)
+    try {
+      const params = paramsDeFiltros(filtros, rango)
+      const [{ data: cat }, { data: d }, { data: c }] = await Promise.all([
+        api.get('/comercial/catalogos'),
+        api.get('/comercial/dashboard', { params }),
+        api.get('/comercial/cola', { params }),
+      ])
+      setCatalogos(cat)
+      setDash(d)
+      setCola(c)
+    } catch (e) {
+      notify.error(e.response?.data?.detail || 'No se pudo cargar la validación')
+    } finally {
+      setLoading(false)
+    }
+  }, [filtros, rango.desde, rango.hasta])
+
+  useEffect(() => { cargar() }, [cargar])
+
+  const equipo = catalogos?.gestor_actual
+  const k = dash?.kpis || {}
+
+  const confirmar = async (id) => {
+    try {
+      await api.post(`/comercial/solicitudes/${id}/confirmar`)
+      notify.success('Solicitud confirmada y enviada a Recreación')
+      cargar()
+    } catch (e) {
+      notify.error(e.response?.data?.detail || 'No se pudo confirmar')
+    }
+  }
+
+  const enviarMotivo = async (texto) => {
+    try {
+      if (motivo.tipo === 'promotor') {
+        await api.post(`/comercial/solicitudes/${motivo.id}/devolver-promotor`, { motivo: texto })
+      } else {
+        await api.post(`/comercial/solicitudes/${motivo.id}/devolver`, { motivo: texto })
+      }
+      notify.success('Solicitud devuelta al promotor')
+      setMotivo(null)
+      cargar()
+    } catch (e) {
+      notify.error(e.response?.data?.detail || 'No se pudo devolver')
+    }
+  }
+
+  const banner = (
+    <div className="bg-ink-900 text-white rounded-md px-4 py-3 flex items-center gap-3 border-l-2 border-accent-500">
+      <div className="w-10 h-10 rounded-full bg-primary-800 flex items-center justify-center font-bold text-sm">
+        {iniciales(equipo?.nombre)}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-[11px] uppercase tracking-wider text-accent-400 font-semibold">Gestor Comercial</p>
+        <p className="text-sm font-semibold truncate">
+          Equipo de {equipo?.nombre || '…'} · {(equipo?.promotores || []).map((p) => p.nombre).join(', ') || 'Sin promotores asignados'}
+        </p>
+      </div>
+      <span className="hidden sm:inline text-[10px] uppercase tracking-wider text-ink-300">Solo ves y validas a tus promotores</span>
+    </div>
+  )
+
+  if (tab === 'calendario') {
+    return <div className="space-y-5">{banner}<CalendarioComercial rol="gestor" titulo="Calendario completo" /></div>
+  }
+
+  return (
+    <div className="space-y-5">
+      {banner}
+      <div>
+        <h1 className="text-2xl font-bold text-ink-900">{tab === 'estadisticas' ? 'Estadísticas de mi equipo' : 'Validación comercial'}</h1>
+        <p className="text-sm text-ink-400 mt-0.5">
+          {tab === 'estadisticas'
+            ? 'Visión táctica de los promotores que coordinas.'
+            : 'Revisa las solicitudes de tus promotores antes de que lleguen a Recreación.'}
+        </p>
+      </div>
+      <Filtros rol="gestor" filtros={filtros} setFiltros={setFiltros} catalogos={catalogos} />
+      {loading ? <p className="text-sm text-ink-400">Cargando…</p> : (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <Kpi label="Por validar hoy" value={k.por_validar || 0} sub="Solicitudes de tus promotores" tone="violet" />
+            <Kpi label="Devueltas por Recreación" value={k.devueltas_recreacion || 0} sub="Requieren tu decisión" tone="red" />
+            <Kpi label="En corrección" value={k.en_correccion || 0} sub="Con tus promotores" tone="orange" />
+            <Kpi label="Tiempo promedio de validación" value={k.tiempo_promedio_horas != null ? `${k.tiempo_promedio_horas} h` : '—'} sub="Desde que llega hasta que decides" tone="green" />
+          </div>
+
+          {tab !== 'estadisticas' && (
+            <div className="grid lg:grid-cols-2 gap-4">
+              <Card title="Cola de validación" extra={`${(cola.en_validacion?.length || 0) + (cola.devueltas_recreacion?.length || 0)} por decidir`}>
+                <p className="text-[11px] uppercase tracking-wider text-ink-400 font-semibold mb-2">De mis promotores · En validación comercial ({cola.en_validacion?.length || 0})</p>
+                {(cola.en_validacion || []).length === 0 && <p className="text-sm text-ink-400 mb-3">Sin solicitudes por validar</p>}
+                {(cola.en_validacion || []).map((s) => (
+                  <div key={s.id} className="border border-ink-100 rounded-md p-3 mb-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold text-ink-800">{s.empresa}</p>
+                      <EstadoBadge estado={s.estado} />
+                    </div>
+                    <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} {formatHora(s.hora_inicio)} · <b>{s.promotor_nombre}</b></p>
+                    {s.reenviada && <p className="text-xs text-violet-700 mt-1">Reenviada tras corrección</p>}
+                    <div className="flex gap-2 mt-2">
+                      <button className="btn-primary btn-sm" onClick={() => confirmar(s.id)}>Confirmar → Recreación</button>
+                      <button className="btn-danger btn-sm" onClick={() => setMotivo({ id: s.id, tipo: 'validacion', empresa: s.empresa })}>Devolver → Promotor</button>
+                    </div>
+                  </div>
+                ))}
+
+                <p className="text-[11px] uppercase tracking-wider text-ink-400 font-semibold mt-4 mb-2">Devueltas por Recreación ({cola.devueltas_recreacion?.length || 0})</p>
+                {(cola.devueltas_recreacion || []).length === 0 && <p className="text-sm text-ink-400 mb-3">Sin devoluciones de Recreación</p>}
+                {(cola.devueltas_recreacion || []).map((s) => (
+                  <div key={s.id} className="border border-red-100 bg-red-50/40 rounded-md p-3 mb-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold text-ink-800">{s.empresa}</p>
+                      <EstadoBadge estado={s.estado} />
+                    </div>
+                    <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} · <b>{s.promotor_nombre}</b></p>
+                    {s.motivo_devolucion && <p className="text-xs text-red-800 mt-1">Motivo de Recreación: {s.motivo_devolucion}</p>}
+                    <div className="flex gap-2 mt-2">
+                      <button className="btn-primary btn-sm" onClick={() => setSolucionar(s)}>Solucionar y reenviar</button>
+                      <button className="btn-danger btn-sm" onClick={() => setMotivo({ id: s.id, tipo: 'promotor', empresa: s.empresa, motivo: s.motivo_devolucion })}>Devolver al Promotor</button>
+                    </div>
+                  </div>
+                ))}
+
+                {(cola.en_correccion || []).length > 0 && (
+                  <>
+                    <p className="text-[11px] uppercase tracking-wider text-ink-400 font-semibold mt-4 mb-2">En corrección con tus promotores ({cola.en_correccion.length})</p>
+                    {cola.en_correccion.map((s) => (
+                      <div key={s.id} className="border border-orange-100 rounded-md p-3 mb-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-semibold text-ink-800">{s.empresa}</p>
+                          <EstadoBadge estado={s.estado} />
+                        </div>
+                        <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} · <b>{s.promotor_nombre}</b></p>
+                        {s.motivo_devolucion && <p className="text-xs text-orange-800 mt-1">Motivo: {s.motivo_devolucion}</p>}
+                      </div>
+                    ))}
+                  </>
+                )}
+              </Card>
+              <CalendarioComercial rol="gestor" titulo="Calendario completo" />
+            </div>
+          )}
+
+          <div className="grid lg:grid-cols-2 gap-4">
+            <Card title="Calidad por promotor de mi equipo" extra={rango.label}>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-[10px] uppercase tracking-wider text-ink-400 border-b border-ink-100">
+                    <th className="text-left py-2">Promotor</th>
+                    <th className="text-right py-2">Radicadas</th>
+                    <th className="text-right py-2">% 1er intento</th>
+                    <th className="text-right py-2">Devoluciones</th>
+                    <th className="text-right py-2">Por validar</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(dash?.ranking_promotores || []).map((r) => (
+                    <tr key={r.promotor_id} className="border-b border-ink-50">
+                      <td className="py-2 font-semibold">{r.promotor}</td>
+                      <td className="py-2 text-right">{r.radicadas}</td>
+                      <td className="py-2 text-right">{pct(r.pct_aprobacion_primer_intento)}</td>
+                      <td className="py-2 text-right">{r.devoluciones}</td>
+                      <td className="py-2 text-right">{r.por_validar}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+            <Card title="Mix por tipo de solicitud de mi grupo" extra="Colores por tipo">
+              <MixBarras items={dash?.mix_tipos} />
+            </Card>
+          </div>
+        </>
+      )}
+
+      {motivo && (
+        <MotivoModal
+          title={motivo.tipo === 'promotor' ? 'Devolver al Promotor' : 'Devolver → Promotor (Por corregir)'}
+          info={`${motivo.empresa}${motivo.motivo ? ` · Motivo de Recreación: ${motivo.motivo}` : ''}`}
+          onClose={() => setMotivo(null)}
+          onConfirm={enviarMotivo}
+        />
+      )}
+      {solucionar && (
+        <SolicitudModal
+          solicitud={solucionar}
+          modo="solucionar"
+          onClose={() => setSolucionar(null)}
+          onSuccess={() => { setSolucionar(null); cargar() }}
+        />
+      )}
+    </div>
+  )
+}

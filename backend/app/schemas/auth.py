@@ -19,6 +19,9 @@ class TokenResponse(BaseModel):
     is_promotor: bool = False
     is_super_admin: bool = False
     is_cotizador: bool = False
+    is_gestor: bool = False
+    is_jefe_mercadeo: bool = False
+    gestor_id: Optional[int] = None
     cargo: Optional[str] = None
 
 
@@ -41,6 +44,9 @@ class UserResponse(BaseModel):
     is_promotor: bool = False
     is_super_admin: bool = False
     is_cotizador: bool = False
+    is_gestor: bool = False
+    is_jefe_mercadeo: bool = False
+    gestor_id: Optional[int] = None
     is_active: bool = True
     cargo: Optional[str] = None
 
@@ -55,6 +61,7 @@ class UserManageCreate(BaseModel):
     password: str
     full_name: Optional[str] = None
     cargo: str  # determina los roles automáticamente
+    gestor_id: Optional[int] = None
 
 
 class UserManageUpdate(BaseModel):
@@ -62,3 +69,4 @@ class UserManageUpdate(BaseModel):
     email: Optional[str] = None
     password: Optional[str] = None
     cargo: Optional[str] = None
+    gestor_id: Optional[int] = None

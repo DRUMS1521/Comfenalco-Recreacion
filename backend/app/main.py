@@ -8,8 +8,9 @@ from app.core.database import Base, engine, SessionLocal
 from app.core.migrations import aplicar_migraciones
 from app.routes import (
     auth, solicitudes, stats, empresas, users, horas_extra, viaticos,
-    cotizaciones, asistente,
+    cotizaciones, asistente, comercial,
 )
+from app.models.solicitud import SolicitudEvento  # noqa: F401  — registra la tabla en metadata
 
 logger = logging.getLogger("comfenalco")
 
@@ -99,6 +100,11 @@ async def lifespan(app: FastAPI):
         logger.error("Migraciones con error: %s", "; ".join(resumen["errores"]))
 
     _seed_users_if_empty()
+    try:
+        from app.services.seed_comercial import asegurar_equipo_comercial
+        asegurar_equipo_comercial()
+    except Exception as e:  # noqa: BLE001
+        logger.warning("No se pudo asegurar el equipo comercial: %s", e)
 
     yield
 
@@ -146,6 +152,7 @@ app.include_router(viaticos.router)
 app.include_router(cotizaciones.router)
 app.include_router(cotizaciones.catalogo_router)
 app.include_router(asistente.router)
+app.include_router(comercial.router)
 
 
 @app.get("/")

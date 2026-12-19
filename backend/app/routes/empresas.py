@@ -6,6 +6,7 @@ from app.models.empresa import Empresa
 from app.schemas.empresa import EmpresaCreate, EmpresaResponse
 from app.services.auth_service import get_current_user
 from app.models.user import User
+from app.core.roles import es_jefe_mercadeo
 
 router = APIRouter(prefix="/empresas", tags=["empresas"])
 
@@ -24,8 +25,11 @@ def crear_empresa(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    if not current_user.is_admin:
-        raise HTTPException(status_code=403, detail="Solo el administrador puede registrar empresas")
+    if not (current_user.is_admin or es_jefe_mercadeo(current_user)):
+        raise HTTPException(
+            status_code=403,
+            detail="Solo Recreación o el Jefe de Mercadeo pueden registrar empresas",
+        )
     existing = db.query(Empresa).filter(Empresa.nit == data.nit).first()
     if existing:
         raise HTTPException(status_code=400, detail="Ya existe una empresa con ese NIT")
@@ -42,6 +46,7 @@ def eliminar_empresa(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    # Ningún rol comercial edita ni elimina empresas.
     if not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Solo el administrador puede eliminar empresas")
     empresa = db.query(Empresa).filter(Empresa.id == empresa_id).first()

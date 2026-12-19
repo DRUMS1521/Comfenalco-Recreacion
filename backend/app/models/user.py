@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey
 from sqlalchemy.sql import func
 from app.core.database import Base
 
@@ -19,5 +19,10 @@ class User(Base):
     # Rol dedicado a cotizaciones de proveedores (departamento de alimentos)
     is_cotizador = Column(Boolean, default=False)
     is_super_admin = Column(Boolean, default=False)
+    # Roles comerciales: se distinguen de Recreación/Admin sin reutilizar is_admin.
+    is_gestor = Column(Boolean, default=False)
+    is_jefe_mercadeo = Column(Boolean, default=False)
+    # Promotor → Gestor Comercial que lo coordina. NULL en el resto de cargos.
+    gestor_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     cargo = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

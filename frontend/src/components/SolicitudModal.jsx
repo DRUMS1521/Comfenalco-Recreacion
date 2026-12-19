@@ -44,11 +44,27 @@ function Field({ label, required, error, children }) {
   )
 }
 
-export default function SolicitudModal({ onClose, onSuccess }) {
-  const [form, setForm] = useState(initialForm)
+export default function SolicitudModal({ onClose, onSuccess, solicitud = null, modo = 'crear' }) {
+  const [form, setForm] = useState(() => solicitud ? {
+    empresa: solicitud.empresa || '',
+    fecha_evento: solicitud.fecha_evento || '',
+    hora_inicio: solicitud.hora_inicio || '',
+    hora_fin: solicitud.hora_fin || '',
+    ciudad: solicitud.ciudad || '',
+    direccion: solicitud.direccion || '',
+    cantidad_recreadores: solicitud.cantidad_recreadores || '',
+    cantidad_personas: solicitud.cantidad_personas || '',
+    tipo_publico: solicitud.tipo_publico || '',
+    tipo_servicio: solicitud.tipo_servicio || '',
+    contacto: solicitud.contacto || '',
+    telefono_email: solicitud.telefono_email || '',
+    telefono_email_2: solicitud.telefono_email_2 || '',
+    observaciones: solicitud.observaciones || '',
+  } : initialForm)
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [empresas, setEmpresas] = useState([])
+  const [nota, setNota] = useState('')
 
   useEffect(() => {
     api.get('/empresas/').then(({ data }) => setEmpresas(data)).catch(() => {})
@@ -94,12 +110,21 @@ export default function SolicitudModal({ onClose, onSuccess }) {
     }
     setLoading(true)
     try {
-      await api.post('/solicitudes/', {
+      const payload = {
         ...form,
         cantidad_recreadores: Number(form.cantidad_recreadores),
         cantidad_personas: Number(form.cantidad_personas),
-      })
-      notify.success('¡Solicitud enviada exitosamente!')
+      }
+      if (modo === 'corregir' && solicitud) {
+        await api.post(`/comercial/solicitudes/${solicitud.id}/corregir`, payload)
+        notify.success('Solicitud corregida y reenviada a tu Gestor')
+      } else if (modo === 'solucionar' && solicitud) {
+        await api.post(`/comercial/solicitudes/${solicitud.id}/solucionar`, { ...payload, nota })
+        notify.success('Solicitud solucionada y reenviada a Recreación')
+      } else {
+        await api.post('/solicitudes/', payload)
+        notify.success('¡Solicitud enviada exitosamente!')
+      }
       onSuccess?.()
       onClose()
     } catch (err) {
@@ -109,7 +134,7 @@ export default function SolicitudModal({ onClose, onSuccess }) {
     }
   }
 
-  const today = new Date().toISOString().split('T')[0]
+  const today = modo === 'crear' ? new Date().toISOString().split('T')[0] : undefined
 
   return (
     <div className="modal-overlay items-end sm:items-center p-0 sm:p-4">
@@ -117,8 +142,16 @@ export default function SolicitudModal({ onClose, onSuccess }) {
         {/* Header */}
         <div className="bg-ink-900 border-b-2 border-accent-500 rounded-t-md px-5 py-4 flex items-center justify-between shrink-0">
           <div>
-            <h2 className="text-white font-bold text-base sm:text-lg">Solicitar Servicio de Recreación</h2>
-            <p className="text-ink-300 text-xs sm:text-sm">Complete todos los campos requeridos</p>
+            <h2 className="text-white font-bold text-base sm:text-lg">
+              {modo === 'corregir' ? 'Corregir y reenviar' : modo === 'solucionar' ? 'Solucionar y reenviar' : 'Solicitar Servicio de Recreación'}
+            </h2>
+            <p className="text-ink-300 text-xs sm:text-sm">
+              {modo === 'corregir'
+                ? `Motivo del Gestor: ${solicitud?.motivo_devolucion || 'Ajusta los datos y reenvía'}`
+                : modo === 'solucionar'
+                  ? `Motivo de Recreación: ${solicitud?.motivo_devolucion || 'Ajusta y reenvía a Recreación'}`
+                  : 'Complete todos los campos requeridos'}
+            </p>
           </div>
           <button onClick={onClose} className="text-ink-300 hover:text-white p-2 sm:p-1 -m-1 rounded-md hover:bg-white/10 transition-colors">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -241,6 +274,15 @@ export default function SolicitudModal({ onClose, onSuccess }) {
             </div>
           </div>
 
+          {modo === 'solucionar' && (
+            <div className="pt-4">
+              <Field label="Nota para Recreación">
+                <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2}
+                  placeholder="Qué se ajustó" className="field-input resize-none" />
+              </Field>
+            </div>
+          )}
+
           {/* Actions */}
           <div className="flex gap-3 pt-4">
             <button type="button" onClick={onClose} disabled={loading} className="btn-secondary flex-1">
@@ -249,7 +291,7 @@ export default function SolicitudModal({ onClose, onSuccess }) {
             <button type="submit" disabled={loading} className="btn-primary flex-1">
               {loading ? (
                 <><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />Enviando...</>
-              ) : 'Enviar Solicitud'}
+              ) : modo === 'corregir' ? 'Reenviar al Gestor' : modo === 'solucionar' ? 'Reenviar a Recreación' : 'Enviar Solicitud'}
             </button>
           </div>
         </form>

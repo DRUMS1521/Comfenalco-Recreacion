@@ -6,17 +6,19 @@ const CARGOS = [
   'Recreador',
   'Promotor Comercial',
   'Gestor Comercial',
+  'Jefe de Mercadeo',
 ]
 
 const CARGO_DESCRIPCION = {
   'Jefe de Recreación': 'Super Admin — acceso total, gestión de usuarios',
   'Secretaria de Recreación': 'Admin — gestión de solicitudes y calendario',
   'Recreador': 'Puede ver y finalizar sus actividades asignadas',
-  'Promotor Comercial': 'Puede crear solicitudes para empresas',
-  'Gestor Comercial': 'Puede crear solicitudes para empresas',
+  'Promotor Comercial': 'Radica solicitudes para validación de su Gestor Comercial',
+  'Gestor Comercial': 'Valida las solicitudes de sus promotores asignados',
+  'Jefe de Mercadeo': 'Visión estratégica del área comercial y creación de empresas',
 }
 
-export default function UserModal({ user, onClose, onSave, saving }) {
+export default function UserModal({ user, onClose, onSave, saving, gestores = [] }) {
   const isEdit = !!user
   const [form, setForm] = useState({
     username: '',
@@ -24,6 +26,7 @@ export default function UserModal({ user, onClose, onSave, saving }) {
     full_name: '',
     password: '',
     cargo: 'Recreador',
+    gestor_id: '',
   })
   const [errors, setErrors] = useState({})
   const nameRef = useRef(null)
@@ -36,6 +39,7 @@ export default function UserModal({ user, onClose, onSave, saving }) {
         full_name: user.full_name || '',
         password: '',
         cargo: user.cargo || 'Recreador',
+        gestor_id: user.gestor_id || '',
       })
     }
     setTimeout(() => nameRef.current?.focus(), 100)
@@ -69,6 +73,7 @@ export default function UserModal({ user, onClose, onSave, saving }) {
       if (form.email !== user.email) payload.email = form.email
       if (form.cargo !== user.cargo) payload.cargo = form.cargo
       if (form.password) payload.password = form.password
+      if (form.cargo === 'Promotor Comercial') payload.gestor_id = form.gestor_id ? Number(form.gestor_id) : null
       onSave(payload)
     } else {
       onSave({
@@ -77,6 +82,7 @@ export default function UserModal({ user, onClose, onSave, saving }) {
         full_name: form.full_name.trim(),
         password: form.password,
         cargo: form.cargo,
+        gestor_id: form.cargo === 'Promotor Comercial' && form.gestor_id ? Number(form.gestor_id) : null,
       })
     }
   }
@@ -190,6 +196,21 @@ export default function UserModal({ user, onClose, onSave, saving }) {
               ))}
             </select>
             {errors.cargo && <p className="text-red-700 text-xs mt-1">{errors.cargo}</p>}
+            {form.cargo === 'Promotor Comercial' && (
+              <div className="mt-3">
+                <label className="field-label">Gestor Comercial asignado</label>
+                <select
+                  value={form.gestor_id}
+                  onChange={(e) => setForm({ ...form, gestor_id: e.target.value })}
+                  className="field-select"
+                >
+                  <option value="">Sin asignar</option>
+                  {gestores.map((g) => (
+                    <option key={g.id} value={g.id}>{g.full_name || g.username}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             {cargoDesc && (
               <div className="mt-2 flex items-start gap-2 border-l-2 border-primary-700 bg-primary-50 px-3 py-2">
                 <svg className="w-3.5 h-3.5 text-primary-800 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
