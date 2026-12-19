@@ -20,6 +20,8 @@ import { formatHora } from '../utils/timeFormat'
 import WelcomeModal from '../components/WelcomeModal'
 import AsistenteChat from '../components/AsistenteChat'
 import ComercialApp from '../comercial/ComercialApp'
+import HistorialReprogramacion from '../comercial/HistorialReprogramacion'
+import { MotivoModal } from '../comercial/ui'
 
 // Diferidas: recharts pesa más que todo el resto de la app y solo se necesita al
 // abrir Estadísticas; Viáticos solo lo usa el jefe de recreación.
@@ -34,6 +36,9 @@ const ESTADO_CONFIG = {
   'por corregir':  { label: 'Por Corregir', cls: 'border-orange-500 text-orange-800' },
   eliminado:       { label: 'Eliminado',    cls: 'border-red-600 text-red-800' },
   finalizado:      { label: 'Finalizado',   cls: 'border-primary-700 text-primary-800' },
+  'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', cls: 'border-accent-600 text-accent-800' },
+  'en reprogramacion comercial': { label: 'En reprogramación comercial', cls: 'border-accent-600 text-accent-800' },
+  congelada:       { label: 'Congelada',    cls: 'border-ink-500 text-ink-800' },
 }
 
 function EstadoBadge({ estado }) {
@@ -83,6 +88,7 @@ function AdminSolicitudCard({ sol, onVerDetalle, onCambiarEstado }) {
           sol.estado === 'programado'   ? 'bg-blue-400' :
           sol.estado === 'por corregir' ? 'bg-orange-400' :
           sol.estado === 'finalizado'   ? 'bg-emerald-500' :
+          sol.estado === 'reprogramacion por aprobar' ? 'bg-accent-500' :
           'bg-red-300'
         }`} />
 
@@ -176,6 +182,7 @@ function SolicitudCard({ sol, isAdmin, onVerDetalle, onCambiarEstado, onFinaliza
           sol.estado === 'programado'   ? 'bg-blue-400' :
           sol.estado === 'por corregir' ? 'bg-orange-400' :
           sol.estado === 'finalizado'   ? 'bg-emerald-500' :
+          sol.estado === 'reprogramacion por aprobar' ? 'bg-accent-500' :
           'bg-red-300'
         }`} />
         <div className="flex-1 min-w-0">
@@ -261,6 +268,8 @@ export default function DashboardPage() {
   // El backend oculta por defecto las solicitudes administrativas (ruido de la
   // migración del cronograma). Este interruptor las vuelve a mostrar.
   const [incluirAdmin, setIncluirAdmin] = useState(false)
+  const [reprogramaciones, setReprogramaciones] = useState([])
+  const [rechazoReprog, setRechazoReprog] = useState(null)
 
   const isRecreador = user?.is_recreador
   const isAdmin = user?.is_admin
@@ -315,6 +324,16 @@ export default function DashboardPage() {
     }
   }, [solicitudes.length, incluirAdmin])
 
+  const fetchReprogramaciones = useCallback(async () => {
+    if (!isAdmin) return
+    try {
+      const { data } = await api.get('/solicitudes/reprogramaciones')
+      setReprogramaciones(data || [])
+    } catch (e) {
+      console.error(e)
+    }
+  }, [isAdmin])
+
   /** Actividades programadas para hoy (banner del admin). */
   const fetchEventosHoy = useCallback(async () => {
     if (!isAdmin) return
@@ -334,14 +353,15 @@ export default function DashboardPage() {
   /** Recarga lo que el usuario está viendo ahora mismo. */
   const refrescar = useCallback(async () => {
     if (isAdmin) {
-      await Promise.all([fetchPagina(), fetchResumen()])
+      await Promise.all([fetchPagina(), fetchResumen(), fetchReprogramaciones()])
       fetchEventosHoy()
     } else {
       await fetchListaCompleta(true)
     }
-  }, [isAdmin, fetchPagina, fetchResumen, fetchEventosHoy, fetchListaCompleta])
+  }, [isAdmin, fetchPagina, fetchResumen, fetchEventosHoy, fetchListaCompleta, fetchReprogramaciones])
 
   useEffect(() => { fetchResumen() }, [fetchResumen])
+  useEffect(() => { fetchReprogramaciones() }, [fetchReprogramaciones])
 
   // El admin pagina en el servidor; el resto de roles usan su lista completa
   // (los recreadores solo ven sus asignaciones, un conjunto pequeño).
@@ -595,6 +615,45 @@ export default function DashboardPage() {
                 ))}
               </div>
             )
+          )}
+
+          {isAdmin && tab === 'lista' && (
+            <div className="card-corp overflow-hidden">
+              <div className="px-4 sm:px-5 py-3 border-b border-ink-100 flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-ink-700">Reprogramaciones por aprobar / reasignar</h2>
+                  <p className="text-xs text-ink-400 mt-0.5">Separadas de las pendientes nuevas. Revisa el Antes → Ahora y reasigna al mismo recreador u otro.</p>
+                </div>
+                <span className="text-[11px] uppercase tracking-wider text-ink-400 font-semibold">{reprogramaciones.length}</span>
+              </div>
+              {reprogramaciones.length === 0 ? (
+                <p className="px-4 sm:px-5 py-4 text-sm text-ink-400">Sin reprogramaciones pendientes de Recreación</p>
+              ) : (
+                <div className="divide-y divide-ink-100">
+                  {reprogramaciones.map((s) => (
+                    <div key={s.id} className="px-4 sm:px-5 py-3 bg-[#fbf7ee]/60">
+                      <div className="flex items-start justify-between gap-3 flex-wrap">
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-semibold text-ink-800 text-sm">{s.empresa}</span>
+                            <EstadoBadge estado={s.estado} />
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-accent-800 border-l-2 border-accent-600 px-1.5">Cambio</span>
+                          </div>
+                          <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} · {formatHora(s.hora_inicio)}</p>
+                          {s.motivo_reprogramacion && <p className="text-xs text-ink-700 mt-1">Motivo: {s.motivo_reprogramacion}</p>}
+                        </div>
+                        <div className="flex gap-2">
+                          <button className="btn-secondary btn-sm" onClick={() => setDetailTarget(s)}>Ver detalle</button>
+                          <button className="btn-primary btn-sm" onClick={() => setEstadoTarget(s)}>Aprobar y reasignar</button>
+                          <button className="btn-danger btn-sm" onClick={() => setRechazoReprog(s)}>Rechazar</button>
+                        </div>
+                      </div>
+                      <div className="mt-3"><HistorialReprogramacion items={s.reprogramaciones} compact /></div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
 
           {/* Banner: Eventos de hoy (solo admin, tab lista) */}
@@ -1054,6 +1113,25 @@ export default function DashboardPage() {
 
       {/* Asistente flotante: disponible en todo el panel, saluda por su nombre */}
       <AsistenteChat onNavegar={setTab} />
+
+      {rechazoReprog && (
+        <MotivoModal
+          title="Rechazar reprogramación"
+          info={`${rechazoReprog.empresa} · la actividad quedará Congelada y el recreador anterior no se reactivará`}
+          confirmLabel="Congelar actividad"
+          onClose={() => setRechazoReprog(null)}
+          onConfirm={async (motivo) => {
+            try {
+              await api.post(`/solicitudes/${rechazoReprog.id}/reprogramacion/rechazar`, { motivo })
+              notify.success('Reprogramación rechazada. La actividad quedó Congelada')
+              setRechazoReprog(null)
+              await refrescar()
+            } catch (err) {
+              notify.error(err.response?.data?.detail || 'No se pudo rechazar')
+            }
+          }}
+        />
+      )}
 
       {showWelcome && (
         <WelcomeModal

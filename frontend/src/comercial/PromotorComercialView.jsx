@@ -7,6 +7,9 @@ import Filtros, { filtrosVacios, paramsDeFiltros } from './Filtros'
 import CalendarioComercial from './CalendarioComercial'
 import { rangoPeriodo, pct } from './constants'
 import { Card, EstadoBadge, Kpi, MixDona } from './ui'
+import ReprogramarModal from './ReprogramarModal'
+import HistorialReprogramacion from './HistorialReprogramacion'
+import SolicitudDetailModal from '../components/SolicitudDetailModal'
 
 export default function PromotorComercialView({ tab }) {
   const [filtros, setFiltros] = useState(filtrosVacios)
@@ -16,6 +19,8 @@ export default function PromotorComercialView({ tab }) {
   const [loading, setLoading] = useState(true)
   const [nueva, setNueva] = useState(false)
   const [corregir, setCorregir] = useState(null)
+  const [reprogramar, setReprogramar] = useState(null)
+  const [detalle, setDetalle] = useState(null)
   const rango = rangoPeriodo(filtros.periodo)
 
   const cargar = useCallback(async () => {
@@ -40,6 +45,8 @@ export default function PromotorComercialView({ tab }) {
   useEffect(() => { cargar() }, [cargar])
 
   const porCorregir = lista.filter((s) => s.estado === 'por corregir')
+  const congeladas = lista.filter((s) => s.estado === 'congelada')
+  const puedeReprogramar = (s) => ['pendiente', 'programado', 'congelada'].includes(s.estado)
   const k = dash?.kpis || {}
   const gestor = catalogos?.mi_gestor?.nombre || 'tu Gestor'
 
@@ -89,6 +96,28 @@ export default function PromotorComercialView({ tab }) {
             ))}
           </div>
 
+          {congeladas.length > 0 && (
+            <div className="rounded-md border border-ink-300 bg-ink-50 px-4 py-3">
+              <p className="text-sm font-semibold text-ink-800">
+                Tienes {congeladas.length} actividad{congeladas.length > 1 ? 'es' : ''} Congelada{congeladas.length > 1 ? 's' : ''}
+              </p>
+              <p className="text-xs text-ink-500 mt-0.5">La reprogramación fue rechazada. El recreador no se reactivó. Puedes proponer otra reprogramación.</p>
+              {congeladas.map((s) => (
+                <div key={s.id} className="mt-3 bg-white border border-ink-200 rounded-md p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-semibold text-ink-800">{s.empresa} · {s.tipo_servicio}</p>
+                      <p className="text-xs text-ink-500">{s.fecha_evento} {formatHora(s.hora_inicio)}</p>
+                      <p className="text-xs text-ink-700 mt-1">Motivo del rechazo: {s.motivo_congelacion}</p>
+                    </div>
+                    <button className="btn-primary btn-sm shrink-0" onClick={() => setReprogramar(s)}>Reprogramar</button>
+                  </div>
+                  <div className="mt-3"><HistorialReprogramacion items={s.reprogramaciones} compact /></div>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="grid lg:grid-cols-2 gap-4">
             <div className="space-y-4">
               <Card title="Mi mix por tipo de solicitud" extra="Colores por tipo">
@@ -109,15 +138,28 @@ export default function PromotorComercialView({ tab }) {
                       </thead>
                       <tbody>
                         {lista.map((s) => (
-                          <tr key={s.id} className="border-b border-ink-50">
+                          <tr key={s.id} className="border-b border-ink-50 align-top">
                             <td className="py-2 text-ink-400">{s.id}</td>
-                            <td className="py-2 font-semibold text-ink-800">{s.empresa}</td>
+                            <td className="py-2 font-semibold text-ink-800">
+                              <button className="text-left hover:underline" onClick={() => setDetalle(s)}>{s.empresa}</button>
+                            </td>
                             <td className="py-2">{s.tipo_servicio}</td>
                             <td className="py-2">{s.fecha_evento}</td>
                             <td className="py-2">
                               <EstadoBadge estado={s.estado} visible={s.estado_visible} />
+                              {s.es_reprogramacion && (
+                                <p className="text-[10px] text-accent-800 mt-0.5 font-semibold uppercase">Cambio de programación</p>
+                              )}
                               {s.estado_visible === 'en revision del gestor' && (
                                 <p className="text-[10px] text-ink-400 mt-0.5">Solo lectura hasta que tu Gestor decida</p>
+                              )}
+                              {puedeReprogramar(s) && (
+                                <button className="btn-outline btn-sm mt-1" onClick={() => setReprogramar(s)}>Reprogramar</button>
+                              )}
+                              {s.reprogramaciones?.length > 0 && (
+                                <button className="block text-[10px] text-primary-800 font-semibold mt-1 hover:underline" onClick={() => setDetalle(s)}>
+                                  Ver Antes → Ahora
+                                </button>
                               )}
                             </td>
                           </tr>
@@ -134,6 +176,16 @@ export default function PromotorComercialView({ tab }) {
       )}
 
       {nueva && <SolicitudModal onClose={() => setNueva(false)} onSuccess={cargar} />}
+      {reprogramar && (
+        <ReprogramarModal
+          solicitud={reprogramar}
+          onClose={() => setReprogramar(null)}
+          onSuccess={() => { setReprogramar(null); cargar() }}
+        />
+      )}
+      {detalle && (
+        <SolicitudDetailModal solicitud={detalle} onClose={() => setDetalle(null)} />
+      )}
       {corregir && (
         <SolicitudModal
           solicitud={corregir}

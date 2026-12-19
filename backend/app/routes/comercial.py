@@ -4,9 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.jornada import config_publica, evaluar_ventana
 from app.core.roles import es_gestor_comercial, es_jefe_mercadeo, es_promotor_comercial, es_rol_comercial
 from app.models.user import User
-from app.schemas.solicitud import MotivoRequest, SolicitudCorreccion, SolicitudResponse
+from app.schemas.solicitud import MotivoRequest, ReprogramacionRequest, SolicitudCorreccion, SolicitudResponse
 from app.services.auth_service import get_current_user
 from app.services.comercial_service import (
     calendario_comercial,
@@ -18,6 +19,11 @@ from app.services.comercial_service import (
     devolver_al_promotor,
     listar_comercial,
     solucionar_y_reenviar,
+)
+from app.services.reprogramacion_service import (
+    aprobar_reprogramacion_gestor,
+    rechazar_reprogramacion_gestor,
+    solicitar_reprogramacion,
 )
 
 router = APIRouter(prefix="/comercial", tags=["comercial"])
@@ -211,5 +217,56 @@ def corregir(
 ):
     try:
         return corregir_y_reenviar(db, solicitud_id, current_user, data)
+    except (PermissionError, LookupError, ValueError) as e:
+        _http(e)
+
+
+@router.get("/reprogramacion/ventana")
+def ventana_reprogramacion(
+    fecha_evento: str = Query(...),
+    current_user: User = Depends(require_comercial),
+):
+    return evaluar_ventana(fecha_evento)
+
+
+@router.get("/reprogramacion/config")
+def config_reprogramacion(current_user: User = Depends(get_current_user)):
+    return config_publica()
+
+
+@router.post("/solicitudes/{solicitud_id}/reprogramar", response_model=SolicitudResponse)
+def reprogramar(
+    solicitud_id: int,
+    data: ReprogramacionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return solicitar_reprogramacion(db, solicitud_id, current_user, data)
+    except (PermissionError, LookupError, ValueError) as e:
+        _http(e)
+
+
+@router.post("/solicitudes/{solicitud_id}/reprogramacion/aprobar", response_model=SolicitudResponse)
+def aprobar_reprogramacion(
+    solicitud_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return aprobar_reprogramacion_gestor(db, solicitud_id, current_user)
+    except (PermissionError, LookupError, ValueError) as e:
+        _http(e)
+
+
+@router.post("/solicitudes/{solicitud_id}/reprogramacion/rechazar", response_model=SolicitudResponse)
+def rechazar_reprogramacion(
+    solicitud_id: int,
+    data: MotivoRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return rechazar_reprogramacion_gestor(db, solicitud_id, current_user, data.motivo)
     except (PermissionError, LookupError, ValueError) as e:
         _http(e)

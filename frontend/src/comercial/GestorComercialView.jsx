@@ -7,12 +7,13 @@ import Filtros, { filtrosVacios, paramsDeFiltros } from './Filtros'
 import CalendarioComercial from './CalendarioComercial'
 import { rangoPeriodo, pct, iniciales } from './constants'
 import { Card, EstadoBadge, Kpi, MixBarras, MotivoModal } from './ui'
+import HistorialReprogramacion from './HistorialReprogramacion'
 
 export default function GestorComercialView({ tab }) {
   const [filtros, setFiltros] = useState(filtrosVacios)
   const [catalogos, setCatalogos] = useState(null)
   const [dash, setDash] = useState(null)
-  const [cola, setCola] = useState({ en_validacion: [], devueltas_recreacion: [], en_correccion: [] })
+  const [cola, setCola] = useState({ en_validacion: [], reprogramaciones: [], devueltas_recreacion: [], en_correccion: [], congeladas: [] })
   const [loading, setLoading] = useState(true)
   const [motivo, setMotivo] = useState(null)
   const [solucionar, setSolucionar] = useState(null)
@@ -54,16 +55,30 @@ export default function GestorComercialView({ tab }) {
 
   const enviarMotivo = async (texto) => {
     try {
-      if (motivo.tipo === 'promotor') {
+      if (motivo.tipo === 'reprogramacion') {
+        await api.post(`/comercial/solicitudes/${motivo.id}/reprogramacion/rechazar`, { motivo: texto })
+        notify.success('Reprogramación rechazada. La actividad quedó Congelada')
+      } else if (motivo.tipo === 'promotor') {
         await api.post(`/comercial/solicitudes/${motivo.id}/devolver-promotor`, { motivo: texto })
+        notify.success('Solicitud devuelta al promotor')
       } else {
         await api.post(`/comercial/solicitudes/${motivo.id}/devolver`, { motivo: texto })
+        notify.success('Solicitud devuelta al promotor')
       }
-      notify.success('Solicitud devuelta al promotor')
       setMotivo(null)
       cargar()
     } catch (e) {
       notify.error(e.response?.data?.detail || 'No se pudo devolver')
+    }
+  }
+
+  const aprobarReprogramacion = async (id) => {
+    try {
+      await api.post(`/comercial/solicitudes/${id}/reprogramacion/aprobar`)
+      notify.success('Reprogramación aprobada y enviada a Recreación')
+      cargar()
+    } catch (e) {
+      notify.error(e.response?.data?.detail || 'No se pudo aprobar la reprogramación')
     }
   }
 
@@ -101,16 +116,16 @@ export default function GestorComercialView({ tab }) {
       {loading ? <p className="text-sm text-ink-400">Cargando…</p> : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Kpi label="Por validar hoy" value={k.por_validar || 0} sub="Solicitudes de tus promotores" tone="violet" />
+            <Kpi label="Por validar hoy" value={k.por_validar || 0} sub="Solicitudes nuevas de tus promotores" tone="violet" />
+            <Kpi label="Reprogramaciones por aprobar" value={k.reprogramaciones_por_validar || cola.reprogramaciones?.length || 0} sub="Cambios de fecha, hora o actividad" tone="gold" />
             <Kpi label="Devueltas por Recreación" value={k.devueltas_recreacion || 0} sub="Requieren tu decisión" tone="red" />
-            <Kpi label="En corrección" value={k.en_correccion || 0} sub="Con tus promotores" tone="orange" />
-            <Kpi label="Tiempo promedio de validación" value={k.tiempo_promedio_horas != null ? `${k.tiempo_promedio_horas} h` : '—'} sub="Desde que llega hasta que decides" tone="green" />
+            <Kpi label="Congeladas" value={k.congeladas || 0} sub="Reprogramación rechazada" tone="ink" />
           </div>
 
           {tab !== 'estadisticas' && (
             <div className="grid lg:grid-cols-2 gap-4">
-              <Card title="Cola de validación" extra={`${(cola.en_validacion?.length || 0) + (cola.devueltas_recreacion?.length || 0)} por decidir`}>
-                <p className="text-[11px] uppercase tracking-wider text-ink-400 font-semibold mb-2">De mis promotores · En validación comercial ({cola.en_validacion?.length || 0})</p>
+              <Card title="Cola de validación" extra={`${(cola.en_validacion?.length || 0) + (cola.reprogramaciones?.length || 0) + (cola.devueltas_recreacion?.length || 0)} por decidir`}>
+                <p className="text-[11px] uppercase tracking-wider text-ink-400 font-semibold mb-2">Solicitudes nuevas en validación ({cola.en_validacion?.length || 0})</p>
                 {(cola.en_validacion || []).length === 0 && <p className="text-sm text-ink-400 mb-3">Sin solicitudes por validar</p>}
                 {(cola.en_validacion || []).map((s) => (
                   <div key={s.id} className="border border-ink-100 rounded-md p-3 mb-2">
@@ -123,6 +138,27 @@ export default function GestorComercialView({ tab }) {
                     <div className="flex gap-2 mt-2">
                       <button className="btn-primary btn-sm" onClick={() => confirmar(s.id)}>Confirmar → Recreación</button>
                       <button className="btn-danger btn-sm" onClick={() => setMotivo({ id: s.id, tipo: 'validacion', empresa: s.empresa })}>Devolver → Promotor</button>
+                    </div>
+                  </div>
+                ))}
+
+                <p className="text-[11px] uppercase tracking-wider text-accent-800 font-semibold mt-4 mb-2">Reprogramaciones por aprobar ({cola.reprogramaciones?.length || 0})</p>
+                {(cola.reprogramaciones || []).length === 0 && <p className="text-sm text-ink-400 mb-3">Sin reprogramaciones por validar</p>}
+                {(cola.reprogramaciones || []).map((s) => (
+                  <div key={s.id} className="border border-accent-500/50 bg-[#fbf7ee] rounded-md p-3 mb-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold text-ink-800">{s.empresa}</p>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-accent-800 border-l-2 border-accent-600 px-1.5">Cambio</span>
+                        <EstadoBadge estado={s.estado} />
+                      </div>
+                    </div>
+                    <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} {formatHora(s.hora_inicio)} · <b>{s.promotor_nombre}</b></p>
+                    {s.motivo_reprogramacion && <p className="text-xs text-ink-700 mt-1">Motivo: {s.motivo_reprogramacion}</p>}
+                    <div className="mt-2"><HistorialReprogramacion items={s.reprogramaciones} compact /></div>
+                    <div className="flex gap-2 mt-2">
+                      <button className="btn-primary btn-sm" onClick={() => aprobarReprogramacion(s.id)}>Aprobar → Recreación</button>
+                      <button className="btn-danger btn-sm" onClick={() => setMotivo({ id: s.id, tipo: 'reprogramacion', empresa: s.empresa })}>Rechazar · Congelar</button>
                     </div>
                   </div>
                 ))}
@@ -198,7 +234,8 @@ export default function GestorComercialView({ tab }) {
 
       {motivo && (
         <MotivoModal
-          title={motivo.tipo === 'promotor' ? 'Devolver al Promotor' : 'Devolver → Promotor (Por corregir)'}
+          title={motivo.tipo === 'reprogramacion' ? 'Rechazar reprogramación' : motivo.tipo === 'promotor' ? 'Devolver al Promotor' : 'Devolver → Promotor (Por corregir)'}
+          confirmLabel={motivo.tipo === 'reprogramacion' ? 'Congelar actividad' : 'Devolver'}
           info={`${motivo.empresa}${motivo.motivo ? ` · Motivo de Recreación: ${motivo.motivo}` : ''}`}
           onClose={() => setMotivo(null)}
           onConfirm={enviarMotivo}

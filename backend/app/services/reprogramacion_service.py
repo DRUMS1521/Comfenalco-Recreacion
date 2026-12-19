@@ -1,0 +1,315 @@
+"""Flujo versionado de reprogramación de solicitudes.
+
+No duplica filas: enmienda la solicitud existente, guarda un snapshot
+antes/después y recorre Gestor → Recreación. Un rechazo deja la actividad
+en Congelada, sin reactivar al recreador anterior.
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+
+from sqlalchemy.orm import Session
+
+from app.core.estados import (
+    ACCION_REPROGRAMACION_APROBADA_GESTOR,
+    ACCION_REPROGRAMACION_APROBADA_RECREACION,
+    ACCION_REPROGRAMACION_RECHAZADA_GESTOR,
+    ACCION_REPROGRAMACION_RECHAZADA_RECREACION,
+    ACCION_REPROGRAMACION_SOLICITADA,
+    ESTADO_CONGELADA,
+    ESTADO_PROGRAMADO,
+    ESTADO_REPROG_COMERCIAL,
+    ESTADO_REPROG_RECREACION,
+    ESTADOS_REPROGRAMABLES,
+)
+from app.core.jornada import exigir_fecha_nueva, exigir_ventana
+from app.core.roles import es_gestor_comercial, es_promotor_comercial
+from app.models.solicitud import Solicitud, SolicitudReprogramacion
+from app.models.user import User
+from app.schemas.solicitud import (
+    ReprogramacionAprobarRecreacion,
+    ReprogramacionOut,
+    ReprogramacionRequest,
+    SolicitudResponse,
+)
+from app.services.comercial_service import _exigir_gestor_de, registrar_evento
+from app.services.solicitud_service import _enrich, get_solicitud_orm, update_solicitud_estado
+
+
+def _ahora() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _snapshot_recreadores(sol: Solicitud) -> List[Dict[str, Any]]:
+    vistos = {}
+    if sol.recreador_id:
+        vistos[sol.recreador_id] = {
+            "id": sol.recreador_id,
+            "nombre": None,
+        }
+    for r in sol.recreadores or []:
+        vistos[r.id] = {
+            "id": r.id,
+            "username": r.username,
+            "nombre": r.full_name or r.username,
+        }
+    return list(vistos.values())
+
+
+def _snapshot_horas(sol: Solicitud) -> Dict[str, Any]:
+    return {
+        "hora_inicio": sol.hora_inicio,
+        "hora_fin": sol.hora_fin,
+        "horas_extra": [
+            {
+                "recreador_id": h.recreador_id,
+                "tipo": h.tipo,
+                "horas": h.horas,
+            }
+            for h in (sol.horas_extra_clasificadas or [])
+        ],
+    }
+
+
+def _desvincular_recreadores(sol: Solicitud) -> None:
+    sol.recreador_id = None
+    sol.tipo_hora_extra = None
+    sol.recreadores = []
+    sol.horas_extra_clasificadas = []
+
+
+def serializar_reprogramacion(
+    item: SolicitudReprogramacion,
+    db: Optional[Session] = None,
+) -> ReprogramacionOut:
+    data = ReprogramacionOut.model_validate(item)
+    if item.solicitado_por_id and db is not None:
+        user = db.query(User).filter(User.id == item.solicitado_por_id).first()
+        if user:
+            data.solicitado_por_nombre = user.full_name or user.username
+    return data
+
+
+def _ultima(sol: Solicitud) -> Optional[SolicitudReprogramacion]:
+    items = list(sol.reprogramaciones or [])
+    return items[-1] if items else None
+
+
+def solicitar_reprogramacion(
+    db: Session,
+    solicitud_id: int,
+    promotor: User,
+    data: ReprogramacionRequest,
+    ahora=None,
+) -> SolicitudResponse:
+    if not es_promotor_comercial(promotor):
+        raise PermissionError("Solo el Promotor Comercial puede reprogramar")
+    sol = get_solicitud_orm(db, solicitud_id)
+    if not sol:
+        raise LookupError("Solicitud no encontrada")
+    if sol.user_id != promotor.id:
+        raise PermissionError("Solo puedes reprogramar tus propias solicitudes")
+    if sol.estado not in ESTADOS_REPROGRAMABLES:
+        raise ValueError(
+            "Solo se reprograman solicitudes aprobadas, programadas o congeladas"
+        )
+    if data.hora_fin <= data.hora_inicio:
+        raise ValueError("La hora de fin debe ser mayor a la de inicio")
+
+    exigir_ventana(sol.fecha_evento, ahora)
+    exigir_fecha_nueva(data.fecha_evento, ahora)
+
+    recreadores_previos = _snapshot_recreadores(sol)
+    # Completa nombres del recreador primario si solo venía el id.
+    if recreadores_previos and db is not None:
+        ids = [r["id"] for r in recreadores_previos]
+        users = {u.id: u for u in db.query(User).filter(User.id.in_(ids)).all()}
+        for item in recreadores_previos:
+            user = users.get(item["id"])
+            if user:
+                item["username"] = user.username
+                item["nombre"] = user.full_name or user.username
+
+    version = (len(sol.reprogramaciones or []) + 1)
+    anterior = sol.estado
+    snap = SolicitudReprogramacion(
+        solicitud_id=sol.id,
+        version=version,
+        fecha_evento_anterior=sol.fecha_evento,
+        hora_inicio_anterior=sol.hora_inicio,
+        hora_fin_anterior=sol.hora_fin,
+        tipo_servicio_anterior=sol.tipo_servicio,
+        fecha_evento_nueva=data.fecha_evento,
+        hora_inicio_nueva=data.hora_inicio,
+        hora_fin_nueva=data.hora_fin,
+        tipo_servicio_nueva=data.tipo_servicio,
+        recreadores_anteriores=json.dumps(recreadores_previos, ensure_ascii=False),
+        horas_anteriores=json.dumps(_snapshot_horas(sol), ensure_ascii=False),
+        estado_anterior=anterior,
+        solicitado_por_id=promotor.id,
+        motivo=data.motivo,
+        estado_circuito=ESTADO_REPROG_COMERCIAL,
+    )
+    db.add(snap)
+
+    sol.fecha_evento = data.fecha_evento
+    sol.hora_inicio = data.hora_inicio
+    sol.hora_fin = data.hora_fin
+    sol.tipo_servicio = data.tipo_servicio
+    sol.motivo_reprogramacion = data.motivo
+    sol.motivo_congelacion = None
+    sol.estado = ESTADO_REPROG_COMERCIAL
+    sol.gestor_id = promotor.gestor_id or sol.gestor_id
+    _desvincular_recreadores(sol)
+
+    registrar_evento(
+        db, sol, promotor, ACCION_REPROGRAMACION_SOLICITADA,
+        anterior, ESTADO_REPROG_COMERCIAL, data.motivo,
+    )
+    db.commit()
+    db.refresh(sol)
+    return _enrich(sol, db=db)
+
+
+def aprobar_reprogramacion_gestor(
+    db: Session,
+    solicitud_id: int,
+    gestor: User,
+) -> SolicitudResponse:
+    sol = get_solicitud_orm(db, solicitud_id)
+    if not sol:
+        raise LookupError("Solicitud no encontrada")
+    _exigir_gestor_de(db, sol, gestor)
+    if sol.estado != ESTADO_REPROG_COMERCIAL:
+        raise ValueError("Solo se aprueban reprogramaciones en validación comercial")
+    anterior = sol.estado
+    sol.estado = ESTADO_REPROG_RECREACION
+    ultima = _ultima(sol)
+    if ultima:
+        ultima.estado_circuito = ESTADO_REPROG_RECREACION
+        ultima.decidido_at = _ahora()
+    registrar_evento(
+        db, sol, gestor, ACCION_REPROGRAMACION_APROBADA_GESTOR,
+        anterior, ESTADO_REPROG_RECREACION,
+    )
+    db.commit()
+    db.refresh(sol)
+    return _enrich(sol, db=db)
+
+
+def rechazar_reprogramacion_gestor(
+    db: Session,
+    solicitud_id: int,
+    gestor: User,
+    motivo: str,
+) -> SolicitudResponse:
+    sol = get_solicitud_orm(db, solicitud_id)
+    if not sol:
+        raise LookupError("Solicitud no encontrada")
+    _exigir_gestor_de(db, sol, gestor)
+    if sol.estado != ESTADO_REPROG_COMERCIAL:
+        raise ValueError("Solo se rechazan reprogramaciones en validación comercial")
+    return _congelar(
+        db, sol, gestor, motivo,
+        ACCION_REPROGRAMACION_RECHAZADA_GESTOR,
+    )
+
+
+def aprobar_reprogramacion_recreacion(
+    db: Session,
+    solicitud_id: int,
+    admin: User,
+    data: ReprogramacionAprobarRecreacion,
+) -> SolicitudResponse:
+    if not admin.is_admin:
+        raise PermissionError("Solo Recreación puede reasignar una reprogramación")
+    sol = get_solicitud_orm(db, solicitud_id)
+    if not sol:
+        raise LookupError("Solicitud no encontrada")
+    if sol.estado != ESTADO_REPROG_RECREACION:
+        raise ValueError("Solo se reasignan reprogramaciones aprobadas por el Gestor")
+    anterior = sol.estado
+    ultima = _ultima(sol)
+    if ultima:
+        ultima.estado_circuito = ESTADO_PROGRAMADO
+        ultima.decidido_at = _ahora()
+    registrar_evento(
+        db, sol, admin, ACCION_REPROGRAMACION_APROBADA_RECREACION,
+        anterior, ESTADO_PROGRAMADO,
+    )
+    db.flush()
+    actualizada = update_solicitud_estado(
+        db,
+        solicitud_id,
+        ESTADO_PROGRAMADO,
+        data.recreador_ids,
+        data.tipo_hora_extra,
+        data.horas_extra,
+        creado_por_id=admin.id,
+    )
+    if not actualizada:
+        raise LookupError("Solicitud no encontrada")
+    return actualizada
+
+
+def rechazar_reprogramacion_recreacion(
+    db: Session,
+    solicitud_id: int,
+    admin: User,
+    motivo: str,
+) -> SolicitudResponse:
+    if not admin.is_admin:
+        raise PermissionError("Solo Recreación puede rechazar esta reprogramación")
+    sol = get_solicitud_orm(db, solicitud_id)
+    if not sol:
+        raise LookupError("Solicitud no encontrada")
+    if sol.estado != ESTADO_REPROG_RECREACION:
+        raise ValueError("Solo se rechazan reprogramaciones pendientes de Recreación")
+    return _congelar(
+        db, sol, admin, motivo,
+        ACCION_REPROGRAMACION_RECHAZADA_RECREACION,
+    )
+
+
+def _congelar(
+    db: Session,
+    sol: Solicitud,
+    actor: User,
+    motivo: str,
+    accion: str,
+) -> SolicitudResponse:
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ValueError("El motivo del rechazo es obligatorio")
+    anterior = sol.estado
+    sol.estado = ESTADO_CONGELADA
+    sol.motivo_congelacion = motivo
+    _desvincular_recreadores(sol)
+    ultima = _ultima(sol)
+    if ultima:
+        ultima.estado_circuito = ESTADO_CONGELADA
+        ultima.motivo_rechazo = motivo
+        ultima.rechazado_por_id = actor.id
+        ultima.decidido_at = _ahora()
+    registrar_evento(db, sol, actor, accion, anterior, ESTADO_CONGELADA, motivo)
+    db.commit()
+    db.refresh(sol)
+    return _enrich(sol, db=db)
+
+
+def listar_reprogramaciones_recreacion(db: Session) -> List[Dict[str, Any]]:
+    sols = (
+        db.query(Solicitud)
+        .filter(Solicitud.estado == ESTADO_REPROG_RECREACION)
+        .order_by(Solicitud.fecha_evento, Solicitud.hora_inicio)
+        .all()
+    )
+    out = []
+    for s in sols:
+        data = _enrich(s, db=db).model_dump()
+        creador = db.query(User).filter(User.id == s.user_id).first()
+        data["promotor_nombre"] = (creador.full_name or creador.username) if creador else None
+        out.append(data)
+    return out

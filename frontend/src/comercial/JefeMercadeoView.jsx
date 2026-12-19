@@ -6,7 +6,9 @@ import { notify } from '../utils/notify'
 import Filtros, { filtrosVacios, paramsDeFiltros } from './Filtros'
 import CalendarioComercial from './CalendarioComercial'
 import { rangoPeriodo, pct, iniciales } from './constants'
-import { Card, Kpi, MixDona, RankingEmpresas, Tendencia } from './ui'
+import { Card, EstadoBadge, Kpi, MixDona, RankingEmpresas, Tendencia } from './ui'
+import HistorialReprogramacion from './HistorialReprogramacion'
+import SolicitudDetailModal from '../components/SolicitudDetailModal'
 
 export default function JefeMercadeoView({ tab, setTab }) {
   const [filtros, setFiltros] = useState(filtrosVacios)
@@ -14,18 +16,22 @@ export default function JefeMercadeoView({ tab, setTab }) {
   const [dash, setDash] = useState(null)
   const [loading, setLoading] = useState(true)
   const [showEmpresa, setShowEmpresa] = useState(false)
+  const [solicitudes, setSolicitudes] = useState([])
+  const [detalle, setDetalle] = useState(null)
   const rango = rangoPeriodo(filtros.periodo)
 
   const cargar = useCallback(async () => {
     setLoading(true)
     try {
       const params = paramsDeFiltros(filtros, rango)
-      const [{ data: cat }, { data }] = await Promise.all([
+      const [{ data: cat }, { data }, { data: sols }] = await Promise.all([
         api.get('/comercial/catalogos'),
         api.get('/comercial/dashboard', { params }),
+        api.get('/comercial/solicitudes', { params }),
       ])
       setCatalogos(cat)
       setDash(data)
+      setSolicitudes(sols || [])
     } catch (e) {
       notify.error(e.response?.data?.detail || 'No se pudieron cargar las estadísticas')
     } finally {
@@ -197,6 +203,27 @@ export default function JefeMercadeoView({ tab, setTab }) {
                   <Tendencia series={dash.tendencia} />
                 </Card>
               </div>
+
+              <Card title="Solicitudes y reprogramaciones" extra={`${solicitudes.length}`}>
+                {solicitudes.length === 0 ? <p className="text-sm text-ink-400">Sin solicitudes en este periodo</p> : (
+                  <div className="space-y-2 max-h-[420px] overflow-y-auto">
+                    {solicitudes.filter((s) => s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'congelada'].includes(s.estado)).concat(
+                      solicitudes.filter((s) => !(s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'congelada'].includes(s.estado)))
+                    ).slice(0, 12).map((s) => (
+                      <button key={s.id} onClick={() => setDetalle(s)} className="w-full text-left border border-ink-100 rounded-md p-3 hover:bg-ink-50">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-semibold text-ink-800">{s.empresa}</p>
+                          <EstadoBadge estado={s.estado} visible={s.estado_visible} />
+                        </div>
+                        <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} · {s.promotor_nombre}</p>
+                        {s.reprogramaciones?.length > 0 && (
+                          <div className="mt-2"><HistorialReprogramacion items={s.reprogramaciones} compact /></div>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </Card>
             </>
           )}
         </>
@@ -205,6 +232,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
       {showEmpresa && (
         <EmpresaModal onClose={() => setShowEmpresa(false)} onSuccess={cargar} />
       )}
+      {detalle && <SolicitudDetailModal solicitud={detalle} onClose={() => setDetalle(null)} />}
     </div>
   )
 }

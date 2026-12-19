@@ -1,10 +1,15 @@
 import { formatHora } from '../utils/timeFormat'
+import HistorialReprogramacion from '../comercial/HistorialReprogramacion'
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    cls: 'border-yellow-400 text-yellow-100' },
   programado:      { label: 'Programado',   cls: 'border-blue-400 text-blue-100' },
   'por corregir':  { label: 'Por Corregir', cls: 'border-orange-400 text-orange-100' },
   eliminado:       { label: 'Eliminado',    cls: 'border-red-400 text-red-100' },
+  finalizado:      { label: 'Finalizado',   cls: 'border-primary-400 text-primary-100' },
+  'en reprogramacion comercial': { label: 'En reprogramación comercial', cls: 'border-accent-400 text-white' },
+  'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', cls: 'border-blue-300 text-white' },
+  congelada:       { label: 'Congelada',    cls: 'border-ink-300 text-white' },
 }
 
 function Row({ label, value, full }) {
@@ -163,6 +168,17 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
                 )
               })}
             </Section>
+          )}
+
+          {sol.motivo_congelacion && (
+            <div className="border-l-2 border-ink-500 bg-ink-50 px-3 py-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">Actividad congelada</p>
+              <p className="text-sm text-ink-800 mt-0.5">{sol.motivo_congelacion}</p>
+            </div>
+          )}
+
+          {sol.reprogramaciones?.length > 0 && (
+            <HistorialReprogramacion items={sol.reprogramaciones} />
           )}
 
           {/* Origen del registro: la migración del cronograma trajo tareas internas */}

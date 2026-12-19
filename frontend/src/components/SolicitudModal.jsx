@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import TimePicker from './TimePicker'
+import EmpresaAutocomplete from './EmpresaAutocomplete'
 
 const TIPOS_PUBLICO = ['Infantil', 'Adultos', 'Adulto Mayor', 'Mixto', 'Juvenil', 'Empresarial']
 const TIPOS_SERVICIO = [
@@ -63,12 +64,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
   } : initialForm)
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
-  const [empresas, setEmpresas] = useState([])
   const [nota, setNota] = useState('')
-
-  useEffect(() => {
-    api.get('/empresas/').then(({ data }) => setEmpresas(data)).catch(() => {})
-  }, [])
 
   const inputCls = (field) =>
     `field-input ${errors[field] ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`
@@ -167,12 +163,15 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
             {/* Empresa */}
             <div className="sm:col-span-2">
               <Field label="Empresa solicitante" required error={errors.empresa}>
-                <select name="empresa" value={form.empresa} onChange={handleChange} className={inputCls('empresa')}>
-                  <option value="">Selecciona una empresa...</option>
-                  {empresas.map(e => (
-                    <option key={e.id} value={e.nombre}>{e.nombre}</option>
-                  ))}
-                </select>
+                <EmpresaAutocomplete
+                  value={form.empresa}
+                  error={errors.empresa}
+                  inputCls={inputCls('empresa')}
+                  onChange={(nombre) => {
+                    setForm((prev) => ({ ...prev, empresa: nombre }))
+                    if (errors.empresa) setErrors((prev) => ({ ...prev, empresa: undefined }))
+                  }}
+                />
               </Field>
             </div>
 

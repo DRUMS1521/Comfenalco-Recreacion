@@ -54,6 +54,8 @@ class Solicitud(Base):
     fecha_validacion_comercial = Column(DateTime(timezone=True), nullable=True)
     veces_devuelta = Column(Integer, default=0, server_default="0")
     aprobada_primer_intento = Column(Boolean, nullable=True)
+    motivo_reprogramacion = Column(Text, nullable=True)
+    motivo_congelacion = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relación many-to-many con todos los recreadores asignados
@@ -87,6 +89,15 @@ class Solicitud(Base):
         order_by="SolicitudEvento.id",
     )
 
+    reprogramaciones = relationship(
+        "SolicitudReprogramacion",
+        primaryjoin="Solicitud.id == SolicitudReprogramacion.solicitud_id",
+        foreign_keys="SolicitudReprogramacion.solicitud_id",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        order_by="SolicitudReprogramacion.id",
+    )
+
 
 class SolicitudEvento(Base):
     """Historial de radicación, validación y devoluciones de una solicitud."""
@@ -101,3 +112,31 @@ class SolicitudEvento(Base):
     estado_nuevo = Column(String, nullable=True)
     motivo = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class SolicitudReprogramacion(Base):
+    """Snapshot versionado de una reprogramación: antes vs. después."""
+
+    __tablename__ = "solicitud_reprogramaciones"
+
+    id = Column(Integer, primary_key=True, index=True)
+    solicitud_id = Column(Integer, ForeignKey("solicitudes.id"), nullable=False, index=True)
+    version = Column(Integer, nullable=False, default=1)
+    fecha_evento_anterior = Column(String, nullable=True)
+    hora_inicio_anterior = Column(String, nullable=True)
+    hora_fin_anterior = Column(String, nullable=True)
+    tipo_servicio_anterior = Column(String, nullable=True)
+    fecha_evento_nueva = Column(String, nullable=True)
+    hora_inicio_nueva = Column(String, nullable=True)
+    hora_fin_nueva = Column(String, nullable=True)
+    tipo_servicio_nueva = Column(String, nullable=True)
+    recreadores_anteriores = Column(Text, nullable=True)
+    horas_anteriores = Column(Text, nullable=True)
+    estado_anterior = Column(String, nullable=True)
+    solicitado_por_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    motivo = Column(Text, nullable=True)
+    estado_circuito = Column(String, nullable=True)
+    motivo_rechazo = Column(Text, nullable=True)
+    rechazado_por_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    decidido_at = Column(DateTime(timezone=True), nullable=True)

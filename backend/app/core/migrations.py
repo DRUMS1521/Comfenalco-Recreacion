@@ -35,6 +35,8 @@ _COLUMNAS = [
     ("solicitudes", "fecha_validacion_comercial", "DATETIME", "TIMESTAMPTZ"),
     ("solicitudes", "veces_devuelta", "INTEGER DEFAULT 0", "INTEGER DEFAULT 0"),
     ("solicitudes", "aprobada_primer_intento", "BOOLEAN", "BOOLEAN"),
+    ("solicitudes", "motivo_reprogramacion", "TEXT", "TEXT"),
+    ("solicitudes", "motivo_congelacion", "TEXT", "TEXT"),
 ]
 
 _INDICES = [
@@ -46,6 +48,60 @@ _INDICES = [
 
 def _tipo_para(dialecto: str, sqlite_tipo: str, postgres_tipo: str) -> str:
     return postgres_tipo if dialecto.startswith("postgres") else sqlite_tipo
+
+
+def _ddl_reprogramaciones(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS solicitud_reprogramaciones (
+            id SERIAL PRIMARY KEY,
+            solicitud_id INTEGER NOT NULL REFERENCES solicitudes(id),
+            version INTEGER NOT NULL DEFAULT 1,
+            fecha_evento_anterior VARCHAR,
+            hora_inicio_anterior VARCHAR,
+            hora_fin_anterior VARCHAR,
+            tipo_servicio_anterior VARCHAR,
+            fecha_evento_nueva VARCHAR,
+            hora_inicio_nueva VARCHAR,
+            hora_fin_nueva VARCHAR,
+            tipo_servicio_nueva VARCHAR,
+            recreadores_anteriores TEXT,
+            horas_anteriores TEXT,
+            estado_anterior VARCHAR,
+            solicitado_por_id INTEGER REFERENCES users(id),
+            motivo TEXT,
+            estado_circuito VARCHAR,
+            motivo_rechazo TEXT,
+            rechazado_por_id INTEGER REFERENCES users(id),
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            decidido_at TIMESTAMPTZ
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS solicitud_reprogramaciones (
+        id INTEGER PRIMARY KEY,
+        solicitud_id INTEGER NOT NULL,
+        version INTEGER NOT NULL DEFAULT 1,
+        fecha_evento_anterior VARCHAR,
+        hora_inicio_anterior VARCHAR,
+        hora_fin_anterior VARCHAR,
+        tipo_servicio_anterior VARCHAR,
+        fecha_evento_nueva VARCHAR,
+        hora_inicio_nueva VARCHAR,
+        hora_fin_nueva VARCHAR,
+        tipo_servicio_nueva VARCHAR,
+        recreadores_anteriores TEXT,
+        horas_anteriores TEXT,
+        estado_anterior VARCHAR,
+        solicitado_por_id INTEGER,
+        motivo TEXT,
+        estado_circuito VARCHAR,
+        motivo_rechazo TEXT,
+        rechazado_por_id INTEGER,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        decidido_at DATETIME
+    )
+    """
 
 
 def _ddl_eventos(dialecto: str) -> str:
@@ -97,6 +153,35 @@ def aplicar_migraciones(engine) -> dict:
             return set()
 
     with engine.connect() as conn:
+        if "solicitud_reprogramaciones" not in tablas and "solicitudes" in tablas:
+            try:
+                conn.execute(text(_ddl_reprogramaciones(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("solicitud_reprogramaciones")
+                logger.info("Tabla creada: solicitud_reprogramaciones")
+                tablas.add("solicitud_reprogramaciones")
+            except Exception as e:
+                resumen["errores"].append(f"solicitud_reprogramaciones: {e}")
+                logger.error("No se pudo crear solicitud_reprogramaciones: %s", e)
+        elif "solicitud_reprogramaciones" in tablas:
+            resumen["omitidas"].append("solicitud_reprogramaciones (ya existe)")
+
+        if "solicitud_reprogramaciones" in tablas:
+            try:
+                existentes_idx = indices_de("solicitud_reprogramaciones")
+            except Exception:
+                existentes_idx = set()
+            if "ix_solicitud_reprogramaciones_solicitud_id" not in existentes_idx:
+                try:
+                    conn.execute(text(
+                        "CREATE INDEX IF NOT EXISTS ix_solicitud_reprogramaciones_solicitud_id "
+                        "ON solicitud_reprogramaciones (solicitud_id)"
+                    ))
+                    conn.commit()
+                    resumen["aplicadas"].append("ix_solicitud_reprogramaciones_solicitud_id")
+                except Exception as e:
+                    resumen["errores"].append(f"ix_solicitud_reprogramaciones_solicitud_id: {e}")
+
         if "solicitud_eventos" not in tablas and "solicitudes" in tablas:
             try:
                 conn.execute(text(_ddl_eventos(dialecto)))

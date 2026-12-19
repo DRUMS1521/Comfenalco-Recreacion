@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from app.models.solicitud import Solicitud
 from app.models.user import User
 from app.models.hora_extra import HorasExtraClasificada
-from app.schemas.solicitud import SolicitudCreate, SolicitudResponse, RecreadorInfo
+from app.schemas.solicitud import SolicitudCreate, SolicitudResponse, RecreadorInfo, ReprogramacionOut
 from app.services.email_service import send_solicitud_email
 from app.services.horas_utils import (
     LIMITE_HORAS_SEMANALES,
@@ -63,6 +63,20 @@ def _enrich(
         RecreadorInfo(id=r.id, username=r.username, full_name=r.full_name)
         for r in sol.recreadores
     ]
+
+    reprogramaciones = []
+    for item in (sol.reprogramaciones or []):
+        out = ReprogramacionOut.model_validate(item)
+        if item.solicitado_por_id:
+            actor = None
+            if users:
+                actor = users.get(item.solicitado_por_id)
+            if actor is None and db is not None:
+                actor = db.query(User).filter(User.id == item.solicitado_por_id).first()
+            if actor:
+                out.solicitado_por_nombre = actor.full_name or actor.username
+        reprogramaciones.append(out)
+    data.reprogramaciones = reprogramaciones
 
     return data
 
@@ -121,11 +135,13 @@ def _scope_query(
         else:
             user_id = current_user.id
     if recreador_id:
+        from app.core.estados import ESTADOS_AGENDA_RECREADOR
         query = query.filter(
             or_(
                 Solicitud.recreador_id == recreador_id,
                 Solicitud.recreadores.any(User.id == recreador_id),
-            )
+            ),
+            Solicitud.estado.in_(list(ESTADOS_AGENDA_RECREADOR)),
         )
     elif user_id:
         query = query.filter(Solicitud.user_id == user_id)

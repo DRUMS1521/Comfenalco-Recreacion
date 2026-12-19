@@ -7,9 +7,10 @@ const ESTADO_CONFIG = {
   programado:      { label: 'Programado',   color: 'bg-blue-400',   text: 'text-blue-700',   bg: 'bg-blue-50 border-blue-200' },
   'por corregir':  { label: 'Por Corregir', color: 'bg-orange-400', text: 'text-orange-700', bg: 'bg-orange-50 border-orange-200' },
   eliminado:       { label: 'Eliminar',     color: 'bg-red-400',    text: 'text-red-700',    bg: 'bg-red-50 border-red-200' },
+  'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', color: 'bg-accent-500', text: 'text-accent-800', bg: 'bg-[#fbf7ee] border-accent-500' },
 }
 
-const ESTADOS = Object.keys(ESTADO_CONFIG)
+const ESTADOS = ['pendiente', 'programado', 'por corregir', 'eliminado']
 
 // Tipos con los que se clasifica el exceso sobre el límite semanal.
 const TIPOS_HORA_EXTRA = [
@@ -20,7 +21,9 @@ const TIPOS_HORA_EXTRA = [
 
 
 export default function EstadoModal({ solicitud, onClose, onConfirm }) {
-  const [selected, setSelected]         = useState(solicitud.estado)
+  const [selected, setSelected]         = useState(
+    solicitud.estado === 'reprogramacion por aprobar' ? 'programado' : solicitud.estado
+  )
   // IDs seleccionados (multi-select)
   const [selectedIds, setSelectedIds]   = useState(
     solicitud.recreadores_asignados?.map((r) => r.id) ||
