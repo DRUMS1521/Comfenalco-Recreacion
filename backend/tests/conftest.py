@@ -18,7 +18,7 @@ from app.core.migrations import aplicar_migraciones  # noqa: E402
 from app.core.security import get_password_hash  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.empresa import Empresa  # noqa: E402
-from app.models.solicitud import Solicitud  # noqa: E402,F401
+from app.models.solicitud import Solicitud, SolicitudReprogramacion  # noqa: E402,F401
 from app.models.user import User  # noqa: E402
 
 
@@ -114,11 +114,20 @@ def mundo(db):
         db, username="promo2", email="p2@t.com", full_name="Sofía Ruiz",
         cargo="Promotor Comercial", is_promotor=True, gestor_id=g2.id,
     )
+    rec1 = _user(
+        db, username="recre1", email="r1@t.com", full_name="Gabriel Vaquiro",
+        cargo="Recreador", is_recreador=True,
+    )
+    rec2 = _user(
+        db, username="recre2", email="r2@t.com", full_name="Andres Garcia",
+        cargo="Recreador", is_recreador=True,
+    )
     db.add(Empresa(nombre="Banco Agrario", nit="860.003.020-1"))
     db.add(Empresa(nombre="Alpina S.A.", nit="860.025.900-2"))
     db.commit()
     return {
         "admin": admin, "jefe": jefe, "g1": g1, "g2": g2, "p1": p1, "p2": p2,
+        "rec1": rec1, "rec2": rec2,
     }
 
 

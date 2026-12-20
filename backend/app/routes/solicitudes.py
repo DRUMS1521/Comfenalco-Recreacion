@@ -10,6 +10,8 @@ from app.schemas.solicitud import (
     PaginaSolicitudes,
     ResumenSolicitudes,
     ValidacionAsignacion,
+    MotivoRequest,
+    ReprogramacionAprobarRecreacion,
 )
 from app.services.auth_service import get_current_user
 from app.services.solicitud_service import (
@@ -26,7 +28,17 @@ from app.services.solicitud_service import (
 )
 from app.models.user import User
 from app.core.config import settings
-from app.core.estados import ESTADO_POR_CORREGIR, ESTADOS_OCULTOS_RECREACION
+from app.core.estados import (
+    ESTADO_POR_CORREGIR,
+    ESTADO_PROGRAMADO,
+    ESTADO_REPROG_RECREACION,
+    ESTADOS_OCULTOS_RECREACION,
+)
+from app.services.reprogramacion_service import (
+    aprobar_reprogramacion_recreacion,
+    listar_reprogramaciones_recreacion,
+    rechazar_reprogramacion_recreacion,
+)
 from app.core.roles import es_rol_comercial
 from app.services.comercial_service import (
     aplicar_alcance_comercial,
@@ -98,6 +110,16 @@ def listar_solicitudes_paginadas(
         current_user=current_user,
         **_alcance(current_user),
     )
+
+
+@router.get("/reprogramaciones")
+def bandeja_reprogramaciones(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Solo Recreación ve esta bandeja")
+    return listar_reprogramaciones_recreacion(db)
 
 
 @router.get("/resumen", response_model=ResumenSolicitudes)
@@ -225,6 +247,27 @@ def cambiar_estado(
             status_code=400,
             detail="Esta solicitud aún está en el circuito comercial",
         )
+    if actual.estado == ESTADO_REPROG_RECREACION and data.estado == ESTADO_PROGRAMADO:
+        try:
+            return aprobar_reprogramacion_recreacion(
+                db,
+                solicitud_id,
+                current_user,
+                ReprogramacionAprobarRecreacion(
+                    recreador_ids=data.recreador_ids or [],
+                    tipo_hora_extra=data.tipo_hora_extra,
+                    horas_extra=data.horas_extra,
+                ),
+            )
+        except PermissionError as e:
+            raise HTTPException(status_code=403, detail=str(e))
+        except (LookupError, ValueError) as e:
+            raise HTTPException(status_code=400, detail=str(e))
+    if actual.estado == ESTADO_REPROG_RECREACION and data.estado != ESTADO_PROGRAMADO:
+        raise HTTPException(
+            status_code=400,
+            detail="Una reprogramación se aprueba reasignando recreadores o se rechaza con motivo",
+        )
     # Recreación devuelve una solicitud comercial al Gestor, no al Promotor.
     if data.estado == ESTADO_POR_CORREGIR and solicitud_es_comercial(db, actual):
         try:
@@ -250,3 +293,37 @@ def cambiar_estado(
     if not sol:
         raise HTTPException(status_code=404, detail="Solicitud no encontrada")
     return sol
+
+
+@router.post("/{solicitud_id}/reprogramacion/aprobar", response_model=SolicitudResponse)
+def recreacion_aprueba_reprogramacion(
+    solicitud_id: int,
+    data: ReprogramacionAprobarRecreacion,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return aprobar_reprogramacion_recreacion(db, solicitud_id, current_user, data)
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/{solicitud_id}/reprogramacion/rechazar", response_model=SolicitudResponse)
+def recreacion_rechaza_reprogramacion(
+    solicitud_id: int,
+    data: MotivoRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return rechazar_reprogramacion_recreacion(db, solicitud_id, current_user, data.motivo)
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))

@@ -10,6 +10,9 @@ ESTADOS_VALIDOS = [
     "finalizado",
     "en validacion comercial",
     "devuelta por recreacion",
+    "en reprogramacion comercial",
+    "reprogramacion por aprobar",
+    "congelada",
 ]
 
 # Tipos con los que se clasifica el exceso sobre el límite semanal
@@ -67,6 +70,54 @@ class MotivoRequest(BaseModel):
         return str(v).strip()
 
 
+class ReprogramacionRequest(BaseModel):
+    fecha_evento: str
+    hora_inicio: str
+    hora_fin: str
+    tipo_servicio: str
+    motivo: str
+
+    @validator("motivo")
+    def motivo_obligatorio(cls, v):
+        if not v or not str(v).strip():
+            raise ValueError("El motivo de la reprogramación es obligatorio")
+        return str(v).strip()
+
+    @validator("fecha_evento", "hora_inicio", "hora_fin", "tipo_servicio")
+    def campo_obligatorio(cls, v):
+        if not v or not str(v).strip():
+            raise ValueError("Fecha, horario y actividad son obligatorios")
+        return str(v).strip()
+
+
+class ReprogramacionOut(BaseModel):
+    id: int
+    solicitud_id: int
+    version: int
+    fecha_evento_anterior: Optional[str] = None
+    hora_inicio_anterior: Optional[str] = None
+    hora_fin_anterior: Optional[str] = None
+    tipo_servicio_anterior: Optional[str] = None
+    fecha_evento_nueva: Optional[str] = None
+    hora_inicio_nueva: Optional[str] = None
+    hora_fin_nueva: Optional[str] = None
+    tipo_servicio_nueva: Optional[str] = None
+    recreadores_anteriores: Optional[str] = None
+    horas_anteriores: Optional[str] = None
+    estado_anterior: Optional[str] = None
+    solicitado_por_id: Optional[int] = None
+    solicitado_por_nombre: Optional[str] = None
+    motivo: Optional[str] = None
+    estado_circuito: Optional[str] = None
+    motivo_rechazo: Optional[str] = None
+    rechazado_por_id: Optional[int] = None
+    created_at: Optional[datetime] = None
+    decidido_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
 class HoraExtraClasificadaIn(BaseModel):
     """Exceso de horas que el admin clasifica al programar, por recreador."""
     recreador_id: int
@@ -83,6 +134,18 @@ class HoraExtraClasificadaIn(BaseModel):
     def horas_positivas(cls, v):
         if v is None or v <= 0:
             raise ValueError("Las horas clasificadas deben ser mayores a 0")
+        return v
+
+
+class ReprogramacionAprobarRecreacion(BaseModel):
+    recreador_ids: List[int]
+    tipo_hora_extra: Optional[str] = None
+    horas_extra: Optional[List[HoraExtraClasificadaIn]] = None
+
+    @validator("recreador_ids")
+    def al_menos_uno(cls, v):
+        if not v:
+            raise ValueError("Debes asignar al menos un recreador")
         return v
 
 
@@ -125,6 +188,9 @@ class SolicitudResponse(BaseModel):
     fecha_validacion_comercial: Optional[datetime] = None
     veces_devuelta: int = 0
     aprobada_primer_intento: Optional[bool] = None
+    motivo_reprogramacion: Optional[str] = None
+    motivo_congelacion: Optional[str] = None
+    reprogramaciones: List[ReprogramacionOut] = []
     user_id: int
     user_username: Optional[str] = None
     user_full_name: Optional[str] = None

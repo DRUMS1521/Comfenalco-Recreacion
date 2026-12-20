@@ -7,6 +7,9 @@ export const ESTADOS = {
   'en revision del gestor': { label: 'En revisión del Gestor', corto: 'En revisión', cls: 'border-red-400 text-red-800', chip: 'bg-red-500 text-white', color: '#dc2626' },
   finalizado: { label: 'Finalizada', corto: 'Finalizada', cls: 'border-primary-700 text-primary-800', chip: 'bg-primary-800 text-white', color: '#165830' },
   interno: { label: 'Interno', corto: 'Interno', cls: 'border-accent-600 text-accent-800', chip: 'bg-accent-600 text-white', color: '#b8935f' },
+  'en reprogramacion comercial': { label: 'En reprogramación comercial', corto: 'Reprogramación', cls: 'border-accent-600 text-accent-800', chip: 'bg-accent-600 text-white', color: '#b8935f' },
+  'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', corto: 'Reprog. Recreación', cls: 'border-blue-600 text-blue-800', chip: 'bg-blue-700 text-white', color: '#1d4ed8' },
+  congelada: { label: 'Congelada', corto: 'Congelada', cls: 'border-ink-500 text-ink-800', chip: 'bg-ink-700 text-white', color: '#3a3a34' },
 }
 
 export const ESTADOS_FILTRO = [
@@ -15,6 +18,9 @@ export const ESTADOS_FILTRO = [
   'programado',
   'por corregir',
   'devuelta por recreacion',
+  'en reprogramacion comercial',
+  'reprogramacion por aprobar',
+  'congelada',
   'finalizado',
 ]
 

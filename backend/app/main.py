@@ -10,7 +10,7 @@ from app.routes import (
     auth, solicitudes, stats, empresas, users, horas_extra, viaticos,
     cotizaciones, asistente, comercial,
 )
-from app.models.solicitud import SolicitudEvento  # noqa: F401  — registra la tabla en metadata
+from app.models.solicitud import SolicitudEvento, SolicitudReprogramacion  # noqa: F401
 
 logger = logging.getLogger("comfenalco")
 

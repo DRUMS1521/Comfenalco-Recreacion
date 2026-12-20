@@ -7,6 +7,7 @@ vacías en un entorno local recién levantado.
 """
 from __future__ import annotations
 
+import json
 import logging
 from datetime import date, datetime, timedelta, timezone
 
@@ -17,16 +18,20 @@ from app.core.estados import (
     ACCION_DEVUELTA_GESTOR,
     ACCION_DEVUELTA_RECREACION,
     ACCION_RADICADA,
+    ACCION_REPROGRAMACION_APROBADA_GESTOR,
+    ACCION_REPROGRAMACION_SOLICITADA,
     ESTADO_DEVUELTA_RECREACION,
     ESTADO_FINALIZADO,
     ESTADO_PENDIENTE,
     ESTADO_POR_CORREGIR,
     ESTADO_PROGRAMADO,
+    ESTADO_REPROG_COMERCIAL,
+    ESTADO_REPROG_RECREACION,
     ESTADO_VALIDACION,
 )
 from app.core.security import get_password_hash
 from app.models.empresa import Empresa
-from app.models.solicitud import Solicitud, SolicitudEvento
+from app.models.solicitud import Solicitud, SolicitudEvento, SolicitudReprogramacion
 from app.models.user import User
 
 logger = logging.getLogger("comfenalco.comercial")
@@ -303,6 +308,99 @@ def _sembrar_demo(db, users_by_name):
     logger.info("Dataset comercial de demostración creado")
 
 
+def _proximo_habil(dias=3) -> str:
+    d = date.today() + timedelta(days=dias)
+    while d.weekday() >= 5:
+        d += timedelta(days=1)
+    return d.isoformat()
+
+
+def _snapshot_demo(db, sol, promo, gestor, estado_final, version=1):
+    recreadores = []
+    if sol.recreador_id:
+        rec = db.query(User).filter(User.id == sol.recreador_id).first()
+        if rec:
+            recreadores.append({"id": rec.id, "username": rec.username, "nombre": rec.full_name or rec.username})
+    snap = SolicitudReprogramacion(
+        solicitud_id=sol.id,
+        version=version,
+        fecha_evento_anterior=sol.fecha_evento,
+        hora_inicio_anterior=sol.hora_inicio,
+        hora_fin_anterior=sol.hora_fin,
+        tipo_servicio_anterior=sol.tipo_servicio,
+        fecha_evento_nueva=_proximo_habil(8),
+        hora_inicio_nueva="09:00",
+        hora_fin_nueva="11:00",
+        tipo_servicio_nueva="Pausa Activa",
+        recreadores_anteriores=json.dumps(recreadores, ensure_ascii=False),
+        horas_anteriores=json.dumps({
+            "hora_inicio": sol.hora_inicio, "hora_fin": sol.hora_fin, "horas_extra": [],
+        }),
+        estado_anterior=sol.estado,
+        solicitado_por_id=promo.id,
+        motivo="La empresa pidió mover la actividad a otro día.",
+        estado_circuito=estado_final,
+    )
+    db.add(snap)
+    anterior = sol.estado
+    sol.fecha_evento = snap.fecha_evento_nueva
+    sol.hora_inicio = "09:00"
+    sol.hora_fin = "11:00"
+    sol.tipo_servicio = "Pausa Activa"
+    sol.motivo_reprogramacion = snap.motivo
+    sol.estado = estado_final
+    sol.recreador_id = None
+    sol.recreadores = []
+    _evento(db, sol, promo.id, ACCION_REPROGRAMACION_SOLICITADA, anterior, ESTADO_REPROG_COMERCIAL, snap.motivo)
+    if estado_final == ESTADO_REPROG_RECREACION:
+        _evento(db, sol, gestor.id, ACCION_REPROGRAMACION_APROBADA_GESTOR, ESTADO_REPROG_COMERCIAL, ESTADO_REPROG_RECREACION)
+
+
+def _solicitud_demo_reprog(laura, carolina, empresa, fecha, tipo, estado):
+    sol = _solicitud_base(empresa, fecha, "10:00", tipo, laura.id, carolina.id, estado)
+    sol.hora_fin = "12:00"
+    sol.aprobada_primer_intento = True
+    sol.fecha_validacion_comercial = datetime.now(timezone.utc)
+    return sol
+
+
+def _asegurar_demo_reprogramacion(db, users_by_name) -> None:
+    """Deja ejemplos visibles de reprogramación sin duplicar en cada arranque."""
+    if db.query(SolicitudReprogramacion).count() > 0:
+        return
+    laura = users_by_name.get("promotor1")
+    carolina = users_by_name.get("carolina.vargas")
+    if not laura or not carolina:
+        return
+    recreador = db.query(User).filter(User.is_recreador == True, User.is_active == True).first()  # noqa: E712
+
+    vigente = _solicitud_demo_reprog(
+        laura, carolina, "Caja Honor Tolima", _proximo_habil(5), "Cardio Rumba", ESTADO_PROGRAMADO,
+    )
+    if recreador:
+        vigente.recreador_id = recreador.id
+        vigente.recreadores = [recreador]
+    db.add(vigente)
+
+    gestor_q = _solicitud_demo_reprog(
+        laura, carolina, "SENA Regional Tolima", _proximo_habil(6), "Rumba Kids", ESTADO_PROGRAMADO,
+    )
+    recreacion_q = _solicitud_demo_reprog(
+        laura, carolina, "Universidad del Tolima", _proximo_habil(7), "Dance Ball Fit", ESTADO_PROGRAMADO,
+    )
+    if recreador:
+        gestor_q.recreador_id = recreador.id
+        gestor_q.recreadores = [recreador]
+        recreacion_q.recreador_id = recreador.id
+        recreacion_q.recreadores = [recreador]
+    db.add(gestor_q)
+    db.add(recreacion_q)
+    db.flush()
+    _snapshot_demo(db, gestor_q, laura, carolina, ESTADO_REPROG_COMERCIAL)
+    _snapshot_demo(db, recreacion_q, laura, carolina, ESTADO_REPROG_RECREACION)
+    logger.info("Ejemplos de reprogramación de demostración creados")
+
+
 def asegurar_equipo_comercial() -> None:
     db = SessionLocal()
     try:
@@ -328,6 +426,7 @@ def asegurar_equipo_comercial() -> None:
 
         db.flush()
         _sembrar_demo(db, users_by_name)
+        _asegurar_demo_reprogramacion(db, users_by_name)
         db.commit()
     except Exception:
         db.rollback()
