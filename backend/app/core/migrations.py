@@ -132,6 +132,30 @@ def _ddl_eventos(dialecto: str) -> str:
     """
 
 
+def _ddl_idempotencia(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS solicitud_idempotencia (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            clave VARCHAR NOT NULL,
+            solicitud_id INTEGER REFERENCES solicitudes(id),
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            UNIQUE (user_id, clave)
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS solicitud_idempotencia (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        clave VARCHAR NOT NULL,
+        solicitud_id INTEGER,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (user_id, clave)
+    )
+    """
+
+
 def aplicar_migraciones(engine) -> dict:
     """Crea las columnas/índices/tablas que falten. Devuelve un resumen de lo aplicado."""
     resumen = {"aplicadas": [], "omitidas": [], "errores": []}
@@ -181,6 +205,19 @@ def aplicar_migraciones(engine) -> dict:
                     resumen["aplicadas"].append("ix_solicitud_reprogramaciones_solicitud_id")
                 except Exception as e:
                     resumen["errores"].append(f"ix_solicitud_reprogramaciones_solicitud_id: {e}")
+
+        if "solicitud_idempotencia" not in tablas and "solicitudes" in tablas:
+            try:
+                conn.execute(text(_ddl_idempotencia(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("solicitud_idempotencia")
+                logger.info("Tabla creada: solicitud_idempotencia")
+                tablas.add("solicitud_idempotencia")
+            except Exception as e:
+                resumen["errores"].append(f"solicitud_idempotencia: {e}")
+                logger.error("No se pudo crear solicitud_idempotencia: %s", e)
+        elif "solicitud_idempotencia" in tablas:
+            resumen["omitidas"].append("solicitud_idempotencia (ya existe)")
 
         if "solicitud_eventos" not in tablas and "solicitudes" in tablas:
             try:

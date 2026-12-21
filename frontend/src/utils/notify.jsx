@@ -48,13 +48,13 @@ function ToastError({ t, message }) {
 export const notify = {
   success(message) {
     toast.custom(t => <ToastSuccess t={t} message={message} />, {
-      position: 'bottom-right',
+      position: 'top-right',
       duration: 3500,
     })
   },
   error(message) {
     toast.custom(t => <ToastError t={t} message={message} />, {
-      position: 'bottom-right',
+      position: 'top-right',
       duration: 4500,
     })
   },

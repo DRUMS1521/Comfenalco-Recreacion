@@ -45,6 +45,10 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
       notify.error('El motivo del cambio es obligatorio')
       return
     }
+    if (form.hora_fin <= form.hora_inicio) {
+      notify.error('La hora de fin debe ser mayor a la de inicio')
+      return
+    }
     setLoading(true)
     try {
       await api.post(`/comercial/solicitudes/${solicitud.id}/reprogramar`, form)
@@ -107,6 +111,7 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
               <label className="field-label">Nueva hora de inicio *</label>
               <TimePicker
                 value={form.hora_inicio}
+                disabled={!!bloqueado}
                 onChange={(v) => { if (!bloqueado) setForm((p) => ({ ...p, hora_inicio: v })) }}
               />
             </div>
@@ -114,6 +119,7 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
               <label className="field-label">Nueva hora de fin *</label>
               <TimePicker
                 value={form.hora_fin}
+                disabled={!!bloqueado}
                 onChange={(v) => { if (!bloqueado) setForm((p) => ({ ...p, hora_fin: v })) }}
               />
             </div>

@@ -2,8 +2,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_, func as sqlfunc
 from sqlalchemy.sql import func
 from typing import Optional, List, Dict, Any, Tuple
-from datetime import date, timedelta
-from app.models.solicitud import Solicitud
+from datetime import date, datetime, timedelta, timezone
+from sqlalchemy.exc import IntegrityError
+from app.models.solicitud import Solicitud, SolicitudIdempotencia
 from app.models.user import User
 from app.models.hora_extra import HorasExtraClasificada
 from app.schemas.solicitud import SolicitudCreate, SolicitudResponse, RecreadorInfo, ReprogramacionOut
@@ -25,6 +26,10 @@ def _users_map(db: Session, solicitudes: List[Solicitud]) -> Dict[int, User]:
     (creador + recreador primario). Antes se hacían 2 consultas por solicitud."""
     ids = {s.user_id for s in solicitudes}
     ids |= {s.recreador_id for s in solicitudes if s.recreador_id}
+    for sol in solicitudes:
+        for item in (sol.reprogramaciones or []):
+            if item.solicitado_por_id:
+                ids.add(item.solicitado_por_id)
     if not ids:
         return {}
     return {u.id: u for u in db.query(User).filter(User.id.in_(ids)).all()}
@@ -86,13 +91,69 @@ def _enrich_many(solicitudes: List[Solicitud], db: Session) -> List[SolicitudRes
     return [_enrich(s, users) for s in solicitudes]
 
 
-def create_solicitud(db: Session, data: SolicitudCreate, user_id: int) -> SolicitudResponse:
+IDEMPOTENCIA_VENTANA_SEGUNDOS = 20
+IDEMPOTENCIA_CLAVE_HORAS = 24
+
+
+def _ahora_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _aware(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def huella_radicacion(user_id: int, data: SolicitudCreate) -> str:
+    return (
+        f"fp:{user_id}:{data.empresa}:{data.fecha_evento}:"
+        f"{data.hora_inicio}:{data.hora_fin}:{data.tipo_servicio}"
+    )
+
+
+def _solicitud_por_clave(db: Session, user_id: int, clave: str, horas: float) -> Optional[Solicitud]:
+    fila = (
+        db.query(SolicitudIdempotencia)
+        .filter(SolicitudIdempotencia.user_id == user_id, SolicitudIdempotencia.clave == clave)
+        .first()
+    )
+    if not fila or not fila.solicitud_id:
+        return None
+    creado = _aware(fila.created_at) or _ahora_utc()
+    if (_ahora_utc() - creado).total_seconds() > horas * 3600:
+        db.delete(fila)
+        db.flush()
+        return None
+    return db.query(Solicitud).filter(Solicitud.id == fila.solicitud_id).first()
+
+
+def create_solicitud(
+    db: Session,
+    data: SolicitudCreate,
+    user_id: int,
+    idempotency_key: Optional[str] = None,
+) -> SolicitudResponse:
     from app.core.roles import es_gestor_comercial, es_jefe_mercadeo, es_promotor_comercial
     from app.services.comercial_service import iniciar_flujo_comercial
 
     creador = db.query(User).filter(User.id == user_id).first()
     if creador and (es_gestor_comercial(creador) or es_jefe_mercadeo(creador)):
         raise PermissionError("Este rol comercial no radica solicitudes")
+
+    clave_header = (idempotency_key or "").strip() or None
+    clave_huella = huella_radicacion(user_id, data)
+    if clave_header:
+        previa = _solicitud_por_clave(db, user_id, clave_header, IDEMPOTENCIA_CLAVE_HORAS)
+        if previa:
+            return _enrich(previa, db=db)
+    previa_huella = _solicitud_por_clave(
+        db, user_id, clave_huella, IDEMPOTENCIA_VENTANA_SEGUNDOS / 3600
+    )
+    if previa_huella:
+        return _enrich(previa_huella, db=db)
 
     solicitud = Solicitud(**data.model_dump(), user_id=user_id)
     db.add(solicitud)
@@ -103,7 +164,23 @@ def create_solicitud(db: Session, data: SolicitudCreate, user_id: int) -> Solici
         except ValueError:
             db.rollback()
             raise
-    db.commit()
+    try:
+        if clave_header:
+            db.add(SolicitudIdempotencia(user_id=user_id, clave=clave_header, solicitud_id=solicitud.id))
+        db.add(SolicitudIdempotencia(user_id=user_id, clave=clave_huella, solicitud_id=solicitud.id))
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        previa = None
+        if clave_header:
+            previa = _solicitud_por_clave(db, user_id, clave_header, IDEMPOTENCIA_CLAVE_HORAS)
+        if previa is None:
+            previa = _solicitud_por_clave(
+                db, user_id, clave_huella, IDEMPOTENCIA_VENTANA_SEGUNDOS / 3600
+            )
+        if previa:
+            return _enrich(previa, db=db)
+        raise
     db.refresh(solicitud)
     try:
         send_solicitud_email(solicitud)
@@ -313,6 +390,17 @@ def get_resumen_solicitudes(
         "semana_hasta": hasta,
         "administrativas": administrativas,
     }
+
+
+def reservar_estado(db: Session, solicitud_id: int, estado_esperado, estado_nuevo: str) -> bool:
+    """Compare-and-swap del estado: solo una transición concurrente gana."""
+    query = db.query(Solicitud).filter(Solicitud.id == solicitud_id)
+    if isinstance(estado_esperado, (list, tuple, set)):
+        query = query.filter(Solicitud.estado.in_(list(estado_esperado)))
+    else:
+        query = query.filter(Solicitud.estado == estado_esperado)
+    filas = query.update({"estado": estado_nuevo}, synchronize_session=False)
+    return filas == 1
 
 
 def get_solicitud_orm(db: Session, solicitud_id: int) -> Optional[Solicitud]:

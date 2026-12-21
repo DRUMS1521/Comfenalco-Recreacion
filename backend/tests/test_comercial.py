@@ -251,3 +251,17 @@ def test_gestor_no_puede_crear_empresa_ni_radicar(client, mundo):
     assert r.status_code == 403
     r2 = client.post("/empresas/", json={"nombre": "X", "nit": "1"}, headers=hg)
     assert r2.status_code == 403
+
+
+def test_radicacion_rechaza_horario_y_fechas_invalidas(client, mundo):
+    hp = login(client, "promo1")
+    r = client.post("/solicitudes/", json=dict(SOLICITUD, hora_inicio="11:00", hora_fin="10:00"), headers=hp)
+    assert r.status_code == 422
+    r = client.post("/solicitudes/", json=dict(SOLICITUD, hora_inicio="10:00", hora_fin="10:00"), headers=hp)
+    assert r.status_code == 422
+    r = client.post("/solicitudes/", json=dict(SOLICITUD, fecha_evento="2020-01-15"), headers=hp)
+    assert r.status_code == 422
+    r = client.post("/solicitudes/", json=dict(SOLICITUD, fecha_evento="2026-13-40"), headers=hp)
+    assert r.status_code == 422
+    r = client.post("/solicitudes/", json=dict(SOLICITUD, empresa="   "), headers=hp)
+    assert r.status_code == 422

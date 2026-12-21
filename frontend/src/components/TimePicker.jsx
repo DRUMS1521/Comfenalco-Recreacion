@@ -23,11 +23,12 @@ function to24(h, m, ap) {
   return `${String(h24).padStart(2, '0')}:${m || '00'}`
 }
 
-export default function TimePicker({ value, onChange, hasError }) {
+export default function TimePicker({ value, onChange, hasError, disabled = false }) {
   const { h, m, ap } = parse(value)
 
   return (
     <div className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 bg-white transition-colors
+      ${disabled ? 'opacity-60 pointer-events-none' : ''}
       ${hasError ? 'border-red-500 ring-1 ring-red-300' : 'border-ink-300 focus-within:border-primary-700 focus-within:ring-1 focus-within:ring-primary-700'}`}
     >
       {/* Ícono de reloj */}
@@ -39,6 +40,7 @@ export default function TimePicker({ value, onChange, hasError }) {
       {/* Hora */}
       <select
         value={h}
+        disabled={disabled}
         onChange={e => onChange(to24(e.target.value, m, ap))}
         className="border-0 outline-none bg-transparent text-sm font-semibold text-ink-800 cursor-pointer w-9 text-center"
       >
@@ -51,6 +53,7 @@ export default function TimePicker({ value, onChange, hasError }) {
       {/* Minutos */}
       <select
         value={m}
+        disabled={disabled}
         onChange={e => onChange(to24(h, e.target.value, ap))}
         className="border-0 outline-none bg-transparent text-sm font-semibold text-ink-800 cursor-pointer w-10 text-center"
       >
@@ -66,7 +69,8 @@ export default function TimePicker({ value, onChange, hasError }) {
           <button
             key={period}
             type="button"
-            onClick={() => onChange(to24(h, m, period))}
+            disabled={disabled}
+            onClick={() => { if (!disabled) onChange(to24(h, m, period)) }}
             className={`px-2 py-1 transition-colors ${
               ap === period
                 ? 'bg-primary-800 text-white'

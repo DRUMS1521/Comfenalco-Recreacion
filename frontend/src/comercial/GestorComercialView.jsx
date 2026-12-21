@@ -115,7 +115,7 @@ export default function GestorComercialView({ tab }) {
       <Filtros rol="gestor" filtros={filtros} setFiltros={setFiltros} catalogos={catalogos} />
       {loading ? <p className="text-sm text-ink-400">Cargando…</p> : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
             <Kpi label="Por validar hoy" value={k.por_validar || 0} sub="Solicitudes nuevas de tus promotores" tone="violet" />
             <Kpi label="Reprogramaciones por aprobar" value={k.reprogramaciones_por_validar || cola.reprogramaciones?.length || 0} sub="Cambios de fecha, hora o actividad" tone="gold" />
             <Kpi label="Devueltas por Recreación" value={k.devueltas_recreacion || 0} sub="Requieren tu decisión" tone="red" />

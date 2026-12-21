@@ -1,4 +1,6 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Table, Boolean, false
+from sqlalchemy import (
+    Column, Integer, String, Text, DateTime, ForeignKey, Table, Boolean, false, UniqueConstraint,
+)
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.core.database import Base
@@ -140,3 +142,16 @@ class SolicitudReprogramacion(Base):
     rechazado_por_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     decidido_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class SolicitudIdempotencia(Base):
+    """Clave de envío para no duplicar radicaciones por doble clic o reintento."""
+
+    __tablename__ = "solicitud_idempotencia"
+    __table_args__ = (UniqueConstraint("user_id", "clave", name="uq_solicitud_idempotencia_user_clave"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    clave = Column(String, nullable=False)
+    solicitud_id = Column(Integer, ForeignKey("solicitudes.id"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

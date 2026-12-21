@@ -38,8 +38,10 @@ from app.models.user import User
 from app.schemas.solicitud import SolicitudCampos, SolicitudResponse
 from app.services.solicitud_service import (
     _enrich,
+    _enrich_many,
     excluir_administrativas,
     get_solicitud_orm,
+    reservar_estado,
 )
 
 
@@ -170,11 +172,14 @@ def confirmar_validacion(db: Session, solicitud_id: int, gestor: User) -> Solici
     _exigir_gestor_de(db, sol, gestor)
     if sol.estado != ESTADO_VALIDACION:
         raise ValueError("Solo se confirman solicitudes en validación comercial")
-    anterior = sol.estado
+    if not reservar_estado(db, sol.id, ESTADO_VALIDACION, ESTADO_PENDIENTE):
+        db.rollback()
+        raise ValueError("Solo se confirman solicitudes en validación comercial")
+    db.refresh(sol)
+    anterior = ESTADO_VALIDACION
     ahora = _ahora()
     if sol.aprobada_primer_intento is None:
         sol.aprobada_primer_intento = (sol.veces_devuelta or 0) == 0
-    sol.estado = ESTADO_PENDIENTE
     sol.fecha_validacion_comercial = ahora
     sol.motivo_devolucion = None
     registrar_evento(db, sol, gestor, ACCION_CONFIRMADA, anterior, ESTADO_PENDIENTE)
@@ -200,16 +205,22 @@ def devolver_al_promotor(
     if desde_recreacion:
         if sol.estado != ESTADO_DEVUELTA_RECREACION:
             raise ValueError("Solo se devuelven al promotor las solicitudes devueltas por Recreación")
+        esperado = ESTADO_DEVUELTA_RECREACION
         accion = ACCION_DEVUELTA_AL_PROMOTOR
     else:
         if sol.estado != ESTADO_VALIDACION:
             raise ValueError("Solo se devuelven solicitudes en validación comercial")
+        esperado = ESTADO_VALIDACION
         accion = ACCION_DEVUELTA_GESTOR
+    if not reservar_estado(db, sol.id, esperado, ESTADO_POR_CORREGIR):
+        db.rollback()
+        raise ValueError("La solicitud ya cambió de estado")
+    db.refresh(sol)
+    if not desde_recreacion:
         if sol.aprobada_primer_intento is None:
             sol.aprobada_primer_intento = False
         sol.fecha_validacion_comercial = _ahora()
-    anterior = sol.estado
-    sol.estado = ESTADO_POR_CORREGIR
+    anterior = esperado
     sol.motivo_devolucion = motivo
     sol.veces_devuelta = (sol.veces_devuelta or 0) + 1
     registrar_evento(db, sol, gestor, accion, anterior, ESTADO_POR_CORREGIR, motivo)
@@ -231,10 +242,13 @@ def solucionar_y_reenviar(
     _exigir_gestor_de(db, sol, gestor)
     if sol.estado != ESTADO_DEVUELTA_RECREACION:
         raise ValueError("Solo se solucionan solicitudes devueltas por Recreación")
+    if not reservar_estado(db, sol.id, ESTADO_DEVUELTA_RECREACION, ESTADO_PENDIENTE):
+        db.rollback()
+        raise ValueError("Solo se solucionan solicitudes devueltas por Recreación")
+    db.refresh(sol)
     if data is not None:
         _aplicar_campos(sol, data)
-    anterior = sol.estado
-    sol.estado = ESTADO_PENDIENTE
+    anterior = ESTADO_DEVUELTA_RECREACION
     sol.motivo_devolucion = None
     if nota:
         extra = (sol.observaciones or "").strip()
@@ -260,9 +274,12 @@ def corregir_y_reenviar(
         raise PermissionError("Solo puedes corregir tus propias solicitudes")
     if sol.estado != ESTADO_POR_CORREGIR:
         raise ValueError("Solo se corrigen solicitudes en estado Por corregir")
+    if not reservar_estado(db, sol.id, ESTADO_POR_CORREGIR, ESTADO_VALIDACION):
+        db.rollback()
+        raise ValueError("Solo se corrigen solicitudes en estado Por corregir")
+    db.refresh(sol)
     _aplicar_campos(sol, data)
-    anterior = sol.estado
-    sol.estado = ESTADO_VALIDACION
+    anterior = ESTADO_POR_CORREGIR
     sol.gestor_id = promotor.gestor_id or sol.gestor_id
     sol.fecha_entrada_validacion = _ahora()
     sol.motivo_devolucion = None
@@ -707,9 +724,10 @@ def cola_gestor(db: Session, gestor: User, **filtros) -> Dict[str, Any]:
         raise PermissionError("Solo el Gestor Comercial tiene cola de validación")
     sols = _filtrar_solicitudes(db, gestor, **filtros)
     users = _users_by_id(db, [s.user_id for s in sols])
+    enriquecidas = {item.id: item.model_dump() for item in _enrich_many(sols, db)}
 
     def serial(s: Solicitud) -> Dict[str, Any]:
-        data = _enrich(s, db=db).model_dump()
+        data = enriquecidas[s.id]
         creador = users.get(s.user_id)
         data["promotor_nombre"] = (creador.full_name or creador.username) if creador else None
         data["reenviada"] = (s.veces_devuelta or 0) > 0 and s.estado == ESTADO_VALIDACION
@@ -730,9 +748,10 @@ def cola_gestor(db: Session, gestor: User, **filtros) -> Dict[str, Any]:
 def listar_comercial(db: Session, user: User, **filtros) -> List[Dict[str, Any]]:
     sols = _filtrar_solicitudes(db, user, **filtros)
     users = _users_by_id(db, [s.user_id for s in sols])
+    enriquecidas = {item.id: item.model_dump() for item in _enrich_many(sols, db)}
     out = []
     for s in sorted(sols, key=lambda x: (x.fecha_evento or "", x.hora_inicio or ""), reverse=True):
-        data = _enrich(s, db=db).model_dump()
+        data = enriquecidas[s.id]
         creador = users.get(s.user_id)
         data["promotor_nombre"] = (creador.full_name or creador.username) if creador else None
         data["es_reprogramacion"] = bool(s.reprogramaciones) or s.estado in {

@@ -10,7 +10,11 @@ from app.routes import (
     auth, solicitudes, stats, empresas, users, horas_extra, viaticos,
     cotizaciones, asistente, comercial,
 )
-from app.models.solicitud import SolicitudEvento, SolicitudReprogramacion  # noqa: F401
+from app.models.solicitud import (  # noqa: F401
+    SolicitudEvento,
+    SolicitudIdempotencia,
+    SolicitudReprogramacion,
+)
 
 logger = logging.getLogger("comfenalco")
 
