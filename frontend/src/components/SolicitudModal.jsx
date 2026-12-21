@@ -65,6 +65,9 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [nota, setNota] = useState('')
+  const idempotencyKey = useState(() => (
+    globalThis.crypto?.randomUUID?.() || `sol-${Date.now()}-${Math.random().toString(16).slice(2)}`
+  ))[0]
 
   const inputCls = (field) =>
     `field-input ${errors[field] ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`
@@ -118,7 +121,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
         await api.post(`/comercial/solicitudes/${solicitud.id}/solucionar`, { ...payload, nota })
         notify.success('Solicitud solucionada y reenviada a Recreación')
       } else {
-        await api.post('/solicitudes/', payload)
+        await api.post('/solicitudes/', payload, { headers: { 'Idempotency-Key': idempotencyKey } })
         notify.success('¡Solicitud enviada exitosamente!')
       }
       onSuccess?.()

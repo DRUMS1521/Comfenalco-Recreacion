@@ -221,6 +221,7 @@ export default function AsistenteChat({ onNavegar }) {
   const [hayNuevos, setHayNuevos] = useState(false)
   const [sinVer, setSinVer] = useState(() => sessionStorage.getItem(CLAVE_VISTO) !== '1')
   const [cercaDelFinal, setCercaDelFinal] = useState(true)
+  const [modalAbierto, setModalAbierto] = useState(false)
   const finRef = useRef(null)
   const inputRef = useRef(null)
 
@@ -237,6 +238,15 @@ export default function AsistenteChat({ onNavegar }) {
   }, [contexto])
 
   useEffect(() => { sessionStorage.setItem(CLAVE_MODO, modo) }, [modo])
+
+  // En móvil el botón flotante tapaba historial y acciones de los modales.
+  useEffect(() => {
+    const revisar = () => setModalAbierto(!!document.querySelector('.modal-overlay'))
+    revisar()
+    const obs = new MutationObserver(revisar)
+    obs.observe(document.body, { childList: true, subtree: true })
+    return () => obs.disconnect()
+  }, [])
   useEffect(() => {
     try { sessionStorage.setItem(CLAVE_FEEDBACK, JSON.stringify(feedback)) } catch { /* sin espacio */ }
   }, [feedback])
@@ -344,7 +354,7 @@ export default function AsistenteChat({ onNavegar }) {
   return createPortal(
     <>
       {/* ── Botón flotante ── */}
-      {modo === 'oculto' && (
+      {modo === 'oculto' && !modalAbierto && (
         <button onClick={abrir} title="Habla con Tommy (Ctrl+K)" aria-label="Abrir el asistente Tommy"
           className="fixed z-[55] right-4 bottom-4 sm:right-6 sm:bottom-6 group
             w-[68px] h-[68px]
@@ -362,7 +372,7 @@ export default function AsistenteChat({ onNavegar }) {
       )}
 
       {/* ── Barra minimizada (el historial sigue guardado) ── */}
-      {modo === 'minimizado' && (
+      {modo === 'minimizado' && !modalAbierto && (
         <button onClick={abrir}
           className="fixed z-[55] right-4 bottom-4 sm:right-6 sm:bottom-6 chat-entra
             flex items-center gap-3 bg-ink-900 text-white rounded-full pl-2 pr-4 py-2 shadow-xl

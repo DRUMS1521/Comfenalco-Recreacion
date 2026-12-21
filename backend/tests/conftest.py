@@ -18,7 +18,7 @@ from app.core.migrations import aplicar_migraciones  # noqa: E402
 from app.core.security import get_password_hash  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.empresa import Empresa  # noqa: E402
-from app.models.solicitud import Solicitud, SolicitudReprogramacion  # noqa: E402,F401
+from app.models.solicitud import Solicitud, SolicitudIdempotencia, SolicitudReprogramacion  # noqa: E402,F401
 from app.models.user import User  # noqa: E402
 
 

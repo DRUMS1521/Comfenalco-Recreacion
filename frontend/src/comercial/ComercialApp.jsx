@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import Sidebar from '../components/Sidebar'
 import useAuth from '../hooks/useAuth'
 import JefeMercadeoView from './JefeMercadeoView'
 import GestorComercialView from './GestorComercialView'
 import PromotorComercialView from './PromotorComercialView'
-import CotizacionesView from '../components/CotizacionesView'
+import { SkeletonList } from '../components/ui/Skeleton'
+
+const CotizacionesView = lazy(() => import('../components/CotizacionesView'))
 
 function rolDe(user) {
   if (user?.is_jefe_mercadeo || user?.cargo === 'Jefe de Mercadeo') return 'jefe'
@@ -45,7 +47,11 @@ export default function ComercialApp() {
             {greeting}, {user?.full_name?.split(' ')[0] || user?.username} · {user?.cargo}
           </p>
           {tab === 'cotizaciones' && (rol === 'promotor' || rol === 'gestor') ? (
-            <div className="card-corp p-4 sm:p-6"><CotizacionesView /></div>
+            <div className="card-corp p-4 sm:p-6">
+              <Suspense fallback={<SkeletonList rows={6} />}>
+                <CotizacionesView />
+              </Suspense>
+            </div>
           ) : rol === 'jefe' ? (
             <JefeMercadeoView tab={tab === 'empresas' || tab === 'calendario' ? tab : 'resumen'} setTab={setTab} />
           ) : rol === 'gestor' ? (

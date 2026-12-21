@@ -35,7 +35,13 @@ from app.schemas.solicitud import (
     SolicitudResponse,
 )
 from app.services.comercial_service import _exigir_gestor_de, registrar_evento
-from app.services.solicitud_service import _enrich, get_solicitud_orm, update_solicitud_estado
+from app.services.solicitud_service import (
+    _enrich,
+    _enrich_many,
+    get_solicitud_orm,
+    reservar_estado,
+    update_solicitud_estado,
+)
 
 
 def _ahora() -> datetime:
@@ -115,6 +121,13 @@ def solicitar_reprogramacion(
         raise ValueError(
             "Solo se reprograman solicitudes aprobadas, programadas o congeladas"
         )
+    estado_origen = sol.estado
+    if not reservar_estado(db, sol.id, estado_origen, ESTADO_REPROG_COMERCIAL):
+        db.rollback()
+        raise ValueError(
+            "Solo se reprograman solicitudes aprobadas, programadas o congeladas"
+        )
+    db.refresh(sol)
     if data.hora_fin <= data.hora_inicio:
         raise ValueError("La hora de fin debe ser mayor a la de inicio")
 
@@ -133,7 +146,7 @@ def solicitar_reprogramacion(
                 item["nombre"] = user.full_name or user.username
 
     version = (len(sol.reprogramaciones or []) + 1)
-    anterior = sol.estado
+    anterior = estado_origen
     snap = SolicitudReprogramacion(
         solicitud_id=sol.id,
         version=version,
@@ -160,7 +173,6 @@ def solicitar_reprogramacion(
     sol.tipo_servicio = data.tipo_servicio
     sol.motivo_reprogramacion = data.motivo
     sol.motivo_congelacion = None
-    sol.estado = ESTADO_REPROG_COMERCIAL
     sol.gestor_id = promotor.gestor_id or sol.gestor_id
     _desvincular_recreadores(sol)
 
@@ -184,8 +196,11 @@ def aprobar_reprogramacion_gestor(
     _exigir_gestor_de(db, sol, gestor)
     if sol.estado != ESTADO_REPROG_COMERCIAL:
         raise ValueError("Solo se aprueban reprogramaciones en validación comercial")
-    anterior = sol.estado
-    sol.estado = ESTADO_REPROG_RECREACION
+    if not reservar_estado(db, sol.id, ESTADO_REPROG_COMERCIAL, ESTADO_REPROG_RECREACION):
+        db.rollback()
+        raise ValueError("Solo se aprueban reprogramaciones en validación comercial")
+    db.refresh(sol)
+    anterior = ESTADO_REPROG_COMERCIAL
     ultima = _ultima(sol)
     if ultima:
         ultima.estado_circuito = ESTADO_REPROG_RECREACION
@@ -230,7 +245,11 @@ def aprobar_reprogramacion_recreacion(
         raise LookupError("Solicitud no encontrada")
     if sol.estado != ESTADO_REPROG_RECREACION:
         raise ValueError("Solo se reasignan reprogramaciones aprobadas por el Gestor")
-    anterior = sol.estado
+    if not reservar_estado(db, sol.id, ESTADO_REPROG_RECREACION, ESTADO_PROGRAMADO):
+        db.rollback()
+        raise ValueError("Solo se reasignan reprogramaciones aprobadas por el Gestor")
+    db.refresh(sol)
+    anterior = ESTADO_REPROG_RECREACION
     ultima = _ultima(sol)
     if ultima:
         ultima.estado_circuito = ESTADO_PROGRAMADO
@@ -284,7 +303,10 @@ def _congelar(
     if not motivo:
         raise ValueError("El motivo del rechazo es obligatorio")
     anterior = sol.estado
-    sol.estado = ESTADO_CONGELADA
+    if not reservar_estado(db, sol.id, anterior, ESTADO_CONGELADA):
+        db.rollback()
+        raise ValueError("La reprogramación ya fue decidida")
+    db.refresh(sol)
     sol.motivo_congelacion = motivo
     _desvincular_recreadores(sol)
     ultima = _ultima(sol)
@@ -306,10 +328,14 @@ def listar_reprogramaciones_recreacion(db: Session) -> List[Dict[str, Any]]:
         .order_by(Solicitud.fecha_evento, Solicitud.hora_inicio)
         .all()
     )
+    users = {
+        u.id: u
+        for u in db.query(User).filter(User.id.in_({s.user_id for s in sols} or {-1})).all()
+    } if sols else {}
     out = []
-    for s in sols:
-        data = _enrich(s, db=db).model_dump()
-        creador = db.query(User).filter(User.id == s.user_id).first()
+    for s, item in zip(sols, _enrich_many(sols, db)):
+        data = item.model_dump()
+        creador = users.get(s.user_id)
         data["promotor_nombre"] = (creador.full_name or creador.username) if creador else None
         out.append(data)
     return out
