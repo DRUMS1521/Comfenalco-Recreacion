@@ -130,7 +130,9 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     }
   }
 
-  const today = modo === 'crear' ? new Date().toISOString().split('T')[0] : undefined
+  const today = modo === 'crear'
+    ? new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+    : undefined
 
   return (
     <div className="modal-overlay items-end sm:items-center p-0 sm:p-4">

@@ -103,7 +103,7 @@
   .badge-corp {
     @apply inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1
            text-[10px] font-semibold uppercase tracking-wide
-           border-l-2 bg-ink-50 text-ink-700;
+           border-l-2 bg-ink-50 text-ink-700 max-w-full whitespace-normal break-words;
   }
 
   .card-corp {

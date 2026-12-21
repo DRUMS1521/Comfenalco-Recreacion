@@ -118,8 +118,8 @@ export default function PromotorComercialView({ tab }) {
             </div>
           )}
 
-          <div className="grid lg:grid-cols-2 gap-4">
-            <div className="space-y-4">
+          <div className="grid lg:grid-cols-2 gap-4 min-w-0">
+            <div className="space-y-4 min-w-0">
               <Card title="Mi mix por tipo de solicitud" extra="Colores por tipo">
                 <MixDona items={dash?.mix_tipos} total={k.radicadas} />
               </Card>

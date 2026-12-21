@@ -17,14 +17,14 @@ export function Kpi({ label, value, sub, tone = 'ink' }) {
     blue: 'bg-blue-50 text-blue-700',
   }
   return (
-    <div className="card-corp p-4 flex items-start gap-3">
+    <div className="card-corp p-4 flex items-start gap-3 min-w-0 overflow-hidden">
       <div className={`w-9 h-9 rounded-md flex items-center justify-center shrink-0 ${tones[tone]}`}>
         <span className="w-2 h-2 rounded-full bg-current" />
       </div>
       <div className="min-w-0">
         <p className="text-2xl font-bold text-ink-900 leading-none">{value}</p>
-        <p className="text-[11px] uppercase tracking-wider font-semibold text-ink-500 mt-1">{label}</p>
-        {sub && <p className="text-xs text-ink-400 mt-0.5">{sub}</p>}
+        <p className="text-[11px] uppercase tracking-wider font-semibold text-ink-500 mt-1 break-words">{label}</p>
+        {sub && <p className="text-xs text-ink-400 mt-0.5 break-words">{sub}</p>}
       </div>
     </div>
   )
@@ -58,8 +58,8 @@ export function MixDona({ items, total }) {
   const C = 2 * Math.PI * R
   let off = 0
   return (
-    <div className="flex items-center gap-4 flex-wrap">
-      <svg viewBox="0 0 160 160" width="150" height="150" className="shrink-0">
+    <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 min-w-0">
+      <svg viewBox="0 0 160 160" width="150" height="150" className="shrink-0 w-[120px] h-[120px] sm:w-[150px] sm:h-[150px]">
         <circle cx="80" cy="80" r={R} fill="none" stroke="#eeeeec" strokeWidth="20" />
         {data.map((d) => {
           const len = (d.cantidad / suma) * C
@@ -80,7 +80,7 @@ export function MixDona({ items, total }) {
         <text x="80" y="77" textAnchor="middle" fontSize="26" fontWeight="700" fill="#181815">{suma === 1 && !data.length ? 0 : (total ?? data.reduce((a, b) => a + b.cantidad, 0))}</text>
         <text x="80" y="95" textAnchor="middle" fontSize="10" fill="#8f8f87">solicitudes</text>
       </svg>
-      <div className="flex-1 min-w-[160px] space-y-1.5">
+      <div className="w-full min-w-0 space-y-1.5">
         {data.length === 0 && <p className="text-sm text-ink-400">Sin datos</p>}
         {data.map((d) => (
           <div key={d.tipo} className="flex items-center gap-2 text-sm">
@@ -102,7 +102,7 @@ export function MixBarras({ items }) {
   return (
     <div className="space-y-2">
       {data.map((d) => (
-        <div key={d.tipo} className="grid grid-cols-[140px_1fr_32px] gap-2 items-center text-sm">
+        <div key={d.tipo} className="grid grid-cols-[minmax(0,7.5rem)_1fr_32px] sm:grid-cols-[140px_1fr_32px] gap-2 items-center text-sm">
           <span className="truncate text-ink-700">{d.tipo}</span>
           <div className="h-2.5 bg-ink-100 rounded-sm overflow-hidden">
             <div className="h-full" style={{ width: `${(d.cantidad / max) * 100}%`, background: colorTipo(d.tipo) }} />

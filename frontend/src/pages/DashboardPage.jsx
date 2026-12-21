@@ -642,7 +642,7 @@ export default function DashboardPage() {
                           <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} · {formatHora(s.hora_inicio)}</p>
                           {s.motivo_reprogramacion && <p className="text-xs text-ink-700 mt-1">Motivo: {s.motivo_reprogramacion}</p>}
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                           <button className="btn-secondary btn-sm" onClick={() => setDetailTarget(s)}>Ver detalle</button>
                           <button className="btn-primary btn-sm" onClick={() => setEstadoTarget(s)}>Aprobar y reasignar</button>
                           <button className="btn-danger btn-sm" onClick={() => setRechazoReprog(s)}>Rechazar</button>

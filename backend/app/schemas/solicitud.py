@@ -1,6 +1,7 @@
-from pydantic import BaseModel, validator
+from pydantic import BaseModel, validator, root_validator
 from typing import Optional, List, Dict
-from datetime import datetime
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 ESTADOS_VALIDOS = [
     "pendiente",
@@ -44,15 +45,53 @@ class SolicitudCampos(BaseModel):
     telefono_email_2: Optional[str] = None
     observaciones: Optional[str] = None
 
+    @validator(
+        "empresa", "fecha_evento", "hora_inicio", "hora_fin", "ciudad", "direccion",
+        "tipo_publico", "tipo_servicio", "contacto", "telefono_email",
+    )
+    def campo_obligatorio(cls, v):
+        if v is None or not str(v).strip():
+            raise ValueError("Campo obligatorio")
+        return str(v).strip()
+
+    @validator("fecha_evento")
+    def fecha_valida(cls, v):
+        try:
+            date.fromisoformat(v)
+        except ValueError as exc:
+            raise ValueError("La fecha del evento no es válida") from exc
+        return v
+
+    @validator("hora_inicio", "hora_fin")
+    def hora_valida(cls, v):
+        try:
+            datetime.strptime(v, "%H:%M")
+        except ValueError as exc:
+            raise ValueError("La hora debe tener formato HH:MM") from exc
+        return v
+
     @validator("cantidad_recreadores", "cantidad_personas")
     def must_be_positive(cls, v):
         if v <= 0:
             raise ValueError("Debe ser mayor a 0")
         return v
 
+    @root_validator(skip_on_failure=True)
+    def hora_fin_mayor(cls, values):
+        inicio = values.get("hora_inicio")
+        fin = values.get("hora_fin")
+        if inicio and fin and fin <= inicio:
+            raise ValueError("La hora de fin debe ser mayor a la de inicio")
+        return values
+
 
 class SolicitudCreate(SolicitudCampos):
-    pass
+    @validator("fecha_evento")
+    def fecha_no_pasada(cls, v):
+        hoy = datetime.now(ZoneInfo("America/Bogota")).date()
+        if date.fromisoformat(v) < hoy:
+            raise ValueError("La fecha del evento no puede ser anterior a hoy")
+        return v
 
 
 class SolicitudCorreccion(SolicitudCampos):
@@ -88,6 +127,22 @@ class ReprogramacionRequest(BaseModel):
         if not v or not str(v).strip():
             raise ValueError("Fecha, horario y actividad son obligatorios")
         return str(v).strip()
+
+    @validator("fecha_evento")
+    def fecha_valida(cls, v):
+        try:
+            date.fromisoformat(v)
+        except ValueError as exc:
+            raise ValueError("La fecha del evento no es válida") from exc
+        return v
+
+    @validator("hora_inicio", "hora_fin")
+    def hora_valida(cls, v):
+        try:
+            datetime.strptime(v, "%H:%M")
+        except ValueError as exc:
+            raise ValueError("La hora debe tener formato HH:MM") from exc
+        return v
 
 
 class ReprogramacionOut(BaseModel):

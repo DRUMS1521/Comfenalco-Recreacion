@@ -50,11 +50,11 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
 
   return (
     <div className="card-corp overflow-hidden">
-      <div className="px-4 py-3 border-b border-ink-100 flex items-center justify-between gap-2">
+      <div className="px-4 py-3 border-b border-ink-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2">
         <h3 className="text-xs font-bold uppercase tracking-wider text-ink-700">{titulo}</h3>
-        <span className="text-[10px] uppercase tracking-wider text-ink-400 font-semibold">{alcance} · solo lectura</span>
+        <span className="text-[10px] uppercase tracking-wider text-ink-400 font-semibold break-words">{alcance} · solo lectura</span>
       </div>
-      <div className="p-4">
+      <div className="p-3 sm:p-4 overflow-x-auto">
         <div className="flex items-center justify-between mb-3">
           <button className="p-2 rounded-md hover:bg-ink-100" onClick={() => setCurrent(({ year, month }) => month === 0 ? { year: year - 1, month: 11 } : { year, month: month - 1 })}>‹</button>
           <p className="text-sm font-bold capitalize text-ink-800">{MESES[current.month]} de {current.year}</p>
@@ -64,6 +64,7 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
           <div className="py-10 text-center text-ink-400 text-sm">Cargando calendario…</div>
         ) : (
           <>
+            <div className="min-w-[640px]">
             <div className="grid grid-cols-7 gap-1 text-[10px] font-semibold uppercase text-ink-400 mb-1">
               {DIAS.map((d) => <div key={d} className="text-center py-1">{d}</div>)}
             </div>
@@ -92,6 +93,7 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
                   </button>
                 )
               })}
+            </div>
             </div>
             <div className="flex flex-wrap gap-2 mt-3 text-[10px] text-ink-500">
               {Object.entries(ESTADOS).filter(([k]) => rol !== 'promotor' || k !== 'interno').map(([k, v]) => (
