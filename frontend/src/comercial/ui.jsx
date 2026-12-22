@@ -3,7 +3,10 @@ import { ESTADOS, colorTipo, pct } from './constants'
 
 export function EstadoBadge({ estado, visible }) {
   const key = visible || estado
-  const cfg = ESTADOS[key] || { label: key, cls: 'border-ink-400 text-ink-600' }
+  const normalizado = (key === 'devuelta por recreacion' || key === 'congelada' || key === 'en revision del gestor')
+    ? 'por corregir'
+    : key
+  const cfg = ESTADOS[normalizado] || { label: normalizado, cls: 'border-ink-400 text-ink-600' }
   return <span className={`badge-corp ${cfg.cls}`}>{cfg.label}</span>
 }
 

@@ -2,7 +2,8 @@
 
 No duplica filas: enmienda la solicitud existente, guarda un snapshot
 antes/después y recorre Gestor → Recreación. Un rechazo deja la actividad
-en Congelada, sin reactivar al recreador anterior.
+en Por corregir, sin reactivar al recreador anterior, para definir una
+nueva fecha y reenviarla.
 """
 from __future__ import annotations
 
@@ -18,11 +19,13 @@ from app.core.estados import (
     ACCION_REPROGRAMACION_RECHAZADA_GESTOR,
     ACCION_REPROGRAMACION_RECHAZADA_RECREACION,
     ACCION_REPROGRAMACION_SOLICITADA,
-    ESTADO_CONGELADA,
+    ESTADO_POR_CORREGIR,
     ESTADO_PROGRAMADO,
     ESTADO_REPROG_COMERCIAL,
     ESTADO_REPROG_RECREACION,
     ESTADOS_REPROGRAMABLES,
+    PREFIJO_RECHAZO_REPROGRAMACION,
+    motivo_rechazo_reprogramacion,
 )
 from app.core.jornada import exigir_fecha_nueva, exigir_ventana
 from app.core.roles import (
@@ -136,6 +139,29 @@ def _ultima(sol: Solicitud) -> Optional[SolicitudReprogramacion]:
     return items[-1] if items else None
 
 
+def rechazo_reprogramacion_pendiente(sol: Solicitud) -> bool:
+    """True si la solicitud espera una nueva fecha tras rechazar la reprogramación."""
+    if sol.estado != ESTADO_POR_CORREGIR:
+        return False
+    if (sol.motivo_congelacion or "").strip():
+        return True
+    if (sol.motivo_devolucion or "").startswith(PREFIJO_RECHAZO_REPROGRAMACION):
+        return True
+    ultima = _ultima(sol)
+    return bool(ultima and (ultima.motivo_rechazo or "").strip())
+
+
+def solicitud_es_reprogramable(sol: Solicitud) -> bool:
+    """Reprogramar: solo programadas, o por corregir tras rechazo de reprogramación.
+
+    El botón no aparece en pendiente. Tras un rechazo, Recreación, Admin,
+    Super Admin, Gestor, Jefe y Promotor pueden proponer otra fecha.
+    """
+    if sol.estado in ESTADOS_REPROGRAMABLES:
+        return True
+    return rechazo_reprogramacion_pendiente(sol)
+
+
 def solicitar_reprogramacion(
     db: Session,
     solicitud_id: int,
@@ -147,9 +173,9 @@ def solicitar_reprogramacion(
     if not sol:
         raise LookupError("Solicitud no encontrada")
     _autorizar_reprogramacion(db, sol, actor)
-    if sol.estado not in ESTADOS_REPROGRAMABLES:
+    if not solicitud_es_reprogramable(sol):
         raise ValueError(
-            "Solo se reprograman solicitudes ya programadas o congeladas"
+            "Solo se reprograman solicitudes ya programadas, o por corregir tras un rechazo de reprogramación"
         )
     if data.hora_fin <= data.hora_inicio:
         raise ValueError("La hora de fin debe ser mayor a la de inicio")
@@ -167,7 +193,7 @@ def solicitar_reprogramacion(
     if not reservar_estado(db, sol.id, estado_origen, estado_destino):
         db.rollback()
         raise ValueError(
-            "Solo se reprograman solicitudes ya programadas o congeladas"
+            "Solo se reprograman solicitudes ya programadas, o por corregir tras un rechazo de reprogramación"
         )
     db.refresh(sol)
 
@@ -210,6 +236,7 @@ def solicitar_reprogramacion(
     sol.tipo_servicio = data.tipo_servicio
     sol.motivo_reprogramacion = data.motivo
     sol.motivo_congelacion = None
+    sol.motivo_devolucion = None
     if es_promotor_comercial(actor):
         sol.gestor_id = actor.gestor_id or sol.gestor_id
     _desvincular_recreadores(sol)
@@ -264,7 +291,7 @@ def rechazar_reprogramacion_gestor(
     _exigir_gestor_de(db, sol, gestor)
     if sol.estado != ESTADO_REPROG_COMERCIAL:
         raise ValueError("Solo se rechazan reprogramaciones en validación comercial")
-    return _congelar(
+    return _devolver_por_rechazo(
         db, sol, gestor, motivo,
         ACCION_REPROGRAMACION_RECHAZADA_GESTOR,
     )
@@ -324,13 +351,13 @@ def rechazar_reprogramacion_recreacion(
         raise LookupError("Solicitud no encontrada")
     if sol.estado != ESTADO_REPROG_RECREACION:
         raise ValueError("Solo se rechazan reprogramaciones pendientes de Recreación")
-    return _congelar(
+    return _devolver_por_rechazo(
         db, sol, admin, motivo,
         ACCION_REPROGRAMACION_RECHAZADA_RECREACION,
     )
 
 
-def _congelar(
+def _devolver_por_rechazo(
     db: Session,
     sol: Solicitud,
     actor: User,
@@ -341,19 +368,21 @@ def _congelar(
     if not motivo:
         raise ValueError("El motivo del rechazo es obligatorio")
     anterior = sol.estado
-    if not reservar_estado(db, sol.id, anterior, ESTADO_CONGELADA):
+    if not reservar_estado(db, sol.id, anterior, ESTADO_POR_CORREGIR):
         db.rollback()
         raise ValueError("La reprogramación ya fue decidida")
     db.refresh(sol)
+    motivo_visible = motivo_rechazo_reprogramacion(motivo)
     sol.motivo_congelacion = motivo
+    sol.motivo_devolucion = motivo_visible
     _desvincular_recreadores(sol)
     ultima = _ultima(sol)
     if ultima:
-        ultima.estado_circuito = ESTADO_CONGELADA
+        ultima.estado_circuito = ESTADO_POR_CORREGIR
         ultima.motivo_rechazo = motivo
         ultima.rechazado_por_id = actor.id
         ultima.decidido_at = _ahora()
-    registrar_evento(db, sol, actor, accion, anterior, ESTADO_CONGELADA, motivo)
+    registrar_evento(db, sol, actor, accion, anterior, ESTADO_POR_CORREGIR, motivo_visible)
     db.commit()
     db.refresh(sol)
     return _enrich(sol, db=db)

@@ -3,11 +3,15 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from sqlalchemy import text
+
 from app.core.estados import (
-    ESTADO_CONGELADA,
+    ESTADO_POR_CORREGIR,
     ESTADO_PROGRAMADO,
     ESTADO_REPROG_COMERCIAL,
     ESTADO_REPROG_RECREACION,
+    ESTADO_VALIDACION,
+    PREFIJO_RECHAZO_REPROGRAMACION,
 )
 from app.core.jornada import evaluar_ventana
 from app.core.migrations import aplicar_migraciones
@@ -196,7 +200,7 @@ def test_flujo_completo_promotor_gestor_recreacion(client, mundo, ventana_abiert
     assert vista["hora_inicio"] == "09:00"
 
 
-def test_rechazo_gestor_congela_sin_reactivar(client, mundo, ventana_abierta):
+def test_rechazo_gestor_pasa_a_por_corregir_sin_reactivar(client, mundo, ventana_abierta):
     hp = login(client, "promo1")
     sid = _programar(client, mundo, hp)
     client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hp)
@@ -208,15 +212,17 @@ def test_rechazo_gestor_congela_sin_reactivar(client, mundo, ventana_abierta):
     )
     assert r.status_code == 200, r.text
     data = r.json()
-    assert data["estado"] == ESTADO_CONGELADA
+    assert data["estado"] == ESTADO_POR_CORREGIR
     assert data["motivo_congelacion"] == "El nuevo horario choca con otra empresa"
+    assert data["motivo_devolucion"].startswith(PREFIJO_RECHAZO_REPROGRAMACION)
+    assert "El nuevo horario choca con otra empresa" in data["motivo_devolucion"]
     assert data["recreador_id"] is None
     assert data["recreadores_asignados"] == []
     hr = login(client, "recre1")
     assert all(s["id"] != sid for s in client.get("/solicitudes/", headers=hr).json())
 
 
-def test_rechazo_recreacion_congela_sin_reactivar(client, mundo, ventana_abierta):
+def test_rechazo_recreacion_pasa_a_por_corregir_sin_reactivar(client, mundo, ventana_abierta):
     hp = login(client, "promo1")
     sid = _programar(client, mundo, hp)
     client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hp)
@@ -229,10 +235,16 @@ def test_rechazo_recreacion_congela_sin_reactivar(client, mundo, ventana_abierta
         headers=ha,
     )
     assert r.status_code == 200, r.text
-    assert r.json()["estado"] == ESTADO_CONGELADA
-    assert r.json()["recreadores_asignados"] == []
+    data = r.json()
+    assert data["estado"] == ESTADO_POR_CORREGIR
+    assert data["motivo_devolucion"].startswith(PREFIJO_RECHAZO_REPROGRAMACION)
+    assert "No hay recreadores en la nueva fecha" in data["motivo_devolucion"]
+    assert data["recreadores_asignados"] == []
     hr = login(client, "recre1")
     assert all(s["id"] != sid for s in client.get("/solicitudes/", headers=hr).json())
+    recreacion = client.get("/solicitudes/", headers=ha, params={"estado": ESTADO_POR_CORREGIR}).json()
+    vista = next(s for s in recreacion if s["id"] == sid)
+    assert vista["motivo_devolucion"].startswith(PREFIJO_RECHAZO_REPROGRAMACION)
 
 
 def test_permisos_reprogramacion(client, mundo, ventana_abierta):
@@ -290,7 +302,7 @@ def test_no_reprograma_solicitud_pendiente(client, mundo, ventana_abierta):
     client.post(f"/comercial/solicitudes/{sid}/confirmar", headers=hg)
     r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hp)
     assert r.status_code == 400, r.text
-    assert "programadas o congeladas" in r.json()["detail"].lower()
+    assert "programadas" in r.json()["detail"].lower()
     ha = login(client, "admin")
     r_admin = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=ha)
     assert r_admin.status_code == 400
@@ -411,18 +423,25 @@ def test_recreador_no_puede_reprogramar(client, mundo, ventana_abierta):
     assert r.status_code == 403
 
 
-def test_admin_ve_congelada_y_puede_reprogramarla(client, mundo, ventana_abierta):
-    hp = login(client, "promo1")
+def _dejar_por_corregir_tras_rechazo(client, mundo, hp):
     sid = _programar(client, mundo, hp)
     client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hp)
     hg = login(client, "gestor1")
-    client.post(
+    rechazo = client.post(
         f"/comercial/solicitudes/{sid}/reprogramacion/rechazar",
         json={"motivo": "No hay cupo comercial"},
         headers=hg,
     )
+    assert rechazo.status_code == 200, rechazo.text
+    assert rechazo.json()["estado"] == ESTADO_POR_CORREGIR
+    return sid
+
+
+def test_admin_ve_por_corregir_y_puede_reprogramarla(client, mundo, ventana_abierta):
+    hp = login(client, "promo1")
+    sid = _dejar_por_corregir_tras_rechazo(client, mundo, hp)
     ha = login(client, "admin")
-    lista = client.get("/solicitudes/", headers=ha, params={"estado": ESTADO_CONGELADA}).json()
+    lista = client.get("/solicitudes/", headers=ha, params={"estado": ESTADO_POR_CORREGIR}).json()
     assert any(s["id"] == sid for s in lista)
     bloqueo = client.patch(
         f"/solicitudes/{sid}/estado",
@@ -433,3 +452,93 @@ def test_admin_ve_congelada_y_puede_reprogramarla(client, mundo, ventana_abierta
     r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=ha)
     assert r.status_code == 200, r.text
     assert r.json()["estado"] == ESTADO_REPROG_RECREACION
+
+
+def test_promotor_corrige_fecha_y_reenvia_tras_rechazo(client, mundo, ventana_abierta):
+    hp = login(client, "promo1")
+    sid = _dejar_por_corregir_tras_rechazo(client, mundo, hp)
+    correccion = dict(SOLICITUD, fecha_evento="2026-12-24", hora_inicio="10:00", hora_fin="12:00")
+    r = client.post(f"/comercial/solicitudes/{sid}/corregir", json=correccion, headers=hp)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["estado"] == ESTADO_VALIDACION
+    assert data["fecha_evento"] == "2026-12-24"
+    assert data["motivo_devolucion"] in (None, "")
+    hg = login(client, "gestor1")
+    conf = client.post(f"/comercial/solicitudes/{sid}/confirmar", headers=hg)
+    assert conf.status_code == 200, conf.text
+    assert conf.json()["estado"] == "pendiente"
+
+
+def test_promotor_reprograma_tras_rechazo(client, mundo, ventana_abierta):
+    hp = login(client, "promo1")
+    sid = _dejar_por_corregir_tras_rechazo(client, mundo, hp)
+    nueva = dict(REPROG, fecha_evento="2026-12-24", motivo="Nueva fecha pedida por la empresa")
+    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=nueva, headers=hp)
+    assert r.status_code == 200, r.text
+    assert r.json()["estado"] == ESTADO_REPROG_COMERCIAL
+    assert r.json()["fecha_evento"] == "2026-12-24"
+
+
+def test_superadmin_reprograma_tras_rechazo(client, mundo, ventana_abierta):
+    hp = login(client, "promo1")
+    sid = _dejar_por_corregir_tras_rechazo(client, mundo, hp)
+    hs = login(client, "superadmin")
+    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hs)
+    assert r.status_code == 200, r.text
+    assert r.json()["estado"] == ESTADO_REPROG_RECREACION
+
+
+def test_por_corregir_normal_no_se_reprograma(client, mundo, ventana_abierta):
+    hp = login(client, "promo1")
+    sid = client.post("/solicitudes/", json=SOLICITUD, headers=hp).json()["id"]
+    hg = login(client, "gestor1")
+    client.post(
+        f"/comercial/solicitudes/{sid}/devolver",
+        json={"motivo": "Falta la dirección exacta"},
+        headers=hg,
+    )
+    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hp)
+    assert r.status_code == 400, r.text
+
+
+def test_migracion_congelada_a_por_corregir(engine, db, mundo):
+    db.execute(
+        text(
+            "INSERT INTO solicitudes ("
+            "empresa, fecha_evento, hora_inicio, hora_fin, ciudad, direccion, "
+            "cantidad_recreadores, cantidad_personas, tipo_publico, tipo_servicio, "
+            "contacto, telefono_email, estado, user_id, motivo_congelacion"
+            ") VALUES ("
+            "'Banco Agrario', '2026-12-22', '18:00', '19:00', 'Ibagué', 'Cra 5', "
+            "2, 40, 'Adultos', 'Dance Ball Fit', 'Ana', '3001234567', "
+            "'congelada', :uid, 'Sin recreadores ese día'"
+            ")"
+        ),
+        {"uid": mundo["p1"].id},
+    )
+    db.commit()
+    primero = aplicar_migraciones(engine)
+    assert primero["errores"] == []
+    assert "solicitudes.congelada_a_por_corregir" in primero["aplicadas"]
+    migrada = db.execute(
+        text(
+            "SELECT estado, motivo_devolucion, motivo_congelacion FROM solicitudes "
+            "WHERE motivo_congelacion = 'Sin recreadores ese día'"
+        )
+    ).mappings().first()
+    assert migrada is not None
+    assert migrada["estado"] == ESTADO_POR_CORREGIR
+    assert migrada["motivo_devolucion"].startswith(PREFIJO_RECHAZO_REPROGRAMACION)
+    assert "Sin recreadores ese día" in migrada["motivo_devolucion"]
+    segundo = aplicar_migraciones(engine)
+    assert segundo["errores"] == []
+    assert segundo["aplicadas"] == []
+    sigue = db.execute(
+        text(
+            "SELECT estado FROM solicitudes WHERE motivo_congelacion = 'Sin recreadores ese día'"
+        )
+    ).scalar()
+    assert sigue == ESTADO_POR_CORREGIR
+    leftover = db.execute(text("SELECT COUNT(*) FROM solicitudes WHERE estado = 'congelada'")).scalar()
+    assert leftover == 0

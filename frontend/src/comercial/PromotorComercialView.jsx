@@ -5,7 +5,7 @@ import { notify } from '../utils/notify'
 import { formatHora } from '../utils/timeFormat'
 import Filtros, { filtrosVacios, paramsDeFiltros } from './Filtros'
 import CalendarioComercial from './CalendarioComercial'
-import { rangoPeriodo, pct, puedeReprogramarEstado } from './constants'
+import { rangoPeriodo, pct, puedeReprogramarSolicitud } from './constants'
 import { Card, EstadoBadge, Kpi, MixDona } from './ui'
 import ReprogramarModal from './ReprogramarModal'
 import HistorialReprogramacion from './HistorialReprogramacion'
@@ -50,8 +50,7 @@ export default function PromotorComercialView({ tab }) {
   useEffect(() => { cargar() }, [cargar])
 
   const porCorregir = lista.filter((s) => s.estado === 'por corregir')
-  const congeladas = lista.filter((s) => s.estado === 'congelada')
-  const puedeReprogramar = (s) => puedeReprogramarEstado(s.estado)
+  const puedeReprogramar = (s) => puedeReprogramarSolicitud(s)
   const k = dash?.kpis || {}
   const gestor = catalogos?.mi_gestor?.nombre || 'tu Gestor'
 
@@ -92,41 +91,29 @@ export default function PromotorComercialView({ tab }) {
                 : 'No tienes solicitudes por corregir'}
             </p>
             {porCorregir.length > 0 && (
-              <p className="text-xs text-ink-500 mt-0.5">Devueltas por {gestor} · corrígelas y reenvíalas</p>
+              <p className="text-xs text-ink-500 mt-0.5">Corrige los datos o define una nueva fecha y reenvía</p>
             )}
             {porCorregir.map((s) => (
-              <div key={s.id} className="mt-3 bg-white border border-orange-200 rounded-md p-3 flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-semibold text-ink-800">{s.empresa} · {s.tipo_servicio}</p>
-                  <p className="text-xs text-ink-500">{s.fecha_evento} {formatHora(s.hora_inicio)}</p>
-                  <p className="text-xs text-orange-800 mt-1">Motivo del Gestor: {s.motivo_devolucion}</p>
+              <div key={s.id} className="mt-3 bg-white border border-orange-200 rounded-md p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-ink-800">{s.empresa} · {s.tipo_servicio}</p>
+                    <p className="text-xs text-ink-500">{s.fecha_evento} {formatHora(s.hora_inicio)}</p>
+                    <p className="text-xs text-orange-800 mt-1">Motivo: {s.motivo_devolucion || s.motivo_congelacion}</p>
+                  </div>
+                  <div className="flex flex-col gap-1 shrink-0">
+                    <button className="btn-primary btn-sm" onClick={() => setCorregir(s)}>Corregir y reenviar</button>
+                    {puedeReprogramar(s) && (
+                      <button className="btn-outline btn-sm" onClick={() => setReprogramar(s)}>Reprogramar</button>
+                    )}
+                  </div>
                 </div>
-                <button className="btn-primary btn-sm shrink-0" onClick={() => setCorregir(s)}>Corregir y reenviar</button>
+                {s.reprogramaciones?.length > 0 && (
+                  <div className="mt-3"><HistorialReprogramacion items={s.reprogramaciones} compact /></div>
+                )}
               </div>
             ))}
           </div>
-
-          {congeladas.length > 0 && (
-            <div className="rounded-md border border-ink-300 bg-ink-50 px-4 py-3">
-              <p className="text-sm font-semibold text-ink-800">
-                Tienes {congeladas.length} actividad{congeladas.length > 1 ? 'es' : ''} Congelada{congeladas.length > 1 ? 's' : ''}
-              </p>
-              <p className="text-xs text-ink-500 mt-0.5">La reprogramación fue rechazada. El recreador no se reactivó. Puedes proponer otra reprogramación.</p>
-              {congeladas.map((s) => (
-                <div key={s.id} className="mt-3 bg-white border border-ink-200 rounded-md p-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-semibold text-ink-800">{s.empresa} · {s.tipo_servicio}</p>
-                      <p className="text-xs text-ink-500">{s.fecha_evento} {formatHora(s.hora_inicio)}</p>
-                      <p className="text-xs text-ink-700 mt-1">Motivo del rechazo: {s.motivo_congelacion}</p>
-                    </div>
-                    <button className="btn-primary btn-sm shrink-0" onClick={() => setReprogramar(s)}>Reprogramar</button>
-                  </div>
-                  <div className="mt-3"><HistorialReprogramacion items={s.reprogramaciones} compact /></div>
-                </div>
-              ))}
-            </div>
-          )}
 
           <div className="grid lg:grid-cols-2 gap-4 min-w-0">
             <div className="space-y-4 min-w-0">
@@ -160,7 +147,7 @@ export default function PromotorComercialView({ tab }) {
                               {s.es_reprogramacion && (
                                 <p className="text-[10px] text-[#14532D] mt-0.5 font-semibold uppercase">Cambio de programación</p>
                               )}
-                              {s.estado_visible === 'en revision del gestor' && (
+                              {s.estado === 'devuelta por recreacion' && (
                                 <p className="text-[10px] text-ink-400 mt-0.5">Solo lectura hasta que tu Gestor decida</p>
                               )}
                               {puedeReprogramar(s) && (

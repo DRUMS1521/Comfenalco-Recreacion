@@ -316,7 +316,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                     className={`field-input resize-none ${necesitaMotivo && !motivo.trim() ? 'border-red-500' : ''}`}
                   />
                   <p className="text-[11px] text-ink-400 mt-1">
-                    Si la solicitud es comercial, vuelve al Gestor del promotor como Devuelta por Recreación.
+                    Si la solicitud es comercial, vuelve al Gestor del promotor como Por corregir.
                   </p>
                   {!motivo.trim() && (
                     <p className="text-red-700 text-xs mt-1">Escribe el motivo de la devolución para continuar.</p>

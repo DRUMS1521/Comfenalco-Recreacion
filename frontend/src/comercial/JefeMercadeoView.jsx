@@ -9,7 +9,7 @@ import { rangoPeriodo, pct, iniciales } from './constants'
 import { Card, EstadoBadge, Kpi, MixDona, RankingEmpresas, Tendencia } from './ui'
 import HistorialReprogramacion from './HistorialReprogramacion'
 import ReprogramarModal from './ReprogramarModal'
-import { puedeReprogramarEstado } from './constants'
+import { puedeReprogramarSolicitud } from './constants'
 import SolicitudDetailModal from '../components/SolicitudDetailModal'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
@@ -218,8 +218,8 @@ export default function JefeMercadeoView({ tab, setTab }) {
               <Card title="Solicitudes y reprogramaciones" extra={`${solicitudes.length}`}>
                 {solicitudes.length === 0 ? <p className="text-sm text-ink-400">Sin solicitudes en este periodo</p> : (
                   <div className="space-y-2 max-h-[420px] overflow-y-auto">
-                    {solicitudes.filter((s) => s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'congelada'].includes(s.estado)).concat(
-                      solicitudes.filter((s) => !(s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'congelada'].includes(s.estado)))
+                    {solicitudes.filter((s) => s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'por corregir'].includes(s.estado)).concat(
+                      solicitudes.filter((s) => !(s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'por corregir'].includes(s.estado)))
                     ).slice(0, 12).map((s) => (
                       <div key={s.id} className="w-full text-left border border-ink-100 rounded-md p-3 hover:bg-ink-50">
                         <button type="button" onClick={() => setDetalle(s)} className="w-full text-left">
@@ -229,7 +229,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
                           </div>
                           <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} · {s.promotor_nombre}</p>
                         </button>
-                        {puedeReprogramarEstado(s.estado) && (
+                        {puedeReprogramarSolicitud(s) && (
                           <button className="btn-outline btn-sm mt-2" onClick={() => setReprogramar(s)}>Reprogramar</button>
                         )}
                         {s.reprogramaciones?.length > 0 && (
@@ -252,7 +252,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
         <SolicitudDetailModal
           solicitud={detalle}
           onClose={() => setDetalle(null)}
-          onReprogramar={puedeReprogramarEstado(detalle.estado) ? (sol) => { setDetalle(null); setReprogramar(sol) } : null}
+          onReprogramar={puedeReprogramarSolicitud(detalle) ? (sol) => { setDetalle(null); setReprogramar(sol) } : null}
         />
       )}
       {reprogramar && (

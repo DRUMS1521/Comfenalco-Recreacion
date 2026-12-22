@@ -246,7 +246,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
             </h2>
             <p className="text-ink-300 text-xs sm:text-sm">
               {modo === 'corregir'
-                ? `Motivo del Gestor: ${solicitud?.motivo_devolucion || 'Ajusta los datos y reenvía'}`
+                ? `Motivo: ${solicitud?.motivo_devolucion || solicitud?.motivo_congelacion || 'Ajusta los datos y reenvía'}`
                 : modo === 'solucionar'
                   ? `Motivo de Recreación: ${solicitud?.motivo_devolucion || 'Ajusta y reenvía a Recreación'}`
                   : 'Complete todos los campos requeridos'}

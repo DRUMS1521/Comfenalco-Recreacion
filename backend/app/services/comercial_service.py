@@ -16,7 +16,6 @@ from app.core.estados import (
     ACCION_RADICADA,
     ACCION_REENVIADA_PROMOTOR,
     ACCION_SOLUCIONADA,
-    ESTADO_CONGELADA,
     ESTADO_DEVUELTA_RECREACION,
     ESTADO_FINALIZADO,
     ESTADO_PENDIENTE,
@@ -97,7 +96,6 @@ def solicitud_es_comercial(db: Session, sol: Solicitud) -> bool:
         ESTADO_DEVUELTA_RECREACION,
         ESTADO_REPROG_COMERCIAL,
         ESTADO_REPROG_RECREACION,
-        ESTADO_CONGELADA,
     }
 
 
@@ -294,6 +292,7 @@ def corregir_y_reenviar(
     sol.gestor_id = promotor.gestor_id or sol.gestor_id
     sol.fecha_entrada_validacion = _ahora()
     sol.motivo_devolucion = None
+    sol.motivo_congelacion = None
     registrar_evento(db, sol, promotor, ACCION_REENVIADA_PROMOTOR, anterior, ESTADO_VALIDACION)
     db.commit()
     db.refresh(sol)
@@ -617,7 +616,6 @@ def dashboard_comercial(
             "en_correccion": sum(1 for s in sols if s.estado == ESTADO_POR_CORREGIR),
             "reprogramaciones_por_validar": sum(1 for s in sols if s.estado == ESTADO_REPROG_COMERCIAL),
             "reprogramaciones_recreacion": sum(1 for s in sols if s.estado == ESTADO_REPROG_RECREACION),
-            "congeladas": sum(1 for s in sols if s.estado == ESTADO_CONGELADA),
             "tiempo_promedio_horas": tiempo_prom,
             "pct_aprobacion_primer_intento": _pct(primer, len(revisadas)),
             "revisadas": len(revisadas),
@@ -743,7 +741,7 @@ def cola_gestor(db: Session, gestor: User, **filtros) -> Dict[str, Any]:
         data["promotor_nombre"] = (creador.full_name or creador.username) if creador else None
         data["reenviada"] = (s.veces_devuelta or 0) > 0 and s.estado == ESTADO_VALIDACION
         data["es_reprogramacion"] = s.estado in {
-            ESTADO_REPROG_COMERCIAL, ESTADO_REPROG_RECREACION, ESTADO_CONGELADA,
+            ESTADO_REPROG_COMERCIAL, ESTADO_REPROG_RECREACION,
         } or bool(s.reprogramaciones)
         return data
 
@@ -752,7 +750,6 @@ def cola_gestor(db: Session, gestor: User, **filtros) -> Dict[str, Any]:
         "reprogramaciones": [serial(s) for s in sols if s.estado == ESTADO_REPROG_COMERCIAL],
         "devueltas_recreacion": [serial(s) for s in sols if s.estado == ESTADO_DEVUELTA_RECREACION],
         "en_correccion": [serial(s) for s in sols if s.estado == ESTADO_POR_CORREGIR],
-        "congeladas": [serial(s) for s in sols if s.estado == ESTADO_CONGELADA],
     }
 
 
@@ -766,15 +763,16 @@ def listar_comercial(db: Session, user: User, **filtros) -> List[Dict[str, Any]]
         creador = users.get(s.user_id)
         data["promotor_nombre"] = (creador.full_name or creador.username) if creador else None
         data["es_reprogramacion"] = bool(s.reprogramaciones) or s.estado in {
-            ESTADO_REPROG_COMERCIAL, ESTADO_REPROG_RECREACION, ESTADO_CONGELADA,
+            ESTADO_REPROG_COMERCIAL, ESTADO_REPROG_RECREACION,
         }
-        # Transparencia: el promotor ve la devolución de Recreación como revisión del gestor.
-        if es_promotor_comercial(user) and s.estado == ESTADO_DEVUELTA_RECREACION:
-            data["estado_visible"] = "en revision del gestor"
+        # De cara al usuario, las devoluciones se muestran como "Por corregir".
+        # El estado interno sigue distinguiendo si le toca al Promotor o al Gestor.
+        if s.estado == ESTADO_DEVUELTA_RECREACION:
+            data["estado_visible"] = ESTADO_POR_CORREGIR
             data["solo_lectura"] = True
         else:
             data["estado_visible"] = s.estado
-            data["solo_lectura"] = s.estado == ESTADO_DEVUELTA_RECREACION
+            data["solo_lectura"] = False
         out.append(data)
     return out
 

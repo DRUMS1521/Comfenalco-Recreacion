@@ -23,7 +23,7 @@ import ComercialApp from '../comercial/ComercialApp'
 import ReprogramarModal from '../comercial/ReprogramarModal'
 import ReprogramacionPendienteCard from '../comercial/ReprogramacionPendienteCard'
 import ReprogramacionReviewModal from '../comercial/ReprogramacionReviewModal'
-import { puedeReprogramarEstado } from '../comercial/constants'
+import { puedeReprogramarSolicitud, rechazoReprogramacionPendiente } from '../comercial/constants'
 import { MotivoModal } from '../comercial/ui'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
@@ -43,7 +43,7 @@ const ESTADO_CONFIG = {
   finalizado:      { label: 'Finalizado',   cls: 'bg-[#ECFDF5] text-[#166534] border-[#BBF7D0]' },
   'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
   'en reprogramacion comercial': { label: 'En reprogramación comercial', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
-  congelada:       { label: 'Congelada',    cls: 'bg-ink-100 text-ink-700 border-ink-200' },
+  'devuelta por recreacion': { label: 'Por Corregir', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]' },
 }
 
 function EstadoBadge({ estado }) {
@@ -121,6 +121,12 @@ function AdminSolicitudCard({ sol, onVerDetalle, onCambiarEstado, onReprogramar 
             <span className="text-ink-400 text-xs">{sol.ciudad} · {sol.tipo_servicio}</span>
           </div>
 
+          {esPorCorregir && (sol.motivo_devolucion || sol.motivo_congelacion) && (
+            <p className="text-xs text-orange-800 mt-1.5">
+              Motivo: {sol.motivo_devolucion || sol.motivo_congelacion}
+            </p>
+          )}
+
           {/* Recreadores fill */}
           {necesarios > 0 && (
             <div className="flex items-center gap-1.5 mt-1.5">
@@ -159,7 +165,7 @@ function AdminSolicitudCard({ sol, onVerDetalle, onCambiarEstado, onReprogramar 
         </div>
       </button>
 
-      {puedeReprogramarEstado(sol.estado) && onReprogramar && (
+      {puedeReprogramarSolicitud(sol) && onReprogramar && (
         <button
           onClick={() => onReprogramar(sol)}
           title="Reprogramar"
@@ -170,6 +176,7 @@ function AdminSolicitudCard({ sol, onVerDetalle, onCambiarEstado, onReprogramar 
       )}
 
       {/* Acción rápida cambiar estado */}
+      {!rechazoReprogramacionPendiente(sol) && (
       <button
         onClick={() => onCambiarEstado(sol)}
         title="Cambiar estado"
@@ -180,6 +187,7 @@ function AdminSolicitudCard({ sol, onVerDetalle, onCambiarEstado, onReprogramar 
             d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
         </svg>
       </button>
+      )}
     </div>
   )
 }
@@ -500,20 +508,6 @@ export default function DashboardPage() {
       ),
     },
     {
-      estado: 'congelada',
-      label: 'Congeladas',
-      value: conteo('congelada'),
-      inactiveCls: 'bg-white border-[#E5E7EB] text-[#4B5563] hover:border-ink-400 shadow-[0_1px_2px_rgba(15,23,42,0.04)]',
-      activeCls:   'bg-ink-100 border-ink-300 text-[#111827]',
-      iconBgInactive: 'bg-ink-100 text-ink-700',
-      icon: (
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-            d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-        </svg>
-      ),
-    },
-    {
       estado: 'finalizado',
       label: 'Finalizadas esta semana',
       labelCorto: 'Finalizadas',
@@ -601,7 +595,7 @@ export default function DashboardPage() {
           {/* Stats / Filtros */}
           {tab !== 'estadisticas' && tab !== 'empresas' && tab !== 'viaticos' && tab !== 'cotizaciones' && !isPromotor && (
             isAdmin ? (
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 {ADMIN_STATS.map((s) => {
                   const activo = filtroEstado === s.estado
                   return (
@@ -1139,8 +1133,10 @@ export default function DashboardPage() {
         <SolicitudDetailModal
           solicitud={detailTarget}
           onClose={() => setDetailTarget(null)}
-          onCambiarEstado={isAdmin ? (sol) => { setDetailTarget(null); setEstadoTarget(sol) } : null}
-          onReprogramar={isAdmin && puedeReprogramarEstado(detailTarget.estado)
+          onCambiarEstado={isAdmin && !rechazoReprogramacionPendiente(detailTarget)
+            ? (sol) => { setDetailTarget(null); setEstadoTarget(sol) }
+            : null}
+          onReprogramar={isAdmin && puedeReprogramarSolicitud(detailTarget)
             ? (sol) => { setDetailTarget(null); setReprogramarTarget(sol) }
             : null}
         />
@@ -1182,13 +1178,13 @@ export default function DashboardPage() {
       {rechazoReprog && (
         <MotivoModal
           title="Rechazar reprogramación"
-          info={`${rechazoReprog.empresa} · la actividad quedará Congelada y el recreador anterior no se reactivará`}
-          confirmLabel="Congelar actividad"
+          info={`${rechazoReprog.empresa} · la actividad quedará Por corregir para definir una nueva fecha; el recreador anterior no se reactivará`}
+          confirmLabel="Rechazar y devolver"
           onClose={() => setRechazoReprog(null)}
           onConfirm={async (motivo) => {
             try {
               await api.post(`/solicitudes/${rechazoReprog.id}/reprogramacion/rechazar`, { motivo })
-              notify.success('Reprogramación rechazada. La actividad quedó Congelada')
+              notify.success('Reprogramación rechazada. La actividad quedó Por corregir')
               setRechazoReprog(null)
               await refrescar()
             } catch (err) {
