@@ -7,6 +7,7 @@ import { validarCelular } from '../utils/celular'
 import { esMunicipioTolima } from '../data/municipiosTolima'
 import FieldMessage, { fieldErrorCls } from './ui/FieldMessage'
 import MunicipioSelect from './MunicipioSelect'
+import MapPicker from './MapPicker'
 
 const VACIA = {
   nombre: '',
@@ -16,6 +17,8 @@ const VACIA = {
   persona_contacto: '',
   celular: '',
   observacion: '',
+  latitud: null,
+  longitud: null,
 }
 
 const SUCURSAL_VACIA = {
@@ -23,6 +26,8 @@ const SUCURSAL_VACIA = {
   municipio: '',
   persona_contacto: '',
   celular: '',
+  latitud: null,
+  longitud: null,
 }
 
 function validarSucursal(item, idx) {
@@ -47,6 +52,8 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
     persona_contacto: empresa?.persona_contacto || '',
     celular: empresa?.celular || '',
     observacion: empresa?.observacion || '',
+    latitud: empresa?.latitud ?? null,
+    longitud: empresa?.longitud ?? null,
   }))
   const [sucursales, setSucursales] = useState([])
   const [errors, setErrors] = useState({})
@@ -93,6 +100,8 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
         persona_contacto: form.persona_contacto.trim(),
         celular: form.celular.trim(),
         observacion: form.observacion.trim() || null,
+        latitud: form.latitud,
+        longitud: form.longitud,
       }
       if (editando) {
         await api.put(`/empresas/${empresa.id}`, payload)
@@ -102,6 +111,8 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
             municipio: item.municipio,
             persona_contacto: item.persona_contacto.trim(),
             celular: item.celular.trim(),
+            latitud: item.latitud,
+            longitud: item.longitud,
           })
         }
         notify.success('Empresa actualizada correctamente')
@@ -113,6 +124,8 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
             municipio: item.municipio,
             persona_contacto: item.persona_contacto.trim(),
             celular: item.celular.trim(),
+            latitud: item.latitud,
+            longitud: item.longitud,
           })),
         })
         notify.success('Empresa registrada correctamente')
@@ -213,6 +226,18 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
                 className={fieldErrorCls(!!errors.direccion)}
               />
               <FieldMessage error={errors.direccion} />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="field-label">Ubicación en el mapa</label>
+              <MapPicker
+                municipio={form.municipio}
+                direccion={form.direccion}
+                latitud={form.latitud}
+                longitud={form.longitud}
+                onDireccionChange={(direccion) => setForm((f) => ({ ...f, direccion }))}
+                onCoordsChange={(latitud, longitud) => setForm((f) => ({ ...f, latitud, longitud }))}
+              />
             </div>
 
             <div>
@@ -326,6 +351,19 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
                       className={fieldErrorCls(!!errors[`suc_${idx}_persona_contacto`])}
                     />
                     <FieldMessage error={errors[`suc_${idx}_persona_contacto`]} />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="field-label">Ubicación en el mapa</label>
+                    <MapPicker
+                      municipio={item.municipio}
+                      direccion={item.direccion}
+                      latitud={item.latitud}
+                      longitud={item.longitud}
+                      onDireccionChange={(direccion) => setSucursal(idx, 'direccion', direccion)}
+                      onCoordsChange={(latitud, longitud) => {
+                        setSucursales((lista) => lista.map((s, i) => (i === idx ? { ...s, latitud, longitud } : s)))
+                      }}
+                    />
                   </div>
                 </div>
               </div>

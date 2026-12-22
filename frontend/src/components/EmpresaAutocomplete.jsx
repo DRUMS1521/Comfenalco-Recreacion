@@ -62,7 +62,7 @@ export default function EmpresaAutocomplete({ value, onChange, onSelect, error, 
         type="text"
         value={texto}
         autoComplete="off"
-        placeholder="Busca por nombre o NIT..."
+        placeholder="Buscar empresa por NIT o nombre..."
         className={inputCls || `field-input ${error ? 'border-red-500' : ''}`}
         onFocus={() => setAbierto(true)}
         onChange={(e) => {
@@ -106,10 +106,14 @@ export default function EmpresaAutocomplete({ value, onChange, onSelect, error, 
                 className={`w-full text-left px-3 py-2 text-sm ${i === activo ? 'bg-primary-50 text-primary-900' : 'text-ink-800 hover:bg-ink-50'}`}
               >
                 <span className="font-semibold block">{e.nombre}</span>
-                <span className="text-xs text-ink-400">
+                <span className="text-xs text-ink-500">
                   NIT {e.nit}
                   {e.municipio ? ` · ${e.municipio}` : ''}
-                  {(e.sucursales_activas_count || 0) > 0 ? ` · ${e.sucursales_activas_count} sucursal${e.sucursales_activas_count !== 1 ? 'es' : ''}` : ''}
+                </span>
+                <span className="text-xs text-primary-800 font-semibold block">
+                  {(e.sucursales_activas_count || 0) > 0
+                    ? `${e.sucursales_activas_count} sucursal${e.sucursales_activas_count !== 1 ? 'es' : ''} activa${e.sucursales_activas_count !== 1 ? 's' : ''}`
+                    : 'Sin sucursales activas'}
                 </span>
               </button>
             </li>

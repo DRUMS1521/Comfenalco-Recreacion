@@ -44,6 +44,12 @@ _COLUMNAS = [
     ("empresas", "observacion", "TEXT", "TEXT"),
     ("solicitudes", "empresa_id", "INTEGER", "INTEGER"),
     ("solicitudes", "sucursal_id", "INTEGER", "INTEGER"),
+    ("empresas", "latitud", "FLOAT", "DOUBLE PRECISION"),
+    ("empresas", "longitud", "FLOAT", "DOUBLE PRECISION"),
+    ("empresa_sucursales", "latitud", "FLOAT", "DOUBLE PRECISION"),
+    ("empresa_sucursales", "longitud", "FLOAT", "DOUBLE PRECISION"),
+    ("solicitudes", "latitud", "FLOAT", "DOUBLE PRECISION"),
+    ("solicitudes", "longitud", "FLOAT", "DOUBLE PRECISION"),
 ]
 
 _INDICES = [
@@ -153,6 +159,8 @@ def _ddl_empresa_sucursales(dialecto: str) -> str:
             persona_contacto VARCHAR NOT NULL,
             celular VARCHAR NOT NULL,
             activa BOOLEAN NOT NULL DEFAULT TRUE,
+            latitud DOUBLE PRECISION,
+            longitud DOUBLE PRECISION,
             created_at TIMESTAMPTZ DEFAULT NOW()
         )
         """
@@ -165,6 +173,8 @@ def _ddl_empresa_sucursales(dialecto: str) -> str:
         persona_contacto VARCHAR NOT NULL,
         celular VARCHAR NOT NULL,
         activa BOOLEAN NOT NULL DEFAULT 1,
+        latitud FLOAT,
+        longitud FLOAT,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
     """

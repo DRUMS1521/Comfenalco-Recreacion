@@ -5,6 +5,7 @@ import { validarCelular } from '../utils/celular'
 import { esMunicipioTolima } from '../data/municipiosTolima'
 import FieldMessage, { fieldErrorCls } from './ui/FieldMessage'
 import MunicipioSelect from './MunicipioSelect'
+import MapPicker from './MapPicker'
 
 export default function SucursalModal({ empresa, sucursal = null, onClose, onSuccess }) {
   const editando = Boolean(sucursal?.id)
@@ -13,6 +14,8 @@ export default function SucursalModal({ empresa, sucursal = null, onClose, onSuc
     municipio: sucursal?.municipio || '',
     persona_contacto: sucursal?.persona_contacto || '',
     celular: sucursal?.celular || '',
+    latitud: sucursal?.latitud ?? null,
+    longitud: sucursal?.longitud ?? null,
   })
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
@@ -45,6 +48,8 @@ export default function SucursalModal({ empresa, sucursal = null, onClose, onSuc
         municipio: form.municipio,
         persona_contacto: form.persona_contacto.trim(),
         celular: form.celular.trim(),
+        latitud: form.latitud,
+        longitud: form.longitud,
       }
       if (editando) {
         await api.put(`/empresas/${empresa.id}/sucursales/${sucursal.id}`, payload)
@@ -64,7 +69,7 @@ export default function SucursalModal({ empresa, sucursal = null, onClose, onSuc
 
   return (
     <div className="modal-overlay items-end sm:items-center p-0 sm:p-4">
-      <div className="bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full sm:max-w-lg max-h-[95vh] overflow-hidden flex flex-col">
+      <div className="bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full sm:max-w-xl max-h-[95vh] overflow-hidden flex flex-col">
         <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4 flex items-center justify-between shrink-0">
           <div className="min-w-0">
             <h2 className="text-white font-bold text-base leading-tight">
@@ -90,6 +95,17 @@ export default function SucursalModal({ empresa, sucursal = null, onClose, onSuc
               className={fieldErrorCls(!!errors.direccion)}
             />
             <FieldMessage error={errors.direccion} />
+          </div>
+          <div>
+            <label className="field-label">Ubicación en el mapa</label>
+            <MapPicker
+              municipio={form.municipio}
+              direccion={form.direccion}
+              latitud={form.latitud}
+              longitud={form.longitud}
+              onDireccionChange={(direccion) => setForm((f) => ({ ...f, direccion }))}
+              onCoordsChange={(latitud, longitud) => setForm((f) => ({ ...f, latitud, longitud }))}
+            />
           </div>
           <div>
             <label className="field-label">Municipio <span className="text-red-700">*</span></label>

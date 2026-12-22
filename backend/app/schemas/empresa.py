@@ -47,6 +47,30 @@ def validar_municipio(valor: Optional[str], obligatorio: bool = True) -> Optiona
     return oficial
 
 
+def validar_latitud(valor: Optional[float]) -> Optional[float]:
+    if valor is None or valor == "":
+        return None
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("La latitud debe ser un número") from exc
+    if numero < -90 or numero > 90:
+        raise ValueError("La latitud debe estar entre -90 y 90")
+    return numero
+
+
+def validar_longitud(valor: Optional[float]) -> Optional[float]:
+    if valor is None or valor == "":
+        return None
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("La longitud debe ser un número") from exc
+    if numero < -180 or numero > 180:
+        raise ValueError("La longitud debe estar entre -180 y 180")
+    return numero
+
+
 def _texto_opcional(valor: Optional[str]) -> Optional[str]:
     if valor is None:
         return None
@@ -59,12 +83,22 @@ class SucursalCampos(BaseModel):
     municipio: str
     persona_contacto: str
     celular: str
+    latitud: Optional[float] = None
+    longitud: Optional[float] = None
 
     @validator("direccion")
     def direccion_obligatoria(cls, v):
         if not v or not str(v).strip():
             raise ValueError("Indica la dirección de la sucursal")
         return str(v).strip()
+
+    @validator("latitud")
+    def latitud_rango(cls, v):
+        return validar_latitud(v)
+
+    @validator("longitud")
+    def longitud_rango(cls, v):
+        return validar_longitud(v)
 
     @validator("municipio")
     def municipio_tolima(cls, v):
@@ -101,6 +135,8 @@ class SucursalResponse(BaseModel):
     persona_contacto: str
     celular: str
     activa: bool = True
+    latitud: Optional[float] = None
+    longitud: Optional[float] = None
     created_at: datetime
 
     class Config:
@@ -115,6 +151,8 @@ class EmpresaCreate(BaseModel):
     persona_contacto: Optional[str] = None
     celular: Optional[str] = None
     observacion: Optional[str] = None
+    latitud: Optional[float] = None
+    longitud: Optional[float] = None
     sucursales: Optional[List[SucursalCreate]] = None
 
     @validator("nombre")
@@ -149,6 +187,14 @@ class EmpresaCreate(BaseModel):
             return None
         return validar_celular(v, obligatorio=True)
 
+    @validator("latitud")
+    def latitud_rango(cls, v):
+        return validar_latitud(v)
+
+    @validator("longitud")
+    def longitud_rango(cls, v):
+        return validar_longitud(v)
+
 
 class EmpresaUpdate(BaseModel):
     nombre: str
@@ -158,6 +204,8 @@ class EmpresaUpdate(BaseModel):
     persona_contacto: str
     celular: str
     observacion: Optional[str] = None
+    latitud: Optional[float] = None
+    longitud: Optional[float] = None
 
     @validator("nombre")
     def nombre_obligatorio(cls, v):
@@ -176,6 +224,14 @@ class EmpresaUpdate(BaseModel):
         if len(digitos) < 6 or len(digitos) > 12:
             raise ValueError("El NIT debe tener entre 6 y 12 dígitos")
         return raw
+
+    @validator("latitud")
+    def latitud_rango(cls, v):
+        return validar_latitud(v)
+
+    @validator("longitud")
+    def longitud_rango(cls, v):
+        return validar_longitud(v)
 
     @validator("direccion")
     def direccion_obligatoria(cls, v):
@@ -211,6 +267,8 @@ class EmpresaResponse(BaseModel):
     persona_contacto: Optional[str] = None
     celular: Optional[str] = None
     observacion: Optional[str] = None
+    latitud: Optional[float] = None
+    longitud: Optional[float] = None
     created_at: datetime
     sucursales: List[SucursalResponse] = []
     sucursales_count: int = 0

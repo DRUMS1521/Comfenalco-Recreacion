@@ -3,6 +3,7 @@ import api from '../services/api'
 import { notify } from '../utils/notify'
 import TimePicker from './TimePicker'
 import EmpresaAutocomplete from './EmpresaAutocomplete'
+import MapPicker from './MapPicker'
 
 const TIPOS_PUBLICO = ['Infantil', 'Adultos', 'Adulto Mayor', 'Mixto', 'Juvenil', 'Empresarial']
 const TIPOS_SERVICIO = [
@@ -33,6 +34,8 @@ const initialForm = {
   telefono_email: '',
   telefono_email_2: '',
   observaciones: '',
+  latitud: null,
+  longitud: null,
 }
 
 function Field({ label, required, error, children }) {
@@ -60,6 +63,8 @@ function datosDeSede(empresa, sucursalId) {
       direccion: empresa.direccion || '',
       contacto: empresa.persona_contacto || '',
       telefono_email: empresa.celular || '',
+      latitud: empresa.latitud ?? null,
+      longitud: empresa.longitud ?? null,
     }
   }
   const suc = (empresa.sucursales || []).find((s) => s.id === Number(sucursalId))
@@ -69,6 +74,8 @@ function datosDeSede(empresa, sucursalId) {
     direccion: suc.direccion || '',
     contacto: suc.persona_contacto || '',
     telefono_email: suc.celular || '',
+    latitud: suc.latitud ?? null,
+    longitud: suc.longitud ?? null,
   }
 }
 
@@ -90,6 +97,8 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     telefono_email: solicitud.telefono_email || '',
     telefono_email_2: solicitud.telefono_email_2 || '',
     observaciones: solicitud.observaciones || '',
+    latitud: solicitud.latitud ?? null,
+    longitud: solicitud.longitud ?? null,
   } : initialForm)
   const [empresaSel, setEmpresaSel] = useState(null)
   const [errors, setErrors] = useState({})
@@ -148,6 +157,8 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
       direccion: datos?.direccion || prev.direccion,
       contacto: datos?.contacto || prev.contacto,
       telefono_email: datos?.telefono_email || prev.telefono_email,
+      latitud: datos ? (datos.latitud ?? null) : prev.latitud,
+      longitud: datos ? (datos.longitud ?? null) : prev.longitud,
     }))
   }
 
@@ -198,6 +209,8 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
         cantidad_personas: Number(form.cantidad_personas),
         empresa_id: form.empresa_id || null,
         sucursal_id: form.sucursal_id || null,
+        latitud: form.latitud,
+        longitud: form.longitud,
       }
       if (modo === 'corregir' && solicitud) {
         await api.post(`/comercial/solicitudes/${solicitud.id}/corregir`, payload)
@@ -281,7 +294,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
             </div>
 
             {empresaSel && (
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-2 rounded-md border-2 border-primary-600 bg-primary-50 p-3">
                 <Field label="Sede / Sucursal" error={errors.sede}>
                   <select
                     name="sede"
@@ -296,8 +309,11 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                       <option key={sede.id} value={sede.id}>{sede.label}</option>
                     ))}
                   </select>
-                  <p className="text-xs text-ink-400 mt-1">
-                    Al elegir una sede se completan ciudad, dirección, contacto y celular. Puedes editarlos si el evento es en otro lugar.
+                  <p className="text-xs text-primary-800 mt-1">
+                    {(empresaSel.sucursales_activas_count || 0) > 0
+                      ? `Esta empresa tiene ${empresaSel.sucursales_activas_count} sucursal${empresaSel.sucursales_activas_count !== 1 ? 'es' : ''} activa${empresaSel.sucursales_activas_count !== 1 ? 's' : ''}. Elige la sede de la solicitud.`
+                      : 'Elige la sede principal o una sucursal para autocompletar ubicación, contacto y el pin del mapa.'}
+                    {' '}Puedes editar dirección y pin si el evento es en otro punto.
                   </p>
                 </Field>
               </div>
@@ -345,6 +361,19 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               <input type="text" name="direccion" value={form.direccion} onChange={handleChange}
                 placeholder="Calle, barrio, instalación..." className={inputCls('direccion')} />
             </Field>
+
+            <div className="sm:col-span-2">
+              <Field label="Ubicación en el mapa">
+                <MapPicker
+                  municipio={form.ciudad}
+                  direccion={form.direccion}
+                  latitud={form.latitud}
+                  longitud={form.longitud}
+                  onDireccionChange={(direccion) => setForm((prev) => ({ ...prev, direccion }))}
+                  onCoordsChange={(latitud, longitud) => setForm((prev) => ({ ...prev, latitud, longitud }))}
+                />
+              </Field>
+            </div>
 
             {/* Cantidad recreadores */}
             <Field label="Cantidad de recreadores" required error={errors.cantidad_recreadores}>

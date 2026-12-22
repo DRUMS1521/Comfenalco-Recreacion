@@ -1,5 +1,5 @@
 from sqlalchemy import (
-    Column, Integer, String, Text, DateTime, ForeignKey, Table, Boolean, false, UniqueConstraint,
+    Column, Integer, String, Text, DateTime, ForeignKey, Table, Boolean, false, UniqueConstraint, Float,
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -62,6 +62,8 @@ class Solicitud(Base):
     # Nullable para no romper solicitudes históricas ni el resto de flujos.
     empresa_id = Column(Integer, ForeignKey("empresas.id"), nullable=True, index=True)
     sucursal_id = Column(Integer, ForeignKey("empresa_sucursales.id"), nullable=True, index=True)
+    latitud = Column(Float, nullable=True)
+    longitud = Column(Float, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relación many-to-many con todos los recreadores asignados

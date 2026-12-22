@@ -247,3 +247,80 @@ def test_empresa_antigua_se_puede_completar(client, mundo, db):
     assert r.status_code == 200, r.text
     assert r.json()["municipio"] == "Espinal"
     assert r.json()["direccion"] == "Km 3 vía Espinal"
+
+
+def test_latitud_longitud_en_empresa_sucursal_y_solicitud(client, mundo, db):
+    admin = login(client, "admin")
+    payload = dict(
+        EMPRESA_COMPLETA,
+        latitud=4.4389,
+        longitud=-75.2322,
+        sucursales=[dict(SUCURSAL_ESPINAL, latitud=4.1492, longitud=-74.8844)],
+    )
+    creada = client.post("/empresas/", json=payload, headers=admin)
+    assert creada.status_code == 201, creada.text
+    data = creada.json()
+    assert data["latitud"] == 4.4389
+    assert data["longitud"] == -75.2322
+    assert data["sucursales"][0]["latitud"] == 4.1492
+    assert data["sucursales"][0]["longitud"] == -74.8844
+
+    sucursal_id = data["sucursales"][0]["id"]
+    solicitud = client.post(
+        "/solicitudes/",
+        json=dict(
+            SOLICITUD,
+            empresa=data["nombre"],
+            ciudad="Espinal",
+            direccion=SUCURSAL_ESPINAL["direccion"],
+            empresa_id=data["id"],
+            sucursal_id=sucursal_id,
+            latitud=4.1492,
+            longitud=-74.8844,
+        ),
+        headers=login(client, "promo1"),
+    )
+    assert solicitud.status_code == 201, solicitud.text
+    assert solicitud.json()["latitud"] == 4.1492
+    assert solicitud.json()["longitud"] == -74.8844
+    sol = db.query(Solicitud).filter(Solicitud.id == solicitud.json()["id"]).first()
+    assert sol.latitud == 4.1492
+    assert sol.longitud == -74.8844
+
+
+def test_coordenadas_fuera_de_rango_se_rechazan(client, mundo):
+    headers = login(client, "admin")
+    r = client.post(
+        "/empresas/",
+        json=dict(EMPRESA_COMPLETA, latitud=120, longitud=-75.2),
+        headers=headers,
+    )
+    assert r.status_code == 422, r.text
+    textos = " ".join(item.get("msg") or "" for item in r.json()["detail"])
+    assert "latitud" in textos.lower()
+
+    r2 = client.post(
+        "/solicitudes/",
+        json=dict(SOLICITUD, latitud=4.4, longitud=200),
+        headers=login(client, "promo1"),
+    )
+    assert r2.status_code == 422, r2.text
+    textos2 = " ".join(item.get("msg") or "" for item in r2.json()["detail"])
+    assert "longitud" in textos2.lower()
+
+
+def test_busqueda_empresa_por_nit_sin_puntos_ni_guiones(client, mundo):
+    admin = login(client, "admin")
+    client.post(
+        "/empresas/",
+        json=dict(EMPRESA_COMPLETA, sucursales=[SUCURSAL_IBAGUE, SUCURSAL_ESPINAL]),
+        headers=admin,
+    )
+    headers = login(client, "promo1")
+    for consulta in ("830045678", "830.045.678-9", "8300456789"):
+        r = client.get("/empresas/", params={"q": consulta}, headers=headers)
+        assert r.status_code == 200, r.text
+        hallada = next((e for e in r.json() if e["nombre"] == "Hotel Estelar Altamira"), None)
+        assert hallada is not None, consulta
+        assert hallada["nit"] == "830.045.678-9"
+        assert hallada["sucursales_activas_count"] == 2

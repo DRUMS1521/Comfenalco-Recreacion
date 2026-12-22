@@ -6,6 +6,7 @@ import AlertBanner from './ui/AlertBanner'
 import ConfirmModal from './ui/ConfirmModal'
 import { getErrorMessage } from '../utils/apiError'
 import { notify } from '../utils/notify'
+import AbrirEnGoogleMaps from './AbrirEnGoogleMaps'
 
 const PER_PAGE = 10
 
@@ -138,6 +139,16 @@ export default function EmpresasView({ soloCrear = false }) {
                         <p className="text-xs text-ink-500 mt-1 break-words">
                           {[emp.municipio, emp.direccion].filter(Boolean).join(' · ') || 'Sede principal sin completar'}
                         </p>
+                        {(emp.direccion || emp.latitud) && (
+                          <span onClick={(e) => e.stopPropagation()}>
+                            <AbrirEnGoogleMaps
+                              latitud={emp.latitud}
+                              longitud={emp.longitud}
+                              direccion={emp.direccion}
+                              municipio={emp.municipio}
+                            />
+                          </span>
+                        )}
                         <p className="text-xs text-ink-400 mt-0.5 break-words">
                           {[emp.persona_contacto, emp.celular].filter(Boolean).join(' · ') || 'Sin contacto registrado'}
                         </p>
@@ -180,6 +191,14 @@ export default function EmpresasView({ soloCrear = false }) {
                           {[emp.persona_contacto, emp.celular].filter(Boolean).join(' · ') || 'Sin contacto'}
                         </p>
                         {emp.observacion && <p className="text-xs text-ink-400 mt-1">{emp.observacion}</p>}
+                        <div className="mt-2">
+                          <AbrirEnGoogleMaps
+                            latitud={emp.latitud}
+                            longitud={emp.longitud}
+                            direccion={emp.direccion}
+                            municipio={emp.municipio}
+                          />
+                        </div>
                       </div>
                       {sucursales.length === 0 ? (
                         <p className="text-xs text-ink-400 px-1">Esta empresa aún no tiene sucursales.</p>
@@ -196,6 +215,14 @@ export default function EmpresasView({ soloCrear = false }) {
                               <span className={`inline-flex mt-1 text-[10px] font-semibold uppercase tracking-wide ${suc.activa ? 'text-primary-800' : 'text-ink-400'}`}>
                                 {suc.activa ? 'Activa' : 'Inactiva'}
                               </span>
+                              <div className="mt-1">
+                                <AbrirEnGoogleMaps
+                                  latitud={suc.latitud}
+                                  longitud={suc.longitud}
+                                  direccion={suc.direccion}
+                                  municipio={suc.municipio}
+                                />
+                              </div>
                             </div>
                             <div className="flex flex-wrap gap-2">
                               <button

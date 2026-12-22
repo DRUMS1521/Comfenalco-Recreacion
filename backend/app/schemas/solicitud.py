@@ -46,6 +46,32 @@ class SolicitudCampos(BaseModel):
     observaciones: Optional[str] = None
     empresa_id: Optional[int] = None
     sucursal_id: Optional[int] = None
+    latitud: Optional[float] = None
+    longitud: Optional[float] = None
+
+    @validator("latitud")
+    def latitud_rango(cls, v):
+        if v is None or v == "":
+            return None
+        try:
+            numero = float(v)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("La latitud debe ser un número") from exc
+        if numero < -90 or numero > 90:
+            raise ValueError("La latitud debe estar entre -90 y 90")
+        return numero
+
+    @validator("longitud")
+    def longitud_rango(cls, v):
+        if v is None or v == "":
+            return None
+        try:
+            numero = float(v)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("La longitud debe ser un número") from exc
+        if numero < -180 or numero > 180:
+            raise ValueError("La longitud debe estar entre -180 y 180")
+        return numero
 
     @validator(
         "empresa", "fecha_evento", "hora_inicio", "hora_fin", "ciudad", "direccion",
@@ -249,6 +275,8 @@ class SolicitudResponse(BaseModel):
     motivo_congelacion: Optional[str] = None
     empresa_id: Optional[int] = None
     sucursal_id: Optional[int] = None
+    latitud: Optional[float] = None
+    longitud: Optional[float] = None
     reprogramaciones: List[ReprogramacionOut] = []
     user_id: int
     user_username: Optional[str] = None

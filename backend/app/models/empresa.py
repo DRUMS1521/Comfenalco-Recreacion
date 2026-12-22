@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.core.database import Base
@@ -17,6 +17,8 @@ class Empresa(Base):
     persona_contacto = Column(String, nullable=True)
     celular = Column(String, nullable=True)
     observacion = Column(Text, nullable=True)
+    latitud = Column(Float, nullable=True)
+    longitud = Column(Float, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     sucursales = relationship(
@@ -43,6 +45,8 @@ class EmpresaSucursal(Base):
     persona_contacto = Column(String, nullable=False)
     celular = Column(String, nullable=False)
     activa = Column(Boolean, nullable=False, default=True, server_default="1")
+    latitud = Column(Float, nullable=True)
+    longitud = Column(Float, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     empresa = relationship("Empresa", back_populates="sucursales")

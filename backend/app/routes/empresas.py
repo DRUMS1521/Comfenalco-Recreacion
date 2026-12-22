@@ -112,6 +112,8 @@ def crear_empresa(
         persona_contacto=data.persona_contacto,
         celular=data.celular,
         observacion=data.observacion,
+        latitud=data.latitud,
+        longitud=data.longitud,
     )
     db.add(empresa)
     db.flush()
@@ -122,6 +124,8 @@ def crear_empresa(
             municipio=item.municipio,
             persona_contacto=item.persona_contacto,
             celular=item.celular,
+            latitud=item.latitud,
+            longitud=item.longitud,
             activa=True,
         ))
     db.commit()
@@ -147,6 +151,8 @@ def actualizar_empresa(
     empresa.persona_contacto = data.persona_contacto
     empresa.celular = data.celular
     empresa.observacion = data.observacion
+    empresa.latitud = data.latitud
+    empresa.longitud = data.longitud
     db.commit()
     return empresa_to_response(_empresa_or_404(db, empresa.id))
 
@@ -166,6 +172,8 @@ def crear_sucursal(
         municipio=data.municipio,
         persona_contacto=data.persona_contacto,
         celular=data.celular,
+        latitud=data.latitud,
+        longitud=data.longitud,
         activa=True,
     )
     db.add(sucursal)
@@ -188,6 +196,8 @@ def actualizar_sucursal(
     sucursal.municipio = data.municipio
     sucursal.persona_contacto = data.persona_contacto
     sucursal.celular = data.celular
+    sucursal.latitud = data.latitud
+    sucursal.longitud = data.longitud
     if data.activa is not None:
         sucursal.activa = data.activa
     db.commit()
