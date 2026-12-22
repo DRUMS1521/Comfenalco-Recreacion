@@ -490,7 +490,7 @@ export default function DashboardPage() {
   }
 
   const hayFiltrosActivos = Boolean(
-    search || tipoSolicitud !== 'todas' || fechaDesde || fechaHasta || filtroEstado
+    search || tipoSolicitud !== 'todas' || fechaDesde || fechaHasta || (filtroEstado && filtroEstado !== 'pendiente')
   )
 
   const limpiarFiltros = () => {
@@ -499,8 +499,14 @@ export default function DashboardPage() {
     setTipoSolicitud('todas')
     setFechaDesde('')
     setFechaHasta('')
-    setFiltroEstado(null)
+    setFiltroEstado('pendiente')
+    setSortDir('asc')
     setPage(1)
+  }
+
+  const aplicarEstado = (estado) => {
+    setTipoSolicitud('todas')
+    setFiltroEstado(estado === 'todas' ? null : estado)
   }
 
   // La búsqueda se envía al servidor con un pequeño retardo (evita una petición por tecla)
@@ -682,11 +688,11 @@ export default function DashboardPage() {
             isAdmin ? (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 {ADMIN_STATS.map((s) => {
-                  const activo = filtroEstado === s.estado
+                  const activo = tipoSolicitud === 'todas' && filtroEstado === s.estado
                   return (
                     <button
                       key={s.estado}
-                      onClick={() => setFiltroEstado(s.estado)}
+                      onClick={() => aplicarEstado(s.estado)}
                       className={`relative text-left rounded-md border p-4 flex items-center gap-3
                         transition-colors duration-150
                         ${activo ? s.activeCls : s.inactiveCls}`}
@@ -732,37 +738,6 @@ export default function DashboardPage() {
             )
           )}
 
-          {isAdmin && tab === 'lista' && reprogramaciones.length > 0 && (
-            <div className="space-y-3">
-              <div className="rounded-md border border-slate-200 bg-white px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-full bg-[#1a6b3a] text-white flex items-center justify-center shrink-0">
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-sm font-bold text-slate-900">Reprogramaciones por aprobar / reasignar</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">Abre cada solicitud para comparar Antes vs Ahora.</p>
-                  </div>
-                </div>
-                <span className="shrink-0 inline-flex items-center justify-center min-w-[2rem] h-8 px-2.5 rounded-full bg-[#1a6b3a] text-white text-sm font-bold">
-                  {reprogramaciones.length}
-                </span>
-              </div>
-              <div className="space-y-2">
-                {reprogramaciones.map((s) => (
-                  <ReprogramacionPendienteCard
-                    key={s.id}
-                    solicitud={s}
-                    onRevisar={setRevisionReprog}
-                    onRechazar={setRechazoReprog}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-
           {/* Banner: Eventos de hoy (solo admin, tab lista) */}
           {isAdmin && tab === 'lista' && eventosHoy.length > 0 && !dismissedHoy && (
             <div className="view-enter bg-[#111827] border-l-2 border-[#16A34A] rounded-md px-4 py-2.5 flex items-center gap-3">
@@ -788,7 +763,7 @@ export default function DashboardPage() {
                 </p>
               </div>
               <button
-                onClick={() => setFiltroEstado('programado')}
+                onClick={() => aplicarEstado('programado')}
                 className="shrink-0 text-xs font-semibold uppercase tracking-wider text-white bg-[#1A6B3A] hover:bg-[#14532D] px-3.5 py-2 rounded-md transition-colors"
               >
                 Ver
@@ -841,6 +816,9 @@ export default function DashboardPage() {
                               type="button"
                               onClick={() => {
                                 setTipoSolicitud(chip.key)
+                                if (chip.key === 'todas' && !filtroEstado) {
+                                  setFiltroEstado('pendiente')
+                                }
                                 // Evita 0 resultados si la tarjeta KPI contradice la cola
                                 if (chip.key === 'por_programar' && filtroEstado && filtroEstado !== 'pendiente') {
                                   setFiltroEstado(null)
@@ -912,20 +890,36 @@ export default function DashboardPage() {
                           />
                         </div>
 
-                        <button
-                          onClick={() => setSortDir((d) => d === 'asc' ? 'desc' : 'asc')}
-                          title={sortDir === 'asc' ? 'Más recientes primero' : 'Más antiguas primero'}
-                          className="btn-secondary btn-sm shrink-0"
-                        >
-                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                              d={sortDir === 'asc'
-                                ? 'M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12'
-                                : 'M3 4h13M3 8h9m-9 4h9m5-4v12m0 0l-4-4m4 4l4-4'
-                              } />
-                          </svg>
-                          {sortDir === 'asc' ? 'Fecha ↑' : 'Fecha ↓'}
-                        </button>
+                        {tipoSolicitud === 'todas' && (
+                          <label className="flex items-center gap-1.5 text-xs text-ink-500 shrink-0">
+                            <span className="hidden sm:inline">Estado</span>
+                            <select
+                              value={filtroEstado || 'todas'}
+                              onChange={(e) => aplicarEstado(e.target.value)}
+                              aria-label="Filtrar por estado"
+                              className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-auto min-w-[11rem]"
+                            >
+                              <option value="pendiente">Pendientes por aprobar</option>
+                              <option value="programado">Pendientes de ejecutar</option>
+                              <option value="finalizado">Finalizadas</option>
+                              <option value="por corregir">Por corregir</option>
+                              <option value="todas">Todas</option>
+                            </select>
+                          </label>
+                        )}
+
+                        <label className="flex items-center gap-1.5 text-xs text-ink-500 shrink-0">
+                          <span className="hidden sm:inline">Orden</span>
+                          <select
+                            value={sortDir}
+                            onChange={(e) => setSortDir(e.target.value)}
+                            aria-label="Ordenar por fecha"
+                            className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-auto min-w-[11.5rem]"
+                          >
+                            <option value="asc">Más antigua primero</option>
+                            <option value="desc">Más reciente primero</option>
+                          </select>
+                        </label>
 
                         {resumen.administrativas > 0 && (
                           <label
@@ -943,14 +937,6 @@ export default function DashboardPage() {
                           </label>
                         )}
 
-                        {filtroEstado && (
-                          <button
-                            onClick={() => setFiltroEstado(null)}
-                            className="text-xs text-[#1A6B3A] hover:text-[#14532D] font-semibold uppercase tracking-wide shrink-0 hover:underline"
-                          >
-                            Ver todas
-                          </button>
-                        )}
                       </div>
                     </div>
 
@@ -974,19 +960,30 @@ export default function DashboardPage() {
                               : 'No hay solicitudes con estos filtros'}
                         </p>
                         <p className="text-xs text-ink-400 mt-1">
-                          {search ? 'Intenta con otro término' : 'Prueba otro filtro o pulsa Ver todas'}
+                          {search ? 'Intenta con otro término' : 'Prueba otro filtro o elige Todas en el selector de estado'}
                         </p>
                       </div>
                     ) : (
-                      <div className={`divide-y divide-ink-100 transition-opacity duration-150 ${cargandoPagina ? 'opacity-60' : 'opacity-100'}`}>
+                      <div className={`transition-opacity duration-150 ${cargandoPagina ? 'opacity-60' : 'opacity-100'} ${
+                        tipoSolicitud === 'por_reprogramar' ? 'p-3 sm:p-4 space-y-2 bg-[#F8FAFC]' : 'divide-y divide-ink-100'
+                      }`}>
                         {paginadas.map((sol) => (
-                          <AdminSolicitudCard
-                            key={sol.id}
-                            sol={sol}
-                            onVerDetalle={setDetailTarget}
-                            onCambiarEstado={setEstadoTarget}
-                            onReprogramar={setReprogramarTarget}
-                          />
+                          tipoSolicitud === 'por_reprogramar' && sol.estado === 'reprogramacion por aprobar' ? (
+                            <ReprogramacionPendienteCard
+                              key={sol.id}
+                              solicitud={sol}
+                              onRevisar={setRevisionReprog}
+                              onRechazar={setRechazoReprog}
+                            />
+                          ) : (
+                            <AdminSolicitudCard
+                              key={sol.id}
+                              sol={sol}
+                              onVerDetalle={setDetailTarget}
+                              onCambiarEstado={setEstadoTarget}
+                              onReprogramar={setReprogramarTarget}
+                            />
+                          )
                         ))}
                       </div>
                     )}

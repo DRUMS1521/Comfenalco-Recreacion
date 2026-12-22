@@ -368,6 +368,82 @@ def test_kpis_sql_independientes_del_tamano_de_pagina(client, db, mundo):
     assert chica["kpis"]["pendientes"] > 10
 
 
+def test_default_pendientes_y_selector_de_estado(client, db, mundo):
+    _sembrar(db, mundo)
+    h = login(client, "admin")
+    pendientes = client.get(
+        "/solicitudes/paginadas", headers=h,
+        params={"estado": "pendiente", "page_size": 20, "tipo_solicitud": "todas"},
+    ).json()
+    assert pendientes["total"] >= 12
+    assert all(s["estado"] == "pendiente" for s in pendientes["items"])
+    assert all(s["estado"] != "finalizado" for s in pendientes["items"])
+    assert all(s["estado"] != "programado" for s in pendientes["items"])
+
+    for estado in ("pendiente", "programado", "finalizado", "por corregir"):
+        body = client.get(
+            "/solicitudes/paginadas", headers=h,
+            params={"estado": estado, "page_size": 100, "tipo_solicitud": "todas"},
+        ).json()
+        assert body["total"] >= 1
+        assert all(s["estado"] == estado for s in body["items"])
+
+    todas = client.get(
+        "/solicitudes/paginadas", headers=h,
+        params={"estado": "todas", "page_size": 100, "tipo_solicitud": "todas"},
+    ).json()
+    assert todas["total"] > pendientes["total"]
+
+
+def test_orden_y_paginacion_en_las_tres_colas(client, db, mundo):
+    _sembrar(db, mundo)
+    h = login(client, "admin")
+    for tipo, estado in (
+        ("todas", "pendiente"),
+        ("por_programar", "todas"),
+        ("por_reprogramar", "todas"),
+    ):
+        asc = client.get(
+            "/solicitudes/paginadas", headers=h,
+            params={
+                "tipo_solicitud": tipo, "estado": estado,
+                "page": 1, "page_size": 10, "orden": "fecha_asc",
+            },
+        ).json()
+        desc = client.get(
+            "/solicitudes/paginadas", headers=h,
+            params={
+                "tipo_solicitud": tipo, "estado": estado,
+                "page": 1, "page_size": 10, "orden": "fecha_desc",
+            },
+        ).json()
+        assert asc["page_size"] == 10
+        fechas_asc = [s["fecha_evento"] for s in asc["items"]]
+        fechas_desc = [s["fecha_evento"] for s in desc["items"]]
+        assert fechas_asc == sorted(fechas_asc)
+        assert fechas_desc == sorted(fechas_desc, reverse=True)
+        if asc["total"] > 10:
+            p2 = client.get(
+                "/solicitudes/paginadas", headers=h,
+                params={
+                    "tipo_solicitud": tipo, "estado": estado,
+                    "page": 2, "page_size": 10, "orden": "fecha_asc",
+                },
+            ).json()
+            assert p2["page"] == 2
+            assert set(s["id"] for s in asc["items"]).isdisjoint(s["id"] for s in p2["items"])
+            assert p2["total"] == asc["total"]
+
+    repros = client.get(
+        "/solicitudes/paginadas", headers=h,
+        params={"tipo_solicitud": "por_reprogramar", "estado": "todas", "page_size": 100},
+    ).json()
+    estados = {s["estado"] for s in repros["items"]}
+    assert "reprogramacion por aprobar" in estados
+    assert "por corregir" in estados
+    assert any(s.get("reprogramaciones") for s in repros["items"] if s["estado"] == "reprogramacion por aprobar")
+
+
 def test_kpis_respetan_rol_recreador(client, db, mundo):
     _sembrar(db, mundo)
     # Asigna una programada al recreador
