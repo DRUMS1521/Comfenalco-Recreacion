@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import api from '../services/api'
 import useAuth from '../hooks/useAuth'
 import TommyIcon from './TommyIcon'
+import ConfirmModal from './ui/ConfirmModal'
+import { getErrorMessage } from '../utils/apiError'
 
 /**
  * Tommy · asistente flotante conversacional.
@@ -215,6 +217,7 @@ export default function AsistenteChat({ onNavegar }) {
   })
   const [texto, setTexto] = useState('')
   const [pensando, setPensando] = useState(false)
+  const [confirmarNueva, setConfirmarNueva] = useState(false)
   const [feedback, setFeedback] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem(CLAVE_FEEDBACK) || '{}') } catch { return {} }
   })
@@ -319,7 +322,7 @@ export default function AsistenteChat({ onNavegar }) {
     } catch (err) {
       setMensajes((prev) => [...prev, {
         autor: 'asistente', hora: hora(),
-        texto: err.response?.data?.detail || 'No pude consultar en este momento. Intenta de nuevo.',
+        texto: getErrorMessage(err, 'No pude consultar en este momento. Intenta de nuevo.'),
       }])
     } finally {
       setPensando(false)
@@ -332,10 +335,12 @@ export default function AsistenteChat({ onNavegar }) {
 
   const marcar = (m, valor) => setFeedback((prev) => ({ ...prev, [m.hora + m.texto]: valor }))
 
-  const limpiar = () => {
-    if (!window.confirm('¿Empezar una conversación nueva? Se borrará el historial de este chat.')) return
+  const limpiar = () => setConfirmarNueva(true)
+
+  const confirmarLimpiar = () => {
     setMensajes([]); setContexto(null); setFeedback({})
     sessionStorage.removeItem(CLAVE_CHAT); sessionStorage.removeItem(CLAVE_CTX)
+    setConfirmarNueva(false)
     saludar()
   }
 
@@ -561,6 +566,16 @@ export default function AsistenteChat({ onNavegar }) {
             </p>
           </form>
         </div>
+      )}
+      {confirmarNueva && (
+        <ConfirmModal
+          title="Nueva conversación"
+          message="¿Empezar una conversación nueva? Se borrará el historial de este chat."
+          confirmLabel="Empezar de nuevo"
+          tone="danger"
+          onClose={() => setConfirmarNueva(false)}
+          onConfirm={confirmarLimpiar}
+        />
       )}
     </>,
     document.body

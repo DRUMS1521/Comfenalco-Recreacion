@@ -74,22 +74,26 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
 
   const validate = () => {
     const e = {}
-    if (!form.empresa.trim()) e.empresa = 'Requerido'
-    if (!form.fecha_evento) e.fecha_evento = 'Requerido'
-    if (!form.hora_inicio) e.hora_inicio = 'Requerido'
-    if (!form.hora_fin) e.hora_fin = 'Requerido'
+    if (!form.empresa.trim()) e.empresa = 'Selecciona la empresa solicitante'
+    if (!form.fecha_evento) e.fecha_evento = 'Indica la fecha del evento'
+    else if (modo === 'crear') {
+      const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+      if (form.fecha_evento < hoy) e.fecha_evento = 'La fecha del evento no puede ser anterior a hoy'
+    }
+    if (!form.hora_inicio) e.hora_inicio = 'Indica la hora de inicio'
+    if (!form.hora_fin) e.hora_fin = 'Indica la hora de finalización'
     if (form.hora_inicio && form.hora_fin && form.hora_fin <= form.hora_inicio)
       e.hora_fin = 'La hora de fin debe ser mayor a la de inicio'
-    if (!form.ciudad.trim()) e.ciudad = 'Requerido'
-    if (!form.direccion.trim()) e.direccion = 'Requerido'
+    if (!form.ciudad.trim()) e.ciudad = 'Indica la ciudad'
+    if (!form.direccion.trim()) e.direccion = 'Indica la dirección del evento'
     if (!form.cantidad_recreadores || Number(form.cantidad_recreadores) <= 0)
-      e.cantidad_recreadores = 'Debe ser mayor a 0'
+      e.cantidad_recreadores = 'La cantidad de recreadores debe ser mayor a 0'
     if (!form.cantidad_personas || Number(form.cantidad_personas) <= 0)
-      e.cantidad_personas = 'Debe ser mayor a 0'
-    if (!form.tipo_publico) e.tipo_publico = 'Requerido'
-    if (!form.tipo_servicio) e.tipo_servicio = 'Requerido'
-    if (!form.contacto.trim()) e.contacto = 'Requerido'
-    if (!form.telefono_email.trim()) e.telefono_email = 'Requerido'
+      e.cantidad_personas = 'La cantidad de personas debe ser mayor a 0'
+    if (!form.tipo_publico) e.tipo_publico = 'Selecciona el tipo de público'
+    if (!form.tipo_servicio) e.tipo_servicio = 'Selecciona el tipo de servicio'
+    if (!form.contacto.trim()) e.contacto = 'Indica la persona de contacto'
+    if (!form.telefono_email.trim()) e.telefono_email = 'Indica un teléfono o email'
     return e
   }
 
@@ -104,7 +108,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     const errs = validate()
     if (Object.keys(errs).length > 0) {
       setErrors(errs)
-      notify.error('Completa los campos obligatorios')
+      notify.error('Revisa los campos marcados antes de enviar')
       return
     }
     setLoading(true)
@@ -127,7 +131,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
       onSuccess?.()
       onClose()
     } catch (err) {
-      notify.error(err.response?.data?.detail || 'Error al enviar la solicitud')
+      notify.apiError(err, 'No se pudo enviar la solicitud')
     } finally {
       setLoading(false)
     }
@@ -162,7 +166,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 p-5">
+        <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 p-5" noValidate>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
             {/* Empresa */}
@@ -183,7 +187,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
             {/* Fecha */}
             <Field label="Fecha del evento" required error={errors.fecha_evento}>
               <input type="date" name="fecha_evento" value={form.fecha_evento} onChange={handleChange}
-                min={today} className={inputCls('fecha_evento')} />
+                className={inputCls('fecha_evento')} />
             </Field>
 
             {/* Hora inicio */}

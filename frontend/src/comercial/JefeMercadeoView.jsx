@@ -9,12 +9,15 @@ import { rangoPeriodo, pct, iniciales } from './constants'
 import { Card, EstadoBadge, Kpi, MixDona, RankingEmpresas, Tendencia } from './ui'
 import HistorialReprogramacion from './HistorialReprogramacion'
 import SolicitudDetailModal from '../components/SolicitudDetailModal'
+import AlertBanner from '../components/ui/AlertBanner'
+import { getErrorMessage } from '../utils/apiError'
 
 export default function JefeMercadeoView({ tab, setTab }) {
   const [filtros, setFiltros] = useState(filtrosVacios)
   const [catalogos, setCatalogos] = useState(null)
   const [dash, setDash] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [errorCarga, setErrorCarga] = useState(null)
   const [showEmpresa, setShowEmpresa] = useState(false)
   const [solicitudes, setSolicitudes] = useState([])
   const [detalle, setDetalle] = useState(null)
@@ -22,6 +25,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
 
   const cargar = useCallback(async () => {
     setLoading(true)
+    setErrorCarga(null)
     try {
       const params = paramsDeFiltros(filtros, rango)
       const [{ data: cat }, { data }, { data: sols }] = await Promise.all([
@@ -33,7 +37,8 @@ export default function JefeMercadeoView({ tab, setTab }) {
       setDash(data)
       setSolicitudes(sols || [])
     } catch (e) {
-      notify.error(e.response?.data?.detail || 'No se pudieron cargar las estadísticas')
+      setErrorCarga(getErrorMessage(e, 'No se pudieron cargar las estadísticas'))
+      notify.apiError(e, 'No se pudieron cargar las estadísticas')
     } finally {
       setLoading(false)
     }
@@ -45,6 +50,11 @@ export default function JefeMercadeoView({ tab, setTab }) {
 
   return (
     <div className="space-y-5">
+      {errorCarga && (
+        <AlertBanner tone="error" title="No se pudieron cargar las estadísticas" onRetry={cargar}>
+          {errorCarga}
+        </AlertBanner>
+      )}
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-ink-900">Estadísticas de Mercadeo</h1>

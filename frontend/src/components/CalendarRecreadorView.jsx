@@ -3,6 +3,7 @@ import { formatHora } from '../utils/timeFormat'
 import { calcHours, getMondayOfDate as getMondayOf, toYMD, LIMITE_HORAS } from '../utils/hours'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
+import AlertBanner from './ui/AlertBanner'
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MESES      = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
@@ -94,7 +95,7 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
 
   const weekDayStrings = weekDays.map(toYMD)
   // Las asignaciones de la semana se piden al servidor (antes llegaban todas)
-  const { solicitudes, cargando } = useSolicitudesRango(weekDayStrings[0], weekDayStrings[6])
+  const { solicitudes, cargando, error, recargar } = useSolicitudesRango(weekDayStrings[0], weekDayStrings[6])
   const today = toYMD(new Date())
 
   // Mostrar programadas y finalizadas de la semana
@@ -129,6 +130,11 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
 
   return (
     <div className="space-y-4">
+      {error && (
+        <AlertBanner tone="error" title="No se pudo cargar el calendario" onRetry={recargar}>
+          {error}
+        </AlertBanner>
+      )}
       {cargando && <SkeletonWeekGrid rows={6} />}
       {/* Alerta si hay tareas pendientes de finalizar */}
       {pendientesFinalizacion > 0 && (

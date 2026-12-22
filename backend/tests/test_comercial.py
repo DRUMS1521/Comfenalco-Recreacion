@@ -249,7 +249,7 @@ def test_gestor_no_puede_crear_empresa_ni_radicar(client, mundo):
     hg = login(client, "gestor1")
     r = client.post("/solicitudes/", json=SOLICITUD, headers=hg)
     assert r.status_code == 403
-    r2 = client.post("/empresas/", json={"nombre": "X", "nit": "1"}, headers=hg)
+    r2 = client.post("/empresas/", json={"nombre": "X", "nit": "900111222-3"}, headers=hg)
     assert r2.status_code == 403
 
 

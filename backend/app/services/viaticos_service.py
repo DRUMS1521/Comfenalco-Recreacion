@@ -143,8 +143,7 @@ def get_viaticos() -> List[Dict[str, Any]]:
     # bloqueaba la consulta justo cuando el cookie caducaba.
     if not settings.ARGUS_PDATOS:
         raise ArgusNoConfigurado(
-            "Falta configurar ARGUS_PDATOS en el backend (.env), que identifica al "
-            "empleado en Argus."
+            "La consulta de viáticos no está disponible porque falta completar la configuración del servicio. Contacta al administrador."
         )
 
     headers = {
@@ -164,11 +163,10 @@ def get_viaticos() -> List[Dict[str, Any]]:
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
             raise ArgusSesionExpirada(
-                "Argus rechazó la consulta (sesión no válida). Revisa ARGUS_PDATOS."
+                "El servicio de viáticos rechazó la consulta. Contacta al administrador."
             )
         raise ArgusError(
-            f"Argus respondió HTTP {e.code}. Suele indicar que ARGUS_PDATOS está "
-            "vacío o mal formado (se espera el formato empresa-empleado)."
+            "El servicio de viáticos no respondió correctamente. Intenta de nuevo más tarde."
         )
     except urllib.error.URLError as e:
         raise ConnectionError(f"No se pudo contactar Argus: {e.reason}")

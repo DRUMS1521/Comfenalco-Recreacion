@@ -3,6 +3,8 @@ import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recha
 import api from '../services/api'
 import StatsEmpresarial from './StatsEmpresarial'
 import { formatHora } from '../utils/timeFormat'
+import AlertBanner from './ui/AlertBanner'
+import { getErrorMessage } from '../utils/apiError'
 
 const PIE_COLORS = ['#6366f1','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#f97316','#14b8a6']
 
@@ -51,6 +53,7 @@ export default function StatsAdmin({ recreadores }) {
   const [subTab, setSubTab] = useState('recreacion')
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState('')
   const [tipoServicio, setTipoServicio] = useState('')
@@ -59,6 +62,7 @@ export default function StatsAdmin({ recreadores }) {
 
   const fetchStats = async () => {
     setLoading(true)
+    setError(null)
     try {
       const params = new URLSearchParams()
       if (fechaDesde) params.append('fecha_desde', fechaDesde)
@@ -68,7 +72,7 @@ export default function StatsAdmin({ recreadores }) {
       const { data: res } = await api.get(`/stats/admin?${params}`)
       setData(res)
     } catch (e) {
-      console.error(e)
+      setError(getErrorMessage(e, 'No se pudieron cargar las estadísticas'))
     } finally {
       setLoading(false)
     }
@@ -114,6 +118,11 @@ export default function StatsAdmin({ recreadores }) {
 
   return (
     <div className="space-y-6">
+      {error && (
+        <AlertBanner tone="error" title="No se pudieron cargar las estadísticas" onRetry={fetchStats}>
+          {error}
+        </AlertBanner>
+      )}
 
       {/* Sub-tabs */}
       <div className="flex gap-1 border border-ink-200 rounded-md p-1 w-fit">

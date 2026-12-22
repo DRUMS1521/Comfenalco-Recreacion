@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from 'react'
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import api from '../services/api'
 import { formatHora } from '../utils/timeFormat'
+import AlertBanner from './ui/AlertBanner'
+import { getErrorMessage } from '../utils/apiError'
 
 const PIE_COLORS = ['#6366f1','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#f97316','#14b8a6']
 
@@ -73,6 +75,7 @@ const CustomLegend = ({ payload }) => (
 export default function StatsEmpresarial() {
   const [data, setData]               = useState(null)
   const [loading, setLoading]         = useState(true)
+  const [error, setError]             = useState(null)
   const [empresas, setEmpresas]       = useState([])
   const [fechaDesde, setFechaDesde]   = useState('')
   const [fechaHasta, setFechaHasta]   = useState('')
@@ -88,6 +91,7 @@ export default function StatsEmpresarial() {
 
   const fetchStats = async (fd = fechaDesde, fh = fechaHasta, ts = tipoServicio, en = empresaNombre) => {
     setLoading(true)
+    setError(null)
     setFiltroEstado('pendiente')
     try {
       const params = new URLSearchParams()
@@ -98,7 +102,7 @@ export default function StatsEmpresarial() {
       const { data: res } = await api.get(`/stats/empresarial?${params}`)
       setData(res)
     } catch (e) {
-      console.error(e)
+      setError(getErrorMessage(e, 'No se pudieron cargar las estadísticas empresariales'))
     } finally {
       setLoading(false)
     }
@@ -142,6 +146,11 @@ export default function StatsEmpresarial() {
 
   return (
     <div className="space-y-6">
+      {error && (
+        <AlertBanner tone="error" title="No se pudieron cargar las estadísticas empresariales" onRetry={() => fetchStats()}>
+          {error}
+        </AlertBanner>
+      )}
 
       {/* Botones de estado filtrables */}
       <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 gap-3 [&>*]:min-w-0">

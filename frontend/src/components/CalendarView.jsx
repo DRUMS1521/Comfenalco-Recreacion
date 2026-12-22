@@ -3,6 +3,7 @@ import { formatHora } from '../utils/timeFormat'
 import { toYMD } from '../utils/hours'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
+import AlertBanner from './ui/AlertBanner'
 
 const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 const MESES = [
@@ -51,7 +52,7 @@ export default function CalendarView({ isAdmin = false, onVerDetalle }) {
   // Solo el mes visible (antes se recibía la lista completa de solicitudes)
   const desde = toYMD(new Date(current.year, current.month, 1))
   const hasta = toYMD(new Date(current.year, current.month + 1, 0))
-  const { solicitudes, cargando } = useSolicitudesRango(desde, hasta)
+  const { solicitudes, cargando, error, recargar } = useSolicitudesRango(desde, hasta)
 
   const programadas = solicitudes.filter((s) => s.estado === 'programado')
 
@@ -91,6 +92,11 @@ export default function CalendarView({ isAdmin = false, onVerDetalle }) {
 
   return (
     <div className="space-y-4">
+      {error && (
+        <AlertBanner tone="error" title="No se pudo cargar el calendario" onRetry={recargar}>
+          {error}
+        </AlertBanner>
+      )}
       {cargando && <SkeletonWeekGrid rows={5} />}
       {/* Navegación */}
       <div className="flex items-center justify-between">

@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from 'react'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
 import api from '../services/api'
 import { formatHora } from '../utils/timeFormat'
+import AlertBanner from './ui/AlertBanner'
+import { getErrorMessage } from '../utils/apiError'
 
 const PIE_COLORS = ['#6366f1','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#f97316','#14b8a6']
 
@@ -22,6 +24,7 @@ const POR_PAGINA = 10
 export default function StatsRecreador() {
   const [data, setData]               = useState(null)
   const [loading, setLoading]         = useState(true)
+  const [error, setError]             = useState(null)
   const [fechaDesde, setFechaDesde]   = useState('')
   const [fechaHasta, setFechaHasta]   = useState('')
   const [tipoServicio, setTipoServicio] = useState('')
@@ -30,6 +33,7 @@ export default function StatsRecreador() {
 
   const fetchStats = async (fd = fechaDesde, fh = fechaHasta, ts = tipoServicio) => {
     setLoading(true)
+    setError(null)
     try {
       const params = new URLSearchParams()
       if (fd) params.append('fecha_desde', fd)
@@ -39,7 +43,7 @@ export default function StatsRecreador() {
       setData(res)
       setPagina(1)
     } catch (e) {
-      console.error(e)
+      setError(getErrorMessage(e, 'No se pudieron cargar las estadísticas'))
     } finally {
       setLoading(false)
     }
@@ -77,6 +81,14 @@ export default function StatsRecreador() {
   const listaOrdenada = data?.solicitudes_finalizadas ?? []
   const totalPaginas  = Math.ceil(listaOrdenada.length / POR_PAGINA)
   const paginaActual  = listaOrdenada.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA)
+
+  if (error && !data) {
+    return (
+      <AlertBanner tone="error" title="No se pudieron cargar las estadísticas" onRetry={() => fetchStats()}>
+        {error}
+      </AlertBanner>
+    )
+  }
 
   if (loading && !data) {
     return (

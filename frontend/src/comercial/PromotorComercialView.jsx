@@ -10,6 +10,8 @@ import { Card, EstadoBadge, Kpi, MixDona } from './ui'
 import ReprogramarModal from './ReprogramarModal'
 import HistorialReprogramacion from './HistorialReprogramacion'
 import SolicitudDetailModal from '../components/SolicitudDetailModal'
+import AlertBanner from '../components/ui/AlertBanner'
+import { getErrorMessage } from '../utils/apiError'
 
 export default function PromotorComercialView({ tab }) {
   const [filtros, setFiltros] = useState(filtrosVacios)
@@ -17,6 +19,7 @@ export default function PromotorComercialView({ tab }) {
   const [dash, setDash] = useState(null)
   const [lista, setLista] = useState([])
   const [loading, setLoading] = useState(true)
+  const [errorCarga, setErrorCarga] = useState(null)
   const [nueva, setNueva] = useState(false)
   const [corregir, setCorregir] = useState(null)
   const [reprogramar, setReprogramar] = useState(null)
@@ -25,6 +28,7 @@ export default function PromotorComercialView({ tab }) {
 
   const cargar = useCallback(async () => {
     setLoading(true)
+    setErrorCarga(null)
     try {
       const params = paramsDeFiltros(filtros, rango)
       const [{ data: cat }, { data: d }, { data: sols }] = await Promise.all([
@@ -36,7 +40,8 @@ export default function PromotorComercialView({ tab }) {
       setDash(d)
       setLista(sols)
     } catch (e) {
-      notify.error(e.response?.data?.detail || 'No se pudo cargar tu gestión')
+      setErrorCarga(getErrorMessage(e, 'No se pudo cargar tu gestión'))
+      notify.apiError(e, 'No se pudo cargar tu gestión')
     } finally {
       setLoading(false)
     }
@@ -56,6 +61,11 @@ export default function PromotorComercialView({ tab }) {
 
   return (
     <div className="space-y-5">
+      {errorCarga && (
+        <AlertBanner tone="error" title="No se pudo cargar tu gestión" onRetry={cargar}>
+          {errorCarga}
+        </AlertBanner>
+      )}
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-ink-900">Mi gestión comercial</h1>

@@ -32,10 +32,10 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
   const validate = () => {
     const e = {}
     if (!isEdit && !form.recreador_id) e.recreador_id = 'Selecciona un recreador'
-    if (!form.fecha) e.fecha = 'Requerido'
-    if (!form.empresa.trim()) e.empresa = 'Requerido'
-    if (!form.hora_inicio) e.hora_inicio = 'Requerido'
-    if (!form.hora_fin) e.hora_fin = 'Requerido'
+    if (!form.fecha) e.fecha = 'Indica la fecha'
+    if (!form.empresa.trim()) e.empresa = 'Indica la empresa'
+    if (!form.hora_inicio) e.hora_inicio = 'Indica la hora de inicio'
+    if (!form.hora_fin) e.hora_fin = 'Indica la hora de fin'
     if (form.hora_inicio && form.hora_fin && form.hora_fin <= form.hora_inicio) {
       e.hora_fin = 'La hora de fin debe ser mayor a la de inicio'
     }
@@ -47,7 +47,7 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
     const errs = validate()
     if (Object.keys(errs).length > 0) {
       setErrors(errs)
-      notify.error('Completa los campos obligatorios')
+      notify.error('Revisa los campos marcados antes de guardar')
       return
     }
     setSaving(true)
@@ -75,7 +75,7 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
       onSaved?.()
       onClose()
     } catch (err) {
-      notify.error(err.response?.data?.detail || 'Error al guardar el registro')
+      notify.apiError(err, 'No se pudo guardar el registro')
     } finally {
       setSaving(false)
     }
@@ -95,13 +95,13 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4" noValidate>
           {!isEdit && (
             <div>
               <label className="field-label">Recreador *</label>
               <select
                 value={form.recreador_id}
-                onChange={(e) => setForm({ ...form, recreador_id: e.target.value })}
+                onChange={(e) => { setForm({ ...form, recreador_id: e.target.value }); if (errors.recreador_id) setErrors((p) => ({ ...p, recreador_id: '' })) }}
                 className={`field-select ${errors.recreador_id ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
               >
                 <option value="">Selecciona un recreador...</option>
@@ -118,7 +118,7 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
             <input
               type="date"
               value={form.fecha}
-              onChange={(e) => setForm({ ...form, fecha: e.target.value })}
+              onChange={(e) => { setForm({ ...form, fecha: e.target.value }); if (errors.fecha) setErrors((p) => ({ ...p, fecha: '' })) }}
               className={`field-input ${errors.fecha ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
             />
             {errors.fecha && <p className="text-red-700 text-xs mt-1">{errors.fecha}</p>}
@@ -129,7 +129,7 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
             <input
               type="text"
               value={form.empresa}
-              onChange={(e) => setForm({ ...form, empresa: e.target.value })}
+              onChange={(e) => { setForm({ ...form, empresa: e.target.value }); if (errors.empresa) setErrors((p) => ({ ...p, empresa: '' })) }}
               placeholder="Nombre de la empresa"
               className={`field-input ${errors.empresa ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
             />

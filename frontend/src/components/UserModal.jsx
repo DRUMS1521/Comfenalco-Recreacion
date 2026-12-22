@@ -47,18 +47,18 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
 
   const validate = () => {
     const errs = {}
-    if (!form.full_name.trim()) errs.full_name = 'Nombre requerido'
-    if (!form.email.trim()) errs.email = 'Email requerido'
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errs.email = 'Email inválido'
+    if (!form.full_name.trim()) errs.full_name = 'Indica el nombre completo'
+    if (!form.email.trim()) errs.email = 'Indica el email'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errs.email = 'Escribe un email válido, por ejemplo nombre@comfenalcotolima.com'
     if (!isEdit) {
-      if (!form.username.trim()) errs.username = 'Usuario requerido'
-      if (!form.password) errs.password = 'Contraseña requerida'
-      else if (form.password.length < 6) errs.password = 'Mínimo 6 caracteres'
+      if (!form.username.trim()) errs.username = 'Indica el usuario'
+      if (!form.password) errs.password = 'Indica la contraseña'
+      else if (form.password.length < 6) errs.password = 'La contraseña debe tener mínimo 6 caracteres'
     }
     if (isEdit && form.password && form.password.length < 6) {
-      errs.password = 'Mínimo 6 caracteres'
+      errs.password = 'La contraseña debe tener mínimo 6 caracteres'
     }
-    if (!form.cargo) errs.cargo = 'Cargo requerido'
+    if (!form.cargo) errs.cargo = 'Selecciona el cargo'
     setErrors(errs)
     return Object.keys(errs).length === 0
   }
@@ -125,7 +125,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4" noValidate>
           {/* Nombre completo */}
           <div>
             <label className="field-label">Nombre completo *</label>
@@ -133,7 +133,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
               ref={nameRef}
               type="text"
               value={form.full_name}
-              onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+              onChange={(e) => { setForm({ ...form, full_name: e.target.value }); if (errors.full_name) setErrors((p) => ({ ...p, full_name: '' })) }}
               placeholder="Ej: María García López"
               className={`field-input ${errors.full_name ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
             />
@@ -147,7 +147,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
               <input
                 type="text"
                 value={form.username}
-                onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase().replace(/\s/g, '.') })}
+                onChange={(e) => { setForm({ ...form, username: e.target.value.toLowerCase().replace(/\s/g, '.') }); if (errors.username) setErrors((p) => ({ ...p, username: '' })) }}
                 placeholder="Ej: maria.garcia"
                 className={`field-input ${errors.username ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
               />
@@ -159,9 +159,10 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
           <div>
             <label className="field-label">Email *</label>
             <input
-              type="email"
+              type="text"
+              inputMode="email"
               value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              onChange={(e) => { setForm({ ...form, email: e.target.value }); if (errors.email) setErrors((p) => ({ ...p, email: '' })) }}
               placeholder="Ej: maria.garcia@comfenalcotolima.com"
               className={`field-input ${errors.email ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
             />
@@ -176,7 +177,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
             <input
               type="password"
               value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              onChange={(e) => { setForm({ ...form, password: e.target.value }); if (errors.password) setErrors((p) => ({ ...p, password: '' })) }}
               placeholder={isEdit ? '••••••••' : 'Mínimo 6 caracteres'}
               className={`field-input ${errors.password ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
             />
@@ -188,7 +189,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
             <label className="field-label">Cargo *</label>
             <select
               value={form.cargo}
-              onChange={(e) => setForm({ ...form, cargo: e.target.value })}
+              onChange={(e) => { setForm({ ...form, cargo: e.target.value }); if (errors.cargo) setErrors((p) => ({ ...p, cargo: '' })) }}
               className={`field-select ${errors.cargo ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
             >
               {CARGOS.map((c) => (

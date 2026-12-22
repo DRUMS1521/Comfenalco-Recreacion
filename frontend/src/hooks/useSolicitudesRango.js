@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import api from '../services/api'
+import { getErrorMessage } from '../utils/apiError'
 
 /**
  * Carga las solicitudes de un rango de fechas cerrado desde el servidor.
@@ -13,6 +14,9 @@ export default function useSolicitudesRango(desde, hasta) {
   const [solicitudes, setSolicitudes] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState(null)
+  const [tick, setTick] = useState(0)
+
+  const recargar = useCallback(() => setTick((n) => n + 1), [])
 
   useEffect(() => {
     if (!desde || !hasta) return
@@ -22,11 +26,14 @@ export default function useSolicitudesRango(desde, hasta) {
     api.get('/solicitudes/', { params: { fecha_desde: desde, fecha_hasta: hasta } })
       .then(({ data }) => { if (!cancelado) setSolicitudes(data) })
       .catch((e) => {
-        if (!cancelado) setError(e.response?.data?.detail || 'No se pudieron cargar las actividades')
+        if (!cancelado) {
+          setSolicitudes([])
+          setError(getErrorMessage(e, 'No se pudieron cargar las actividades'))
+        }
       })
       .finally(() => { if (!cancelado) setCargando(false) })
     return () => { cancelado = true }
-  }, [desde, hasta])
+  }, [desde, hasta, tick])
 
-  return { solicitudes, cargando, error }
+  return { solicitudes, cargando, error, recargar }
 }

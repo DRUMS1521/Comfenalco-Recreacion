@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import { formatHora } from '../utils/timeFormat'
 import { ESTADOS } from './constants'
+import AlertBanner from '../components/ui/AlertBanner'
+import { getErrorMessage } from '../utils/apiError'
 
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -16,6 +18,8 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
   const [items, setItems] = useState([])
   const [sel, setSel] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [tick, setTick] = useState(0)
 
   const desde = ymd(new Date(current.year, current.month, 1))
   const hasta = ymd(new Date(current.year, current.month + 1, 0))
@@ -23,12 +27,13 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
   useEffect(() => {
     let cancel = false
     setLoading(true)
+    setError(null)
     api.get('/comercial/calendario', { params: { fecha_desde: desde, fecha_hasta: hasta } })
       .then(({ data }) => { if (!cancel) setItems(data) })
-      .catch(() => { if (!cancel) setItems([]) })
+      .catch((e) => { if (!cancel) { setItems([]); setError(getErrorMessage(e, 'No se pudo cargar el calendario')) } })
       .finally(() => { if (!cancel) setLoading(false) })
     return () => { cancel = true }
-  }, [desde, hasta])
+  }, [desde, hasta, tick])
 
   const porDia = useMemo(() => {
     const m = {}
@@ -55,6 +60,11 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
         <span className="text-[10px] uppercase tracking-wider text-ink-400 font-semibold break-words">{alcance} · solo lectura</span>
       </div>
       <div className="p-3 sm:p-4 overflow-x-auto">
+        {error && (
+          <AlertBanner tone="error" title="No se pudo cargar el calendario" onRetry={() => setTick((n) => n + 1)} className="mb-3">
+            {error}
+          </AlertBanner>
+        )}
         <div className="flex items-center justify-between mb-3">
           <button className="p-2 rounded-md hover:bg-ink-100" onClick={() => setCurrent(({ year, month }) => month === 0 ? { year: year - 1, month: 11 } : { year, month: month - 1 })}>‹</button>
           <p className="text-sm font-bold capitalize text-ink-800">{MESES[current.month]} de {current.year}</p>

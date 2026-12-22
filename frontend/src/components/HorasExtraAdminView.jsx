@@ -4,6 +4,8 @@ import { notify } from '../utils/notify'
 import { getMondayOfDate, toYMD } from '../utils/hours'
 import HoraExtraManualModal from './HoraExtraManualModal'
 import { SkeletonTable } from './ui/Skeleton'
+import AlertBanner from './ui/AlertBanner'
+import { getErrorMessage } from '../utils/apiError'
 
 const MESES_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
@@ -20,6 +22,7 @@ export default function HorasExtraAdminView() {
   const [manuales, setManuales] = useState([])
   const [recreadores, setRecreadores] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [modalRegistro, setModalRegistro] = useState(undefined) // undefined=cerrado, null=crear, {...}=editar
 
   const domingo = new Date(weekStart)
@@ -33,6 +36,7 @@ export default function HorasExtraAdminView() {
 
   const fetchAll = useCallback(async () => {
     setLoading(true)
+    setError(null)
     try {
       const [{ data: r }, { data: m }] = await Promise.all([
         api.get('/horas-extra/admin/resumen', { params: { fecha_desde: fechaDesde, fecha_hasta: fechaHasta } }),
@@ -41,7 +45,7 @@ export default function HorasExtraAdminView() {
       setResumen(r)
       setManuales(m)
     } catch (e) {
-      console.error(e)
+      setError(getErrorMessage(e, 'No se pudieron cargar las horas extra'))
     } finally {
       setLoading(false)
     }
@@ -63,12 +67,17 @@ export default function HorasExtraAdminView() {
       notify.success('Registro eliminado')
       fetchAll()
     } catch (err) {
-      notify.error(err.response?.data?.detail || 'Error al eliminar')
+      notify.apiError(err, 'No se pudo eliminar el registro')
     }
   }
 
   return (
     <div className="space-y-4">
+      {error && (
+        <AlertBanner tone="error" title="No se pudieron cargar las horas extra" onRetry={fetchAll}>
+          {error}
+        </AlertBanner>
+      )}
       {/* Navegación de semana */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-1 sm:gap-2 flex-wrap min-w-0">

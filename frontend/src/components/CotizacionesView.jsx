@@ -2,6 +2,9 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import api from '../services/api'
 import { notify } from '../utils/notify'
+import ConfirmModal from './ui/ConfirmModal'
+import AlertBanner from './ui/AlertBanner'
+import FieldMessage, { fieldErrorCls } from './ui/FieldMessage'
 import { SkeletonTable } from './ui/Skeleton'
 
 const ESTADOS = {
@@ -158,6 +161,7 @@ function CotizacionEditor({ cotizacion, onClose, onSaved }) {
     condiciones: cotizacion?.condiciones || '',
   })
   const [lineas, setLineas] = useState(cotizacion?.items || [])
+  const [errors, setErrors] = useState({})
 
   useEffect(() => {
     api.get('/catalogo/proveedores', { params: { solo_activos: true } })
@@ -183,7 +187,10 @@ function CotizacionEditor({ cotizacion, onClose, onSaved }) {
     return () => window.removeEventListener('keydown', alPulsar)
   }, [onClose])
 
-  const cambiar = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }))
+  const cambiar = (campo, valor) => {
+    setForm((f) => ({ ...f, [campo]: valor }))
+    if (errors[campo]) setErrors((e) => ({ ...e, [campo]: '' }))
+  }
 
   const agregarProducto = (p) => {
     setLineas((prev) => [...prev, {
@@ -231,9 +238,16 @@ function CotizacionEditor({ cotizacion, onClose, onSaved }) {
   const proveedorActual = proveedores.find((p) => Number(p.id) === Number(form.proveedor_id))
 
   const guardar = async () => {
-    if (!form.proveedor_id) return notify.error('Selecciona un proveedor')
-    if (!form.cliente.trim()) return notify.error('El cliente es obligatorio')
-    if (lineas.length === 0) return notify.error('Añade al menos un producto')
+    const next = {}
+    if (!form.proveedor_id) next.proveedor_id = 'Selecciona un proveedor'
+    if (!form.cliente.trim()) next.cliente = 'Indica el cliente o la empresa'
+    if (lineas.length === 0) next.lineas = 'Añade al menos un producto'
+    if (Object.keys(next).length) {
+      setErrors(next)
+      notify.error('Revisa los campos marcados antes de guardar')
+      return
+    }
+    setErrors({})
 
     const items = lineas.map((l) => ({
       producto_id: l.producto_id || null,
@@ -261,7 +275,7 @@ function CotizacionEditor({ cotizacion, onClose, onSaved }) {
       notify.success(esNueva ? `Cotización ${data.numero} creada` : 'Cotización actualizada')
       onSaved(data)
     } catch (err) {
-      notify.error(err.response?.data?.detail || 'No se pudo guardar la cotización')
+      notify.apiError(err, 'No se pudo guardar la cotización')
     } finally {
       setGuardando(false)
     }
@@ -324,12 +338,22 @@ function CotizacionEditor({ cotizacion, onClose, onSaved }) {
                   <div className="sm:col-span-2">
                     <label className="field-label">Proveedor *</label>
                     <select value={form.proveedor_id} onChange={(e) => cambiar('proveedor_id', e.target.value)}
-                      className="field-select py-2 text-sm">
+                      className={fieldErrorCls(!!errors.proveedor_id, 'field-select py-2 text-sm')}>
                       <option value="">Selecciona…</option>
                       {proveedores.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                     </select>
+                    <FieldMessage error={errors.proveedor_id} />
                   </div>
-                  {campo('Cliente / empresa *', 'cliente', { placeholder: 'Nombre de la empresa', colSpan: true })}
+                  <div className="sm:col-span-2">
+                    <label className="field-label">Cliente / empresa *</label>
+                    <input
+                      value={form.cliente}
+                      onChange={(e) => cambiar('cliente', e.target.value)}
+                      placeholder="Nombre de la empresa"
+                      className={fieldErrorCls(!!errors.cliente, 'field-input py-2 text-sm')}
+                    />
+                    <FieldMessage error={errors.cliente} />
+                  </div>
                   {campo('NIT', 'nit_cliente')}
                   {campo('Contacto', 'contacto')}
                   {campo('Teléfono / email', 'telefono_email')}
@@ -390,6 +414,7 @@ function CotizacionEditor({ cotizacion, onClose, onSaved }) {
                     </div>
                     <p className="text-sm text-ink-500">Añade productos desde el portafolio</p>
                     <p className="text-xs text-ink-400 mt-1">El precio sale del catálogo; solo cambias cantidades</p>
+                    <FieldMessage error={errors.lineas} />
                   </div>
                 ) : (
                   <div className="divide-y divide-ink-100">
@@ -558,7 +583,7 @@ function EnviarCotizacionModal({ cotizacion, onClose, onEnviado }) {
       notify.success(`Cotización ${data.numero} enviada a ${data.destinatario}`)
       onEnviado()
     } catch (err) {
-      notify.error(err.response?.data?.detail || 'No se pudo enviar la cotización')
+      notify.apiError(err, 'No se pudo enviar la cotización')
     } finally {
       setEnviando(false)
     }
@@ -644,6 +669,9 @@ export default function CotizacionesView() {
   const [editor, setEditor] = useState(null)
   const [detalle, setDetalle] = useState(null)
   const [paraEnviar, setParaEnviar] = useState(null)
+  const [paraEliminar, setParaEliminar] = useState(null)
+  const [eliminando, setEliminando] = useState(false)
+  const [errorCarga, setErrorCarga] = useState(null)
 
   const fetchResumen = useCallback(async () => {
     try {
@@ -660,8 +688,10 @@ export default function CotizacionesView() {
       if (busquedaDebounced) params.q = busquedaDebounced
       const { data } = await api.get('/cotizaciones/', { params })
       setPagina(data)
+      setErrorCarga(null)
     } catch (e) {
-      notify.error('No se pudieron cargar las cotizaciones')
+      setErrorCarga('No se pudieron cargar las cotizaciones')
+      notify.apiError(e, 'No se pudieron cargar las cotizaciones')
     } finally {
       setCargando(false)
     }
@@ -684,7 +714,7 @@ export default function CotizacionesView() {
       setDetalle(null)
       refrescar()
     } catch (err) {
-      notify.error(err.response?.data?.detail || 'No se pudo cambiar el estado')
+      notify.apiError(err, 'No se pudo cambiar el estado')
     }
   }
 
@@ -701,18 +731,22 @@ export default function CotizacionesView() {
       URL.revokeObjectURL(url)
       notify.success(`PDF de ${cot.numero} descargado`)
     } catch (err) {
-      notify.error(err.response?.data?.detail || 'No se pudo generar el PDF')
+      notify.apiError(err, 'No se pudo generar el PDF')
     }
   }
 
-  const eliminar = async (cot) => {
-    if (!window.confirm(`¿Eliminar la cotización ${cot.numero}?`)) return
+  const eliminar = async () => {
+    if (!paraEliminar) return
+    setEliminando(true)
     try {
-      await api.delete(`/cotizaciones/${cot.id}`)
+      await api.delete(`/cotizaciones/${paraEliminar.id}`)
       notify.success('Cotización eliminada')
+      setParaEliminar(null)
       refrescar()
     } catch (err) {
-      notify.error(err.response?.data?.detail || 'No se pudo eliminar')
+      notify.apiError(err, 'No se pudo eliminar')
+    } finally {
+      setEliminando(false)
     }
   }
 
@@ -725,6 +759,11 @@ export default function CotizacionesView() {
 
   return (
     <div className="space-y-4">
+      {errorCarga && (
+        <AlertBanner tone="error" title="No se pudieron cargar las cotizaciones" onRetry={fetchPagina}>
+          {errorCarga}
+        </AlertBanner>
+      )}
       {/* Encabezado */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
@@ -854,7 +893,7 @@ export default function CotizacionesView() {
                             className="btn-ghost p-2 rounded-md hover:bg-primary-50">
                             <Icono d={ICONOS.borrador} />
                           </button>
-                          <button onClick={() => eliminar(c)} title="Eliminar"
+                          <button onClick={() => setParaEliminar(c)} title="Eliminar"
                             className="p-2 rounded-md text-ink-400 hover:text-red-700 hover:bg-red-50 transition-colors">
                             <Icono d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                           </button>
@@ -1019,6 +1058,17 @@ export default function CotizacionesView() {
           cotizacion={paraEnviar}
           onClose={() => setParaEnviar(null)}
           onEnviado={() => { setParaEnviar(null); setDetalle(null); refrescar() }}
+        />
+      )}
+
+      {paraEliminar && (
+        <ConfirmModal
+          title="Eliminar cotización"
+          message={`¿Eliminar la cotización ${paraEliminar.numero}? Esta acción no se puede deshacer.`}
+          confirmLabel="Eliminar"
+          loading={eliminando}
+          onClose={() => setParaEliminar(null)}
+          onConfirm={eliminar}
         />
       )}
 

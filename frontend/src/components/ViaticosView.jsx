@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../services/api'
 import ViaticoDetailModal from './ViaticoDetailModal'
 import { SkeletonTable } from './ui/Skeleton'
+import { getErrorMessage } from '../utils/apiError'
 
 const PER_PAGE = 10
 
@@ -31,7 +32,7 @@ export default function ViaticosView() {
       setViaticos(data)
       setPage(1)
     } catch (e) {
-      setError(e.response?.data?.detail || 'No se pudo cargar el registro de viáticos.')
+      setError(getErrorMessage(e, 'No se pudo cargar el registro de viáticos.'))
     } finally {
       setLoading(false)
     }

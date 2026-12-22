@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import api from '../services/api'
 import EmpresaModal from './EmpresaModal'
+import AlertBanner from './ui/AlertBanner'
+import { getErrorMessage } from '../utils/apiError'
 
 const PER_PAGE = 10
 
@@ -9,15 +11,17 @@ export default function EmpresasView({ soloCrear = false }) {
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
   const [page, setPage] = useState(1)
+  const [error, setError] = useState(null)
 
   const fetchEmpresas = useCallback(async () => {
     setLoading(true)
+    setError(null)
     try {
       const { data } = await api.get('/empresas/')
       setEmpresas(data)
       setPage(1)
     } catch (e) {
-      console.error(e)
+      setError(getErrorMessage(e, 'No se pudieron cargar las empresas'))
     } finally {
       setLoading(false)
     }
@@ -44,11 +48,19 @@ export default function EmpresasView({ soloCrear = false }) {
         </button>
       </div>
 
+      {error && (
+        <div className="p-4">
+          <AlertBanner tone="error" title="No se pudieron cargar las empresas" onRetry={fetchEmpresas}>
+            {error}
+          </AlertBanner>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex items-center justify-center py-16">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
         </div>
-      ) : empresas.length === 0 ? (
+      ) : error ? null : empresas.length === 0 ? (
         <div className="text-center py-16 px-4">
           <div className="w-14 h-14 border border-ink-200 rounded-md flex items-center justify-center mx-auto mb-4">
             <svg className="w-6 h-6 text-ink-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">

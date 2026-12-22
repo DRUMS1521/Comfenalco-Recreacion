@@ -4,6 +4,7 @@ import { formatHora } from '../utils/timeFormat'
 import { calcHours, getMondayOfDate as getMondayOf, toYMD } from '../utils/hours'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
+import AlertBanner from './ui/AlertBanner'
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const DIAS_FULL   = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
@@ -68,7 +69,7 @@ export default function CalendarAdminView({ onVerDetalle }) {
   // Solicitudes programadas de esta semana (se piden al servidor por rango:
   // antes se filtraban en el navegador sobre la lista completa)
   const weekDayStrings = weekDays.map(toYMD)
-  const { solicitudes, cargando } = useSolicitudesRango(weekDayStrings[0], weekDayStrings[6])
+  const { solicitudes, cargando, error, recargar } = useSolicitudesRango(weekDayStrings[0], weekDayStrings[6])
   const programadas = solicitudes.filter(
     (s) => s.estado === 'programado' && weekDayStrings.includes(s.fecha_evento)
   )
@@ -113,6 +114,11 @@ export default function CalendarAdminView({ onVerDetalle }) {
 
   return (
     <div className="space-y-4">
+      {error && (
+        <AlertBanner tone="error" title="No se pudo cargar el calendario" onRetry={recargar}>
+          {error}
+        </AlertBanner>
+      )}
       {cargando && <SkeletonWeekGrid rows={6} />}
       {/* Navegación de semana */}
       <div className="flex items-center justify-between gap-2">
