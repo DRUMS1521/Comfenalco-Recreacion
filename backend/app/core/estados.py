@@ -9,7 +9,10 @@ ESTADO_ELIMINADO = "eliminado"
 ESTADO_FINALIZADO = "finalizado"
 ESTADO_REPROG_COMERCIAL = "en reprogramacion comercial"
 ESTADO_REPROG_RECREACION = "reprogramacion por aprobar"
+# Valor legado: ya no es un estado operativo. La migración lo pasa a "por corregir".
 ESTADO_CONGELADA = "congelada"
+
+PREFIJO_RECHAZO_REPROGRAMACION = "Reprogramación rechazada — definir nueva fecha"
 
 ESTADOS_RECREACION = [
     ESTADO_PENDIENTE,
@@ -30,11 +33,9 @@ ESTADOS_COMERCIALES = [
     ESTADO_FINALIZADO,
     ESTADO_REPROG_COMERCIAL,
     ESTADO_REPROG_RECREACION,
-    ESTADO_CONGELADA,
 ]
 
 # Recreación no opera estas solicitudes: siguen en el circuito comercial.
-# Congelada sí es visible para Recreación: puede reprogramarla.
 ESTADOS_OCULTOS_RECREACION = {
     ESTADO_VALIDACION,
     ESTADO_DEVUELTA_RECREACION,
@@ -49,14 +50,13 @@ ESTADOS_VALIDADOS_COMERCIALMENTE = {
     ESTADO_DEVUELTA_RECREACION,
     ESTADO_REPROG_COMERCIAL,
     ESTADO_REPROG_RECREACION,
-    ESTADO_CONGELADA,
 }
 
-# Reprogramar solo aplica a actividades ya asignadas, o congeladas
-# cuando una reprogramación previa fue rechazada y se propone otra fecha.
+# Reprogramar aplica a actividades ya asignadas. Tras un rechazo de
+# reprogramación la solicitud queda en "por corregir" y también se puede
+# proponer otra fecha (ver solicitud_es_reprogramable).
 ESTADOS_REPROGRAMABLES = {
     ESTADO_PROGRAMADO,
-    ESTADO_CONGELADA,
 }
 
 # En la agenda del recreador solo cuentan asignaciones vigentes.
@@ -70,13 +70,24 @@ ETIQUETAS_ESTADO = {
     ESTADO_PENDIENTE: "Pendiente",
     ESTADO_PROGRAMADO: "Programado",
     ESTADO_POR_CORREGIR: "Por corregir",
-    ESTADO_DEVUELTA_RECREACION: "Devuelta por Recreación",
+    ESTADO_DEVUELTA_RECREACION: "Por corregir",
     ESTADO_ELIMINADO: "Eliminado",
     ESTADO_FINALIZADO: "Finalizado",
     ESTADO_REPROG_COMERCIAL: "En reprogramación comercial",
     ESTADO_REPROG_RECREACION: "Reprogramación por aprobar",
-    ESTADO_CONGELADA: "Congelada",
+    ESTADO_CONGELADA: "Por corregir",
 }
+
+
+def motivo_rechazo_reprogramacion(motivo: str) -> str:
+    """Texto visible cuando Gestor o Recreación rechazan una reprogramación."""
+    motivo = (motivo or "").strip()
+    if not motivo:
+        return PREFIJO_RECHAZO_REPROGRAMACION
+    if motivo.startswith(PREFIJO_RECHAZO_REPROGRAMACION):
+        return motivo
+    return f"{PREFIJO_RECHAZO_REPROGRAMACION}. {motivo}"
+
 
 ACCION_RADICADA = "radicada"
 ACCION_REENVIADA_PROMOTOR = "reenviada_promotor"

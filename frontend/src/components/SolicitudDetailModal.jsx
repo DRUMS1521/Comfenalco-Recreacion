@@ -10,7 +10,7 @@ const ESTADO_CONFIG = {
   finalizado:      { label: 'Finalizado',   cls: 'border-primary-400 text-primary-100' },
   'en reprogramacion comercial': { label: 'En reprogramación comercial', cls: 'border-accent-400 text-white' },
   'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', cls: 'border-blue-300 text-white' },
-  congelada:       { label: 'Congelada',    cls: 'border-ink-300 text-white' },
+  'devuelta por recreacion': { label: 'Por Corregir', cls: 'border-orange-400 text-orange-100' },
 }
 
 function Row({ label, value, full }) {
@@ -179,10 +179,10 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
             </Section>
           )}
 
-          {sol.motivo_congelacion && (
-            <div className="border-l-2 border-ink-500 bg-ink-50 px-3 py-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">Actividad congelada</p>
-              <p className="text-sm text-ink-800 mt-0.5">{sol.motivo_congelacion}</p>
+          {(sol.motivo_devolucion || sol.motivo_congelacion) && (sol.estado === 'por corregir' || sol.estado === 'devuelta por recreacion') && (
+            <div className="border-l-2 border-orange-500 bg-orange-50 px-3 py-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-orange-700">Motivo de la corrección</p>
+              <p className="text-sm text-ink-800 mt-0.5">{sol.motivo_devolucion || sol.motivo_congelacion}</p>
             </div>
           )}
 

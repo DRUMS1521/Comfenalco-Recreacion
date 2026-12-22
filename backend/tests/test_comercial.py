@@ -131,11 +131,12 @@ def test_recreacion_devuelve_y_gestor_soluciona_o_devuelve(client, mundo):
     assert r.status_code == 200, r.text
     assert r.json()["estado"] == ESTADO_DEVUELTA_RECREACION
 
-    # El promotor la ve, pero en revisión del gestor (solo lectura).
+    # El promotor la ve como Por corregir, en solo lectura hasta que el Gestor decida.
     mias = client.get("/comercial/solicitudes", headers=hp).json()
     vista = next(s for s in mias if s["id"] == sid)
     assert vista["estado"] == ESTADO_DEVUELTA_RECREACION
-    assert vista["estado_visible"] == "en revision del gestor"
+    assert vista["estado_visible"] == "por corregir"
+    assert vista["solo_lectura"] is True
     bloqueo = client.post(
         f"/comercial/solicitudes/{sid}/corregir", json=SOLICITUD, headers=hp
     )

@@ -29,7 +29,6 @@ from app.services.solicitud_service import (
 from app.models.user import User
 from app.core.config import settings
 from app.core.estados import (
-    ESTADO_CONGELADA,
     ESTADO_POR_CORREGIR,
     ESTADO_PROGRAMADO,
     ESTADO_REPROG_RECREACION,
@@ -39,6 +38,7 @@ from app.services.reprogramacion_service import (
     aprobar_reprogramacion_recreacion,
     listar_reprogramaciones_recreacion,
     rechazar_reprogramacion_recreacion,
+    rechazo_reprogramacion_pendiente,
 )
 from app.core.roles import es_rol_comercial
 from app.services.comercial_service import (
@@ -249,10 +249,10 @@ def cambiar_estado(
             status_code=400,
             detail="Esta solicitud aún está en el circuito comercial",
         )
-    if actual.estado == ESTADO_CONGELADA:
+    if rechazo_reprogramacion_pendiente(actual):
         raise HTTPException(
             status_code=400,
-            detail="Una actividad congelada se reprograma; no se cambia de estado directamente",
+            detail="Esta solicitud está por corregir tras un rechazo de reprogramación; define una nueva fecha",
         )
     if actual.estado == ESTADO_REPROG_RECREACION and data.estado == ESTADO_PROGRAMADO:
         try:
