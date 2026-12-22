@@ -6,6 +6,8 @@ import FieldMessage, { fieldErrorCls } from '../components/ui/FieldMessage'
 import TimePicker from '../components/TimePicker'
 import HistorialReprogramacion from './HistorialReprogramacion'
 import useAuth from '../hooks/useAuth'
+import ModalOverlay from '../components/ui/ModalOverlay'
+import { isFormDirty } from '../components/ui/useModalDismiss'
 import {
   MENSAJE_SIN_CAMBIO,
   resumenProgramacionActual,
@@ -49,6 +51,14 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
     tipo_servicio: solicitud.tipo_servicio || '',
     motivo: '',
   })
+  const [initialForm] = useState({
+    fecha_evento: solicitud.fecha_evento || '',
+    hora_inicio: solicitud.hora_inicio || '',
+    hora_fin: solicitud.hora_fin || '',
+    tipo_servicio: solicitud.tipo_servicio || '',
+    motivo: '',
+  })
+  const isDirty = isFormDirty(form, initialForm)
   const [ventana, setVentana] = useState(null)
   const [loading, setLoading] = useState(false)
   const [tocado, setTocado] = useState({})
@@ -112,7 +122,13 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
   }
 
   return (
-    <div className="modal-overlay items-end sm:items-center p-0 sm:p-4">
+    <ModalOverlay
+      onClose={onClose}
+      isDirty={isDirty}
+      isSubmitting={loading}
+      className="items-end sm:items-center p-0 sm:p-4"
+    >
+      {({ requestClose }) => (
       <div className="bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full sm:max-w-xl max-h-[95vh] flex flex-col">
         <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4 flex items-start justify-between gap-3">
           <div>
@@ -121,7 +137,7 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
               {solicitud.empresa} · se conserva la empresa y el resto de datos
             </p>
           </div>
-          <button onClick={onClose} className="text-ink-300 hover:text-white p-2">✕</button>
+          <button onClick={requestClose} className="text-ink-300 hover:text-white p-2">✕</button>
         </div>
         <form onSubmit={submit} className="p-5 space-y-4 overflow-y-auto" noValidate>
           {recreacion ? (
@@ -237,13 +253,14 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
           <HistorialReprogramacion items={solicitud.reprogramaciones} compact />
 
           <div className="flex gap-2 pt-1">
-            <button type="button" onClick={onClose} className="btn-secondary flex-1">Cerrar</button>
+            <button type="button" onClick={requestClose} className="btn-secondary flex-1">Cerrar</button>
             <button type="submit" disabled={enviarDeshabilitado} className="btn-primary flex-1">
               {loading ? 'Enviando…' : recreacion ? 'Guardar y reasignar' : 'Enviar reprogramación'}
             </button>
           </div>
         </form>
       </div>
-    </div>
+      )}
+    </ModalOverlay>
   )
 }

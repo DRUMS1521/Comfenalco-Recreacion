@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
+import ModalOverlay from './ui/ModalOverlay'
+import { isFormDirty } from './ui/useModalDismiss'
 
 const CARGOS = [
   'Jefe de Recreación',
@@ -18,30 +20,26 @@ const CARGO_DESCRIPCION = {
   'Jefe de Mercadeo': 'Visión estratégica del área comercial y creación de empresas',
 }
 
+function formDesdeUsuario(user) {
+  return {
+    username: user?.username || '',
+    email: user?.email || '',
+    full_name: user?.full_name || '',
+    password: '',
+    cargo: user?.cargo || 'Recreador',
+    gestor_id: user?.gestor_id || '',
+  }
+}
+
 export default function UserModal({ user, onClose, onSave, saving, gestores = [] }) {
   const isEdit = !!user
-  const [form, setForm] = useState({
-    username: '',
-    email: '',
-    full_name: '',
-    password: '',
-    cargo: 'Recreador',
-    gestor_id: '',
-  })
+  const [form, setForm] = useState(() => formDesdeUsuario(user))
+  const [initialForm] = useState(() => formDesdeUsuario(user))
   const [errors, setErrors] = useState({})
   const nameRef = useRef(null)
+  const isDirty = isFormDirty(form, initialForm)
 
   useEffect(() => {
-    if (user) {
-      setForm({
-        username: user.username || '',
-        email: user.email || '',
-        full_name: user.full_name || '',
-        password: '',
-        cargo: user.cargo || 'Recreador',
-        gestor_id: user.gestor_id || '',
-      })
-    }
     setTimeout(() => nameRef.current?.focus(), 100)
   }, [user])
 
@@ -90,11 +88,8 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
   const cargoDesc = CARGO_DESCRIPCION[form.cargo] || ''
 
   return (
-    <div className="modal-overlay">
-      {/* Overlay */}
-      <div className="absolute inset-0" onClick={onClose} />
-
-      {/* Modal */}
+    <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={saving}>
+      {({ requestClose }) => (
       <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-lg animate-in fade-in zoom-in duration-200 overflow-hidden">
         {/* Header */}
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-6 py-4">
@@ -116,7 +111,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
                 <p className="text-ink-300 text-xs">{isEdit ? `Editando a ${user.full_name}` : 'Crear un nuevo miembro del equipo'}</p>
               </div>
             </div>
-            <button onClick={onClose} className="text-ink-300 hover:text-white transition-colors p-1 rounded-md hover:bg-white/10">
+            <button onClick={requestClose} className="text-ink-300 hover:text-white transition-colors p-1 rounded-md hover:bg-white/10">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
@@ -225,7 +220,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
 
           {/* Actions */}
           <div className="flex items-center justify-end gap-3 pt-2">
-            <button type="button" onClick={onClose} className="btn-secondary">
+            <button type="button" onClick={requestClose} className="btn-secondary">
               Cancelar
             </button>
             <button type="submit" disabled={saving} className="btn-primary">
@@ -246,6 +241,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
           </div>
         </form>
       </div>
-    </div>
+      )}
+    </ModalOverlay>
   )
 }

@@ -4,6 +4,7 @@ import api from '../services/api'
 import StatsEmpresarial from './StatsEmpresarial'
 import { formatHora } from '../utils/timeFormat'
 import AlertBanner from './ui/AlertBanner'
+import ModalOverlay from './ui/ModalOverlay'
 import { getErrorMessage } from '../utils/apiError'
 
 const PIE_COLORS = ['#6366f1','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#f97316','#14b8a6']
@@ -439,8 +440,8 @@ export default function StatsAdmin({ recreadores }) {
 
       {/* Modal detalle de actividad */}
       {modalSol && (
-        <div className="modal-overlay">
-          <div className="absolute inset-0" onClick={() => setModalSol(null)} />
+        <ModalOverlay onClose={() => setModalSol(null)}>
+          {({ requestClose }) => (
           <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden">
             {/* Header */}
             <div className="bg-ink-900 border-b-2 border-[#16A34A] px-6 py-5 text-white">
@@ -449,7 +450,7 @@ export default function StatsAdmin({ recreadores }) {
                   <h2 className="font-bold text-lg leading-tight truncate">{modalSol.empresa}</h2>
                   <p className="text-ink-300 text-sm mt-0.5">{modalSol.tipo_servicio}</p>
                 </div>
-                <button onClick={() => setModalSol(null)}
+                <button onClick={requestClose}
                   className="p-1.5 rounded-md bg-white/10 hover:bg-white/20 transition-colors shrink-0">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -517,12 +518,13 @@ export default function StatsAdmin({ recreadores }) {
             </div>
 
             <div className="px-6 pb-6">
-              <button onClick={() => setModalSol(null)} className="btn-secondary w-full">
+              <button onClick={requestClose} className="btn-secondary w-full">
                 Cerrar
               </button>
             </div>
           </div>
-        </div>
+          )}
+        </ModalOverlay>
       )}
       </>}
     </div>

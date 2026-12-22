@@ -1,3 +1,5 @@
+import ModalOverlay from './ui/ModalOverlay'
+
 const ESTADO_CLS = {
   aprobado:  'bg-emerald-50 text-emerald-700 border-emerald-200',
   pendiente: 'bg-yellow-50 text-yellow-700 border-yellow-200',
@@ -23,14 +25,15 @@ function Campo({ label, value }) {
 export default function ViaticoDetailModal({ viatico, onClose }) {
   if (!viatico) return null
   return (
-    <div className="modal-overlay">
+    <ModalOverlay onClose={onClose}>
+      {({ requestClose }) => (
       <div className="bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden max-h-[90vh] flex flex-col">
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-center justify-between shrink-0">
           <div>
             <h3 className="text-white font-bold text-base">Detalle del viático</h3>
             <p className="text-ink-300 text-xs mt-0.5 font-mono">Código {viatico.codigo}</p>
           </div>
-          <button onClick={onClose} className="text-ink-300 hover:text-white p-2 sm:p-1 -m-1 rounded-md hover:bg-white/10 transition-colors">
+          <button onClick={requestClose} className="text-ink-300 hover:text-white p-2 sm:p-1 -m-1 rounded-md hover:bg-white/10 transition-colors">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -92,6 +95,7 @@ export default function ViaticoDetailModal({ viatico, onClose }) {
           </p>
         </div>
       </div>
-    </div>
+      )}
+    </ModalOverlay>
   )
 }

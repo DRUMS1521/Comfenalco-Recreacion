@@ -89,6 +89,7 @@ export default function EmpresaAutocomplete({ value, onChange, onSelect, error, 
             e.preventDefault()
             elegir(filtradas[activo])
           } else if (e.key === 'Escape') {
+            e.stopPropagation()
             setAbierto(false)
           }
         }}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ESTADOS, colorTipo, pct } from './constants'
+import ModalOverlay from '../components/ui/ModalOverlay'
 
 export function EstadoBadge({ estado, visible }) {
   const key = visible || estado
@@ -171,9 +172,10 @@ export function Tendencia({ series }) {
 export function MotivoModal({ title, info, onClose, onConfirm, confirmLabel = 'Devolver' }) {
   const [motivo, setMotivo] = useState('')
   const [error, setError] = useState('')
+  const isDirty = Boolean(motivo.trim())
   return (
-    <div className="modal-overlay">
-      <div className="absolute inset-0" onClick={onClose} />
+    <ModalOverlay onClose={onClose} isDirty={isDirty}>
+      {({ requestClose }) => (
       <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-lg overflow-hidden">
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4">
           <h2 className="text-white font-bold">{title}</h2>
@@ -205,11 +207,12 @@ export function MotivoModal({ title, info, onClose, onConfirm, confirmLabel = 'D
             {error && <p className="text-red-700 text-xs mt-1">{error}</p>}
           </div>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={onClose} className="btn-secondary">Cancelar</button>
+            <button type="button" onClick={requestClose} className="btn-secondary">Cancelar</button>
             <button type="submit" className="btn-danger">{confirmLabel}</button>
           </div>
         </form>
       </div>
-    </div>
+      )}
+    </ModalOverlay>
   )
 }

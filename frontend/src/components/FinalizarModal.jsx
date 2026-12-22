@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { formatHora } from '../utils/timeFormat'
+import ModalOverlay from './ui/ModalOverlay'
 
 export default function FinalizarModal({ solicitud, onClose, onConfirm }) {
   const [observacion, setObservacion] = useState('')
   const [loading, setLoading] = useState(false)
+  const isDirty = Boolean(observacion.trim())
 
   const handleSubmit = async () => {
     setLoading(true)
@@ -12,9 +14,8 @@ export default function FinalizarModal({ solicitud, onClose, onConfirm }) {
   }
 
   return (
-    <div className="modal-overlay">
-      <div className="absolute inset-0" onClick={onClose} />
-
+    <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={loading}>
+      {({ requestClose }) => (
       <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden">
         {/* Header */}
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-6 py-5 text-white">
@@ -76,7 +77,7 @@ export default function FinalizarModal({ solicitud, onClose, onConfirm }) {
 
         {/* Acciones */}
         <div className="px-6 pb-6 flex gap-3">
-          <button onClick={onClose} className="btn-secondary flex-1">
+          <button onClick={requestClose} className="btn-secondary flex-1">
             Cancelar
           </button>
           <button onClick={handleSubmit} disabled={loading} className="btn-primary flex-1">
@@ -92,6 +93,7 @@ export default function FinalizarModal({ solicitud, onClose, onConfirm }) {
           </button>
         </div>
       </div>
-    </div>
+      )}
+    </ModalOverlay>
   )
 }

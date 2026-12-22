@@ -113,7 +113,9 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
     if (!abierto) return
     const previo = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const alPulsar = (e) => { if (e.key === 'Escape') setAbierto(false) }
+    const alPulsar = (e) => {
+      if (e.key === 'Escape' && !document.querySelector('.modal-overlay')) setAbierto(false)
+    }
     window.addEventListener('keydown', alPulsar)
     return () => {
       document.body.style.overflow = previo

@@ -4,6 +4,8 @@ import { notify } from '../utils/notify'
 import TimePicker from './TimePicker'
 import EmpresaAutocomplete from './EmpresaAutocomplete'
 import MapPicker from './MapPicker'
+import ModalOverlay from './ui/ModalOverlay'
+import { isFormDirty } from './ui/useModalDismiss'
 
 const TIPOS_PUBLICO = ['Infantil', 'Adultos', 'Adulto Mayor', 'Mixto', 'Juvenil', 'Empresarial']
 const TIPOS_SERVICIO = [
@@ -104,9 +106,30 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [nota, setNota] = useState('')
+  const [baseline, setBaseline] = useState(() => (solicitud ? {
+    empresa: solicitud.empresa || '',
+    empresa_id: solicitud.empresa_id || null,
+    sucursal_id: solicitud.sucursal_id || null,
+    fecha_evento: solicitud.fecha_evento || '',
+    hora_inicio: solicitud.hora_inicio || '',
+    hora_fin: solicitud.hora_fin || '',
+    ciudad: solicitud.ciudad || '',
+    direccion: solicitud.direccion || '',
+    cantidad_recreadores: solicitud.cantidad_recreadores || '',
+    cantidad_personas: solicitud.cantidad_personas || '',
+    tipo_publico: solicitud.tipo_publico || '',
+    tipo_servicio: solicitud.tipo_servicio || '',
+    contacto: solicitud.contacto || '',
+    telefono_email: solicitud.telefono_email || '',
+    telefono_email_2: solicitud.telefono_email_2 || '',
+    observaciones: solicitud.observaciones || '',
+    latitud: solicitud.latitud ?? null,
+    longitud: solicitud.longitud ?? null,
+  } : initialForm))
   const idempotencyKey = useState(() => (
     globalThis.crypto?.randomUUID?.() || `sol-${Date.now()}-${Math.random().toString(16).slice(2)}`
   ))[0]
+  const isDirty = isFormDirty(form, baseline) || Boolean(nota.trim())
 
   useEffect(() => {
     if (!solicitud?.empresa_id && !solicitud?.empresa) return
@@ -122,6 +145,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
         if (exacta) {
           setEmpresaSel(exacta)
           setForm((prev) => ({ ...prev, empresa_id: exacta.id }))
+          setBaseline((prev) => ({ ...prev, empresa_id: exacta.id }))
         }
       } catch {
         /* La solicitud histórica puede no tener empresa registrada. */
@@ -236,7 +260,13 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     : undefined
 
   return (
-    <div className="modal-overlay items-end sm:items-center p-0 sm:p-4">
+    <ModalOverlay
+      onClose={onClose}
+      isDirty={isDirty}
+      isSubmitting={loading}
+      className="items-end sm:items-center p-0 sm:p-4"
+    >
+      {({ requestClose }) => (
       <div className="bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full sm:max-w-2xl max-h-[95vh] sm:max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="bg-ink-900 border-b-2 border-[#16A34A] rounded-t-md px-5 py-4 flex items-center justify-between shrink-0">
@@ -252,7 +282,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                   : 'Complete todos los campos requeridos'}
             </p>
           </div>
-          <button onClick={onClose} className="text-ink-300 hover:text-white p-2 sm:p-1 -m-1 rounded-md hover:bg-white/10 transition-colors">
+          <button onClick={requestClose} className="text-ink-300 hover:text-white p-2 sm:p-1 -m-1 rounded-md hover:bg-white/10 transition-colors">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -442,7 +472,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
 
           {/* Actions */}
           <div className="flex gap-3 pt-4">
-            <button type="button" onClick={onClose} disabled={loading} className="btn-secondary flex-1">
+            <button type="button" onClick={requestClose} disabled={loading} className="btn-secondary flex-1">
               Cancelar
             </button>
             <button type="submit" disabled={loading} className="btn-primary flex-1">
@@ -453,6 +483,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
           </div>
         </form>
       </div>
-    </div>
+      )}
+    </ModalOverlay>
   )
 }

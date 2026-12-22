@@ -239,6 +239,11 @@
   margin: 0 !important;
 }
 
+/* Confirmaciones encima de otro modal (p. ej. cambios sin guardar). */
+.modal-overlay.modal-overlay-top {
+  z-index: 70;
+}
+
 .leaflet-container {
   width: 100%;
   height: 100%;

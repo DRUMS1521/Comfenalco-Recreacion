@@ -1,3 +1,5 @@
+import useModalDismiss from './useModalDismiss'
+
 export default function ConfirmModal({
   title = 'Confirmar acción',
   message,
@@ -5,21 +7,34 @@ export default function ConfirmModal({
   cancelLabel = 'Cancelar',
   tone = 'danger',
   loading = false,
+  stacked = false,
   onConfirm,
   onClose,
 }) {
   const confirmCls = tone === 'danger' ? 'btn-danger' : 'btn-primary'
+  const { requestClose, overlayProps } = useModalDismiss({
+    onClose,
+    isDirty: false,
+    isSubmitting: loading,
+  })
+
   return (
-    <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
-      <div className="absolute inset-0" onClick={loading ? undefined : onClose} />
-      <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden">
-        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4">
+    <div
+      className={`modal-overlay${stacked ? ' modal-overlay-top' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-modal-title"
+      data-modal-overlay=""
+      {...overlayProps}
+    >
+      <div className="relative bg-white rounded-md border border-[#E5E7EB] w-full max-w-md overflow-hidden">
+        <div className="bg-[#111827] border-b-2 border-[#1A6B3A] px-5 py-4">
           <h2 id="confirm-modal-title" className="text-white font-bold">{title}</h2>
         </div>
         <div className="p-5 space-y-4">
-          <p className="text-sm text-ink-600 leading-relaxed">{message}</p>
+          <p className="text-sm text-[#111827] leading-relaxed">{message}</p>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={onClose} disabled={loading} className="btn-secondary">
+            <button type="button" onClick={requestClose} disabled={loading} className="btn-secondary">
               {cancelLabel}
             </button>
             <button type="button" onClick={onConfirm} disabled={loading} className={confirmCls}>

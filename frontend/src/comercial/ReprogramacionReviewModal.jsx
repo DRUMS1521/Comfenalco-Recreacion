@@ -6,6 +6,7 @@ import {
   formatPedidoEn,
   nombresRecreadores,
 } from './fechas'
+import ModalOverlay from '../components/ui/ModalOverlay'
 
 function Chip({ children, tono = 'verde' }) {
   const cls = {
@@ -133,7 +134,8 @@ export default function ReprogramacionReviewModal({
   const motivo = ultima?.motivo || s.motivo_reprogramacion
 
   return (
-    <div className="modal-overlay items-end sm:items-center p-0 sm:p-4">
+    <ModalOverlay onClose={onClose} className="items-end sm:items-center p-0 sm:p-4">
+      {({ requestClose }) => (
       <div className="bg-white rounded-t-md sm:rounded-md w-full sm:max-w-3xl max-h-[95vh] flex flex-col overflow-hidden shadow-xl">
         <div className="bg-[#111827] px-5 py-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -148,7 +150,7 @@ export default function ReprogramacionReviewModal({
               </p>
             )}
           </div>
-          <button type="button" onClick={onClose} className="text-slate-300 hover:text-white p-2" aria-label="Cerrar">
+          <button type="button" onClick={requestClose} className="text-slate-300 hover:text-white p-2" aria-label="Cerrar">
             ✕
           </button>
         </div>
@@ -214,6 +216,7 @@ export default function ReprogramacionReviewModal({
           </div>
         </div>
       </div>
-    </div>
+      )}
+    </ModalOverlay>
   )
 }

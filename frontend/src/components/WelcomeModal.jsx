@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import ModalOverlay from './ui/ModalOverlay'
 
 function getInitials(name) {
   if (!name) return '?'
@@ -202,7 +203,8 @@ export default function WelcomeModal({ user, solicitudes, resumen, onClose }) {
   }
 
   return (
-    <div className="modal-overlay">
+    <ModalOverlay onClose={onClose}>
+      {({ requestClose }) => (
       <div
         style={{ animation: 'welcomeIn .4s cubic-bezier(.22,1,.36,1)' }}
         className="bg-white rounded-md border border-ink-200 w-full max-w-sm overflow-hidden"
@@ -236,11 +238,12 @@ export default function WelcomeModal({ user, solicitudes, resumen, onClose }) {
 
         {/* Footer */}
         <div className="px-5 pb-5">
-          <button onClick={onClose} className="btn-primary w-full">
+          <button onClick={requestClose} className="btn-primary w-full">
             Continuar
           </button>
         </div>
       </div>
-    </div>
+      )}
+    </ModalOverlay>
   )
 }
