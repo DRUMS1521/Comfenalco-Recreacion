@@ -125,7 +125,7 @@ export default function LoginPage() {
   return (
     <>
       <style>{STYLES}</style>
-      <div className="min-h-screen flex bg-gray-950 overflow-hidden">
+      <div className="min-h-screen flex bg-[#111827] overflow-hidden">
 
         {/* ── PANEL IZQUIERDO: Marca ── */}
         <div className="hidden lg:flex lg:w-[58%] relative flex-col items-center justify-center p-16 overflow-hidden">
@@ -139,7 +139,7 @@ export default function LoginPage() {
           }} />
 
           {/* Gradiente sobre el grid */}
-          <div className="absolute inset-0 bg-gradient-to-br from-gray-950 via-gray-950/95 to-emerald-950/50" />
+          <div className="absolute inset-0 bg-gradient-to-br from-[#111827] via-[#111827]/95 to-[#14532D]/40" />
 
           {/* Glow inferior */}
           <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[480px] h-40
@@ -232,7 +232,7 @@ export default function LoginPage() {
         </div>
 
         {/* ── PANEL DERECHO: Formulario ── */}
-        <div className="flex-1 flex items-center justify-center p-6 lg:p-12 bg-white relative">
+        <div className="flex-1 flex items-center justify-center p-6 lg:p-12 bg-[#F8FAFC] relative">
 
           {/* Línea de color en el borde izquierdo */}
           <div className="absolute top-0 left-0 bottom-0 w-px
@@ -263,8 +263,8 @@ export default function LoginPage() {
                   Acceso seguro
                 </span>
               </div>
-              <h2 className="text-gray-900 text-3xl font-black leading-tight mt-2">
-                Bienvenido<span className="text-green-500">.</span>
+              <h2 className="text-[#111827] text-3xl font-black leading-tight mt-2">
+                Bienvenido<span className="text-[#1A6B3A]">.</span>
               </h2>
               <p className="text-gray-400 text-sm mt-1.5">
                 Ingresa tus credenciales para continuar
@@ -362,8 +362,8 @@ export default function LoginPage() {
                   className="w-full relative overflow-hidden font-bold py-4 rounded-xl text-sm
                     transition-all duration-300 flex items-center justify-center gap-2
                     disabled:opacity-60 group
-                    bg-gray-950 hover:bg-gray-900 text-white
-                    shadow-lg shadow-gray-900/30 hover:shadow-xl hover:shadow-gray-900/40
+                    bg-[#1A6B3A] hover:bg-[#14532D] text-white
+                    shadow-lg shadow-[#14532D]/20 hover:shadow-xl hover:shadow-[#14532D]/30
                     hover:-translate-y-0.5 active:translate-y-0"
                 >
                   {/* Shimmer en hover */}

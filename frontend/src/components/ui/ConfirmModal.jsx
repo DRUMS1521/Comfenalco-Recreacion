@@ -13,7 +13,7 @@ export default function ConfirmModal({
     <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
       <div className="absolute inset-0" onClick={loading ? undefined : onClose} />
       <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden">
-        <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4">
+        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4">
           <h2 id="confirm-modal-title" className="text-white font-bold">{title}</h2>
         </div>
         <div className="p-5 space-y-4">

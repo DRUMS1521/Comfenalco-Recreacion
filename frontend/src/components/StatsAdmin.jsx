@@ -157,8 +157,8 @@ export default function StatsAdmin({ recreadores }) {
         <KpiCard label="Programadas" value={data?.por_estado?.programado ?? 0} colorClass="border-blue-600"
           icon={<svg className="w-5 h-5 text-blue-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>}
         />
-        <KpiCard label="Horas finalizadas" value={`${data?.horas_totales ?? 0}h`} colorClass="border-accent-600"
-          icon={<svg className="w-5 h-5 text-accent-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>}
+        <KpiCard label="Horas finalizadas" value={`${data?.horas_totales ?? 0}h`} colorClass="border-[#1A6B3A]"
+          icon={<svg className="w-5 h-5 text-[#14532D]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>}
         />
       </div>
 
@@ -443,7 +443,7 @@ export default function StatsAdmin({ recreadores }) {
           <div className="absolute inset-0" onClick={() => setModalSol(null)} />
           <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden">
             {/* Header */}
-            <div className="bg-ink-900 border-b-2 border-accent-500 px-6 py-5 text-white">
+            <div className="bg-ink-900 border-b-2 border-[#16A34A] px-6 py-5 text-white">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="font-bold text-lg leading-tight truncate">{modalSol.empresa}</h2>

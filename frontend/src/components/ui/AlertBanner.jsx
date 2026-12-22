@@ -5,19 +5,19 @@ const TONES = {
     title: 'text-red-900',
   },
   warning: {
-    wrap: 'border-accent-500/40 bg-[#fbf7ee] text-ink-800',
-    icon: 'text-accent-700',
-    title: 'text-ink-900',
+    wrap: 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]',
+    icon: 'text-[#B45309]',
+    title: 'text-[#B45309]',
   },
   info: {
-    wrap: 'border-primary-200 bg-primary-50 text-primary-900',
-    icon: 'text-primary-700',
-    title: 'text-primary-900',
+    wrap: 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]',
+    icon: 'text-[#1D4ED8]',
+    title: 'text-[#1D4ED8]',
   },
   success: {
-    wrap: 'border-primary-200 bg-primary-50 text-primary-900',
-    icon: 'text-primary-700',
-    title: 'text-primary-900',
+    wrap: 'border-[#BBF7D0] bg-[#ECFDF5] text-[#166534]',
+    icon: 'text-[#166534]',
+    title: 'text-[#166534]',
   },
 }
 

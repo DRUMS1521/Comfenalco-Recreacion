@@ -85,7 +85,7 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
     <div className="modal-overlay">
       <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden">
         {/* Header */}
-        <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4">
+        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4">
           <h2 className="text-white font-bold text-base">
             {isEdit ? 'Editar horas extra' : 'Nuevo registro de horas extra'}
           </h2>

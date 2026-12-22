@@ -12,6 +12,12 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
+    background-color: #F8FAFC;
+  }
+
+  body {
+    background-color: #F8FAFC;
+    color: #111827;
   }
 
   /* En pantallas táctiles ningún control queda por debajo del mínimo cómodo
@@ -57,19 +63,19 @@
            disabled:opacity-40 disabled:cursor-not-allowed;
   }
   .btn-primary {
-    @apply btn bg-primary-800 text-white border border-primary-800
-           hover:bg-primary-900 hover:border-primary-900
-           focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-primary-700;
+    @apply btn bg-[#1A6B3A] text-white border border-[#1A6B3A]
+           hover:bg-[#14532D] hover:border-[#14532D]
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#1A6B3A];
   }
   .btn-secondary {
-    @apply btn bg-transparent text-ink-700 border border-ink-300 normal-case font-medium tracking-normal
-           hover:border-accent-600 hover:text-primary-800
-           focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-accent-600;
+    @apply btn bg-white text-ink-700 border border-ink-200 normal-case font-medium tracking-normal
+           hover:border-[#1A6B3A] hover:text-[#1A6B3A]
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#1A6B3A];
   }
   .btn-outline {
-    @apply btn bg-transparent text-primary-800 border border-primary-800
-           hover:bg-primary-800 hover:text-white
-           focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-primary-700;
+    @apply btn bg-transparent text-[#1A6B3A] border border-[#1A6B3A]
+           hover:bg-[#1A6B3A] hover:text-white
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#1A6B3A];
   }
   .btn-danger {
     @apply btn bg-transparent text-red-800 border border-red-300 normal-case font-medium tracking-normal
@@ -101,13 +107,26 @@
   }
 
   .badge-corp {
-    @apply inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full
            text-[10px] font-semibold uppercase tracking-wide
-           border-l-2 bg-ink-50 text-ink-700 max-w-full whitespace-normal break-words;
+           border bg-ink-50 text-ink-700 max-w-full whitespace-normal break-words;
+  }
+
+  .badge-ok {
+    @apply badge-corp bg-[#ECFDF5] text-[#166534] border-[#BBF7D0];
+  }
+  .badge-warn {
+    @apply badge-corp bg-[#FFFBEB] text-[#B45309] border-[#FDE68A];
+  }
+  .badge-info {
+    @apply badge-corp bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE];
+  }
+  .badge-alert {
+    @apply badge-corp bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA];
   }
 
   .card-corp {
-    @apply bg-white rounded-md border border-ink-200;
+    @apply bg-white rounded-md border border-[#E5E7EB] shadow-[0_1px_2px_rgba(15,23,42,0.04)];
   }
 
   /* ── Fluidez: estados de carga, modales y scroll ─────────────────────── */
@@ -262,7 +281,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #f7f7f6;
+  background: #F8FAFC;
   height: 100dvh;
   max-height: 100dvh;
   padding-top: env(safe-area-inset-top, 0px);
@@ -275,7 +294,7 @@
     height: 620px;
     max-height: calc(100dvh - 3rem);
     border-radius: 0.55rem;
-    border: 1px solid #e6e6e3;
+    border: 1px solid #E5E7EB;
     box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.45);
     padding: 0;
   }

@@ -62,8 +62,8 @@ export function ComparativaAntesAhora({ item, mostrarRecreadorAhora = true }) {
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-2 sm:gap-3 items-stretch">
-      <div className="rounded-md border border-[#e5e5e0] bg-[#f7f7f6] p-3 space-y-2">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-accent-800">Antes</p>
+      <div className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] p-3 space-y-2">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-[#14532D]">Antes</p>
         <Fila icono={IconoCal}>
           <p className="font-semibold text-ink-800">{formatFechaLarga(item.fecha_evento_anterior)}</p>
         </Fila>
@@ -89,7 +89,7 @@ export function ComparativaAntesAhora({ item, mostrarRecreadorAhora = true }) {
         <span className="hidden sm:flex w-9 h-9 rounded-full bg-primary-600 text-white items-center justify-center font-bold shadow-sm">→</span>
       </div>
 
-      <div className="rounded-md border border-primary-500 bg-[#f0faf4] p-3 space-y-2">
+      <div className="rounded-md border border-primary-500 bg-[#F0FDF4] p-3 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[10px] font-bold uppercase tracking-wider text-primary-800">Ahora</p>
           <span className="text-[10px] font-bold uppercase tracking-wide bg-primary-600 text-white px-2 py-0.5 rounded-full">
@@ -139,7 +139,7 @@ export default function HistorialReprogramacion({ items, compact = false }) {
         Comparativa Antes → Ahora
       </p>
       {ultima.motivo && (
-        <div className="rounded-md bg-[#fbf7ee] border-l-4 border-accent-500 px-3 py-2">
+        <div className="rounded-md bg-[#FFFBEB] border-l-4 border-[#16A34A] px-3 py-2">
           <p className="text-xs text-ink-800">{ultima.motivo}</p>
         </div>
       )}

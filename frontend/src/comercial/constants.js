@@ -1,15 +1,15 @@
 export const ESTADOS = {
-  'en validacion comercial': { label: 'En validación comercial', corto: 'En validación', cls: 'border-violet-500 text-violet-800', chip: 'bg-violet-600 text-white', color: '#7c3aed' },
-  pendiente: { label: 'Pendiente Recreación', corto: 'Pendiente', cls: 'border-yellow-500 text-yellow-800', chip: 'bg-yellow-500 text-ink-900', color: '#ca8a04' },
-  programado: { label: 'Programado', corto: 'Programado', cls: 'border-blue-600 text-blue-800', chip: 'bg-blue-600 text-white', color: '#2563eb' },
-  'por corregir': { label: 'Por corregir', corto: 'Por corregir', cls: 'border-orange-500 text-orange-800', chip: 'bg-orange-500 text-white', color: '#ea580c' },
-  'devuelta por recreacion': { label: 'Devuelta por Recreación', corto: 'Devuelta', cls: 'border-red-600 text-red-800', chip: 'bg-red-600 text-white', color: '#dc2626' },
-  'en revision del gestor': { label: 'En revisión del Gestor', corto: 'En revisión', cls: 'border-red-400 text-red-800', chip: 'bg-red-500 text-white', color: '#dc2626' },
-  finalizado: { label: 'Finalizada', corto: 'Finalizada', cls: 'border-primary-700 text-primary-800', chip: 'bg-primary-800 text-white', color: '#165830' },
-  interno: { label: 'Interno', corto: 'Interno', cls: 'border-accent-600 text-accent-800', chip: 'bg-accent-600 text-white', color: '#b8935f' },
-  'en reprogramacion comercial': { label: 'En reprogramación comercial', corto: 'Reprogramación', cls: 'border-accent-600 text-accent-800', chip: 'bg-accent-600 text-white', color: '#b8935f' },
-  'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', corto: 'Reprog. Recreación', cls: 'border-blue-600 text-blue-800', chip: 'bg-blue-700 text-white', color: '#1d4ed8' },
-  congelada: { label: 'Congelada', corto: 'Congelada', cls: 'border-ink-500 text-ink-800', chip: 'bg-ink-700 text-white', color: '#3a3a34' },
+  'en validacion comercial': { label: 'En validación comercial', corto: 'En validación', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]', chip: 'bg-[#1D4ED8] text-white', color: '#1D4ED8' },
+  pendiente: { label: 'Pendiente Recreación', corto: 'Pendiente', cls: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]', chip: 'bg-[#B45309] text-white', color: '#B45309' },
+  programado: { label: 'Programado', corto: 'Programado', cls: 'bg-[#ECFDF5] text-[#166534] border-[#BBF7D0]', chip: 'bg-[#1A6B3A] text-white', color: '#1A6B3A' },
+  'por corregir': { label: 'Por corregir', corto: 'Por corregir', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]', chip: 'bg-[#B91C1C] text-white', color: '#B91C1C' },
+  'devuelta por recreacion': { label: 'Devuelta por Recreación', corto: 'Devuelta', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]', chip: 'bg-[#B91C1C] text-white', color: '#B91C1C' },
+  'en revision del gestor': { label: 'En revisión del Gestor', corto: 'En revisión', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]', chip: 'bg-[#1D4ED8] text-white', color: '#1D4ED8' },
+  finalizado: { label: 'Finalizada', corto: 'Finalizada', cls: 'bg-[#ECFDF5] text-[#166534] border-[#BBF7D0]', chip: 'bg-[#1A6B3A] text-white', color: '#1A6B3A' },
+  interno: { label: 'Interno', corto: 'Interno', cls: 'bg-ink-100 text-ink-700 border-ink-200', chip: 'bg-ink-700 text-white', color: '#374151' },
+  'en reprogramacion comercial': { label: 'En reprogramación comercial', corto: 'Reprogramación', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]', chip: 'bg-[#1D4ED8] text-white', color: '#1D4ED8' },
+  'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', corto: 'Reprog. Recreación', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]', chip: 'bg-[#1D4ED8] text-white', color: '#1D4ED8' },
+  congelada: { label: 'Congelada', corto: 'Congelada', cls: 'bg-ink-100 text-ink-700 border-ink-200', chip: 'bg-ink-700 text-white', color: '#374151' },
 }
 
 export const ESTADOS_FILTRO = [
@@ -26,19 +26,19 @@ export const ESTADOS_FILTRO = [
 
 // Colores fijos por TIPO de solicitud. Nunca por empresa.
 export const COLOR_TIPO = {
-  'Pausa Activa': '#134527',
-  'Cardio Rumba': '#27a060',
-  'Recreación Corporativa': '#86d5ab',
-  'Carrera de Observación': '#cdac70',
+  'Pausa Activa': '#14532D',
+  'Cardio Rumba': '#16A34A',
+  'Recreación Corporativa': '#86EFAC',
+  'Carrera de Observación': '#1D4ED8',
   'Dance Ball Fit': '#2563eb',
   'Rumba Kids': '#f97316',
   'Rumba Dorada': '#7c3aed',
-  Otro: '#6b6b63',
-  'Programa interno': '#b8935f',
+  Otro: '#6B7280',
+  'Programa interno': '#1A6B3A',
 }
 
 export function colorTipo(tipo) {
-  return COLOR_TIPO[tipo] || '#4f4f48'
+  return COLOR_TIPO[tipo] || '#4B5563'
 }
 
 export const ESTADOS_REPROGRAMABLES = ['programado', 'congelada']

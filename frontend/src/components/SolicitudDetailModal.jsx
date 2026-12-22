@@ -8,7 +8,7 @@ const ESTADO_CONFIG = {
   'por corregir':  { label: 'Por Corregir', cls: 'border-orange-400 text-orange-100' },
   eliminado:       { label: 'Eliminado',    cls: 'border-red-400 text-red-100' },
   finalizado:      { label: 'Finalizado',   cls: 'border-primary-400 text-primary-100' },
-  'en reprogramacion comercial': { label: 'En reprogramación comercial', cls: 'border-accent-400 text-white' },
+  'en reprogramacion comercial': { label: 'En reprogramación comercial', cls: 'border-[#16A34A] text-white' },
   'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', cls: 'border-blue-300 text-white' },
   congelada:       { label: 'Congelada',    cls: 'border-ink-300 text-white' },
 }
@@ -80,7 +80,7 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
     <div className="modal-overlay">
       <div className="bg-white rounded-md border border-ink-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4 flex items-start justify-between gap-3 shrink-0">
+        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-white font-bold text-base truncate">{sol.empresa}</h2>

@@ -76,7 +76,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
             key={key}
             onClick={() => setTab(key)}
             className={`px-3 py-2 text-xs font-semibold uppercase tracking-wide border-b-2 ${
-              tab === key ? 'border-accent-600 text-primary-800' : 'border-transparent text-ink-400'
+              tab === key ? 'border-[#1A6B3A] text-primary-800' : 'border-transparent text-ink-400'
             }`}
           >
             {label}
@@ -85,9 +85,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
       </div>
 
       {tab === 'empresas' && (
-        <div className="card-corp overflow-hidden">
-          <EmpresasView soloCrear />
-        </div>
+        <EmpresasView soloCrear />
       )}
 
       {tab === 'calendario' && <CalendarioComercial rol="jefe" titulo="Calendario mensual" />}

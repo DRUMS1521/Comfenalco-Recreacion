@@ -71,7 +71,7 @@ const ESTADOS = {
 function Tarjeta({ item, indice }) {
   return (
     <div className="msg-entra bg-white border border-ink-200 border-l-2 border-l-primary-700 rounded-sm px-3 py-2 shadow-sm
-      hover:shadow-md hover:border-l-accent-600 transition-all duration-150"
+      hover:shadow-md hover:border-l-[#1A6B3A] transition-all duration-150"
       style={{ animationDelay: `${Math.min(indice * 40, 200)}ms` }}>
       <div className="flex items-start justify-between gap-2">
         <p className="text-[13px] font-semibold text-ink-800 leading-tight">{item.titulo}</p>
@@ -364,13 +364,13 @@ export default function AsistenteChat({ onNavegar }) {
           className="fixed z-[55] right-4 bottom-4 sm:right-6 sm:bottom-6 group
             w-[68px] h-[68px]
             hover:scale-110 hover:-rotate-3 active:scale-95 transition-transform duration-200
-            focus:outline-none focus-visible:ring-4 focus-visible:ring-accent-500 rounded-full
+            focus:outline-none focus-visible:ring-4 focus-visible:ring-[#16A34A] rounded-full
             flex items-center justify-center">
-          {sinVer && <span className="absolute inset-0 rounded-full bg-accent-500/60 chat-latido" aria-hidden="true" />}
+          {sinVer && <span className="absolute inset-0 rounded-full bg-[#16A34A]/60 chat-latido" aria-hidden="true" />}
           <TommyIcon size={68} className="drop-shadow-[0_8px_14px_rgba(0,0,0,0.4)]" />
           <span className="absolute bottom-1 right-1 w-3.5 h-3.5 bg-emerald-500 border-2 border-white rounded-full shadow" />
           {(sinVer || hayNuevos) && (
-            <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-accent-500 text-ink-900 text-[10px]
+            <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-[#16A34A] text-ink-900 text-[10px]
               font-bold rounded-full flex items-center justify-center shadow">1</span>
           )}
         </button>
@@ -382,7 +382,7 @@ export default function AsistenteChat({ onNavegar }) {
           className="fixed z-[55] right-4 bottom-4 sm:right-6 sm:bottom-6 chat-entra
             flex items-center gap-3 bg-ink-900 text-white rounded-full pl-2 pr-4 py-2 shadow-xl
             border border-white/10 hover:bg-ink-800 transition-colors
-            focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500">
+            focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]">
           <TommyIcon size={36} glow={false} animado={false} className="shrink-0 -my-1" />
           <span className="text-left">
             <span className="block text-[12px] font-bold leading-tight">Tommy</span>
@@ -398,7 +398,7 @@ export default function AsistenteChat({ onNavegar }) {
         <div className={`chat-panel chat-entra ${modo === 'pantalla' ? 'chat-panel--pantalla' : ''}`}>
 
           <header className="relative bg-gradient-to-r from-ink-900 via-primary-900 to-ink-900
-            border-b-2 border-accent-500 px-3 sm:px-4 py-2.5 sm:py-3 flex items-center gap-2.5 sm:gap-3 shrink-0">
+            border-b-2 border-[#16A34A] px-3 sm:px-4 py-2.5 sm:py-3 flex items-center gap-2.5 sm:gap-3 shrink-0">
             <div className="relative shrink-0 -my-2 -ml-1">
               <TommyIcon size={58} className="drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)]" />
               <span className="absolute bottom-2 right-1.5 w-3 h-3 bg-emerald-400 border-2 border-ink-900 rounded-full" />
@@ -553,7 +553,7 @@ export default function AsistenteChat({ onNavegar }) {
               <button type="submit" disabled={!texto.trim() || pensando} title="Enviar"
                 className="w-10 h-10 rounded-md text-white flex items-center justify-center shrink-0
                   bg-primary-800 hover:bg-primary-900 disabled:opacity-40 disabled:cursor-not-allowed
-                  transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500">
+                  transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
                 </svg>

@@ -6,11 +6,11 @@ import AlertBanner from './ui/AlertBanner'
 import { formatFechaCorta, formatFechaLarga, formatSemanaRango } from '../comercial/fechas'
 
 const ESTADO_CONFIG = {
-  pendiente:       { label: 'Pendiente',    color: 'bg-yellow-400', text: 'text-yellow-700', bg: 'bg-yellow-50 border-yellow-200' },
-  programado:      { label: 'Programado',   color: 'bg-blue-400',   text: 'text-blue-700',   bg: 'bg-blue-50 border-blue-200' },
-  'por corregir':  { label: 'Por Corregir', color: 'bg-orange-400', text: 'text-orange-700', bg: 'bg-orange-50 border-orange-200' },
-  eliminado:       { label: 'Eliminar',     color: 'bg-red-400',    text: 'text-red-700',    bg: 'bg-red-50 border-red-200' },
-  'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', color: 'bg-accent-500', text: 'text-accent-800', bg: 'bg-[#fbf7ee] border-accent-500' },
+  pendiente:       { label: 'Pendiente',    color: 'bg-[#B45309]', text: 'text-[#B45309]', bg: 'bg-[#FFFBEB] border-[#FDE68A]' },
+  programado:      { label: 'Programado',   color: 'bg-[#1A6B3A]',   text: 'text-[#166534]',   bg: 'bg-[#ECFDF5] border-[#BBF7D0]' },
+  'por corregir':  { label: 'Por Corregir', color: 'bg-[#B91C1C]', text: 'text-[#B91C1C]', bg: 'bg-[#FEF2F2] border-[#FECACA]' },
+  eliminado:       { label: 'Eliminar',     color: 'bg-[#B91C1C]',    text: 'text-[#B91C1C]',    bg: 'bg-[#FEF2F2] border-[#FECACA]' },
+  'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', color: 'bg-[#1D4ED8]', text: 'text-[#1D4ED8]', bg: 'bg-[#EFF6FF] border-[#BFDBFE]' },
 }
 
 const ESTADOS = ['pendiente', 'programado', 'por corregir', 'eliminado']
@@ -260,7 +260,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
     <div className="modal-overlay">
       <div className="bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4 flex items-center justify-between shrink-0">
+        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-center justify-between shrink-0">
           <div>
             <h3 className="text-white font-bold text-base">Cambiar Estado</h3>
             <p className="text-ink-300 text-xs mt-0.5 truncate max-w-[220px]">{solicitud.empresa}</p>
@@ -327,7 +327,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
               {/* Asignación de recreadores (multi-select) */}
               {needsRecreador && (
                 <>
-                <div className="rounded-md border border-primary-200 bg-[#f0faf4] px-3 py-2.5 space-y-1">
+                <div className="rounded-md border border-primary-200 bg-[#F0FDF4] px-3 py-2.5 space-y-1">
                   <p className="text-sm font-semibold text-ink-900">
                     {formatFechaLarga(solicitud.fecha_evento)} · {formatHora(solicitud.hora_inicio)}
                     {solicitud.hora_fin ? ` – ${formatHora(solicitud.hora_fin)}` : ''}
@@ -341,7 +341,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                     const ultima = solicitud.reprogramaciones[solicitud.reprogramaciones.length - 1]
                     if (!ultima?.fecha_evento_anterior || ultima.fecha_evento_anterior === ultima.fecha_evento_nueva) return null
                     return (
-                      <p className="text-xs text-accent-800 font-medium">
+                      <p className="text-xs text-[#14532D] font-medium">
                         Reprogramada: {formatFechaCorta(ultima.fecha_evento_anterior)} → {formatFechaCorta(ultima.fecha_evento_nueva)}
                       </p>
                     )
