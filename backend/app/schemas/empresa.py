@@ -281,3 +281,77 @@ class EmpresaResponse(BaseModel):
 class MunicipiosTolimaResponse(BaseModel):
     municipios: List[str]
     total: int
+
+
+class EmpresaKpis(BaseModel):
+    total_actividades: int = 0
+    finalizadas: int = 0
+    programadas: int = 0
+    pendientes: int = 0
+    por_corregir: int = 0
+    reprogramadas: int = 0
+    ultima_actividad_fecha: Optional[str] = None
+    total_sucursales: int = 0
+    sucursales_activas: int = 0
+
+
+class TopActividad(BaseModel):
+    actividad: str
+    cantidad: int
+    porcentaje: float
+
+
+class PromotorEmpresaStats(BaseModel):
+    promotor_id: int
+    promotor_nombre: str
+    total: int
+    finalizadas: int
+    pendientes: int
+    reprogramaciones: int
+    ultima_solicitud: Optional[str] = None
+
+
+class ConteoSucursal(BaseModel):
+    sucursal_id: Optional[int] = None
+    nombre: str
+    total: int
+    es_sede_principal: bool = False
+
+
+class TendenciaMes(BaseModel):
+    mes: str
+    total: int
+    finalizadas: int
+
+
+class EmpresaResumenResponse(BaseModel):
+    kpis: EmpresaKpis
+    top_actividades: List[TopActividad] = []
+    promotores: List[PromotorEmpresaStats] = []
+    por_sucursal: List[ConteoSucursal] = []
+    por_mes: List[TendenciaMes] = []
+    sede_principal_actividades: int = 0
+
+
+class ActividadEmpresaItem(BaseModel):
+    id: int
+    fecha: str
+    hora_inicio: str
+    hora_fin: str
+    actividad: str
+    estado: str
+    sucursal_nombre: str
+    municipio: Optional[str] = None
+    ciudad: Optional[str] = None
+    promotor_nombre: str
+    promotor_id: Optional[int] = None
+    recreadores: List[str] = []
+    tiene_reprogramacion: bool = False
+
+
+class PaginaActividadesEmpresa(BaseModel):
+    items: List[ActividadEmpresaItem]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int

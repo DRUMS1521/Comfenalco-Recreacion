@@ -8,14 +8,22 @@ from app.models.empresa import Empresa, EmpresaSucursal
 from app.schemas.empresa import (
     EmpresaCreate,
     EmpresaResponse,
+    EmpresaResumenResponse,
     EmpresaUpdate,
     MunicipiosTolimaResponse,
+    PaginaActividadesEmpresa,
     SucursalCreate,
     SucursalEstado,
     SucursalResponse,
     SucursalUpdate,
 )
 from app.services.auth_service import get_current_user
+from app.services.empresa_analitica_service import (
+    PAGE_SIZE_DEFAULT,
+    PAGE_SIZE_MAX,
+    listar_actividades_empresa,
+    resumen_empresa,
+)
 from app.services.empresa_service import empresa_to_response, nit_duplicado
 from app.models.user import User
 from app.core.roles import es_jefe_mercadeo
@@ -84,6 +92,44 @@ def listar_empresas(
             filtros.append(nit_plano.contains(digitos))
         query = query.filter(or_(*filtros))
     return [empresa_to_response(emp) for emp in query.order_by(Empresa.nombre.asc()).all()]
+
+
+@router.get("/{empresa_id}/resumen", response_model=EmpresaResumenResponse)
+@router.get("/{empresa_id}/analitica", response_model=EmpresaResumenResponse)
+def resumen_empresa_360(
+    empresa_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """KPIs y rankings de la empresa, agregados en SQL."""
+    return resumen_empresa(db, _empresa_or_404(db, empresa_id))
+
+
+@router.get("/{empresa_id}/actividades", response_model=PaginaActividadesEmpresa)
+def actividades_empresa_360(
+    empresa_id: int,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(PAGE_SIZE_DEFAULT, ge=1, le=PAGE_SIZE_MAX),
+    estado: Optional[str] = None,
+    fecha_desde: Optional[str] = None,
+    fecha_hasta: Optional[str] = None,
+    promotor_id: Optional[int] = None,
+    search: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Historial paginado de actividades de la empresa."""
+    return listar_actividades_empresa(
+        db,
+        _empresa_or_404(db, empresa_id),
+        page=page,
+        page_size=page_size,
+        estado=estado,
+        fecha_desde=fecha_desde,
+        fecha_hasta=fecha_hasta,
+        promotor_id=promotor_id,
+        search=search,
+    )
 
 
 @router.get("/{empresa_id}", response_model=EmpresaResponse)
