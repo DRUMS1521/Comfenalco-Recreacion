@@ -44,6 +44,8 @@ class SolicitudCampos(BaseModel):
     telefono_email: str
     telefono_email_2: Optional[str] = None
     observaciones: Optional[str] = None
+    empresa_id: Optional[int] = None
+    sucursal_id: Optional[int] = None
 
     @validator(
         "empresa", "fecha_evento", "hora_inicio", "hora_fin", "ciudad", "direccion",
@@ -245,6 +247,8 @@ class SolicitudResponse(BaseModel):
     aprobada_primer_intento: Optional[bool] = None
     motivo_reprogramacion: Optional[str] = None
     motivo_congelacion: Optional[str] = None
+    empresa_id: Optional[int] = None
+    sucursal_id: Optional[int] = None
     reprogramaciones: List[ReprogramacionOut] = []
     user_id: int
     user_username: Optional[str] = None

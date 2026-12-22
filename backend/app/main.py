@@ -10,6 +10,7 @@ from app.routes import (
     auth, solicitudes, stats, empresas, users, horas_extra, viaticos,
     cotizaciones, asistente, comercial,
 )
+from app.models.empresa import Empresa, EmpresaSucursal  # noqa: F401
 from app.models.solicitud import (  # noqa: F401
     SolicitudEvento,
     SolicitudIdempotencia,

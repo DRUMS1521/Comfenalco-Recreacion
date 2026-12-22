@@ -58,6 +58,10 @@ class Solicitud(Base):
     aprobada_primer_intento = Column(Boolean, nullable=True)
     motivo_reprogramacion = Column(Text, nullable=True)
     motivo_congelacion = Column(Text, nullable=True)
+    # Sede usada al radicar: empresa registrada y, si aplica, una sucursal.
+    # Nullable para no romper solicitudes históricas ni el resto de flujos.
+    empresa_id = Column(Integer, ForeignKey("empresas.id"), nullable=True, index=True)
+    sucursal_id = Column(Integer, ForeignKey("empresa_sucursales.id"), nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relación many-to-many con todos los recreadores asignados

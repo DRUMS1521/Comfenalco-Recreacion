@@ -1010,7 +1010,7 @@ export default function DashboardPage() {
             )}
 
             {/* Tab: Empresas */}
-            {tab === 'empresas' && isAdmin && <div className="view-enter"><EmpresasView /></div>}
+            {tab === 'empresas' && isAdmin && <div className="view-enter card-corp overflow-hidden"><EmpresasView /></div>}
 
             {/* Tab: Usuarios (super admin) */}
             {tab === 'usuarios' && isSuperAdmin && <div className="view-enter"><UsersView /></div>}

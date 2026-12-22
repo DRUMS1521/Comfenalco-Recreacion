@@ -161,6 +161,17 @@ def _exigir_gestor_de(db: Session, sol: Solicitud, gestor: User) -> None:
 def _aplicar_campos(sol: Solicitud, data: SolicitudCampos) -> None:
     payload = data.model_dump()
     payload.pop("nota", None)
+    from sqlalchemy.orm import object_session
+    from app.services.empresa_service import validar_sede_solicitud
+
+    db = object_session(sol)
+    if db is not None:
+        validar_sede_solicitud(
+            db,
+            payload.get("empresa_id"),
+            payload.get("sucursal_id"),
+            exigir_activa=False,
+        )
     for campo, valor in payload.items():
         setattr(sol, campo, valor)
 

@@ -155,6 +155,9 @@ def create_solicitud(
     if previa_huella:
         return _enrich(previa_huella, db=db)
 
+    from app.services.empresa_service import validar_sede_solicitud
+    validar_sede_solicitud(db, data.empresa_id, data.sucursal_id, exigir_activa=True)
+
     solicitud = Solicitud(**data.model_dump(), user_id=user_id)
     db.add(solicitud)
     db.flush()
