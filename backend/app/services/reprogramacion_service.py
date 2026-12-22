@@ -8,7 +8,7 @@ nueva fecha y reenviarla.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
@@ -44,10 +44,100 @@ from app.schemas.solicitud import (
 from app.services.comercial_service import _exigir_gestor_de, registrar_evento
 
 
+MENSAJE_SIN_CAMBIO = (
+    "Debes cambiar al menos la fecha, el horario o la actividad "
+    "respecto a la programación actual."
+)
+
+
 def es_recreacion(user: Optional[User]) -> bool:
     if not user:
         return False
     return bool(user.is_admin or user.is_super_admin)
+
+
+def _texto(valor: Any) -> str:
+    return "" if valor is None else str(valor).strip()
+
+
+def normalizar_fecha(valor: Any) -> str:
+    texto = _texto(valor)
+    if not texto or texto == "0":
+        return ""
+    try:
+        return date.fromisoformat(texto[:10]).isoformat()
+    except ValueError:
+        return texto
+
+
+def normalizar_hora(valor: Any) -> str:
+    texto = _texto(valor)
+    if not texto or texto == "0":
+        return ""
+    for fmt in ("%H:%M", "%H:%M:%S"):
+        try:
+            return datetime.strptime(texto, fmt).strftime("%H:%M")
+        except ValueError:
+            continue
+    partes = texto.split(":")
+    if len(partes) >= 2:
+        try:
+            hora = int(partes[0])
+            minuto = int(partes[1])
+        except ValueError:
+            return texto
+        if 0 <= hora <= 23 and 0 <= minuto <= 59:
+            return f"{hora:02d}:{minuto:02d}"
+    return texto
+
+
+def normalizar_actividad(valor: Any) -> str:
+    return " ".join(_texto(valor).split())
+
+
+def _campo_vacio_o_cero(valor: Any) -> bool:
+    texto = _texto(valor)
+    return (not texto) or texto == "0"
+
+
+def _hora_valida(valor: Any) -> str:
+    if _campo_vacio_o_cero(valor):
+        return ""
+    normalizada = normalizar_hora(valor)
+    if len(normalizada) == 5 and normalizada[2] == ":":
+        return normalizada
+    return ""
+
+
+def exigir_campos_reprogramacion(data: ReprogramacionRequest) -> None:
+    fecha = normalizar_fecha(data.fecha_evento)
+    if _campo_vacio_o_cero(data.fecha_evento) or not fecha:
+        raise ValueError("La nueva fecha es obligatoria y debe ser una fecha válida")
+    try:
+        date.fromisoformat(fecha)
+    except ValueError as exc:
+        raise ValueError("La fecha del evento no es válida") from exc
+    if _campo_vacio_o_cero(data.tipo_servicio) or not normalizar_actividad(data.tipo_servicio):
+        raise ValueError("La nueva actividad es obligatoria")
+    hora_inicio = _hora_valida(data.hora_inicio)
+    hora_fin = _hora_valida(data.hora_fin)
+    if not hora_inicio:
+        raise ValueError("La hora de inicio es obligatoria y debe ser una hora válida")
+    if not hora_fin:
+        raise ValueError("La hora de fin es obligatoria y debe ser una hora válida")
+    if hora_fin <= hora_inicio:
+        raise ValueError("La hora de fin debe ser mayor a la de inicio")
+    if _campo_vacio_o_cero(data.motivo):
+        raise ValueError("El motivo de la reprogramación es obligatorio")
+
+
+def programacion_identica(sol: Solicitud, data: ReprogramacionRequest) -> bool:
+    return (
+        normalizar_fecha(data.fecha_evento) == normalizar_fecha(sol.fecha_evento)
+        and normalizar_hora(data.hora_inicio) == normalizar_hora(sol.hora_inicio)
+        and normalizar_hora(data.hora_fin) == normalizar_hora(sol.hora_fin)
+        and normalizar_actividad(data.tipo_servicio) == normalizar_actividad(sol.tipo_servicio)
+    )
 
 
 def _salta_jornada(user: User) -> bool:
@@ -177,8 +267,9 @@ def solicitar_reprogramacion(
         raise ValueError(
             "Solo se reprograman solicitudes ya programadas, o por corregir tras un rechazo de reprogramación"
         )
-    if data.hora_fin <= data.hora_inicio:
-        raise ValueError("La hora de fin debe ser mayor a la de inicio")
+    exigir_campos_reprogramacion(data)
+    if programacion_identica(sol, data):
+        raise ValueError(MENSAJE_SIN_CAMBIO)
 
     if not _salta_jornada(actor):
         exigir_ventana(sol.fecha_evento, ahora)

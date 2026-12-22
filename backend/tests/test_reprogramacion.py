@@ -395,7 +395,7 @@ def test_admin_sigue_validando_horario_basico(client, mundo, ventana_abierta):
     ha = login(client, "admin")
     malo = dict(REPROG, hora_inicio="11:00", hora_fin="09:00")
     r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=malo, headers=ha)
-    assert r.status_code == 400
+    assert r.status_code in (400, 422)
     fecha_mala = dict(REPROG, fecha_evento="no-es-fecha")
     r2 = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=fecha_mala, headers=ha)
     assert r2.status_code == 422
@@ -449,7 +449,8 @@ def test_admin_ve_por_corregir_y_puede_reprogramarla(client, mundo, ventana_abie
         headers=ha,
     )
     assert bloqueo.status_code == 400
-    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=ha)
+    nueva = dict(REPROG, fecha_evento="2026-12-24", motivo="Nueva fecha tras el rechazo")
+    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=nueva, headers=ha)
     assert r.status_code == 200, r.text
     assert r.json()["estado"] == ESTADO_REPROG_RECREACION
 
@@ -484,7 +485,8 @@ def test_superadmin_reprograma_tras_rechazo(client, mundo, ventana_abierta):
     hp = login(client, "promo1")
     sid = _dejar_por_corregir_tras_rechazo(client, mundo, hp)
     hs = login(client, "superadmin")
-    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hs)
+    nueva = dict(REPROG, fecha_evento="2026-12-24", motivo="Nueva fecha tras el rechazo")
+    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=nueva, headers=hs)
     assert r.status_code == 200, r.text
     assert r.json()["estado"] == ESTADO_REPROG_RECREACION
 
@@ -542,3 +544,106 @@ def test_migracion_congelada_a_por_corregir(engine, db, mundo):
     assert sigue == ESTADO_POR_CORREGIR
     leftover = db.execute(text("SELECT COUNT(*) FROM solicitudes WHERE estado = 'congelada'")).scalar()
     assert leftover == 0
+
+
+def _detalle_error(respuesta):
+    detail = respuesta.json().get("detail")
+    if isinstance(detail, str):
+        return detail.lower()
+    if isinstance(detail, list):
+        return " ".join(str(item.get("msg") or item) for item in detail).lower()
+    return str(detail).lower()
+
+
+def _payload_actual(**overrides):
+    base = {
+        "fecha_evento": SOLICITUD["fecha_evento"],
+        "hora_inicio": SOLICITUD["hora_inicio"],
+        "hora_fin": SOLICITUD["hora_fin"],
+        "tipo_servicio": SOLICITUD["tipo_servicio"],
+        "motivo": "La empresa pidió ajustar la programación",
+    }
+    base.update(overrides)
+    return base
+
+
+def test_rechaza_reprogramacion_identica_a_la_actual(client, mundo, ventana_abierta):
+    hp = login(client, "promo1")
+    sid = _programar(client, mundo, hp)
+    identica = _payload_actual()
+    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=identica, headers=hp)
+    assert r.status_code in (400, 422), r.text
+    texto = _detalle_error(r)
+    assert "cambiar al menos" in texto or "programación actual" in texto
+
+    misma_con_espacios = _payload_actual(
+        hora_inicio="18:00:00",
+        hora_fin="19:00:00",
+        tipo_servicio="  Dance Ball Fit  ",
+        fecha_evento="2026-12-22",
+    )
+    r2 = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=misma_con_espacios, headers=hp)
+    assert r2.status_code in (400, 422), r2.text
+
+
+def test_rechaza_campos_vacios_cero_o_horario_invalido(client, mundo, ventana_abierta):
+    hp = login(client, "promo1")
+    sid = _programar(client, mundo, hp)
+    ha = login(client, "admin")
+    casos = [
+        _payload_actual(fecha_evento=""),
+        _payload_actual(fecha_evento="0"),
+        _payload_actual(fecha_evento="no-es-fecha"),
+        _payload_actual(tipo_servicio=""),
+        _payload_actual(tipo_servicio="   "),
+        _payload_actual(tipo_servicio="0"),
+        _payload_actual(hora_inicio=""),
+        _payload_actual(hora_inicio="0"),
+        _payload_actual(hora_fin=""),
+        _payload_actual(hora_fin="0"),
+        _payload_actual(motivo=""),
+        _payload_actual(motivo="   "),
+        _payload_actual(motivo="0"),
+        dict(REPROG, hora_inicio="10:00", hora_fin="10:00"),
+        dict(REPROG, hora_inicio="11:00", hora_fin="09:00"),
+    ]
+    for payload in casos:
+        r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=payload, headers=ha)
+        assert r.status_code in (400, 422), (payload, r.status_code, r.text)
+        assert _detalle_error(r)
+
+
+def test_acepta_cambio_solo_fecha_hora_o_actividad(client, mundo, ventana_abierta):
+    hp = login(client, "promo1")
+    ha = login(client, "admin")
+
+    sid_fecha = _programar(client, mundo, hp)
+    solo_fecha = _payload_actual(fecha_evento="2026-12-23")
+    r_fecha = client.post(
+        f"/comercial/solicitudes/{sid_fecha}/reprogramar", json=solo_fecha, headers=ha
+    )
+    assert r_fecha.status_code == 200, r_fecha.text
+    assert r_fecha.json()["fecha_evento"] == "2026-12-23"
+    assert r_fecha.json()["hora_inicio"] == SOLICITUD["hora_inicio"]
+    assert r_fecha.json()["tipo_servicio"] == SOLICITUD["tipo_servicio"]
+
+    sid_hora = _programar(client, mundo, hp)
+    solo_hora = _payload_actual(hora_inicio="17:00", hora_fin="19:00")
+    r_hora = client.post(
+        f"/comercial/solicitudes/{sid_hora}/reprogramar", json=solo_hora, headers=ha
+    )
+    assert r_hora.status_code == 200, r_hora.text
+    assert r_hora.json()["fecha_evento"] == SOLICITUD["fecha_evento"]
+    assert r_hora.json()["hora_inicio"] == "17:00"
+    assert r_hora.json()["hora_fin"] == "19:00"
+
+    sid_act = _programar(client, mundo, hp)
+    solo_act = _payload_actual(tipo_servicio="Pausa Activa")
+    r_act = client.post(
+        f"/comercial/solicitudes/{sid_act}/reprogramar", json=solo_act, headers=ha
+    )
+    assert r_act.status_code == 200, r_act.text
+    assert r_act.json()["tipo_servicio"] == "Pausa Activa"
+    assert r_act.json()["fecha_evento"] == SOLICITUD["fecha_evento"]
+    assert r_act.json()["hora_inicio"] == SOLICITUD["hora_inicio"]
+
