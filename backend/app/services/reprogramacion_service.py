@@ -25,7 +25,11 @@ from app.core.estados import (
     ESTADOS_REPROGRAMABLES,
 )
 from app.core.jornada import exigir_fecha_nueva, exigir_ventana
-from app.core.roles import es_gestor_comercial, es_promotor_comercial
+from app.core.roles import (
+    es_gestor_comercial,
+    es_jefe_mercadeo,
+    es_promotor_comercial,
+)
 from app.models.solicitud import Solicitud, SolicitudReprogramacion
 from app.models.user import User
 from app.schemas.solicitud import (
@@ -35,6 +39,35 @@ from app.schemas.solicitud import (
     SolicitudResponse,
 )
 from app.services.comercial_service import _exigir_gestor_de, registrar_evento
+
+
+def es_recreacion(user: Optional[User]) -> bool:
+    if not user:
+        return False
+    return bool(user.is_admin or user.is_super_admin)
+
+
+def _salta_jornada(user: User) -> bool:
+    return es_recreacion(user)
+
+
+def _salta_validacion_comercial(user: User) -> bool:
+    return es_recreacion(user) or es_jefe_mercadeo(user) or es_gestor_comercial(user)
+
+
+def _autorizar_reprogramacion(db: Session, sol: Solicitud, user: User) -> None:
+    if es_recreacion(user) or es_jefe_mercadeo(user):
+        return
+    if es_gestor_comercial(user):
+        if sol.user_id == user.id:
+            return
+        _exigir_gestor_de(db, sol, user)
+        return
+    if es_promotor_comercial(user):
+        if sol.user_id != user.id:
+            raise PermissionError("Solo puedes reprogramar tus propias solicitudes")
+        return
+    raise PermissionError("No tienes permiso para reprogramar esta solicitud")
 from app.services.solicitud_service import (
     _enrich,
     _enrich_many,
@@ -106,33 +139,37 @@ def _ultima(sol: Solicitud) -> Optional[SolicitudReprogramacion]:
 def solicitar_reprogramacion(
     db: Session,
     solicitud_id: int,
-    promotor: User,
+    actor: User,
     data: ReprogramacionRequest,
     ahora=None,
 ) -> SolicitudResponse:
-    if not es_promotor_comercial(promotor):
-        raise PermissionError("Solo el Promotor Comercial puede reprogramar")
     sol = get_solicitud_orm(db, solicitud_id)
     if not sol:
         raise LookupError("Solicitud no encontrada")
-    if sol.user_id != promotor.id:
-        raise PermissionError("Solo puedes reprogramar tus propias solicitudes")
+    _autorizar_reprogramacion(db, sol, actor)
     if sol.estado not in ESTADOS_REPROGRAMABLES:
         raise ValueError(
-            "Solo se reprograman solicitudes aprobadas, programadas o congeladas"
+            "Solo se reprograman solicitudes ya programadas o congeladas"
         )
-    estado_origen = sol.estado
-    if not reservar_estado(db, sol.id, estado_origen, ESTADO_REPROG_COMERCIAL):
-        db.rollback()
-        raise ValueError(
-            "Solo se reprograman solicitudes aprobadas, programadas o congeladas"
-        )
-    db.refresh(sol)
     if data.hora_fin <= data.hora_inicio:
         raise ValueError("La hora de fin debe ser mayor a la de inicio")
 
-    exigir_ventana(sol.fecha_evento, ahora)
-    exigir_fecha_nueva(data.fecha_evento, ahora)
+    if not _salta_jornada(actor):
+        exigir_ventana(sol.fecha_evento, ahora)
+        exigir_fecha_nueva(data.fecha_evento, ahora)
+
+    estado_origen = sol.estado
+    estado_destino = (
+        ESTADO_REPROG_RECREACION
+        if _salta_validacion_comercial(actor)
+        else ESTADO_REPROG_COMERCIAL
+    )
+    if not reservar_estado(db, sol.id, estado_origen, estado_destino):
+        db.rollback()
+        raise ValueError(
+            "Solo se reprograman solicitudes ya programadas o congeladas"
+        )
+    db.refresh(sol)
 
     recreadores_previos = _snapshot_recreadores(sol)
     # Completa nombres del recreador primario si solo venía el id.
@@ -161,9 +198,9 @@ def solicitar_reprogramacion(
         recreadores_anteriores=json.dumps(recreadores_previos, ensure_ascii=False),
         horas_anteriores=json.dumps(_snapshot_horas(sol), ensure_ascii=False),
         estado_anterior=anterior,
-        solicitado_por_id=promotor.id,
+        solicitado_por_id=actor.id,
         motivo=data.motivo,
-        estado_circuito=ESTADO_REPROG_COMERCIAL,
+        estado_circuito=estado_destino,
     )
     db.add(snap)
 
@@ -173,12 +210,13 @@ def solicitar_reprogramacion(
     sol.tipo_servicio = data.tipo_servicio
     sol.motivo_reprogramacion = data.motivo
     sol.motivo_congelacion = None
-    sol.gestor_id = promotor.gestor_id or sol.gestor_id
+    if es_promotor_comercial(actor):
+        sol.gestor_id = actor.gestor_id or sol.gestor_id
     _desvincular_recreadores(sol)
 
     registrar_evento(
-        db, sol, promotor, ACCION_REPROGRAMACION_SOLICITADA,
-        anterior, ESTADO_REPROG_COMERCIAL, data.motivo,
+        db, sol, actor, ACCION_REPROGRAMACION_SOLICITADA,
+        anterior, estado_destino, data.motivo,
     )
     db.commit()
     db.refresh(sol)

@@ -20,7 +20,10 @@ import { formatHora } from '../utils/timeFormat'
 import WelcomeModal from '../components/WelcomeModal'
 import AsistenteChat from '../components/AsistenteChat'
 import ComercialApp from '../comercial/ComercialApp'
-import HistorialReprogramacion from '../comercial/HistorialReprogramacion'
+import ReprogramarModal from '../comercial/ReprogramarModal'
+import ReprogramacionPendienteCard from '../comercial/ReprogramacionPendienteCard'
+import ReprogramacionReviewModal from '../comercial/ReprogramacionReviewModal'
+import { puedeReprogramarEstado } from '../comercial/constants'
 import { MotivoModal } from '../comercial/ui'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
@@ -65,7 +68,7 @@ function puedeFinalizarSol(sol) {
 }
 
 /* ── Card mejorada para admin ── */
-function AdminSolicitudCard({ sol, onVerDetalle, onCambiarEstado }) {
+function AdminSolicitudCard({ sol, onVerDetalle, onCambiarEstado, onReprogramar }) {
   const asignados = sol.recreadores_asignados?.length ?? 0
   const necesarios = Number(sol.cantidad_recreadores ?? 0)
   const esPorCorregir = sol.estado === 'por corregir'
@@ -155,6 +158,16 @@ function AdminSolicitudCard({ sol, onVerDetalle, onCambiarEstado }) {
           )}
         </div>
       </button>
+
+      {puedeReprogramarEstado(sol.estado) && onReprogramar && (
+        <button
+          onClick={() => onReprogramar(sol)}
+          title="Reprogramar"
+          className="px-3 flex items-center text-[11px] font-semibold uppercase tracking-wide text-primary-800 hover:bg-primary-50 transition-colors"
+        >
+          Reprogramar
+        </button>
+      )}
 
       {/* Acción rápida cambiar estado */}
       <button
@@ -273,6 +286,8 @@ export default function DashboardPage() {
   const [incluirAdmin, setIncluirAdmin] = useState(false)
   const [reprogramaciones, setReprogramaciones] = useState([])
   const [rechazoReprog, setRechazoReprog] = useState(null)
+  const [reprogramarTarget, setReprogramarTarget] = useState(null)
+  const [revisionReprog, setRevisionReprog] = useState(null)
 
   const isRecreador = user?.is_recreador
   const isAdmin = user?.is_admin
@@ -485,6 +500,20 @@ export default function DashboardPage() {
       ),
     },
     {
+      estado: 'congelada',
+      label: 'Congeladas',
+      value: conteo('congelada'),
+      inactiveCls: 'bg-white border-ink-200 text-ink-600 hover:border-ink-500',
+      activeCls:   'bg-ink-50 border-ink-700 text-ink-800',
+      iconBgInactive: 'bg-ink-50 text-ink-700',
+      icon: (
+        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+            d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      ),
+    },
+    {
       estado: 'finalizado',
       label: 'Finalizadas esta semana',
       labelCorto: 'Finalizadas',
@@ -570,7 +599,7 @@ export default function DashboardPage() {
           {/* Stats / Filtros */}
           {tab !== 'estadisticas' && tab !== 'empresas' && tab !== 'viaticos' && tab !== 'cotizaciones' && !isPromotor && (
             isAdmin ? (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 {ADMIN_STATS.map((s) => {
                   const activo = filtroEstado === s.estado
                   return (
@@ -623,38 +652,34 @@ export default function DashboardPage() {
           )}
 
           {isAdmin && tab === 'lista' && (
-            <div className="card-corp overflow-hidden">
-              <div className="px-4 sm:px-5 py-3 border-b border-ink-100 flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-ink-700">Reprogramaciones por aprobar / reasignar</h2>
-                  <p className="text-xs text-ink-400 mt-0.5">Separadas de las pendientes nuevas. Revisa el Antes → Ahora y reasigna al mismo recreador u otro.</p>
+            <div className="space-y-3">
+              <div className="rounded-md border border-slate-200 bg-white px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-full bg-[#1a6b3a] text-white flex items-center justify-center shrink-0">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-bold text-slate-900">Reprogramaciones por aprobar / reasignar</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">Abre cada solicitud para comparar Antes vs Ahora.</p>
+                  </div>
                 </div>
-                <span className="text-[11px] uppercase tracking-wider text-ink-400 font-semibold">{reprogramaciones.length}</span>
+                <span className="shrink-0 inline-flex items-center justify-center min-w-[2rem] h-8 px-2.5 rounded-full bg-[#1a6b3a] text-white text-sm font-bold">
+                  {reprogramaciones.length}
+                </span>
               </div>
               {reprogramaciones.length === 0 ? (
-                <p className="px-4 sm:px-5 py-4 text-sm text-ink-400">Sin reprogramaciones pendientes de Recreación</p>
+                <p className="card-corp px-4 sm:px-5 py-4 text-sm text-ink-400">Sin reprogramaciones pendientes de Recreación</p>
               ) : (
-                <div className="divide-y divide-ink-100">
+                <div className="space-y-2">
                   {reprogramaciones.map((s) => (
-                    <div key={s.id} className="px-4 sm:px-5 py-3 bg-[#fbf7ee]/60">
-                      <div className="flex items-start justify-between gap-3 flex-wrap">
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-semibold text-ink-800 text-sm">{s.empresa}</span>
-                            <EstadoBadge estado={s.estado} />
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-accent-800 border-l-2 border-accent-600 px-1.5">Cambio</span>
-                          </div>
-                          <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} · {formatHora(s.hora_inicio)}</p>
-                          {s.motivo_reprogramacion && <p className="text-xs text-ink-700 mt-1">Motivo: {s.motivo_reprogramacion}</p>}
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <button className="btn-secondary btn-sm" onClick={() => setDetailTarget(s)}>Ver detalle</button>
-                          <button className="btn-primary btn-sm" onClick={() => setEstadoTarget(s)}>Aprobar y reasignar</button>
-                          <button className="btn-danger btn-sm" onClick={() => setRechazoReprog(s)}>Rechazar</button>
-                        </div>
-                      </div>
-                      <div className="mt-3"><HistorialReprogramacion items={s.reprogramaciones} compact /></div>
-                    </div>
+                    <ReprogramacionPendienteCard
+                      key={s.id}
+                      solicitud={s}
+                      onRevisar={setRevisionReprog}
+                      onRechazar={setRechazoReprog}
+                    />
                   ))}
                 </div>
               )}
@@ -829,6 +854,7 @@ export default function DashboardPage() {
                               sol={sol}
                               onVerDetalle={setDetailTarget}
                               onCambiarEstado={setEstadoTarget}
+                              onReprogramar={setReprogramarTarget}
                             />
                           ))}
                         </div>
@@ -1111,6 +1137,31 @@ export default function DashboardPage() {
           solicitud={detailTarget}
           onClose={() => setDetailTarget(null)}
           onCambiarEstado={isAdmin ? (sol) => { setDetailTarget(null); setEstadoTarget(sol) } : null}
+          onReprogramar={isAdmin && puedeReprogramarEstado(detailTarget.estado)
+            ? (sol) => { setDetailTarget(null); setReprogramarTarget(sol) }
+            : null}
+        />
+      )}
+
+      {revisionReprog && (
+        <ReprogramacionReviewModal
+          solicitud={revisionReprog}
+          onClose={() => setRevisionReprog(null)}
+          onVerDetalle={(sol) => { setRevisionReprog(null); setDetailTarget(sol) }}
+          onRechazar={(sol) => { setRevisionReprog(null); setRechazoReprog(sol) }}
+          onAprobar={(sol) => { setRevisionReprog(null); setEstadoTarget(sol) }}
+        />
+      )}
+
+      {reprogramarTarget && (
+        <ReprogramarModal
+          solicitud={reprogramarTarget}
+          onClose={() => setReprogramarTarget(null)}
+          onSuccess={async (actualizada) => {
+            setReprogramarTarget(null)
+            await refrescar()
+            if (actualizada) setEstadoTarget(actualizada)
+          }}
         />
       )}
 

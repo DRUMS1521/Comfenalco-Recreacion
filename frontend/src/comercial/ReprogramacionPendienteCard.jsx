@@ -1,0 +1,52 @@
+import { formatFechaCorta, formatPedidoEn } from './fechas'
+
+export default function ReprogramacionPendienteCard({
+  solicitud: s,
+  onRevisar,
+  onRechazar,
+}) {
+  const lista = s.reprogramaciones || []
+  const ultima = lista[lista.length - 1]
+  const pedidoPor = ultima?.solicitado_por_nombre || s.promotor_nombre
+  const cuando = formatPedidoEn(ultima?.created_at)
+  const resumenFecha = ultima?.fecha_evento_anterior && ultima?.fecha_evento_nueva
+    && ultima.fecha_evento_anterior !== ultima.fecha_evento_nueva
+    ? `${formatFechaCorta(ultima.fecha_evento_anterior)} → ${formatFechaCorta(ultima.fecha_evento_nueva)}`
+    : (ultima?.fecha_evento_nueva ? formatFechaCorta(ultima.fecha_evento_nueva) : null)
+
+  return (
+    <article className="bg-white border border-slate-200 rounded-md px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 flex-wrap">
+          <h3 className="font-semibold text-slate-900 text-sm">{s.empresa}</h3>
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#27a060] text-white">
+            Reprogramación por aprobar
+          </span>
+        </div>
+        <p className="text-xs text-slate-500 mt-1">
+          {resumenFecha ? `Cambio de fecha: ${resumenFecha}` : 'Cambio de programación'}
+          {pedidoPor ? ` · Pedido por ${pedidoPor}` : ''}
+          {cuando ? ` · ${cuando}` : ''}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2 sm:justify-end">
+        {onRechazar && (
+          <button
+            type="button"
+            className="btn-sm inline-flex items-center justify-center px-3 py-2 sm:py-1.5 rounded-md border border-red-200 text-red-700 bg-white hover:bg-red-50 text-[11px] font-semibold"
+            onClick={() => onRechazar(s)}
+          >
+            Rechazar
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn-sm inline-flex items-center justify-center px-3 py-2 sm:py-1.5 rounded-md bg-[#1a6b3a] text-white hover:bg-[#165830] text-[11px] font-semibold uppercase tracking-wider"
+          onClick={() => onRevisar(s)}
+        >
+          Revisar reprogramación
+        </button>
+      </div>
+    </article>
+  )
+}

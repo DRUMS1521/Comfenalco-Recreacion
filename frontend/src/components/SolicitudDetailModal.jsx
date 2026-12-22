@@ -65,7 +65,7 @@ function calcDuration(inicio, fin) {
   return h > 0 ? (m > 0 ? `${h}h ${m}min` : `${h}h`) : `${m}min`
 }
 
-export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambiarEstado }) {
+export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambiarEstado, onReprogramar }) {
   const estado = ESTADO_CONFIG[sol.estado] || { label: sol.estado, cls: 'bg-ink-100 text-ink-600 border-ink-200' }
 
   const formatDate = (dt) => {
@@ -215,6 +215,11 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
           <button onClick={onClose} className="btn-secondary flex-1">
             Cerrar
           </button>
+          {onReprogramar && (
+            <button onClick={() => { onClose(); onReprogramar(sol) }} className="btn-outline flex-1">
+              Reprogramar
+            </button>
+          )}
           {onCambiarEstado && (
             <button onClick={() => { onClose(); onCambiarEstado(sol) }} className="btn-primary flex-1">
               Cambiar Estado

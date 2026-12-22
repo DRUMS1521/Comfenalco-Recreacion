@@ -10,6 +10,8 @@ import { Card, EstadoBadge, Kpi, MixBarras, MotivoModal } from './ui'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
 import HistorialReprogramacion from './HistorialReprogramacion'
+import ReprogramarModal from './ReprogramarModal'
+import { puedeReprogramarEstado } from './constants'
 
 export default function GestorComercialView({ tab }) {
   const [filtros, setFiltros] = useState(filtrosVacios)
@@ -20,6 +22,8 @@ export default function GestorComercialView({ tab }) {
   const [errorCarga, setErrorCarga] = useState(null)
   const [motivo, setMotivo] = useState(null)
   const [solucionar, setSolucionar] = useState(null)
+  const [lista, setLista] = useState([])
+  const [reprogramar, setReprogramar] = useState(null)
   const rango = rangoPeriodo(filtros.periodo)
 
   const cargar = useCallback(async () => {
@@ -27,14 +31,16 @@ export default function GestorComercialView({ tab }) {
     setErrorCarga(null)
     try {
       const params = paramsDeFiltros(filtros, rango)
-      const [{ data: cat }, { data: d }, { data: c }] = await Promise.all([
+      const [{ data: cat }, { data: d }, { data: c }, { data: sols }] = await Promise.all([
         api.get('/comercial/catalogos'),
         api.get('/comercial/dashboard', { params }),
         api.get('/comercial/cola', { params }),
+        api.get('/comercial/solicitudes', { params }),
       ])
       setCatalogos(cat)
       setDash(d)
       setCola(c)
+      setLista(sols || [])
     } catch (e) {
       setErrorCarga(getErrorMessage(e, 'No se pudo cargar la validación'))
       notify.apiError(e, 'No se pudo cargar la validación')
@@ -47,6 +53,7 @@ export default function GestorComercialView({ tab }) {
 
   const equipo = catalogos?.gestor_actual
   const k = dash?.kpis || {}
+  const reprogramables = lista.filter((s) => puedeReprogramarEstado(s.estado))
 
   const confirmar = async (id) => {
     try {
@@ -158,13 +165,9 @@ export default function GestorComercialView({ tab }) {
                   <div key={s.id} className="border border-accent-500/50 bg-[#fbf7ee] rounded-md p-3 mb-2">
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-semibold text-ink-800">{s.empresa}</p>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-accent-800 border-l-2 border-accent-600 px-1.5">Cambio</span>
-                        <EstadoBadge estado={s.estado} />
-                      </div>
+                      <EstadoBadge estado={s.estado} />
                     </div>
-                    <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} {formatHora(s.hora_inicio)} · <b>{s.promotor_nombre}</b></p>
-                    {s.motivo_reprogramacion && <p className="text-xs text-ink-700 mt-1">Motivo: {s.motivo_reprogramacion}</p>}
+                    <p className="text-xs text-ink-500 mt-1">{s.promotor_nombre}</p>
                     <div className="mt-2"><HistorialReprogramacion items={s.reprogramaciones} compact /></div>
                     <div className="flex gap-2 mt-2">
                       <button className="btn-primary btn-sm" onClick={() => aprobarReprogramacion(s.id)}>Aprobar → Recreación</button>
@@ -208,6 +211,29 @@ export default function GestorComercialView({ tab }) {
               </Card>
               <CalendarioComercial rol="gestor" titulo="Calendario completo" />
             </div>
+          )}
+
+          {tab !== 'estadisticas' && (
+            <Card title="Solicitudes reprogramables del equipo" extra={`${reprogramables.length}`}>
+              {reprogramables.length === 0 ? (
+                <p className="text-sm text-ink-400">No hay solicitudes pendientes, programadas o congeladas para reprogramar</p>
+              ) : (
+                <div className="space-y-2">
+                  {reprogramables.map((s) => (
+                    <div key={s.id} className="border border-ink-100 rounded-md p-3 flex items-start justify-between gap-3">
+                      <div>
+                        <p className="font-semibold text-ink-800">{s.empresa}</p>
+                        <p className="text-xs text-ink-500 mt-0.5">
+                          {s.tipo_servicio} · {s.fecha_evento} {formatHora(s.hora_inicio)} · {s.promotor_nombre || s.user_full_name}
+                        </p>
+                        <div className="mt-1"><EstadoBadge estado={s.estado} visible={s.estado_visible} /></div>
+                      </div>
+                      <button className="btn-outline btn-sm shrink-0" onClick={() => setReprogramar(s)}>Reprogramar</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
           )}
 
           <div className="grid lg:grid-cols-2 gap-4">
@@ -257,6 +283,13 @@ export default function GestorComercialView({ tab }) {
           modo="solucionar"
           onClose={() => setSolucionar(null)}
           onSuccess={() => { setSolucionar(null); cargar() }}
+        />
+      )}
+      {reprogramar && (
+        <ReprogramarModal
+          solicitud={reprogramar}
+          onClose={() => setReprogramar(null)}
+          onSuccess={() => { setReprogramar(null); cargar() }}
         />
       )}
     </div>

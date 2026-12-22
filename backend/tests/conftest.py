@@ -94,6 +94,10 @@ def mundo(db):
         db, username="admin", email="admin@t.com", full_name="Admin",
         cargo="Secretaria de Recreación", is_admin=True,
     )
+    superadmin = _user(
+        db, username="superadmin", email="super@t.com", full_name="Adriana Barbosa",
+        cargo="Jefe de Recreación", is_admin=True, is_super_admin=True,
+    )
     jefe = _user(
         db, username="jefe", email="jefe@t.com", full_name="Diana Herrera",
         cargo="Jefe de Mercadeo", is_jefe_mercadeo=True,
@@ -126,8 +130,8 @@ def mundo(db):
     db.add(Empresa(nombre="Alpina S.A.", nit="860.025.900-2"))
     db.commit()
     return {
-        "admin": admin, "jefe": jefe, "g1": g1, "g2": g2, "p1": p1, "p2": p2,
-        "rec1": rec1, "rec2": rec2,
+        "admin": admin, "superadmin": superadmin, "jefe": jefe, "g1": g1, "g2": g2,
+        "p1": p1, "p2": p2, "rec1": rec1, "rec2": rec2,
     }
 
 

@@ -30,7 +30,11 @@ router = APIRouter(prefix="/comercial", tags=["comercial"])
 
 
 def require_comercial(current_user: User = Depends(get_current_user)) -> User:
-    if not (es_rol_comercial(current_user) or current_user.is_admin):
+    if not (
+        es_rol_comercial(current_user)
+        or current_user.is_admin
+        or current_user.is_super_admin
+    ):
         raise HTTPException(status_code=403, detail="No autorizado para el módulo comercial")
     return current_user
 
