@@ -35,7 +35,11 @@ from app.services.horas_utils import (
 PAGE_SIZE_DEFAULT = 20
 PAGE_SIZE_MAX = 100
 PAGE_SIZES_PERMITIDOS = (10, 20, 50, 100)
-TIPOS_SOLICITUD = ("todas", "nuevas", "reprogramaciones")
+TIPOS_SOLICITUD = ("todas", "nuevas", "reprogramaciones", "por_programar", "por_reprogramar")
+ALIAS_TIPO_SOLICITUD = {
+    "nuevas": "por_programar",
+    "reprogramaciones": "por_reprogramar",
+}
 ACCIONES_REPROGRAMACION = (
     ACCION_REPROGRAMACION_SOLICITADA,
     ACCION_REPROGRAMACION_APROBADA_GESTOR,
@@ -270,10 +274,9 @@ def excluir_administrativas(query, incluir_administrativo: bool = False):
     )
 
 
-def _clause_es_reprogramacion():
-    """Solicitud ligada a una reprogramación: pendiente de aprobar, ya
-    reprogramada (hay snapshot o evento) o rechazada (queda por corregir)."""
-    rechazo_por_corregir = and_(
+def _clause_rechazo_reprogramacion_por_corregir():
+    """Reprogramación rechazada: queda en por corregir esperando nueva fecha."""
+    return and_(
         Solicitud.estado == ESTADO_POR_CORREGIR,
         or_(
             and_(
@@ -283,6 +286,27 @@ def _clause_es_reprogramacion():
             Solicitud.motivo_devolucion.ilike(f"{PREFIJO_RECHAZO_REPROGRAMACION}%"),
         ),
     )
+
+
+def _clause_flujo_reprogramacion_pendiente():
+    """Hay una reprogramación en curso o un rechazo que aún pide nueva fecha."""
+    return or_(
+        Solicitud.estado.in_([ESTADO_REPROG_RECREACION, ESTADO_REPROG_COMERCIAL]),
+        _clause_rechazo_reprogramacion_por_corregir(),
+    )
+
+
+def _clause_por_reprogramar():
+    """Cola de acción: por aprobar/reasignar, o rechazada esperando nueva fecha."""
+    return or_(
+        Solicitud.estado == ESTADO_REPROG_RECREACION,
+        _clause_rechazo_reprogramacion_por_corregir(),
+    )
+
+
+def _clause_es_reprogramacion():
+    """Solicitud ligada a una reprogramación: pendiente de aprobar, ya
+    reprogramada (hay snapshot o evento) o rechazada (queda por corregir)."""
     return or_(
         Solicitud.estado.in_([ESTADO_REPROG_RECREACION, ESTADO_REPROG_COMERCIAL]),
         Solicitud.reprogramaciones.any(),
@@ -291,7 +315,7 @@ def _clause_es_reprogramacion():
             Solicitud.motivo_reprogramacion.isnot(None),
             Solicitud.motivo_reprogramacion != "",
         ),
-        rechazo_por_corregir,
+        _clause_rechazo_reprogramacion_por_corregir(),
     )
 
 
@@ -307,8 +331,10 @@ def _normalizar_estado(estado: Optional[str]) -> Optional[str]:
 def _normalizar_tipo_solicitud(tipo_solicitud: Optional[str]) -> str:
     valor = (tipo_solicitud or "todas").strip().lower() or "todas"
     if valor not in TIPOS_SOLICITUD:
-        raise ValueError("tipo_solicitud debe ser todas, nuevas o reprogramaciones")
-    return valor
+        raise ValueError(
+            "tipo_solicitud debe ser todas, por_programar o por_reprogramar"
+        )
+    return ALIAS_TIPO_SOLICITUD.get(valor, valor)
 
 
 def _validar_fecha(valor: Optional[str], campo: str) -> Optional[str]:
@@ -334,8 +360,18 @@ def _apply_filters(
     tipo_solicitud: Optional[str] = None,
 ):
     query = excluir_administrativas(query, incluir_administrativo)
+    tipo = _normalizar_tipo_solicitud(tipo_solicitud)
     estado = _normalizar_estado(estado)
-    if estado:
+    # Las colas de trabajo definen su propio estado: un KPI incompatible
+    # (p. ej. Finalizadas + Por programar) no debe vaciar el listado.
+    if tipo == "por_programar":
+        query = query.filter(
+            Solicitud.estado == "pendiente",
+            ~_clause_flujo_reprogramacion_pendiente(),
+        )
+    elif tipo == "por_reprogramar":
+        query = query.filter(_clause_por_reprogramar())
+    elif estado:
         query = query.filter(Solicitud.estado == estado)
     fecha_desde = _validar_fecha(fecha_desde, "fecha_desde")
     fecha_hasta = _validar_fecha(fecha_hasta, "fecha_hasta")
@@ -354,11 +390,6 @@ def _apply_filters(
                 Solicitud.contacto.ilike(like),
             )
         )
-    tipo = _normalizar_tipo_solicitud(tipo_solicitud)
-    if tipo == "reprogramaciones":
-        query = query.filter(_clause_es_reprogramacion())
-    elif tipo == "nuevas":
-        query = query.filter(~_clause_es_reprogramacion())
     return query
 
 

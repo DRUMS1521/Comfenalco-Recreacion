@@ -210,35 +210,70 @@ def test_page_size_default_20_y_valores_permitidos(client, db, mundo):
     assert malo.status_code == 400
 
 
-def test_filtro_tipo_nuevas_vs_reprogramaciones(client, db, mundo):
+def test_filtro_colas_solicitudes_por_programar_y_por_reprogramar(client, db, mundo):
     _sembrar(db, mundo)
     h = login(client, "admin")
     todas = client.get(
         "/solicitudes/paginadas", headers=h,
         params={"page_size": 100, "estado": "todas", "tipo_solicitud": "todas"},
     ).json()
-    nuevas = client.get(
+    por_programar = client.get(
+        "/solicitudes/paginadas", headers=h,
+        params={"page_size": 100, "estado": "todas", "tipo_solicitud": "por_programar"},
+    ).json()
+    por_reprogramar = client.get(
+        "/solicitudes/paginadas", headers=h,
+        params={"page_size": 100, "estado": "todas", "tipo_solicitud": "por_reprogramar"},
+    ).json()
+    alias_nuevas = client.get(
         "/solicitudes/paginadas", headers=h,
         params={"page_size": 100, "estado": "todas", "tipo_solicitud": "nuevas"},
     ).json()
-    repros = client.get(
+    alias_repros = client.get(
         "/solicitudes/paginadas", headers=h,
         params={"page_size": 100, "estado": "todas", "tipo_solicitud": "reprogramaciones"},
     ).json()
 
-    empresas_repro = {s["empresa"] for s in repros["items"]}
-    empresas_nuevas = {s["empresa"] for s in nuevas["items"]}
-    assert "Reprog Pendiente SAS" in empresas_repro
-    assert "Reprog Aprobada Ltda" in empresas_repro
-    assert "Reprog Rechazada SA" in empresas_repro
-    assert "Reprog Pendiente SAS" not in empresas_nuevas
-    assert "Reprog Aprobada Ltda" not in empresas_nuevas
-    assert "Reprog Rechazada SA" not in empresas_nuevas
-    assert "Corregir Normal" in empresas_nuevas
-    assert "Empresa Nueva 00" in empresas_nuevas
-    assert nuevas["total"] + repros["total"] == todas["total"]
-    assert repros["total"] >= 3
-    assert nuevas["total"] >= 18
+    empresas_programar = {s["empresa"] for s in por_programar["items"]}
+    empresas_reprogramar = {s["empresa"] for s in por_reprogramar["items"]}
+    assert todas["total"] >= 25
+    assert all(s["estado"] == "pendiente" for s in por_programar["items"])
+    assert "Empresa Nueva 00" in empresas_programar
+    assert "Reprog Pendiente SAS" not in empresas_programar
+    assert "Reprog Aprobada Ltda" not in empresas_programar
+    assert "Reprog Rechazada SA" not in empresas_programar
+    assert "Finalizada Semana" not in empresas_programar
+    assert "Finalizada Antigua" not in empresas_programar
+    assert por_programar["total"] >= 12
+
+    assert "Reprog Pendiente SAS" in empresas_reprogramar
+    assert "Reprog Rechazada SA" in empresas_reprogramar
+    assert "Reprog Aprobada Ltda" not in empresas_reprogramar
+    assert "Corregir Normal" not in empresas_reprogramar
+    assert "Empresa Nueva 00" not in empresas_reprogramar
+    assert all(
+        s["estado"] in ("reprogramacion por aprobar", "por corregir")
+        for s in por_reprogramar["items"]
+    )
+    assert por_reprogramar["total"] >= 2
+    assert alias_nuevas["total"] == por_programar["total"]
+    assert alias_repros["total"] == por_reprogramar["total"]
+
+
+def test_cola_por_programar_ignora_kpi_incompatible(client, db, mundo):
+    _sembrar(db, mundo)
+    h = login(client, "admin")
+    contradiccion = client.get(
+        "/solicitudes/paginadas", headers=h,
+        params={"page_size": 100, "estado": "finalizado", "tipo_solicitud": "por_programar"},
+    ).json()
+    kpis = client.get("/solicitudes/kpis", headers=h).json()
+    assert contradiccion["total"] >= 12
+    assert all(s["estado"] == "pendiente" for s in contradiccion["items"])
+    assert contradiccion["kpis"]["pendientes"] == kpis["pendientes"]
+    assert contradiccion["kpis"]["finalizadas_total"] == kpis["finalizadas_total"]
+    assert kpis["pendientes"] >= 12
+    assert kpis["finalizadas_total"] == 2
 
 
 def test_combinacion_estado_busqueda_fechas_admin_y_orden(client, db, mundo):

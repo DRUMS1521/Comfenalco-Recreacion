@@ -361,8 +361,12 @@ export default function DashboardPage() {
         incluir_administrativas: incluirAdmin,
         tipo_solicitud: tipoSolicitud,
       }
-      if (filtroEstado) params.estado = filtroEstado
-      else params.estado = 'todas'
+      if (tipoSolicitud === 'todas') {
+        if (filtroEstado) params.estado = filtroEstado
+        else params.estado = 'todas'
+      } else {
+        params.estado = 'todas'
+      }
       if (searchDebounced) params.q = searchDebounced
       if (fechaDesde) params.fecha_desde = fechaDesde
       if (fechaHasta) params.fecha_hasta = fechaHasta
@@ -826,16 +830,25 @@ export default function DashboardPage() {
                     <div className="px-4 sm:px-5 py-3 border-b border-[#E5E7EB] bg-white space-y-3">
                       <div className="flex items-center gap-2 flex-wrap">
                         {[
-                          { key: 'todas', label: 'Todas' },
-                          { key: 'nuevas', label: 'Nuevas' },
-                          { key: 'reprogramaciones', label: 'Reprogramaciones' },
+                          { key: 'todas', label: 'Solicitudes' },
+                          { key: 'por_programar', label: 'Por programar' },
+                          { key: 'por_reprogramar', label: 'Por reprogramar' },
                         ].map((chip) => {
                           const activo = tipoSolicitud === chip.key
                           return (
                             <button
                               key={chip.key}
                               type="button"
-                              onClick={() => setTipoSolicitud(chip.key)}
+                              onClick={() => {
+                                setTipoSolicitud(chip.key)
+                                // Evita 0 resultados si la tarjeta KPI contradice la cola
+                                if (chip.key === 'por_programar' && filtroEstado && filtroEstado !== 'pendiente') {
+                                  setFiltroEstado(null)
+                                }
+                                if (chip.key === 'por_reprogramar' && filtroEstado) {
+                                  setFiltroEstado(null)
+                                }
+                              }}
                               className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
                                 activo
                                   ? 'bg-[#111827] text-white border-[#111827]'
