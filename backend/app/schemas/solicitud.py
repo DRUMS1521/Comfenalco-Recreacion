@@ -137,6 +137,13 @@ class MotivoRequest(BaseModel):
         return str(v).strip()
 
 
+def _texto_reprogramacion(valor, mensaje: str) -> str:
+    texto = "" if valor is None else str(valor).strip()
+    if not texto or texto == "0":
+        raise ValueError(mensaje)
+    return texto
+
+
 class ReprogramacionRequest(BaseModel):
     fecha_evento: str
     hora_inicio: str
@@ -146,31 +153,44 @@ class ReprogramacionRequest(BaseModel):
 
     @validator("motivo")
     def motivo_obligatorio(cls, v):
-        if not v or not str(v).strip():
-            raise ValueError("El motivo de la reprogramación es obligatorio")
-        return str(v).strip()
-
-    @validator("fecha_evento", "hora_inicio", "hora_fin", "tipo_servicio")
-    def campo_obligatorio(cls, v):
-        if not v or not str(v).strip():
-            raise ValueError("Fecha, horario y actividad son obligatorios")
-        return str(v).strip()
+        return _texto_reprogramacion(v, "El motivo de la reprogramación es obligatorio")
 
     @validator("fecha_evento")
     def fecha_valida(cls, v):
+        texto = _texto_reprogramacion(v, "La nueva fecha es obligatoria")
         try:
-            date.fromisoformat(v)
+            return date.fromisoformat(texto[:10] if len(texto) >= 10 else texto).isoformat()
         except ValueError as exc:
             raise ValueError("La fecha del evento no es válida") from exc
-        return v
 
     @validator("hora_inicio", "hora_fin")
     def hora_valida(cls, v):
-        try:
-            datetime.strptime(v, "%H:%M")
-        except ValueError as exc:
-            raise ValueError("La hora debe tener formato HH:MM") from exc
-        return v
+        texto = _texto_reprogramacion(v, "La hora de inicio y la hora de fin son obligatorias")
+        parsed = None
+        for fmt in ("%H:%M", "%H:%M:%S"):
+            try:
+                parsed = datetime.strptime(texto, fmt)
+                break
+            except ValueError:
+                continue
+        if parsed is None:
+            raise ValueError("La hora debe tener formato HH:MM")
+        return parsed.strftime("%H:%M")
+
+    @validator("tipo_servicio")
+    def actividad_obligatoria(cls, v):
+        texto = " ".join(_texto_reprogramacion(v, "La nueva actividad es obligatoria").split())
+        if not texto or texto == "0":
+            raise ValueError("La nueva actividad es obligatoria")
+        return texto
+
+    @root_validator(skip_on_failure=True)
+    def horario_con_duracion(cls, values):
+        inicio = values.get("hora_inicio")
+        fin = values.get("hora_fin")
+        if inicio and fin and fin <= inicio:
+            raise ValueError("La hora de fin debe ser mayor a la de inicio")
+        return values
 
 
 class ReprogramacionOut(BaseModel):

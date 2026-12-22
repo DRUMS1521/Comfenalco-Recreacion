@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import AlertBanner from '../components/ui/AlertBanner'
-import FieldMessage from '../components/ui/FieldMessage'
+import FieldMessage, { fieldErrorCls } from '../components/ui/FieldMessage'
 import TimePicker from '../components/TimePicker'
 import HistorialReprogramacion from './HistorialReprogramacion'
 import useAuth from '../hooks/useAuth'
+import {
+  MENSAJE_SIN_CAMBIO,
+  resumenProgramacionActual,
+  validarReprogramacion,
+} from './reprogramacionValidacion'
 
 const TIPOS_SERVICIO = [
   'Pausa Activa',
@@ -46,7 +51,8 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
   })
   const [ventana, setVentana] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [errors, setErrors] = useState({})
+  const [tocado, setTocado] = useState({})
+  const [intentoEnvio, setIntentoEnvio] = useState(false)
 
   useEffect(() => {
     if (recreacion) {
@@ -67,24 +73,25 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
   }, [solicitud.fecha_evento, recreacion])
 
   const bloqueado = !recreacion && ventana && !ventana.permitido
+  const validacion = useMemo(() => validarReprogramacion(form, solicitud), [form, solicitud])
+  const mostrarError = (campo) => Boolean((tocado[campo] || intentoEnvio) && validacion.errors[campo])
+  const enviarDeshabilitado = loading || Boolean(bloqueado) || !validacion.valido
+
+  const marcar = (campo) => setTocado((prev) => ({ ...prev, [campo]: true }))
+
+  const actualizar = (campo, valor) => {
+    setForm((prev) => ({ ...prev, [campo]: valor }))
+    marcar(campo)
+  }
 
   const submit = async (e) => {
     e.preventDefault()
     if (bloqueado) return
-    const next = {}
-    if (!form.motivo.trim()) next.motivo = 'Escribe el motivo del cambio'
-    if (!form.fecha_evento) next.fecha_evento = 'Indica la nueva fecha'
-    if (!form.hora_inicio) next.hora_inicio = 'Indica la nueva hora de inicio'
-    if (!form.hora_fin) next.hora_fin = 'Indica la nueva hora de fin'
-    if (form.hora_inicio && form.hora_fin && form.hora_fin <= form.hora_inicio) {
-      next.hora_fin = 'La hora de fin debe ser mayor a la de inicio'
-    }
-    if (Object.keys(next).length) {
-      setErrors(next)
-      notify.error('Revisa los campos marcados antes de enviar')
+    setIntentoEnvio(true)
+    if (!validacion.valido) {
+      notify.error(validacion.identica ? MENSAJE_SIN_CAMBIO : 'Revisa los campos marcados antes de enviar')
       return
     }
-    setErrors({})
     setLoading(true)
     try {
       const { data } = await api.post(`/comercial/solicitudes/${solicitud.id}/reprogramar`, form)
@@ -107,7 +114,7 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
   return (
     <div className="modal-overlay items-end sm:items-center p-0 sm:p-4">
       <div className="bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full sm:max-w-xl max-h-[95vh] flex flex-col">
-        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-start justify-between gap-3">
+        <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4 flex items-start justify-between gap-3">
           <div>
             <h2 className="text-white font-bold">Reprogramar solicitud</h2>
             <p className="text-ink-300 text-xs mt-0.5">
@@ -145,48 +152,62 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
             </p>
           )}
 
+          <div className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2">
+            <p className="text-xs leading-relaxed text-[#111827]">
+              <span className="font-semibold text-[#1A6B3A]">Programación actual: </span>
+              {resumenProgramacionActual(solicitud)}
+            </p>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="field-label">Nueva fecha *</label>
               <input
                 type="date"
-                className="field-input"
+                className={fieldErrorCls(mostrarError('fecha_evento'))}
                 value={form.fecha_evento}
                 disabled={bloqueado}
-                onChange={(e) => setForm((p) => ({ ...p, fecha_evento: e.target.value }))}
+                onChange={(e) => actualizar('fecha_evento', e.target.value)}
+                onBlur={() => marcar('fecha_evento')}
               />
-              <FieldMessage error={errors.fecha_evento} />
+              <FieldMessage error={mostrarError('fecha_evento') ? validacion.errors.fecha_evento : ''} />
             </div>
             <div>
               <label className="field-label">Nueva actividad *</label>
               <select
-                className="field-input"
+                className={fieldErrorCls(mostrarError('tipo_servicio'))}
                 value={form.tipo_servicio}
                 disabled={bloqueado}
-                onChange={(e) => setForm((p) => ({ ...p, tipo_servicio: e.target.value }))}
+                onChange={(e) => actualizar('tipo_servicio', e.target.value)}
+                onBlur={() => marcar('tipo_servicio')}
               >
+                <option value="">Selecciona la actividad</option>
                 {TIPOS_SERVICIO.map((t) => <option key={t} value={t}>{t}</option>)}
+                {form.tipo_servicio && !TIPOS_SERVICIO.includes(form.tipo_servicio) && (
+                  <option value={form.tipo_servicio}>{form.tipo_servicio}</option>
+                )}
               </select>
+              <FieldMessage error={mostrarError('tipo_servicio') ? validacion.errors.tipo_servicio : ''} />
             </div>
             <div>
               <label className="field-label">Nueva hora de inicio *</label>
               <TimePicker
                 value={form.hora_inicio}
-                hasError={!!errors.hora_inicio}
+                hasError={mostrarError('hora_inicio')}
                 disabled={!!bloqueado}
-                onChange={(v) => { if (!bloqueado) { setForm((p) => ({ ...p, hora_inicio: v })); setErrors((e) => ({ ...e, hora_inicio: '' })) } }}
+                onChange={(v) => { if (!bloqueado) actualizar('hora_inicio', v) }}
               />
-              <FieldMessage error={errors.hora_inicio} />
+              <FieldMessage error={mostrarError('hora_inicio') ? validacion.errors.hora_inicio : ''} />
             </div>
             <div>
               <label className="field-label">Nueva hora de fin *</label>
               <TimePicker
                 value={form.hora_fin}
-                hasError={!!errors.hora_fin}
+                hasError={mostrarError('hora_fin')}
                 disabled={!!bloqueado}
-                onChange={(v) => { if (!bloqueado) { setForm((p) => ({ ...p, hora_fin: v })); setErrors((e) => ({ ...e, hora_fin: '' })) } }}
+                onChange={(v) => { if (!bloqueado) actualizar('hora_fin', v) }}
               />
-              <FieldMessage error={errors.hora_fin} />
+              <FieldMessage error={mostrarError('hora_fin') ? validacion.errors.hora_fin : ''} />
             </div>
           </div>
 
@@ -194,20 +215,30 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
             <label className="field-label">Motivo del cambio *</label>
             <textarea
               rows={3}
-              className={`field-input resize-none ${errors.motivo ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
+              className={`field-input resize-none ${mostrarError('motivo') ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
               disabled={bloqueado}
               value={form.motivo}
-              onChange={(e) => { setForm((p) => ({ ...p, motivo: e.target.value })); if (errors.motivo) setErrors((er) => ({ ...er, motivo: '' })) }}
+              onChange={(e) => actualizar('motivo', e.target.value)}
+              onBlur={() => marcar('motivo')}
               placeholder="Por qué se mueve la fecha, el horario o la actividad"
             />
-            <FieldMessage error={errors.motivo} />
+            <FieldMessage error={mostrarError('motivo') ? validacion.errors.motivo : ''} />
           </div>
+
+          {validacion.identica && (
+            <p
+              role="status"
+              className="text-sm text-[#111827] bg-[#F8FAFC] border border-[#E5E7EB] rounded-md px-3 py-2"
+            >
+              {MENSAJE_SIN_CAMBIO}
+            </p>
+          )}
 
           <HistorialReprogramacion items={solicitud.reprogramaciones} compact />
 
           <div className="flex gap-2 pt-1">
             <button type="button" onClick={onClose} className="btn-secondary flex-1">Cerrar</button>
-            <button type="submit" disabled={loading || bloqueado} className="btn-primary flex-1">
+            <button type="submit" disabled={enviarDeshabilitado} className="btn-primary flex-1">
               {loading ? 'Enviando…' : recreacion ? 'Guardar y reasignar' : 'Enviar reprogramación'}
             </button>
           </div>
