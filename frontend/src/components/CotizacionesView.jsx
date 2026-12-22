@@ -299,10 +299,10 @@ function CotizacionEditor({ cotizacion, onClose, onSaved }) {
         w-full max-w-5xl h-[94vh] sm:h-[92vh] flex flex-col overflow-hidden">
 
         {/* Cabecera fija */}
-        <header className="relative z-10 bg-ink-900 border-b-2 border-accent-500 px-4 sm:px-5 py-3
+        <header className="relative z-10 bg-ink-900 border-b-2 border-[#16A34A] px-4 sm:px-5 py-3
           flex items-center justify-between gap-3 shrink-0 shadow-[0_8px_16px_-12px_rgba(0,0,0,0.5)]">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-md bg-white/10 flex items-center justify-center shrink-0 text-accent-400">
+            <div className="w-9 h-9 rounded-md bg-white/10 flex items-center justify-center shrink-0 text-[#16A34A]">
               <Icono d={ICONOS.total} className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -488,7 +488,7 @@ function CotizacionEditor({ cotizacion, onClose, onSaved }) {
                                       onClick={() => actualizarLinea(idx, flag, !l[flag])}
                                       className={`px-2 py-1.5 rounded-md border text-[11px] font-semibold transition-colors
                                         ${l[flag]
-                                          ? 'border-accent-600 bg-accent-400/25 text-primary-800'
+                                          ? 'border-[#1A6B3A] bg-[#ECFDF5] text-primary-800'
                                           : 'border-ink-200 text-ink-500 hover:border-ink-400'}`}>
                                       + {etiqueta} {money(monto)}
                                     </button>
@@ -593,9 +593,9 @@ function EnviarCotizacionModal({ cotizacion, onClose, onEnviado }) {
     <div className="modal-overlay">
       <div className="relative bg-white rounded-md border border-ink-200 shadow-xl
         w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden">
-        <header className="bg-ink-900 border-b-2 border-accent-500 px-4 sm:px-5 py-3 flex items-center justify-between gap-3 shrink-0">
+        <header className="bg-ink-900 border-b-2 border-[#16A34A] px-4 sm:px-5 py-3 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-md bg-white/10 flex items-center justify-center shrink-0 text-accent-400">
+            <div className="w-9 h-9 rounded-md bg-white/10 flex items-center justify-center shrink-0 text-[#16A34A]">
               <Icono d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -794,8 +794,8 @@ export default function CotizacionesView() {
       </div>
 
       {/* Valor cotizado */}
-      <div className="bg-ink-900 border-l-2 border-accent-500 rounded-md px-4 py-3 flex items-center gap-3">
-        <div className="w-9 h-9 rounded-md bg-white/10 flex items-center justify-center shrink-0 text-accent-400">
+      <div className="bg-ink-900 border-l-2 border-[#16A34A] rounded-md px-4 py-3 flex items-center gap-3">
+        <div className="w-9 h-9 rounded-md bg-white/10 flex items-center justify-center shrink-0 text-[#16A34A]">
           <Icono d={ICONOS.dinero} className="w-5 h-5" />
         </div>
         <div className="min-w-0 flex-1">
@@ -949,7 +949,7 @@ export default function CotizacionesView() {
         <div className="modal-overlay">
           <div className="relative bg-white rounded-md border border-ink-200 shadow-xl
             w-full max-w-2xl h-[92vh] sm:h-auto sm:max-h-[90vh] flex flex-col overflow-hidden">
-            <header className="bg-ink-900 border-b-2 border-accent-500 px-4 sm:px-5 py-3 flex items-start justify-between gap-3 shrink-0">
+            <header className="bg-ink-900 border-b-2 border-[#16A34A] px-4 sm:px-5 py-3 flex items-start justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <h3 className="text-white font-bold text-sm sm:text-base truncate">{detalle.cliente}</h3>
                 <p className="text-ink-300 text-[11px] mt-0.5 truncate">

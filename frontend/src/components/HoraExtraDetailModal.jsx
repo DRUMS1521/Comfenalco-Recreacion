@@ -18,7 +18,7 @@ export default function HoraExtraDetailModal({ fecha, registros = [], onClose })
     <div className="modal-overlay">
       <div className="bg-white rounded-md border border-ink-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4 flex items-start justify-between gap-3 shrink-0">
+        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-start justify-between gap-3 shrink-0">
           <div>
             <h2 className="text-white font-bold text-base">Detalle de horas</h2>
             <p className="text-ink-300 text-xs mt-0.5">{fecha} · {fmt(totalDia)}h en total</p>

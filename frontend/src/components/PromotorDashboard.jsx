@@ -113,7 +113,7 @@ export default function PromotorDashboard() {
           </span>
           <button
             onClick={() => { setFiltro(null); setPage(1) }}
-            className="text-primary-800 font-semibold uppercase tracking-wide hover:text-accent-700 text-xs"
+            className="text-primary-800 font-semibold uppercase tracking-wide hover:text-[#14532D] text-xs"
           >
             Ver todas
           </button>

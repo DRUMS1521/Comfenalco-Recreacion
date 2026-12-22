@@ -136,7 +136,7 @@ export default function CalendarAdminView({ onVerDetalle }) {
         </div>
         <div className="flex items-center gap-1">
           <button onClick={goToday}
-            className="hidden sm:block text-xs text-primary-800 hover:text-accent-700 font-semibold uppercase tracking-wide px-2 py-1 rounded-md hover:bg-ink-100 transition-colors">
+            className="hidden sm:block text-xs text-primary-800 hover:text-[#14532D] font-semibold uppercase tracking-wide px-2 py-1 rounded-md hover:bg-ink-100 transition-colors">
             Hoy
           </button>
           <button onClick={nextWeek}
@@ -178,7 +178,7 @@ export default function CalendarAdminView({ onVerDetalle }) {
                       </p>
                       <p className={`text-sm font-bold mt-0.5 ${isHoy ? 'text-primary-800' : 'text-ink-700'}`}>
                         {day.getDate()}
-                        {isHoy && <span className="ml-1 text-[9px] uppercase tracking-wide bg-accent-600 text-white px-1.5 py-0.5 rounded align-middle">Hoy</span>}
+                        {isHoy && <span className="ml-1 text-[9px] uppercase tracking-wide bg-[#1A6B3A] text-white px-1.5 py-0.5 rounded align-middle">Hoy</span>}
                       </p>
                     </th>
                   )

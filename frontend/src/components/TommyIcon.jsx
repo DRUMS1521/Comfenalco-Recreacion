@@ -21,12 +21,12 @@ export default function TommyIcon({ size = 64, glow = true, animado = true, clas
         </linearGradient>
         <linearGradient id="tmCresta" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#f0a24a" />
-          <stop offset="100%" stopColor="#cdac70" />
+          <stop offset="100%" stopColor="#16A34A" />
         </linearGradient>
         <radialGradient id="tmGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="55%" stopColor="#cdac70" stopOpacity="0" />
-          <stop offset="82%" stopColor="#cdac70" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#cdac70" stopOpacity="0" />
+          <stop offset="55%" stopColor="#16A34A" stopOpacity="0" />
+          <stop offset="82%" stopColor="#16A34A" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#16A34A" stopOpacity="0" />
         </radialGradient>
       </defs>
 
@@ -34,7 +34,7 @@ export default function TommyIcon({ size = 64, glow = true, animado = true, clas
 
       {/* Insignia */}
       <circle cx="64" cy="64" r="54" fill="url(#tmBadge)" />
-      <circle cx="64" cy="64" r="54" fill="none" stroke="#cdac70" strokeOpacity="0.38" strokeWidth="1.4" />
+      <circle cx="64" cy="64" r="54" fill="none" stroke="#16A34A" strokeOpacity="0.38" strokeWidth="1.4" />
       <circle cx="64" cy="64" r="48" fill="none" stroke="#ffffff" strokeOpacity="0.07" strokeWidth="6" />
 
 
@@ -52,8 +52,8 @@ export default function TommyIcon({ size = 64, glow = true, animado = true, clas
       </g>
       <rect x="18" y="58" width="17" height="27" rx="8" fill="#0d3520" />
       <rect x="93" y="58" width="17" height="27" rx="8" fill="#0d3520" />
-      <circle cx="26.5" cy="71.5" r="4.2" fill="#cdac70" />
-      <circle cx="101.5" cy="71.5" r="4.2" fill="#cdac70" />
+      <circle cx="26.5" cy="71.5" r="4.2" fill="#16A34A" />
+      <circle cx="101.5" cy="71.5" r="4.2" fill="#16A34A" />
       <path d="M31 82 q3 17 17 18" fill="none" stroke="#0d3520" strokeWidth="3.4" strokeLinecap="round" />
       <ellipse cx="52" cy="100" rx="4.4" ry="3" fill="#0d3520" transform="rotate(-12 52 100)" />
 

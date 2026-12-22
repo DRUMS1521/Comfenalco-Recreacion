@@ -25,7 +25,7 @@ export default function ViaticoDetailModal({ viatico, onClose }) {
   return (
     <div className="modal-overlay">
       <div className="bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden max-h-[90vh] flex flex-col">
-        <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4 flex items-center justify-between shrink-0">
+        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-center justify-between shrink-0">
           <div>
             <h3 className="text-white font-bold text-base">Detalle del viático</h3>
             <p className="text-ink-300 text-xs mt-0.5 font-mono">Código {viatico.codigo}</p>

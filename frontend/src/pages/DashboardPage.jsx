@@ -36,18 +36,18 @@ const ViaticosView = lazy(() => import('../components/ViaticosView'))
 const CotizacionesView = lazy(() => import('../components/CotizacionesView'))
 
 const ESTADO_CONFIG = {
-  pendiente:       { label: 'Pendiente',    cls: 'border-yellow-500 text-yellow-800' },
-  programado:      { label: 'Programado',   cls: 'border-blue-600 text-blue-800' },
-  'por corregir':  { label: 'Por Corregir', cls: 'border-orange-500 text-orange-800' },
-  eliminado:       { label: 'Eliminado',    cls: 'border-red-600 text-red-800' },
-  finalizado:      { label: 'Finalizado',   cls: 'border-primary-700 text-primary-800' },
-  'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', cls: 'border-accent-600 text-accent-800' },
-  'en reprogramacion comercial': { label: 'En reprogramación comercial', cls: 'border-accent-600 text-accent-800' },
-  'devuelta por recreacion': { label: 'Por Corregir', cls: 'border-orange-500 text-orange-800' },
+  pendiente:       { label: 'Pendiente',    cls: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]' },
+  programado:      { label: 'Programado',   cls: 'bg-[#ECFDF5] text-[#166534] border-[#BBF7D0]' },
+  'por corregir':  { label: 'Por Corregir', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]' },
+  eliminado:       { label: 'Eliminado',    cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]' },
+  finalizado:      { label: 'Finalizado',   cls: 'bg-[#ECFDF5] text-[#166534] border-[#BBF7D0]' },
+  'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
+  'en reprogramacion comercial': { label: 'En reprogramación comercial', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
+  'devuelta por recreacion': { label: 'Por Corregir', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]' },
 }
 
 function EstadoBadge({ estado }) {
-  const cfg = ESTADO_CONFIG[estado] || { label: estado, cls: 'border-ink-400 text-ink-600' }
+  const cfg = ESTADO_CONFIG[estado] || { label: estado, cls: 'bg-ink-50 text-ink-600 border-ink-200' }
   return (
     <span className={`badge-corp ${cfg.cls}`}>
       {cfg.label}
@@ -93,7 +93,7 @@ function AdminSolicitudCard({ sol, onVerDetalle, onCambiarEstado, onReprogramar 
           sol.estado === 'programado'   ? 'bg-blue-400' :
           sol.estado === 'por corregir' ? 'bg-orange-400' :
           sol.estado === 'finalizado'   ? 'bg-emerald-500' :
-          sol.estado === 'reprogramacion por aprobar' ? 'bg-accent-500' :
+          sol.estado === 'reprogramacion por aprobar' ? 'bg-[#16A34A]' :
           'bg-red-300'
         }`} />
 
@@ -205,7 +205,7 @@ function SolicitudCard({ sol, isAdmin, onVerDetalle, onCambiarEstado, onFinaliza
           sol.estado === 'programado'   ? 'bg-blue-400' :
           sol.estado === 'por corregir' ? 'bg-orange-400' :
           sol.estado === 'finalizado'   ? 'bg-emerald-500' :
-          sol.estado === 'reprogramacion por aprobar' ? 'bg-accent-500' :
+          sol.estado === 'reprogramacion por aprobar' ? 'bg-[#16A34A]' :
           'bg-red-300'
         }`} />
         <div className="flex-1 min-w-0">
@@ -548,9 +548,9 @@ export default function DashboardPage() {
       estado: 'pendiente',
       label: 'Pendientes',
       value: conteo('pendiente'),
-      inactiveCls: 'bg-white border-ink-200 text-ink-600 hover:border-yellow-500',
-      activeCls:   'bg-yellow-50 border-yellow-600 text-yellow-800',
-      iconBgInactive: 'bg-yellow-50 text-yellow-700',
+      inactiveCls: 'bg-white border-[#E5E7EB] text-[#4B5563] hover:border-[#FDE68A] shadow-[0_1px_2px_rgba(15,23,42,0.04)]',
+      activeCls:   'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]',
+      iconBgInactive: 'bg-[#FFFBEB] text-[#B45309]',
       icon: (
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
@@ -562,9 +562,9 @@ export default function DashboardPage() {
       estado: 'programado',
       label: 'Programadas',
       value: conteo('programado'),
-      inactiveCls: 'bg-white border-ink-200 text-ink-600 hover:border-blue-600',
-      activeCls:   'bg-blue-50 border-blue-700 text-blue-800',
-      iconBgInactive: 'bg-blue-50 text-blue-700',
+      inactiveCls: 'bg-white border-[#E5E7EB] text-[#4B5563] hover:border-[#BBF7D0] shadow-[0_1px_2px_rgba(15,23,42,0.04)]',
+      activeCls:   'bg-[#ECFDF5] border-[#BBF7D0] text-[#166534]',
+      iconBgInactive: 'bg-[#ECFDF5] text-[#166534]',
       icon: (
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
@@ -576,9 +576,9 @@ export default function DashboardPage() {
       estado: 'por corregir',
       label: 'Por Corregir',
       value: conteo('por corregir'),
-      inactiveCls: 'bg-white border-ink-200 text-ink-600 hover:border-orange-500',
-      activeCls:   'bg-orange-50 border-orange-600 text-orange-800',
-      iconBgInactive: 'bg-orange-50 text-orange-700',
+      inactiveCls: 'bg-white border-[#E5E7EB] text-[#4B5563] hover:border-[#FECACA] shadow-[0_1px_2px_rgba(15,23,42,0.04)]',
+      activeCls:   'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]',
+      iconBgInactive: 'bg-[#FEF2F2] text-[#B91C1C]',
       icon: (
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
@@ -592,9 +592,9 @@ export default function DashboardPage() {
       labelCorto: 'Finalizadas',
       value: resumen.finalizadas_semana || 0,
       total: conteo('finalizado'),
-      inactiveCls: 'bg-white border-ink-200 text-ink-600 hover:border-primary-700',
-      activeCls:   'bg-primary-50 border-primary-800 text-primary-900',
-      iconBgInactive: 'bg-primary-50 text-primary-800',
+      inactiveCls: 'bg-white border-[#E5E7EB] text-[#4B5563] hover:border-[#BBF7D0] shadow-[0_1px_2px_rgba(15,23,42,0.04)]',
+      activeCls:   'bg-[#ECFDF5] border-[#BBF7D0] text-[#166534]',
+      iconBgInactive: 'bg-[#ECFDF5] text-[#166534]',
       icon: (
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
@@ -651,9 +651,10 @@ export default function DashboardPage() {
       {/* min-w-0: sin esto el contenido no puede encogerse y la página
           desbordaba a lo ancho en móvil (969-1216 px en una pantalla de 390) */}
       <div className="flex-1 min-w-0 ml-0 pt-14 lg:ml-16 lg:pt-0">
-        <main className="max-w-6xl 2xl:max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
+        <main className={`${tab === 'empresas' ? 'max-w-[1600px]' : 'max-w-6xl 2xl:max-w-7xl'} mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5`}>
 
           {/* Header de página */}
+          {tab !== 'empresas' && (
           <div className="flex items-center justify-between">
             <div>
               <p className="text-ink-400 text-sm">{greeting()}, {user?.full_name?.split(' ')[0] || user?.username}</p>
@@ -670,6 +671,7 @@ export default function DashboardPage() {
               Actualizar
             </button>
           </div>
+          )}
 
           {/* Stats / Filtros */}
           {tab !== 'estadisticas' && tab !== 'empresas' && tab !== 'viaticos' && tab !== 'cotizaciones' && !isPromotor && (
@@ -759,9 +761,9 @@ export default function DashboardPage() {
 
           {/* Banner: Eventos de hoy (solo admin, tab lista) */}
           {isAdmin && tab === 'lista' && eventosHoy.length > 0 && !dismissedHoy && (
-            <div className="view-enter bg-ink-900 border-l-2 border-accent-500 rounded-md px-4 py-2.5 flex items-center gap-3">
+            <div className="view-enter bg-[#111827] border-l-2 border-[#16A34A] rounded-md px-4 py-2.5 flex items-center gap-3">
               <div className="hidden sm:flex w-8 h-8 bg-white/10 rounded-md items-center justify-center shrink-0">
-                <svg className="w-4 h-4 text-accent-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-4 h-4 text-[#16A34A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                     d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
@@ -783,7 +785,7 @@ export default function DashboardPage() {
               </div>
               <button
                 onClick={() => setFiltroEstado('programado')}
-                className="shrink-0 text-xs font-semibold uppercase tracking-wider text-ink-900 bg-accent-500 hover:bg-accent-400 px-3.5 py-2 rounded-md transition-colors"
+                className="shrink-0 text-xs font-semibold uppercase tracking-wider text-white bg-[#1A6B3A] hover:bg-[#14532D] px-3.5 py-2 rounded-md transition-colors"
               >
                 Ver
               </button>
@@ -805,6 +807,9 @@ export default function DashboardPage() {
           )}
 
           {/* Contenido principal */}
+          {tab === 'empresas' && isAdmin ? (
+            <div className="view-enter"><EmpresasView /></div>
+          ) : (
           <div ref={listaRef} className="card-corp overflow-hidden bg-white border-[#E5E7EB]">
 
             {/* Tab: Lista */}
@@ -928,7 +933,7 @@ export default function DashboardPage() {
                         {filtroEstado && (
                           <button
                             onClick={() => setFiltroEstado(null)}
-                            className="text-xs text-primary-800 hover:text-accent-700 font-semibold uppercase tracking-wide shrink-0 hover:underline"
+                            className="text-xs text-[#1A6B3A] hover:text-[#14532D] font-semibold uppercase tracking-wide shrink-0 hover:underline"
                           >
                             Ver todas
                           </button>
@@ -1085,7 +1090,7 @@ export default function DashboardPage() {
                           <div className="flex items-center gap-1">
                             {!esHoy && (
                               <button onClick={() => setDiaSeleccionado(hoy)}
-                                className="text-xs text-primary-800 hover:text-accent-700 font-semibold uppercase tracking-wide px-2 py-1 rounded-md hover:bg-ink-100 transition-colors">
+                                className="text-xs text-primary-800 hover:text-[#14532D] font-semibold uppercase tracking-wide px-2 py-1 rounded-md hover:bg-ink-100 transition-colors">
                                 Hoy
                               </button>
                             )}
@@ -1162,9 +1167,6 @@ export default function DashboardPage() {
               </>
             )}
 
-            {/* Tab: Empresas */}
-            {tab === 'empresas' && isAdmin && <div className="view-enter card-corp overflow-hidden"><EmpresasView /></div>}
-
             {/* Tab: Usuarios (super admin) */}
             {tab === 'usuarios' && isSuperAdmin && <div className="view-enter"><UsersView /></div>}
 
@@ -1218,7 +1220,7 @@ export default function DashboardPage() {
                       <button key={key} onClick={() => setCalView(key)}
                         className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold uppercase tracking-wide border-b-2 transition-colors ${
                           calView === key
-                            ? 'border-accent-600 text-primary-800'
+                            ? 'border-[#1A6B3A] text-[#1A6B3A]'
                             : 'border-transparent text-ink-400 hover:text-ink-600'
                         }`}>
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1243,6 +1245,7 @@ export default function DashboardPage() {
               </div>
             )}
           </div>
+          )}
         </main>
       </div>
 

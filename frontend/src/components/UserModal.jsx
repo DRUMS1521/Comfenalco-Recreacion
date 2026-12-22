@@ -97,11 +97,11 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
       {/* Modal */}
       <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-lg animate-in fade-in zoom-in duration-200 overflow-hidden">
         {/* Header */}
-        <div className="bg-ink-900 border-b-2 border-accent-500 px-6 py-4">
+        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 bg-white/10 rounded-md flex items-center justify-center">
-                <svg className="w-5 h-5 text-accent-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-5 h-5 text-[#16A34A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   {isEdit ? (
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                       d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />

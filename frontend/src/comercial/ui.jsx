@@ -14,7 +14,7 @@ export function Kpi({ label, value, sub, tone = 'ink' }) {
   const tones = {
     ink: 'bg-ink-100 text-ink-600',
     green: 'bg-primary-50 text-primary-800',
-    gold: 'bg-[#fbf7ee] text-accent-700',
+    gold: 'bg-[#FFFBEB] text-[#B45309]',
     violet: 'bg-violet-50 text-violet-700',
     red: 'bg-red-50 text-red-700',
     orange: 'bg-orange-50 text-orange-700',
@@ -175,7 +175,7 @@ export function MotivoModal({ title, info, onClose, onConfirm, confirmLabel = 'D
     <div className="modal-overlay">
       <div className="absolute inset-0" onClick={onClose} />
       <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-lg overflow-hidden">
-        <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4">
+        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4">
           <h2 className="text-white font-bold">{title}</h2>
         </div>
         <form

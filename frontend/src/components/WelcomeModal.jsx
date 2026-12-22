@@ -208,9 +208,9 @@ export default function WelcomeModal({ user, solicitudes, resumen, onClose }) {
         className="bg-white rounded-md border border-ink-200 w-full max-w-sm overflow-hidden"
       >
         {/* Header */}
-        <div className="bg-ink-900 border-b-2 border-accent-500 px-6 pt-6 pb-6 text-white">
+        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-6 pt-6 pb-6 text-white">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 bg-primary-800 rounded-md flex items-center justify-center shrink-0 text-xl font-bold ring-1 ring-accent-500/40">
+            <div className="w-14 h-14 bg-primary-800 rounded-md flex items-center justify-center shrink-0 text-xl font-bold ring-1 ring-[#16A34A]/40">
               {getInitials(user?.full_name || user?.username)}
             </div>
             <div>

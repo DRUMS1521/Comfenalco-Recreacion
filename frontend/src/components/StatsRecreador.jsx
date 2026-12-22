@@ -128,8 +128,8 @@ export default function StatsRecreador() {
           {
             label: 'Horas trabajadas',
             value: `${kpis.horas}h`,
-            accent: 'border-accent-600',
-            iconCls: 'text-accent-700',
+            accent: 'border-[#1A6B3A]',
+            iconCls: 'text-[#14532D]',
             icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z',
           },
         ].map(({ label, value, accent, iconCls, icon }) => (
@@ -142,7 +142,7 @@ export default function StatsRecreador() {
             <div>
               <p className="text-2xl font-bold text-ink-800 leading-none">{value}</p>
               <p className="text-sm font-medium text-ink-600 mt-0.5">{label}</p>
-              {hasFilters && <p className="text-[10px] text-accent-700 mt-0.5 font-medium uppercase tracking-wide">filtrado</p>}
+              {hasFilters && <p className="text-[10px] text-[#14532D] mt-0.5 font-medium uppercase tracking-wide">filtrado</p>}
             </div>
           </div>
         ))}
@@ -156,7 +156,7 @@ export default function StatsRecreador() {
               d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
           </svg>
           Filtrar actividades
-          {hasFilters && <span className="ml-auto badge-corp border-accent-600 text-accent-800">Filtro activo</span>}
+          {hasFilters && <span className="ml-auto badge-corp border-[#1A6B3A] text-[#14532D]">Filtro activo</span>}
         </h3>
         <form onSubmit={handleFilter} className="flex flex-wrap gap-3 items-end">
           <div className="flex flex-col gap-1">
@@ -366,7 +366,7 @@ export default function StatsRecreador() {
           <div className="absolute inset-0" onClick={() => setModalSol(null)} />
           <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden">
             {/* Header */}
-            <div className="bg-ink-900 border-b-2 border-accent-500 px-6 py-5 text-white">
+            <div className="bg-ink-900 border-b-2 border-[#16A34A] px-6 py-5 text-white">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="font-bold text-lg leading-tight truncate">{modalSol.empresa}</h2>
@@ -379,7 +379,7 @@ export default function StatsRecreador() {
                   </svg>
                 </button>
               </div>
-              <span className="mt-3 inline-block text-[10px] uppercase tracking-wide px-2.5 py-1 font-semibold border-l-2 border-accent-500 text-accent-400">
+              <span className="mt-3 inline-block text-[10px] uppercase tracking-wide px-2.5 py-1 font-semibold border-l-2 border-[#16A34A] text-[#16A34A]">
                 Finalizada
               </span>
             </div>

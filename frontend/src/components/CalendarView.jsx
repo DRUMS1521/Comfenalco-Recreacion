@@ -148,7 +148,7 @@ export default function CalendarView({ isAdmin = false, onVerDetalle }) {
               onClick={() => setSelected(isSelected ? null : day)}
               className={`
                 relative min-h-[64px] flex flex-col gap-0.5 p-1 rounded-md text-left align-top border transition-colors
-                ${isToday(day) ? 'border-accent-600' : 'border-transparent'}
+                ${isToday(day) ? 'border-[#1A6B3A]' : 'border-transparent'}
                 ${isSelected
                   ? 'bg-primary-800'
                   : hasEvents
@@ -182,7 +182,7 @@ export default function CalendarView({ isAdmin = false, onVerDetalle }) {
       {/* Panel de detalle del día seleccionado */}
       {selected && (
         <div className="border border-ink-200 rounded-md overflow-hidden">
-          <div className="bg-ink-900 border-b-2 border-accent-500 px-4 py-3 flex items-center justify-between">
+          <div className="bg-ink-900 border-b-2 border-[#16A34A] px-4 py-3 flex items-center justify-between">
             <div>
               <h4 className="font-bold text-white text-sm">
                 {selected} de {MESES[current.month]}, {current.year}

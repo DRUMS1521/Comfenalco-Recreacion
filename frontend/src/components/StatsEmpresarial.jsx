@@ -185,7 +185,7 @@ export default function StatsEmpresarial() {
           </p>
           <button
             onClick={() => setFiltroEstado(null)}
-            className="text-xs text-primary-800 hover:text-accent-700 font-semibold uppercase tracking-wide transition-colors"
+            className="text-xs text-primary-800 hover:text-[#14532D] font-semibold uppercase tracking-wide transition-colors"
           >
             Ver todas
           </button>
@@ -197,8 +197,8 @@ export default function StatsEmpresarial() {
         <KpiCard label="Total solicitudes" value={data?.total ?? 0} colorClass="border-ink-300"
           icon={<svg className="w-5 h-5 text-ink-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>}
         />
-        <KpiCard label="Horas finalizadas" value={`${data?.horas_totales ?? 0}h`} colorClass="border-accent-600"
-          icon={<svg className="w-5 h-5 text-accent-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>}
+        <KpiCard label="Horas finalizadas" value={`${data?.horas_totales ?? 0}h`} colorClass="border-[#1A6B3A]"
+          icon={<svg className="w-5 h-5 text-[#14532D]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>}
         />
       </div>
 
@@ -413,7 +413,7 @@ export default function StatsEmpresarial() {
         <div className="modal-overlay">
           <div className="absolute inset-0" onClick={() => setModalSol(null)} />
           <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden">
-            <div className="bg-ink-900 border-b-2 border-accent-500 px-6 py-5 text-white">
+            <div className="bg-ink-900 border-b-2 border-[#16A34A] px-6 py-5 text-white">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="font-bold text-lg leading-tight truncate">{modalSol.empresa}</h2>
