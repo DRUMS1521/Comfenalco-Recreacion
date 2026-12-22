@@ -9,6 +9,7 @@ from app.schemas.solicitud import (
     FinalizarRequest,
     PaginaSolicitudes,
     ResumenSolicitudes,
+    KpisSolicitudes,
     ValidacionAsignacion,
     MotivoRequest,
     ReprogramacionAprobarRecreacion,
@@ -19,6 +20,7 @@ from app.services.solicitud_service import (
     get_solicitudes,
     get_solicitudes_paginadas,
     get_resumen_solicitudes,
+    get_kpis_solicitudes,
     get_solicitud_orm,
     solicitud_to_response,
     update_solicitud_estado,
@@ -66,6 +68,28 @@ def _alcance(current_user: User):
     return {"user_id": current_user.id}
 
 
+def _incluir_admin(
+    incluir_administrativo: Optional[bool],
+    incluir_administrativas: Optional[bool],
+) -> bool:
+    if incluir_administrativas is not None:
+        return incluir_administrativas
+    if incluir_administrativo is not None:
+        return incluir_administrativo
+    return ADMIN_POR_DEFECTO
+
+
+def _sort_dir(sort_dir: str, orden: Optional[str]) -> str:
+    if orden:
+        valor = orden.strip().lower()
+        if valor in ("fecha_desc", "desc"):
+            return "desc"
+        if valor in ("fecha_asc", "asc"):
+            return "asc"
+        raise HTTPException(status_code=400, detail="orden debe ser fecha_asc o fecha_desc")
+    return sort_dir
+
+
 @router.post("/", response_model=SolicitudResponse, status_code=status.HTTP_201_CREATED)
 def crear_solicitud(
     solicitud: SolicitudCreate,
@@ -87,28 +111,51 @@ def crear_solicitud(
 @router.get("/paginadas", response_model=PaginaSolicitudes)
 def listar_solicitudes_paginadas(
     page: int = Query(1, ge=1),
-    page_size: int = Query(10, ge=1, le=100),
+    page_size: int = Query(20),
     estado: Optional[str] = None,
+    tipo_solicitud: str = Query("todas"),
     q: Optional[str] = None,
     fecha_desde: Optional[str] = None,
     fecha_hasta: Optional[str] = None,
     sort_dir: str = Query("asc", pattern="^(asc|desc)$"),
-    incluir_administrativo: bool = Query(ADMIN_POR_DEFECTO),
+    orden: Optional[str] = None,
+    incluir_administrativo: Optional[bool] = Query(None),
+    incluir_administrativas: Optional[bool] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Listado paginado en servidor. Sustituye al listado completo para la vista
     de lista del admin: filtra, cuenta y ordena en la base de datos."""
-    return get_solicitudes_paginadas(
+    try:
+        return get_solicitudes_paginadas(
+            db,
+            page=page,
+            page_size=page_size,
+            estado=estado,
+            tipo_solicitud=tipo_solicitud,
+            search=q,
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
+            sort_dir=_sort_dir(sort_dir, orden),
+            incluir_administrativo=_incluir_admin(incluir_administrativo, incluir_administrativas),
+            current_user=current_user,
+            **_alcance(current_user),
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/kpis", response_model=KpisSolicitudes)
+def kpis_solicitudes(
+    incluir_administrativo: Optional[bool] = Query(None),
+    incluir_administrativas: Optional[bool] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Conteos de las tarjetas, calculados con COUNT/GROUP BY."""
+    return get_kpis_solicitudes(
         db,
-        page=page,
-        page_size=page_size,
-        estado=estado,
-        search=q,
-        fecha_desde=fecha_desde,
-        fecha_hasta=fecha_hasta,
-        sort_dir=sort_dir,
-        incluir_administrativo=incluir_administrativo,
+        incluir_administrativo=_incluir_admin(incluir_administrativo, incluir_administrativas),
         current_user=current_user,
         **_alcance(current_user),
     )
@@ -126,13 +173,17 @@ def bandeja_reprogramaciones(
 
 @router.get("/resumen", response_model=ResumenSolicitudes)
 def resumen_solicitudes(
-    incluir_administrativo: bool = Query(ADMIN_POR_DEFECTO),
+    incluir_administrativo: Optional[bool] = Query(None),
+    incluir_administrativas: Optional[bool] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Conteos por estado y finalizadas de la semana, calculados con GROUP BY."""
     return get_resumen_solicitudes(
-        db, incluir_administrativo=incluir_administrativo, current_user=current_user, **_alcance(current_user)
+        db,
+        incluir_administrativo=_incluir_admin(incluir_administrativo, incluir_administrativas),
+        current_user=current_user,
+        **_alcance(current_user),
     )
 
 
@@ -143,23 +194,27 @@ def listar_solicitudes(
     fecha_desde: Optional[str] = None,
     fecha_hasta: Optional[str] = None,
     sort_dir: str = Query("asc", pattern="^(asc|desc)$"),
-    incluir_administrativo: bool = Query(ADMIN_POR_DEFECTO),
+    incluir_administrativo: Optional[bool] = Query(None),
+    incluir_administrativas: Optional[bool] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Listado completo con filtros opcionales. Se mantiene por compatibilidad
     (calendarios y validación de asignaciones lo usan con rango de fechas)."""
-    return get_solicitudes(
-        db,
-        estado=estado,
-        search=q,
-        fecha_desde=fecha_desde,
-        fecha_hasta=fecha_hasta,
-        sort_dir=sort_dir,
-        incluir_administrativo=incluir_administrativo,
-        current_user=current_user,
-        **_alcance(current_user),
-    )
+    try:
+        return get_solicitudes(
+            db,
+            estado=estado,
+            search=q,
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
+            sort_dir=sort_dir,
+            incluir_administrativo=_incluir_admin(incluir_administrativo, incluir_administrativas),
+            current_user=current_user,
+            **_alcance(current_user),
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.get("/{solicitud_id}", response_model=SolicitudResponse)
