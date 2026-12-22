@@ -3,13 +3,12 @@ export const ESTADOS = {
   pendiente: { label: 'Pendiente Recreación', corto: 'Pendiente', cls: 'border-yellow-500 text-yellow-800', chip: 'bg-yellow-500 text-ink-900', color: '#ca8a04' },
   programado: { label: 'Programado', corto: 'Programado', cls: 'border-blue-600 text-blue-800', chip: 'bg-blue-600 text-white', color: '#2563eb' },
   'por corregir': { label: 'Por corregir', corto: 'Por corregir', cls: 'border-orange-500 text-orange-800', chip: 'bg-orange-500 text-white', color: '#ea580c' },
-  'devuelta por recreacion': { label: 'Devuelta por Recreación', corto: 'Devuelta', cls: 'border-red-600 text-red-800', chip: 'bg-red-600 text-white', color: '#dc2626' },
-  'en revision del gestor': { label: 'En revisión del Gestor', corto: 'En revisión', cls: 'border-red-400 text-red-800', chip: 'bg-red-500 text-white', color: '#dc2626' },
+  'devuelta por recreacion': { label: 'Por corregir', corto: 'Por corregir', cls: 'border-orange-500 text-orange-800', chip: 'bg-orange-500 text-white', color: '#ea580c' },
+  'en revision del gestor': { label: 'Por corregir', corto: 'Por corregir', cls: 'border-orange-500 text-orange-800', chip: 'bg-orange-500 text-white', color: '#ea580c' },
   finalizado: { label: 'Finalizada', corto: 'Finalizada', cls: 'border-primary-700 text-primary-800', chip: 'bg-primary-800 text-white', color: '#165830' },
   interno: { label: 'Interno', corto: 'Interno', cls: 'border-accent-600 text-accent-800', chip: 'bg-accent-600 text-white', color: '#b8935f' },
   'en reprogramacion comercial': { label: 'En reprogramación comercial', corto: 'Reprogramación', cls: 'border-accent-600 text-accent-800', chip: 'bg-accent-600 text-white', color: '#b8935f' },
   'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', corto: 'Reprog. Recreación', cls: 'border-blue-600 text-blue-800', chip: 'bg-blue-700 text-white', color: '#1d4ed8' },
-  congelada: { label: 'Congelada', corto: 'Congelada', cls: 'border-ink-500 text-ink-800', chip: 'bg-ink-700 text-white', color: '#3a3a34' },
 }
 
 export const ESTADOS_FILTRO = [
@@ -20,7 +19,6 @@ export const ESTADOS_FILTRO = [
   'devuelta por recreacion',
   'en reprogramacion comercial',
   'reprogramacion por aprobar',
-  'congelada',
   'finalizado',
 ]
 
@@ -41,7 +39,25 @@ export function colorTipo(tipo) {
   return COLOR_TIPO[tipo] || '#4f4f48'
 }
 
-export const ESTADOS_REPROGRAMABLES = ['programado', 'congelada']
+export const ESTADOS_REPROGRAMABLES = ['programado']
+
+export const PREFIJO_RECHAZO_REPROGRAMACION = 'Reprogramación rechazada — definir nueva fecha'
+
+export function rechazoReprogramacionPendiente(sol) {
+  if (!sol || sol.estado !== 'por corregir') return false
+  if ((sol.motivo_congelacion || '').trim()) return true
+  if ((sol.motivo_devolucion || '').startsWith(PREFIJO_RECHAZO_REPROGRAMACION)) return true
+  const ultima = sol.reprogramaciones?.[sol.reprogramaciones.length - 1]
+  return Boolean((ultima?.motivo_rechazo || '').trim())
+}
+
+// Reprogramar no aparece en pendiente. Tras un rechazo de reprogramación,
+// la solicitud queda en "por corregir" y se puede proponer otra fecha.
+export function puedeReprogramarSolicitud(sol) {
+  if (!sol) return false
+  if (ESTADOS_REPROGRAMABLES.includes(sol.estado)) return true
+  return rechazoReprogramacionPendiente(sol)
+}
 
 export function puedeReprogramarEstado(estado) {
   return ESTADOS_REPROGRAMABLES.includes(estado)
@@ -49,6 +65,9 @@ export function puedeReprogramarEstado(estado) {
 
 export function etiquetaEstado(estado, visible) {
   const key = visible || estado
+  if (key === 'devuelta por recreacion' || key === 'congelada' || key === 'en revision del gestor') {
+    return 'Por corregir'
+  }
   return ESTADOS[key]?.label || key
 }
 

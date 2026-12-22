@@ -385,4 +385,70 @@ def aplicar_migraciones(engine) -> dict:
                 resumen["errores"].append(f"backfill roles comerciales: {e}")
                 logger.error("No se pudo completar el backfill de roles comerciales: %s", e)
 
+        # El estado operativo "congelada" desaparece: pasa a "por corregir".
+        inspector = inspect(engine)
+        tablas = set(inspector.get_table_names())
+        if "solicitudes" in tablas:
+            cols_sol = columnas_de("solicitudes")
+            try:
+                pendientes = conn.execute(text(
+                    "SELECT COUNT(*) FROM solicitudes WHERE estado = 'congelada'"
+                )).scalar() or 0
+                if pendientes:
+                    if "motivo_devolucion" in cols_sol and "motivo_congelacion" in cols_sol:
+                        conn.execute(text(
+                            "UPDATE solicitudes SET "
+                            "estado = 'por corregir', "
+                            "motivo_devolucion = CASE "
+                            "WHEN motivo_devolucion IS NOT NULL AND TRIM(motivo_devolucion) != '' "
+                            "THEN motivo_devolucion "
+                            "WHEN motivo_congelacion IS NOT NULL AND TRIM(motivo_congelacion) != '' "
+                            "THEN 'Reprogramación rechazada — definir nueva fecha. ' || motivo_congelacion "
+                            "ELSE 'Reprogramación rechazada — definir nueva fecha' "
+                            "END "
+                            "WHERE estado = 'congelada'"
+                        ))
+                    else:
+                        conn.execute(text(
+                            "UPDATE solicitudes SET estado = 'por corregir' "
+                            "WHERE estado = 'congelada'"
+                        ))
+                    conn.commit()
+                    resumen["aplicadas"].append("solicitudes.congelada_a_por_corregir")
+                    logger.info(
+                        "Migradas %s solicitudes de congelada a por corregir",
+                        pendientes,
+                    )
+                else:
+                    resumen["omitidas"].append("solicitudes.congelada_a_por_corregir (nada que migrar)")
+            except Exception as e:
+                resumen["errores"].append(f"solicitudes.congelada_a_por_corregir: {e}")
+                logger.error("No se pudo migrar congelada a por corregir: %s", e)
+
+        if "solicitud_reprogramaciones" in tablas:
+            try:
+                pendientes_circuito = conn.execute(text(
+                    "SELECT COUNT(*) FROM solicitud_reprogramaciones "
+                    "WHERE estado_circuito = 'congelada'"
+                )).scalar() or 0
+                if pendientes_circuito:
+                    conn.execute(text(
+                        "UPDATE solicitud_reprogramaciones "
+                        "SET estado_circuito = 'por corregir' "
+                        "WHERE estado_circuito = 'congelada'"
+                    ))
+                    conn.commit()
+                    resumen["aplicadas"].append("solicitud_reprogramaciones.congelada_a_por_corregir")
+                else:
+                    resumen["omitidas"].append(
+                        "solicitud_reprogramaciones.congelada_a_por_corregir (nada que migrar)"
+                    )
+            except Exception as e:
+                resumen["errores"].append(
+                    f"solicitud_reprogramaciones.congelada_a_por_corregir: {e}"
+                )
+                logger.error(
+                    "No se pudo migrar estado_circuito congelada a por corregir: %s", e
+                )
+
     return resumen
