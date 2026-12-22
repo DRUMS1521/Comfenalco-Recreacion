@@ -170,7 +170,7 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
 
         <div className="flex items-center gap-1">
           <button onClick={goToday}
-            className="hidden sm:block text-xs text-primary-800 hover:text-accent-700 font-semibold uppercase tracking-wide px-2 py-1 rounded-md hover:bg-ink-100 transition-colors">
+            className="hidden sm:block text-xs text-primary-800 hover:text-[#14532D] font-semibold uppercase tracking-wide px-2 py-1 rounded-md hover:bg-ink-100 transition-colors">
             Hoy
           </button>
           <button onClick={nextWeek}
@@ -233,7 +233,7 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
           return (
             <div key={ymd}
               className={`min-h-[100px] rounded-md p-1.5 flex flex-col gap-1.5 border
-                ${isHoy ? 'border-accent-500 bg-primary-50/40'
+                ${isHoy ? 'border-[#16A34A] bg-primary-50/40'
                   : isPast ? 'border-ink-100 bg-ink-50'
                   : 'border-ink-100 bg-ink-50'}`}>
               {tareas.filter(s => s.estado === 'programado').length > 0 && (

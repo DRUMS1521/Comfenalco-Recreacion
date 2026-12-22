@@ -95,12 +95,12 @@ export default function GestorComercialView({ tab }) {
   }
 
   const banner = (
-    <div className="bg-ink-900 text-white rounded-md px-4 py-3 flex items-center gap-3 border-l-2 border-accent-500">
+    <div className="bg-ink-900 text-white rounded-md px-4 py-3 flex items-center gap-3 border-l-2 border-[#16A34A]">
       <div className="w-10 h-10 rounded-full bg-primary-800 flex items-center justify-center font-bold text-sm">
         {iniciales(equipo?.nombre)}
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-[11px] uppercase tracking-wider text-accent-400 font-semibold">Gestor Comercial</p>
+        <p className="text-[11px] uppercase tracking-wider text-[#16A34A] font-semibold">Gestor Comercial</p>
         <p className="text-sm font-semibold truncate">
           Equipo de {equipo?.nombre || '…'} · {(equipo?.promotores || []).map((p) => p.nombre).join(', ') || 'Sin promotores asignados'}
         </p>
@@ -159,10 +159,10 @@ export default function GestorComercialView({ tab }) {
                   </div>
                 ))}
 
-                <p className="text-[11px] uppercase tracking-wider text-accent-800 font-semibold mt-4 mb-2">Reprogramaciones por aprobar ({cola.reprogramaciones?.length || 0})</p>
+                <p className="text-[11px] uppercase tracking-wider text-[#14532D] font-semibold mt-4 mb-2">Reprogramaciones por aprobar ({cola.reprogramaciones?.length || 0})</p>
                 {(cola.reprogramaciones || []).length === 0 && <p className="text-sm text-ink-400 mb-3">Sin reprogramaciones por validar</p>}
                 {(cola.reprogramaciones || []).map((s) => (
-                  <div key={s.id} className="border border-accent-500/50 bg-[#fbf7ee] rounded-md p-3 mb-2">
+                  <div key={s.id} className="border border-[#16A34A]/50 bg-[#FFFBEB] rounded-md p-3 mb-2">
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-semibold text-ink-800">{s.empresa}</p>
                       <EstadoBadge estado={s.estado} />

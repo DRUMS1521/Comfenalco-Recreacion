@@ -107,7 +107,7 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
   return (
     <div className="modal-overlay items-end sm:items-center p-0 sm:p-4">
       <div className="bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full sm:max-w-xl max-h-[95vh] flex flex-col">
-        <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4 flex items-start justify-between gap-3">
+        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-start justify-between gap-3">
           <div>
             <h2 className="text-white font-bold">Reprogramar solicitud</h2>
             <p className="text-ink-300 text-xs mt-0.5">

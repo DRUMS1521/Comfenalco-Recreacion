@@ -7,9 +7,9 @@ import { getErrorMessage } from '../utils/apiError'
 const PER_PAGE = 10
 
 const ESTADO_CLS = {
-  aprobado:  'bg-emerald-50 text-emerald-700 border-emerald-200',
-  pendiente: 'bg-yellow-50 text-yellow-700 border-yellow-200',
-  rechazado: 'bg-red-50 text-red-700 border-red-200',
+  aprobado:  'bg-[#ECFDF5] text-[#166534] border-[#BBF7D0]',
+  pendiente: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+  rechazado: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]',
 }
 
 function estadoClase(estado) {

@@ -161,7 +161,7 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
   return (
     <>
     {/* Barra superior solo en móvil/tablet (en escritorio manda el rail lateral) */}
-    <header className="lg:hidden fixed top-0 inset-x-0 z-40 h-14 bg-ink-900 text-white
+    <header className="lg:hidden fixed top-0 inset-x-0 z-40 h-14 bg-[#111827] text-white
       flex items-center gap-2 px-2 border-b border-white/10">
       <button
         onClick={() => setAbierto(true)}
@@ -169,7 +169,7 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
         aria-expanded={abierto}
         className="w-11 h-11 flex items-center justify-center rounded-md text-ink-200
           hover:bg-white/10 hover:text-white transition-colors
-          focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+          focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]"
       >
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
@@ -179,8 +179,8 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
         <img src={logo} alt="" className="w-7 h-7 bg-white rounded p-0.5 shrink-0" />
         <p className="font-bold text-sm truncate">Comfenalco</p>
       </div>
-      <div className="w-9 h-9 rounded-full bg-primary-800 flex items-center justify-center shrink-0
-        text-white font-bold text-xs ring-1 ring-accent-500/40">
+      <div className="w-9 h-9 rounded-full bg-[#1A6B3A] flex items-center justify-center shrink-0
+        text-white font-bold text-xs ring-1 ring-[#16A34A]/40">
         {getInitials(user?.full_name || user?.username)}
       </div>
     </header>
@@ -201,7 +201,7 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
     <div
       data-sidebar
       className={`group fixed left-0 top-0 h-screen z-50 flex flex-col w-60
-        bg-ink-900 border-r border-white/10 shadow-[10px_0_30px_-12px_rgba(0,0,0,0.55)]
+        bg-[#111827] border-r border-white/10 shadow-[10px_0_30px_-12px_rgba(0,0,0,0.55)]
         transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
         ${abierto ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
         lg:transition-[clip-path]
@@ -222,8 +222,8 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
 
       {/* Usuario + reloj */}
       <div className="flex items-center gap-3 px-3 py-4 border-b border-white/10 shrink-0">
-        <div className="w-10 h-10 bg-primary-800 rounded-full flex items-center justify-center shrink-0
-          text-white font-bold text-sm ring-1 ring-accent-500/40">
+        <div className="w-10 h-10 bg-[#1A6B3A] rounded-full flex items-center justify-center shrink-0
+          text-white font-bold text-sm ring-1 ring-[#16A34A]/40">
           {getInitials(user?.full_name || user?.username)}
         </div>
         <div className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-opacity duration-200 lg:delay-75 whitespace-nowrap overflow-hidden min-w-0">
@@ -242,9 +242,9 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
             onClick={() => irA(key)}
             title={label}
             className={`w-full flex items-center gap-3 px-2 py-3 lg:py-2.5 rounded-md border-l-2 transition-colors duration-150 group/item
-              focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/70 ${
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/70 ${
               tab === key
-                ? 'bg-primary-800/60 border-accent-500 text-white'
+                ? 'bg-[#1A6B3A]/50 border-[#16A34A] text-white'
                 : 'border-transparent text-ink-300 hover:bg-white/5 hover:text-white'
             }`}
           >
@@ -255,7 +255,7 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
               {label}
             </span>
             {badge && (
-              <span className="shrink-0 bg-accent-600 text-white text-[10px] w-5 h-5 rounded-full
+              <span className="shrink-0 bg-[#1A6B3A] text-white text-[10px] w-5 h-5 rounded-full
                 flex items-center justify-center font-bold
                 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-opacity duration-200 lg:delay-75">
                 {badge}
@@ -272,7 +272,7 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
               onClick={nuevaSolicitud}
               title="Nueva Solicitud"
               className="w-full flex items-center gap-3 px-2 py-3 lg:py-2.5 rounded-md border-l-2 border-transparent
-                text-ink-400 hover:bg-white/5 hover:text-accent-400 hover:border-accent-500 transition-colors duration-150"
+                text-ink-400 hover:bg-white/5 hover:text-[#16A34A] hover:border-[#16A34A] transition-colors duration-150"
             >
               <div className="w-6 h-6 shrink-0 flex items-center justify-center">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

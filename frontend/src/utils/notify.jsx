@@ -4,7 +4,7 @@ import { getErrorMessage } from './apiError'
 const TONES = {
   success: { border: 'border-primary-500', icon: 'text-primary-300', label: 'Listo' },
   error: { border: 'border-red-500', icon: 'text-red-300', label: 'Error' },
-  warning: { border: 'border-accent-500', icon: 'text-accent-400', label: 'Aviso' },
+  warning: { border: 'border-amber-400', icon: 'text-amber-300', label: 'Aviso' },
   info: { border: 'border-primary-400', icon: 'text-primary-300', label: 'Información' },
 }
 

@@ -6,17 +6,21 @@ export default function AbrirEnGoogleMaps({
   direccion,
   municipio,
   className = '',
+  variant = 'link',
 }) {
   if (!direccion && !tieneCoordenadas(latitud, longitud)) {
     return null
   }
   const href = buildGoogleMapsUrl({ latitud, longitud, direccion, municipio })
+  const estilo = variant === 'button'
+    ? `btn-primary btn-sm no-underline hover:no-underline ${className}`
+    : `inline-flex items-center gap-1.5 text-xs font-semibold text-[#1A6B3A] hover:text-[#14532D] underline-offset-2 hover:underline ${className}`
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={`inline-flex items-center gap-1.5 text-xs font-semibold text-primary-800 hover:text-primary-900 underline-offset-2 hover:underline ${className}`}
+      className={estilo}
     >
       <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}

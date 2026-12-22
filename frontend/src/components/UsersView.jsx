@@ -4,12 +4,12 @@ import { notify } from '../utils/notify'
 import UserModal from './UserModal'
 
 const CARGO_BADGE = {
-  'Jefe de Recreación':      { cls: 'border-purple-600 text-purple-800' },
-  'Secretaria de Recreación': { cls: 'border-blue-600 text-blue-800' },
-  'Recreador':                { cls: 'border-primary-700 text-primary-800' },
-  'Promotor Comercial':       { cls: 'border-amber-600 text-amber-800' },
-  'Gestor Comercial':         { cls: 'border-orange-600 text-orange-800' },
-  'Jefe de Mercadeo':         { cls: 'border-primary-700 text-primary-800' },
+  'Jefe de Recreación':      { cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
+  'Secretaria de Recreación': { cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
+  'Recreador':                { cls: 'bg-[#ECFDF5] text-[#166534] border-[#BBF7D0]' },
+  'Promotor Comercial':       { cls: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]' },
+  'Gestor Comercial':         { cls: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]' },
+  'Jefe de Mercadeo':         { cls: 'bg-[#ECFDF5] text-[#166534] border-[#BBF7D0]' },
 }
 
 function getInitials(name) {

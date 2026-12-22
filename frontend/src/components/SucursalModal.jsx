@@ -70,7 +70,7 @@ export default function SucursalModal({ empresa, sucursal = null, onClose, onSuc
   return (
     <div className="modal-overlay items-end sm:items-center p-0 sm:p-4">
       <div className="bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full sm:max-w-xl max-h-[95vh] overflow-hidden flex flex-col">
-        <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4 flex items-center justify-between shrink-0">
+        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-center justify-between shrink-0">
           <div className="min-w-0">
             <h2 className="text-white font-bold text-base leading-tight">
               {editando ? 'Editar sucursal' : 'Crear sucursal'}

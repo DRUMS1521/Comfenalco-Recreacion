@@ -145,7 +145,7 @@ export default function PromotorComercialView({ tab }) {
                             <td className="py-2">
                               <EstadoBadge estado={s.estado} visible={s.estado_visible} />
                               {s.es_reprogramacion && (
-                                <p className="text-[10px] text-accent-800 mt-0.5 font-semibold uppercase">Cambio de programación</p>
+                                <p className="text-[10px] text-[#14532D] mt-0.5 font-semibold uppercase">Cambio de programación</p>
                               )}
                               {s.estado === 'devuelta por recreacion' && (
                                 <p className="text-[10px] text-ink-400 mt-0.5">Solo lectura hasta que tu Gestor decida</p>
