@@ -282,7 +282,7 @@ export default function AsistenteChat({ onNavegar }) {
         e.preventDefault()
         if (abierto) cerrar(); else abrir()
       }
-      if (e.key === 'Escape' && abierto) cerrar()
+      if (e.key === 'Escape' && abierto && !document.querySelector('.modal-overlay')) cerrar()
     }
     window.addEventListener('keydown', alPulsar)
     return () => window.removeEventListener('keydown', alPulsar)

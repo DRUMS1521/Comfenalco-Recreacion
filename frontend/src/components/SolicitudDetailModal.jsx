@@ -1,6 +1,7 @@
 import { formatHora } from '../utils/timeFormat'
 import HistorialReprogramacion from '../comercial/HistorialReprogramacion'
 import AbrirEnGoogleMaps from './AbrirEnGoogleMaps'
+import ModalOverlay from './ui/ModalOverlay'
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    cls: 'border-yellow-400 text-yellow-100' },
@@ -77,7 +78,8 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
   }
 
   return (
-    <div className="modal-overlay">
+    <ModalOverlay onClose={onClose}>
+      {({ requestClose }) => (
       <div className="bg-white rounded-md border border-ink-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-start justify-between gap-3 shrink-0">
@@ -90,7 +92,7 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
             </div>
             <p className="text-ink-300 text-xs mt-0.5">Solicitud #{sol.id}</p>
           </div>
-          <button onClick={onClose}
+          <button onClick={requestClose}
             className="text-ink-300 hover:text-white shrink-0 p-2 sm:p-1 -m-1 hover:bg-white/10 rounded-md transition-colors">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -212,7 +214,7 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
 
         {/* Footer */}
         <div className="shrink-0 px-5 py-4 border-t border-ink-100 flex gap-3">
-          <button onClick={onClose} className="btn-secondary flex-1">
+          <button onClick={requestClose} className="btn-secondary flex-1">
             Cerrar
           </button>
           {onReprogramar && (
@@ -227,6 +229,7 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
           )}
         </div>
       </div>
-    </div>
+      )}
+    </ModalOverlay>
   )
 }

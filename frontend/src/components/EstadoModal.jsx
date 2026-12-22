@@ -3,6 +3,8 @@ import api from '../services/api'
 import { calcHours, LIMITE_HORAS } from '../utils/hours'
 import { formatHora } from '../utils/timeFormat'
 import AlertBanner from './ui/AlertBanner'
+import ModalOverlay from './ui/ModalOverlay'
+import { isFormDirty } from './ui/useModalDismiss'
 import { formatFechaCorta, formatFechaLarga, formatSemanaRango } from '../comercial/fechas'
 
 const ESTADO_CONFIG = {
@@ -83,6 +85,13 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
   })
   const [loading, setLoading]           = useState(false)
   const [motivo, setMotivo]             = useState('')
+  const [initialSnapshot] = useState(() => ({
+    selected: solicitud.estado === 'reprogramacion por aprobar' ? 'programado' : solicitud.estado,
+    selectedIds: solicitud.recreadores_asignados?.map((r) => r.id) ||
+      (solicitud.recreador_id ? [solicitud.recreador_id] : []),
+    motivo: '',
+  }))
+  const [clasifTouched, setClasifTouched] = useState(false)
 
   const needsRecreador = selected === 'programado'
 
@@ -127,6 +136,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
   }
 
   const setClasificacion = (id, campo, valor) => {
+    setClasifTouched(true)
     setClasificaciones((prev) => ({
       ...prev,
       [id]: { ...(prev[id] || { tipo: '', horas: '' }), [campo]: valor },
@@ -214,6 +224,11 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
   const necesitaMotivo = selected === 'por corregir'
   const canProceed  = canContinue && (!hayExceso || clasificacionCompleta) && (!necesitaMotivo || motivo.trim())
 
+  const isDirty = isFormDirty(
+    { selected, selectedIds: [...selectedIds].sort(), motivo },
+    { selected: initialSnapshot.selected, selectedIds: [...initialSnapshot.selectedIds].sort(), motivo: initialSnapshot.motivo },
+  ) || clasifTouched || confirming || showCountWarning
+
   const selectedRecreadores = recreadores.filter((r) => selectedIds.includes(r.id))
   const cfg = ESTADO_CONFIG[selected]
   const fmt = (h) => (h % 1 === 0 ? String(h) : Number(h).toFixed(1))
@@ -257,7 +272,8 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
   }
 
   return (
-    <div className="modal-overlay">
+    <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={loading}>
+      {({ requestClose }) => (
       <div className="bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-center justify-between shrink-0">
@@ -265,7 +281,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
             <h3 className="text-white font-bold text-base">Cambiar Estado</h3>
             <p className="text-ink-300 text-xs mt-0.5 truncate max-w-[220px]">{solicitud.empresa}</p>
           </div>
-          <button onClick={onClose} className="text-ink-300 hover:text-white p-2 sm:p-1 -m-1 rounded-md hover:bg-white/10 transition-colors">
+          <button onClick={requestClose} className="text-ink-300 hover:text-white p-2 sm:p-1 -m-1 rounded-md hover:bg-white/10 transition-colors">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -524,7 +540,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
               )}
 
               <div className="flex gap-3 pt-1">
-                <button onClick={onClose} className="btn-secondary flex-1">
+                <button onClick={requestClose} className="btn-secondary flex-1">
                   Cancelar
                 </button>
                 <button onClick={handleContinue} disabled={!canProceed} className="btn-primary flex-1">
@@ -694,6 +710,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
           )}
         </div>
       </div>
-    </div>
+      )}
+    </ModalOverlay>
   )
 }

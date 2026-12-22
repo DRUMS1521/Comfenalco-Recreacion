@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import ConfirmModal from './ui/ConfirmModal'
+import ModalOverlay from './ui/ModalOverlay'
+import { isFormDirty } from './ui/useModalDismiss'
 import AlertBanner from './ui/AlertBanner'
 import FieldMessage, { fieldErrorCls } from './ui/FieldMessage'
 import { SkeletonTable } from './ui/Skeleton'
@@ -162,15 +164,37 @@ function CotizacionEditor({ cotizacion, onClose, onSaved }) {
   })
   const [lineas, setLineas] = useState(cotizacion?.items || [])
   const [errors, setErrors] = useState({})
+  const [baselineForm, setBaselineForm] = useState({
+    proveedor_id: cotizacion?.proveedor_id || '',
+    cliente: cotizacion?.cliente || '',
+    nit_cliente: cotizacion?.nit_cliente || '',
+    contacto: cotizacion?.contacto || '',
+    telefono_email: cotizacion?.telefono_email || '',
+    ciudad: cotizacion?.ciudad || '',
+    direccion: cotizacion?.direccion || '',
+    fecha_evento: cotizacion?.fecha_evento || '',
+    hora: cotizacion?.hora || '',
+    cantidad_personas: cotizacion?.cantidad_personas || '',
+    observaciones: cotizacion?.observaciones || '',
+    condiciones: cotizacion?.condiciones || '',
+  })
+  const [baselineLineas] = useState(cotizacion?.items || [])
+  const isDirty = isFormDirty(form, baselineForm) || isFormDirty(lineas, baselineLineas)
 
   useEffect(() => {
     api.get('/catalogo/proveedores', { params: { solo_activos: true } })
       .then(({ data }) => {
         setProveedores(data)
-        setForm((f) => ({ ...f, proveedor_id: f.proveedor_id || data[0]?.id || '' }))
+        setForm((f) => {
+          const proveedor_id = f.proveedor_id || data[0]?.id || ''
+          if (esNueva && !f.proveedor_id && proveedor_id) {
+            setBaselineForm((b) => ({ ...b, proveedor_id }))
+          }
+          return { ...f, proveedor_id }
+        })
       })
       .catch(() => notify.error('No se pudieron cargar los proveedores'))
-  }, [])
+  }, [esNueva])
 
   useEffect(() => {
     if (!form.proveedor_id) return
@@ -180,12 +204,6 @@ function CotizacionEditor({ cotizacion, onClose, onSaved }) {
       .catch(() => notify.error('No se pudo cargar el portafolio'))
       .finally(() => setCargandoCat(false))
   }, [form.proveedor_id])
-
-  useEffect(() => {
-    const alPulsar = (e) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', alPulsar)
-    return () => window.removeEventListener('keydown', alPulsar)
-  }, [onClose])
 
   const cambiar = (campo, valor) => {
     setForm((f) => ({ ...f, [campo]: valor }))
@@ -294,7 +312,8 @@ function CotizacionEditor({ cotizacion, onClose, onSaved }) {
   )
 
   return createPortal(
-    <div className="modal-overlay">
+    <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={guardando}>
+      {({ requestClose }) => (
       <div className="relative bg-white rounded-md border border-ink-200 shadow-xl
         w-full max-w-5xl h-[94vh] sm:h-[92vh] flex flex-col overflow-hidden">
 
@@ -316,7 +335,7 @@ function CotizacionEditor({ cotizacion, onClose, onSaved }) {
           </div>
           <div className="flex items-center gap-3 shrink-0">
             {!esNueva && <EstadoBadge estado={cotizacion.estado} />}
-            <button onClick={onClose} title="Cerrar"
+            <button onClick={requestClose} title="Cerrar"
               className="text-ink-300 hover:text-white p-2 rounded-md hover:bg-white/10 transition-colors">
               <Icono d="M6 18L18 6M6 6l12 12" className="w-5 h-5" />
             </button>
@@ -541,14 +560,15 @@ function CotizacionEditor({ cotizacion, onClose, onSaved }) {
             </span>
           </div>
           <div className="flex gap-2 sm:gap-3">
-            <button onClick={onClose} className="btn-secondary flex-1 sm:flex-none">Cancelar</button>
+            <button onClick={requestClose} className="btn-secondary flex-1 sm:flex-none">Cancelar</button>
             <button onClick={guardar} disabled={guardando} className="btn-primary flex-1 sm:flex-none">
               {guardando ? 'Guardando…' : esNueva ? 'Crear cotización' : 'Guardar cambios'}
             </button>
           </div>
         </footer>
       </div>
-    </div>,
+      )}
+    </ModalOverlay>,
     document.body
   )
 }
@@ -562,14 +582,15 @@ function EnviarCotizacionModal({ cotizacion, onClose, onEnviado }) {
     asunto: `Cotización ${cotizacion.numero} · Comfenalco Tolima`,
     mensaje: `Adjuntamos la cotización ${cotizacion.numero} para ${cotizacion.cliente}. Quedamos atentos a cualquier ajuste.`,
   })
+  const [initialForm] = useState({
+    destinatario: correoEnTexto ? correoEnTexto[0] : '',
+    copia: '',
+    asunto: `Cotización ${cotizacion.numero} · Comfenalco Tolima`,
+    mensaje: `Adjuntamos la cotización ${cotizacion.numero} para ${cotizacion.cliente}. Quedamos atentos a cualquier ajuste.`,
+  })
   const [enviando, setEnviando] = useState(false)
   const cambiar = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }))
-
-  useEffect(() => {
-    const alPulsar = (e) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', alPulsar)
-    return () => window.removeEventListener('keydown', alPulsar)
-  }, [onClose])
+  const isDirty = isFormDirty(form, initialForm)
 
   const enviar = async () => {
     if (!form.destinatario.trim()) return notify.error('Indica el correo del destinatario')
@@ -590,7 +611,8 @@ function EnviarCotizacionModal({ cotizacion, onClose, onEnviado }) {
   }
 
   return createPortal(
-    <div className="modal-overlay">
+    <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={enviando}>
+      {({ requestClose }) => (
       <div className="relative bg-white rounded-md border border-ink-200 shadow-xl
         w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden">
         <header className="bg-ink-900 border-b-2 border-[#16A34A] px-4 sm:px-5 py-3 flex items-center justify-between gap-3 shrink-0">
@@ -605,7 +627,7 @@ function EnviarCotizacionModal({ cotizacion, onClose, onEnviado }) {
               </p>
             </div>
           </div>
-          <button onClick={onClose} title="Cerrar"
+          <button onClick={requestClose} title="Cerrar"
             className="text-ink-300 hover:text-white p-2 -m-1 rounded-md hover:bg-white/10 transition-colors">
             <Icono d="M6 18L18 6M6 6l12 12" className="w-5 h-5" />
           </button>
@@ -646,13 +668,14 @@ function EnviarCotizacionModal({ cotizacion, onClose, onEnviado }) {
         </div>
 
         <footer className="shrink-0 border-t border-ink-200 px-4 sm:px-5 py-3 flex flex-col sm:flex-row gap-2 sm:gap-3 sm:justify-end">
-          <button onClick={onClose} className="btn-secondary w-full sm:w-auto">Cancelar</button>
+          <button onClick={requestClose} className="btn-secondary w-full sm:w-auto">Cancelar</button>
           <button onClick={enviar} disabled={enviando} className="btn-primary w-full sm:w-auto">
             {enviando ? 'Enviando…' : 'Enviar cotización'}
           </button>
         </footer>
       </div>
-    </div>,
+      )}
+    </ModalOverlay>,
     document.body
   )
 }
@@ -946,7 +969,8 @@ export default function CotizacionesView() {
 
       {/* Detalle */}
       {detalle && createPortal(
-        <div className="modal-overlay">
+        <ModalOverlay onClose={() => setDetalle(null)}>
+          {({ requestClose }) => (
           <div className="relative bg-white rounded-md border border-ink-200 shadow-xl
             w-full max-w-2xl h-[92vh] sm:h-auto sm:max-h-[90vh] flex flex-col overflow-hidden">
             <header className="bg-ink-900 border-b-2 border-[#16A34A] px-4 sm:px-5 py-3 flex items-start justify-between gap-3 shrink-0">
@@ -961,7 +985,7 @@ export default function CotizacionesView() {
                   className="text-ink-300 hover:text-white p-2 rounded-md hover:bg-white/10 transition-colors">
                   <Icono d={ICONOS.borrador} className="w-5 h-5" />
                 </button>
-                <button onClick={() => setDetalle(null)} title="Cerrar"
+                <button onClick={requestClose} title="Cerrar"
                   className="text-ink-300 hover:text-white p-2 -m-1 rounded-md hover:bg-white/10 transition-colors">
                   <Icono d="M6 18L18 6M6 6l12 12" className="w-5 h-5" />
                 </button>
@@ -1049,7 +1073,8 @@ export default function CotizacionesView() {
               </div>
             </footer>
           </div>
-        </div>,
+          )}
+        </ModalOverlay>,
         document.body
       )}
 

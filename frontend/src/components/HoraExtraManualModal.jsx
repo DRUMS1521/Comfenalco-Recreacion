@@ -2,19 +2,27 @@ import { useState, useEffect } from 'react'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import TimePicker from './TimePicker'
+import ModalOverlay from './ui/ModalOverlay'
+import { isFormDirty } from './ui/useModalDismiss'
 
-export default function HoraExtraManualModal({ registro, recreadores, onClose, onSaved }) {
-  const isEdit = !!registro
-  const [form, setForm] = useState({
+function formDesdeRegistro(registro) {
+  return {
     recreador_id: registro?.recreador_id || '',
     fecha: registro?.fecha || '',
     empresa: registro?.empresa || '',
     hora_inicio: registro?.hora_inicio || '',
     hora_fin: registro?.hora_fin || '',
     tipo: registro?.tipo || 'ordinaria',
-  })
+  }
+}
+
+export default function HoraExtraManualModal({ registro, recreadores, onClose, onSaved }) {
+  const isEdit = !!registro
+  const [form, setForm] = useState(() => formDesdeRegistro(registro))
+  const [initialForm] = useState(() => formDesdeRegistro(registro))
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
+  const isDirty = isFormDirty(form, initialForm)
 
   useEffect(() => {
     if (registro) {
@@ -82,7 +90,8 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
   }
 
   return (
-    <div className="modal-overlay">
+    <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={saving}>
+      {({ requestClose }) => (
       <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden">
         {/* Header */}
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4">
@@ -182,7 +191,7 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
 
           {/* Actions */}
           <div className="flex gap-3 pt-2">
-            <button type="button" onClick={onClose} disabled={saving} className="btn-secondary flex-1">
+            <button type="button" onClick={requestClose} disabled={saving} className="btn-secondary flex-1">
               Cancelar
             </button>
             <button type="submit" disabled={saving} className="btn-primary flex-1">
@@ -193,6 +202,7 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
           </div>
         </form>
       </div>
-    </div>
+      )}
+    </ModalOverlay>
   )
 }

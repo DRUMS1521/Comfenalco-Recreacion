@@ -6,6 +6,8 @@ import { esMunicipioTolima } from '../data/municipiosTolima'
 import FieldMessage, { fieldErrorCls } from './ui/FieldMessage'
 import MunicipioSelect from './MunicipioSelect'
 import MapPicker from './MapPicker'
+import ModalOverlay from './ui/ModalOverlay'
+import { isFormDirty } from './ui/useModalDismiss'
 
 export default function SucursalModal({ empresa, sucursal = null, onClose, onSuccess }) {
   const editando = Boolean(sucursal?.id)
@@ -17,8 +19,17 @@ export default function SucursalModal({ empresa, sucursal = null, onClose, onSuc
     latitud: sucursal?.latitud ?? null,
     longitud: sucursal?.longitud ?? null,
   })
+  const [initialForm] = useState(() => ({
+    direccion: sucursal?.direccion || '',
+    municipio: sucursal?.municipio || '',
+    persona_contacto: sucursal?.persona_contacto || '',
+    celular: sucursal?.celular || '',
+    latitud: sucursal?.latitud ?? null,
+    longitud: sucursal?.longitud ?? null,
+  }))
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
+  const isDirty = isFormDirty(form, initialForm)
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -68,7 +79,13 @@ export default function SucursalModal({ empresa, sucursal = null, onClose, onSuc
   }
 
   return (
-    <div className="modal-overlay items-end sm:items-center p-0 sm:p-4">
+    <ModalOverlay
+      onClose={onClose}
+      isDirty={isDirty}
+      isSubmitting={loading}
+      className="items-end sm:items-center p-0 sm:p-4"
+    >
+      {({ requestClose }) => (
       <div className="bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full sm:max-w-xl max-h-[95vh] overflow-hidden flex flex-col">
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-center justify-between shrink-0">
           <div className="min-w-0">
@@ -77,7 +94,7 @@ export default function SucursalModal({ empresa, sucursal = null, onClose, onSuc
             </h2>
             <p className="text-ink-300 text-xs truncate">{empresa?.nombre}</p>
           </div>
-          <button onClick={onClose} className="text-ink-300 hover:text-white transition-colors p-1 rounded-md hover:bg-white/10">
+          <button onClick={requestClose} className="text-ink-300 hover:text-white transition-colors p-1 rounded-md hover:bg-white/10">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -143,13 +160,14 @@ export default function SucursalModal({ empresa, sucursal = null, onClose, onSuc
             <FieldMessage error={errors.celular} />
           </div>
           <div className="flex gap-3 pt-2">
-            <button type="button" onClick={onClose} className="btn-secondary flex-1">Cancelar</button>
+            <button type="button" onClick={requestClose} className="btn-secondary flex-1">Cancelar</button>
             <button type="submit" disabled={loading} className="btn-primary flex-1">
               {loading ? 'Guardando…' : editando ? 'Guardar cambios' : 'Crear sucursal'}
             </button>
           </div>
         </form>
       </div>
-    </div>
+      )}
+    </ModalOverlay>
   )
 }

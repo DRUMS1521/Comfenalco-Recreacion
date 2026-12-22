@@ -84,6 +84,7 @@ export default function MunicipioSelect({
             e.preventDefault()
             elegir(filtrados[activo])
           } else if (e.key === 'Escape') {
+            e.stopPropagation()
             setAbierto(false)
           }
         }}

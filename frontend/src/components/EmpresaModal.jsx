@@ -8,6 +8,8 @@ import { esMunicipioTolima } from '../data/municipiosTolima'
 import FieldMessage, { fieldErrorCls } from './ui/FieldMessage'
 import MunicipioSelect from './MunicipioSelect'
 import MapPicker from './MapPicker'
+import ModalOverlay from './ui/ModalOverlay'
+import { isFormDirty } from './ui/useModalDismiss'
 
 const VACIA = {
   nombre: '',
@@ -58,6 +60,19 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
   const [sucursales, setSucursales] = useState([])
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
+  const [initialForm] = useState(() => ({
+    ...VACIA,
+    nombre: empresa?.nombre || '',
+    nit: empresa?.nit || '',
+    direccion: empresa?.direccion || '',
+    municipio: empresa?.municipio || '',
+    persona_contacto: empresa?.persona_contacto || '',
+    celular: empresa?.celular || '',
+    observacion: empresa?.observacion || '',
+    latitud: empresa?.latitud ?? null,
+    longitud: empresa?.longitud ?? null,
+  }))
+  const isDirty = isFormDirty(form, initialForm) || sucursales.length > 0
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -142,7 +157,13 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
   }
 
   return (
-    <div className="modal-overlay items-end sm:items-center p-0 sm:p-4">
+    <ModalOverlay
+      onClose={onClose}
+      isDirty={isDirty}
+      isSubmitting={loading}
+      className="items-end sm:items-center p-0 sm:p-4"
+    >
+      {({ requestClose }) => (
       <div className="bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full sm:max-w-2xl max-h-[95vh] sm:max-h-[90vh] flex flex-col overflow-hidden">
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -159,7 +180,7 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
               <p className="text-ink-300 text-xs">Sede principal y sucursales en el Tolima</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-ink-300 hover:text-white transition-colors p-1 rounded-md hover:bg-white/10">
+          <button onClick={requestClose} className="text-ink-300 hover:text-white transition-colors p-1 rounded-md hover:bg-white/10">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -371,7 +392,7 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
           </div>
 
           <div className="flex gap-3 pt-2">
-            <button type="button" onClick={onClose} className="btn-secondary flex-1">
+            <button type="button" onClick={requestClose} className="btn-secondary flex-1">
               Cancelar
             </button>
             <button type="submit" disabled={loading} className="btn-primary flex-1">
@@ -384,6 +405,7 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
           </div>
         </form>
       </div>
-    </div>
+      )}
+    </ModalOverlay>
   )
 }
