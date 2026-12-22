@@ -34,11 +34,11 @@ ESTADOS_COMERCIALES = [
 ]
 
 # Recreación no opera estas solicitudes: siguen en el circuito comercial.
+# Congelada sí es visible para Recreación: puede reprogramarla.
 ESTADOS_OCULTOS_RECREACION = {
     ESTADO_VALIDACION,
     ESTADO_DEVUELTA_RECREACION,
     ESTADO_REPROG_COMERCIAL,
-    ESTADO_CONGELADA,
 }
 
 # Ya pasaron la validación comercial al menos una vez.
@@ -52,7 +52,7 @@ ESTADOS_VALIDADOS_COMERCIALMENTE = {
     ESTADO_CONGELADA,
 }
 
-# El promotor puede disparar Reprogramar desde estos estados.
+# Se puede disparar Reprogramar desde estos estados.
 ESTADOS_REPROGRAMABLES = {
     ESTADO_PENDIENTE,
     ESTADO_PROGRAMADO,

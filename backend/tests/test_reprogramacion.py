@@ -293,3 +293,142 @@ def test_reprogramar_desde_pendiente_aprobada(client, mundo, ventana_abierta):
     assert r.status_code == 200, r.text
     assert r.json()["estado"] == ESTADO_REPROG_COMERCIAL
     assert r.json()["reprogramaciones"][0]["estado_anterior"] == ESTADO_PENDIENTE
+
+
+def test_gestor_reprograma_equipo_salta_validacion_comercial(client, mundo, ventana_abierta):
+    hp = login(client, "promo1")
+    sid = _programar(client, mundo, hp)
+    hg = login(client, "gestor1")
+    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hg)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["estado"] == ESTADO_REPROG_RECREACION
+    assert data["recreador_id"] is None
+    snap = data["reprogramaciones"][0]
+    assert snap["estado_circuito"] == ESTADO_REPROG_RECREACION
+    assert snap["solicitado_por_id"] == mundo["g1"].id
+    ha = login(client, "admin")
+    bandeja = client.get("/solicitudes/reprogramaciones", headers=ha).json()
+    assert any(s["id"] == sid for s in bandeja)
+
+
+def test_gestor_no_reprograma_solicitud_ajena(client, mundo, ventana_abierta):
+    hp = login(client, "promo1")
+    sid = _programar(client, mundo, hp)
+    hg2 = login(client, "gestor2")
+    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hg2)
+    assert r.status_code == 403
+
+
+def test_jefe_mercadeo_reprograma_directo_a_recreacion(client, mundo, ventana_abierta):
+    hp = login(client, "promo1")
+    sid = _programar(client, mundo, hp)
+    hj = login(client, "jefe")
+    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hj)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["estado"] == ESTADO_REPROG_RECREACION
+    assert data["reprogramaciones"][0]["estado_circuito"] == ESTADO_REPROG_RECREACION
+    assert data["reprogramaciones"][0]["solicitado_por_id"] == mundo["jefe"].id
+
+
+def test_admin_reprograma_sin_jornada_y_pasa_a_recreacion(client, mundo, monkeypatch):
+    hp = login(client, "promo1")
+    sid = _programar(client, mundo, hp)
+    noche = _bogota(2026, 12, 21, 21, 0)
+
+    def _ahora(ahora=None):
+        return noche
+
+    monkeypatch.setattr("app.core.jornada.ahora_bogota", _ahora)
+    ha = login(client, "admin")
+    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=ha)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["estado"] == ESTADO_REPROG_RECREACION
+    assert data["fecha_evento"] == "2026-12-23"
+    assert data["recreadores_asignados"] == []
+    snap = data["reprogramaciones"][0]
+    assert snap["estado_circuito"] == ESTADO_REPROG_RECREACION
+    assert snap["fecha_evento_anterior"] == "2026-12-22"
+    bandeja = client.get("/solicitudes/reprogramaciones", headers=ha).json()
+    assert any(s["id"] == sid for s in bandeja)
+
+
+def test_superadmin_reprograma_sin_jornada(client, mundo, monkeypatch):
+    hp = login(client, "promo1")
+    sid = _programar(client, mundo, hp)
+    noche = _bogota(2026, 12, 21, 21, 0)
+
+    def _ahora(ahora=None):
+        return noche
+
+    monkeypatch.setattr("app.core.jornada.ahora_bogota", _ahora)
+    hs = login(client, "superadmin")
+    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hs)
+    assert r.status_code == 200, r.text
+    assert r.json()["estado"] == ESTADO_REPROG_RECREACION
+    ventana = client.get(
+        "/comercial/reprogramacion/ventana",
+        params={"fecha_evento": "2026-12-22"},
+        headers=hs,
+    )
+    assert ventana.status_code == 200, ventana.text
+
+
+def test_admin_sigue_validando_horario_basico(client, mundo, ventana_abierta):
+    hp = login(client, "promo1")
+    sid = _programar(client, mundo, hp)
+    ha = login(client, "admin")
+    malo = dict(REPROG, hora_inicio="11:00", hora_fin="09:00")
+    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=malo, headers=ha)
+    assert r.status_code == 400
+    fecha_mala = dict(REPROG, fecha_evento="no-es-fecha")
+    r2 = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=fecha_mala, headers=ha)
+    assert r2.status_code == 422
+
+
+def test_gestor_sigue_sujeto_a_jornada(client, mundo, monkeypatch):
+    hp = login(client, "promo1")
+    sid = _programar(client, mundo, hp)
+    noche = _bogota(2026, 12, 21, 21, 0)
+
+    def _ahora(ahora=None):
+        return noche
+
+    monkeypatch.setattr("app.core.jornada.ahora_bogota", _ahora)
+    hg = login(client, "gestor1")
+    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hg)
+    assert r.status_code == 400
+
+
+def test_recreador_no_puede_reprogramar(client, mundo, ventana_abierta):
+    hp = login(client, "promo1")
+    sid = _programar(client, mundo, hp)
+    hr = login(client, "recre1")
+    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hr)
+    assert r.status_code == 403
+
+
+def test_admin_ve_congelada_y_puede_reprogramarla(client, mundo, ventana_abierta):
+    hp = login(client, "promo1")
+    sid = _programar(client, mundo, hp)
+    client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hp)
+    hg = login(client, "gestor1")
+    client.post(
+        f"/comercial/solicitudes/{sid}/reprogramacion/rechazar",
+        json={"motivo": "No hay cupo comercial"},
+        headers=hg,
+    )
+    ha = login(client, "admin")
+    lista = client.get("/solicitudes/", headers=ha, params={"estado": ESTADO_CONGELADA}).json()
+    assert any(s["id"] == sid for s in lista)
+    bloqueo = client.patch(
+        f"/solicitudes/{sid}/estado",
+        json={"estado": "programado", "recreador_ids": [mundo["rec1"].id]},
+        headers=ha,
+    )
+    assert bloqueo.status_code == 400
+    r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=ha)
+    assert r.status_code == 200, r.text
+    assert r.json()["estado"] == ESTADO_REPROG_RECREACION

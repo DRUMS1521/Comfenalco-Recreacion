@@ -5,6 +5,7 @@ import AlertBanner from '../components/ui/AlertBanner'
 import FieldMessage from '../components/ui/FieldMessage'
 import TimePicker from '../components/TimePicker'
 import HistorialReprogramacion from './HistorialReprogramacion'
+import useAuth from '../hooks/useAuth'
 
 const TIPOS_SERVICIO = [
   'Pausa Activa',
@@ -17,7 +18,25 @@ const TIPOS_SERVICIO = [
   'Otro',
 ]
 
+function esRecreacion(user) {
+  return Boolean(user?.is_admin || user?.is_super_admin)
+}
+
+function saltaValidacionComercial(user) {
+  return Boolean(
+    user?.is_admin
+    || user?.is_super_admin
+    || user?.is_gestor
+    || user?.is_jefe_mercadeo
+    || user?.cargo === 'Gestor Comercial'
+    || user?.cargo === 'Jefe de Mercadeo',
+  )
+}
+
 export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
+  const { user } = useAuth()
+  const recreacion = esRecreacion(user)
+  const directoRecreacion = saltaValidacionComercial(user)
   const [form, setForm] = useState({
     fecha_evento: solicitud.fecha_evento || '',
     hora_inicio: solicitud.hora_inicio || '',
@@ -30,6 +49,14 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
   const [errors, setErrors] = useState({})
 
   useEffect(() => {
+    if (recreacion) {
+      setVentana({
+        permitido: true,
+        mensaje: 'Recreación puede reprogramar fuera de la jornada laboral.',
+        regla: 'Se valida únicamente que la fecha sea válida y que la hora de fin sea mayor a la de inicio.',
+      })
+      return
+    }
     api.get('/comercial/reprogramacion/ventana', { params: { fecha_evento: solicitud.fecha_evento } })
       .then(({ data }) => setVentana(data))
       .catch(() => setVentana({
@@ -37,15 +64,16 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
         mensaje: 'No se pudo validar la ventana laboral.',
         regla: 'Lunes a viernes, 7:00–12:00 y 14:00–17:00 (America/Bogota), con 1 día hábil de anticipación.',
       }))
-  }, [solicitud.fecha_evento])
+  }, [solicitud.fecha_evento, recreacion])
 
-  const bloqueado = ventana && !ventana.permitido
+  const bloqueado = !recreacion && ventana && !ventana.permitido
 
   const submit = async (e) => {
     e.preventDefault()
     if (bloqueado) return
     const next = {}
     if (!form.motivo.trim()) next.motivo = 'Escribe el motivo del cambio'
+    if (!form.fecha_evento) next.fecha_evento = 'Indica la nueva fecha'
     if (!form.hora_inicio) next.hora_inicio = 'Indica la nueva hora de inicio'
     if (!form.hora_fin) next.hora_fin = 'Indica la nueva hora de fin'
     if (form.hora_inicio && form.hora_fin && form.hora_fin <= form.hora_inicio) {
@@ -59,9 +87,15 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
     setErrors({})
     setLoading(true)
     try {
-      await api.post(`/comercial/solicitudes/${solicitud.id}/reprogramar`, form)
-      notify.success('Reprogramación enviada a tu Gestor')
-      onSuccess?.()
+      const { data } = await api.post(`/comercial/solicitudes/${solicitud.id}/reprogramar`, form)
+      if (recreacion) {
+        notify.success('Reprogramación lista para reasignar recreadores')
+      } else if (directoRecreacion) {
+        notify.success('Reprogramación enviada a Recreación')
+      } else {
+        notify.success('Reprogramación enviada a tu Gestor')
+      }
+      onSuccess?.(data)
       onClose()
     } catch (err) {
       notify.apiError(err, 'No se pudo reprogramar')
@@ -83,15 +117,33 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
           <button onClick={onClose} className="text-ink-300 hover:text-white p-2">✕</button>
         </div>
         <form onSubmit={submit} className="p-5 space-y-4 overflow-y-auto" noValidate>
-          <AlertBanner
-            tone={bloqueado ? 'warning' : 'success'}
-            title={bloqueado ? 'Fuera de la ventana de reprogramación' : 'Dentro de la jornada laboral'}
-          >
-            <p>{ventana?.detalle || ventana?.mensaje || 'Validando horario de Comfenalco Tolima…'}</p>
-            <p className="text-[11px] mt-1 opacity-80">
-              {ventana?.regla || 'Lunes a viernes, 7:00 a. m.–12:00 m. y 2:00 p. m.–5:00 p. m. (America/Bogota), con al menos 1 día hábil de anticipación.'}
+          {recreacion ? (
+            <AlertBanner tone="success" title="Sin bloqueo de jornada laboral">
+              <p>
+                Como Recreación puedes reprogramar en cualquier momento. La solicitud
+                pasará a <b>Reprogramación por aprobar</b> para que asignes recreadores enseguida.
+              </p>
+              <p className="text-[11px] mt-1 opacity-80">
+                Solo se exige una fecha válida y que la hora de fin sea mayor a la de inicio.
+              </p>
+            </AlertBanner>
+          ) : (
+            <AlertBanner
+              tone={bloqueado ? 'warning' : 'success'}
+              title={bloqueado ? 'Fuera de la ventana de reprogramación' : 'Dentro de la jornada laboral'}
+            >
+              <p>{ventana?.detalle || ventana?.mensaje || 'Validando horario de Comfenalco Tolima…'}</p>
+              <p className="text-[11px] mt-1 opacity-80">
+                {ventana?.regla || 'Lunes a viernes, 7:00 a. m.–12:00 m. y 2:00 p. m.–5:00 p. m. (America/Bogota), con al menos 1 día hábil de anticipación.'}
+              </p>
+            </AlertBanner>
+          )}
+
+          {directoRecreacion && !recreacion && (
+            <p className="text-xs text-primary-800 bg-primary-50 border border-primary-200 rounded-md px-3 py-2">
+              Esta reprogramación llega directo a Recreación, sin pasar por validación comercial.
             </p>
-          </AlertBanner>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -103,6 +155,7 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
                 disabled={bloqueado}
                 onChange={(e) => setForm((p) => ({ ...p, fecha_evento: e.target.value }))}
               />
+              <FieldMessage error={errors.fecha_evento} />
             </div>
             <div>
               <label className="field-label">Nueva actividad *</label>
@@ -155,7 +208,7 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
           <div className="flex gap-2 pt-1">
             <button type="button" onClick={onClose} className="btn-secondary flex-1">Cerrar</button>
             <button type="submit" disabled={loading || bloqueado} className="btn-primary flex-1">
-              {loading ? 'Enviando…' : 'Enviar reprogramación'}
+              {loading ? 'Enviando…' : recreacion ? 'Guardar y reasignar' : 'Enviar reprogramación'}
             </button>
           </div>
         </form>

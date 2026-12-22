@@ -194,7 +194,11 @@ export default function PromotorComercialView({ tab }) {
         />
       )}
       {detalle && (
-        <SolicitudDetailModal solicitud={detalle} onClose={() => setDetalle(null)} />
+        <SolicitudDetailModal
+          solicitud={detalle}
+          onClose={() => setDetalle(null)}
+          onReprogramar={puedeReprogramar(detalle) ? (sol) => { setDetalle(null); setReprogramar(sol) } : null}
+        />
       )}
       {corregir && (
         <SolicitudModal

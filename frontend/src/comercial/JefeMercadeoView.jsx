@@ -8,6 +8,8 @@ import CalendarioComercial from './CalendarioComercial'
 import { rangoPeriodo, pct, iniciales } from './constants'
 import { Card, EstadoBadge, Kpi, MixDona, RankingEmpresas, Tendencia } from './ui'
 import HistorialReprogramacion from './HistorialReprogramacion'
+import ReprogramarModal from './ReprogramarModal'
+import { puedeReprogramarEstado } from './constants'
 import SolicitudDetailModal from '../components/SolicitudDetailModal'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
@@ -21,6 +23,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
   const [showEmpresa, setShowEmpresa] = useState(false)
   const [solicitudes, setSolicitudes] = useState([])
   const [detalle, setDetalle] = useState(null)
+  const [reprogramar, setReprogramar] = useState(null)
   const rango = rangoPeriodo(filtros.periodo)
 
   const cargar = useCallback(async () => {
@@ -220,16 +223,21 @@ export default function JefeMercadeoView({ tab, setTab }) {
                     {solicitudes.filter((s) => s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'congelada'].includes(s.estado)).concat(
                       solicitudes.filter((s) => !(s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'congelada'].includes(s.estado)))
                     ).slice(0, 12).map((s) => (
-                      <button key={s.id} onClick={() => setDetalle(s)} className="w-full text-left border border-ink-100 rounded-md p-3 hover:bg-ink-50">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="font-semibold text-ink-800">{s.empresa}</p>
-                          <EstadoBadge estado={s.estado} visible={s.estado_visible} />
-                        </div>
-                        <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} · {s.promotor_nombre}</p>
+                      <div key={s.id} className="w-full text-left border border-ink-100 rounded-md p-3 hover:bg-ink-50">
+                        <button type="button" onClick={() => setDetalle(s)} className="w-full text-left">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-semibold text-ink-800">{s.empresa}</p>
+                            <EstadoBadge estado={s.estado} visible={s.estado_visible} />
+                          </div>
+                          <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} · {s.promotor_nombre}</p>
+                        </button>
+                        {puedeReprogramarEstado(s.estado) && (
+                          <button className="btn-outline btn-sm mt-2" onClick={() => setReprogramar(s)}>Reprogramar</button>
+                        )}
                         {s.reprogramaciones?.length > 0 && (
                           <div className="mt-2"><HistorialReprogramacion items={s.reprogramaciones} compact /></div>
                         )}
-                      </button>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -242,7 +250,20 @@ export default function JefeMercadeoView({ tab, setTab }) {
       {showEmpresa && (
         <EmpresaModal onClose={() => setShowEmpresa(false)} onSuccess={cargar} />
       )}
-      {detalle && <SolicitudDetailModal solicitud={detalle} onClose={() => setDetalle(null)} />}
+      {detalle && (
+        <SolicitudDetailModal
+          solicitud={detalle}
+          onClose={() => setDetalle(null)}
+          onReprogramar={puedeReprogramarEstado(detalle.estado) ? (sol) => { setDetalle(null); setReprogramar(sol) } : null}
+        />
+      )}
+      {reprogramar && (
+        <ReprogramarModal
+          solicitud={reprogramar}
+          onClose={() => setReprogramar(null)}
+          onSuccess={() => { setReprogramar(null); cargar() }}
+        />
+      )}
     </div>
   )
 }

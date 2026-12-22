@@ -29,6 +29,7 @@ from app.services.solicitud_service import (
 from app.models.user import User
 from app.core.config import settings
 from app.core.estados import (
+    ESTADO_CONGELADA,
     ESTADO_POR_CORREGIR,
     ESTADO_PROGRAMADO,
     ESTADO_REPROG_RECREACION,
@@ -247,6 +248,11 @@ def cambiar_estado(
         raise HTTPException(
             status_code=400,
             detail="Esta solicitud aún está en el circuito comercial",
+        )
+    if actual.estado == ESTADO_CONGELADA:
+        raise HTTPException(
+            status_code=400,
+            detail="Una actividad congelada se reprograma; no se cambia de estado directamente",
         )
     if actual.estado == ESTADO_REPROG_RECREACION and data.estado == ESTADO_PROGRAMADO:
         try:

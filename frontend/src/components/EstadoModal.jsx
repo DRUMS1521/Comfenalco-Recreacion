@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
 import api from '../services/api'
 import { calcHours, LIMITE_HORAS } from '../utils/hours'
+import { formatHora } from '../utils/timeFormat'
 import AlertBanner from './ui/AlertBanner'
+import { formatFechaCorta, formatFechaLarga, formatSemanaRango } from '../comercial/fechas'
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    color: 'bg-yellow-400', text: 'text-yellow-700', bg: 'bg-yellow-50 border-yellow-200' },
@@ -37,6 +39,8 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
   // exigían tener descargadas TODAS las solicitudes.
   const [validaciones, setValidaciones] = useState({})
   const [limiteHoras, setLimiteHoras]   = useState(LIMITE_HORAS)
+  const [semanaDesde, setSemanaDesde]   = useState(null)
+  const [semanaHasta, setSemanaHasta]   = useState(null)
   const [confirming, setConfirming]         = useState(false)
   const [showCountWarning, setShowCountWarning] = useState(false)
   // Clasificación del exceso por recreador: { [recreadorId]: { tipo, horas } }.
@@ -78,6 +82,8 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
           data.recreadores.forEach((v) => { mapa[v.id] = v })
           setValidaciones(mapa)
           if (data.limite_horas) setLimiteHoras(data.limite_horas)
+          if (data.semana_desde) setSemanaDesde(data.semana_desde)
+          if (data.semana_hasta) setSemanaHasta(data.semana_hasta)
         })
       })
       .catch(() => {})
@@ -291,6 +297,27 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
 
               {/* Asignación de recreadores (multi-select) */}
               {needsRecreador && (
+                <>
+                <div className="rounded-md border border-primary-200 bg-[#f0faf4] px-3 py-2.5 space-y-1">
+                  <p className="text-sm font-semibold text-ink-900">
+                    {formatFechaLarga(solicitud.fecha_evento)} · {formatHora(solicitud.hora_inicio)}
+                    {solicitud.hora_fin ? ` – ${formatHora(solicitud.hora_fin)}` : ''}
+                  </p>
+                  <p className="text-xs text-primary-800">
+                    Horas de la semana: {semanaDesde && semanaHasta
+                      ? formatSemanaRango(semanaDesde, semanaHasta)
+                      : 'calculando…'}
+                  </p>
+                  {solicitud.estado === 'reprogramacion por aprobar' && solicitud.reprogramaciones?.length > 0 && (() => {
+                    const ultima = solicitud.reprogramaciones[solicitud.reprogramaciones.length - 1]
+                    if (!ultima?.fecha_evento_anterior || ultima.fecha_evento_anterior === ultima.fecha_evento_nueva) return null
+                    return (
+                      <p className="text-xs text-accent-800 font-medium">
+                        Reprogramada: {formatFechaCorta(ultima.fecha_evento_anterior)} → {formatFechaCorta(ultima.fecha_evento_nueva)}
+                      </p>
+                    )
+                  })()}
+                </div>
                 <div className="border border-blue-100 bg-blue-50 rounded-md p-3 space-y-2">
                   <p className="text-xs font-semibold text-blue-700 flex items-center gap-1.5">
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -370,6 +397,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                     </div>
                   )}
                 </div>
+                </>
               )}
 
               {/* Alerta de conflicto de horario */}
