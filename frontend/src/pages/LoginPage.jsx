@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { notify } from '../utils/notify'
+import { getErrorMessage } from '../utils/apiError'
 import useAuth from '../hooks/useAuth'
 import { loginRequest } from '../services/auth'
+import FieldMessage from '../components/ui/FieldMessage'
 import logo from '../assets/logo-comfenalco.svg'
 
 const STYLES = `
@@ -91,15 +93,21 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [showPass, setShowPass] = useState(false)
+  const [errors, setErrors] = useState({})
   const { login } = useAuth()
   const navigate = useNavigate()
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!username.trim() || !password.trim()) {
-      notify.error('Ingrese usuario y contraseña')
+    const next = {}
+    if (!username.trim()) next.username = 'Escribe tu usuario'
+    if (!password.trim()) next.password = 'Escribe tu contraseña'
+    if (Object.keys(next).length) {
+      setErrors(next)
+      notify.error('Completa usuario y contraseña para ingresar')
       return
     }
+    setErrors({})
     setLoading(true)
     try {
       const { data } = await loginRequest(username.trim(), password.trim())
@@ -107,7 +115,8 @@ export default function LoginPage() {
       notify.success(`Bienvenido, ${data.full_name || data.username}`)
       navigate('/dashboard')
     } catch (err) {
-      notify.error(err.response?.data?.detail || 'Error al iniciar sesión')
+      notify.apiError(err, 'No se pudo iniciar sesión')
+      setErrors({ form: getErrorMessage(err, 'Usuario o contraseña incorrectos') })
     } finally {
       setLoading(false)
     }
@@ -263,7 +272,7 @@ export default function LoginPage() {
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form onSubmit={handleSubmit} className="space-y-5" noValidate>
 
               {/* Usuario */}
               <div className="a-f1">
@@ -280,18 +289,19 @@ export default function LoginPage() {
                   <input
                     type="text"
                     value={username}
-                    onChange={e => setUsername(e.target.value)}
                     placeholder="tu.usuario"
                     autoComplete="username"
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck="false"
-                    className="input-glow w-full bg-gray-50 border border-gray-200 rounded-xl
+                    onChange={e => { setUsername(e.target.value); if (errors.username) setErrors((p) => ({ ...p, username: '' })) }}
+                    className={`input-glow w-full bg-gray-50 border rounded-xl
                       pl-11 pr-4 py-3.5 text-sm text-gray-900 placeholder-gray-300
-                      focus:outline-none focus:border-green-400 focus:bg-white
-                      transition-all duration-200"
+                      focus:outline-none focus:bg-white
+                      transition-all duration-200 ${errors.username ? 'border-red-500' : 'border-gray-200 focus:border-green-400'}`}
                   />
                 </div>
+                <FieldMessage error={errors.username} />
               </div>
 
               {/* Contraseña */}
@@ -309,16 +319,16 @@ export default function LoginPage() {
                   <input
                     type={showPass ? 'text' : 'password'}
                     value={password}
-                    onChange={e => setPassword(e.target.value)}
                     placeholder="••••••••"
                     autoComplete="current-password"
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck="false"
-                    className="input-glow w-full bg-gray-50 border border-gray-200 rounded-xl
+                    onChange={e => { setPassword(e.target.value); if (errors.password) setErrors((p) => ({ ...p, password: '' })) }}
+                    className={`input-glow w-full bg-gray-50 border rounded-xl
                       pl-11 pr-12 py-3.5 text-sm text-gray-900 placeholder-gray-300
-                      focus:outline-none focus:border-green-400 focus:bg-white
-                      transition-all duration-200"
+                      focus:outline-none focus:bg-white
+                      transition-all duration-200 ${errors.password ? 'border-red-500' : 'border-gray-200 focus:border-green-400'}`}
                   />
                   <button
                     type="button"
@@ -341,6 +351,7 @@ export default function LoginPage() {
                     )}
                   </button>
                 </div>
+                <FieldMessage error={errors.password} />
               </div>
 
               {/* Botón */}

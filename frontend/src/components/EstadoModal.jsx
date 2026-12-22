@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import api from '../services/api'
 import { calcHours, LIMITE_HORAS } from '../utils/hours'
+import AlertBanner from './ui/AlertBanner'
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    color: 'bg-yellow-400', text: 'text-yellow-700', bg: 'bg-yellow-50 border-yellow-200' },
@@ -276,12 +277,15 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                     value={motivo}
                     onChange={(e) => setMotivo(e.target.value)}
                     rows={3}
-                    className="field-input resize-none"
                     placeholder="Explica por qué Recreación devuelve esta solicitud"
+                    className={`field-input resize-none ${necesitaMotivo && !motivo.trim() ? 'border-red-500' : ''}`}
                   />
                   <p className="text-[11px] text-ink-400 mt-1">
                     Si la solicitud es comercial, vuelve al Gestor del promotor como Devuelta por Recreación.
                   </p>
+                  {!motivo.trim() && (
+                    <p className="text-red-700 text-xs mt-1">Escribe el motivo de la devolución para continuar.</p>
+                  )}
                 </div>
               )}
 
@@ -470,26 +474,16 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                   Continuar
                 </button>
               </div>
+              {necesitaMotivo && !motivo.trim() && (
+                <p className="text-xs text-ink-500">Continuar está deshabilitado hasta que escribas el motivo de la devolución.</p>
+              )}
             </>
           ) : showCountWarning ? (
             /* ── Alerta: menos recreadores de los solicitados ── */
             <div className="space-y-4">
-              <div className="text-center py-2">
-                <div className="w-14 h-14 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-3">
-                  <svg className="w-7 h-7 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                      d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                  </svg>
-                </div>
-                <h4 className="text-ink-800 font-bold text-base">Cantidad incompleta</h4>
-                <p className="text-ink-500 text-sm mt-2 leading-relaxed">
-                  La solicitud requiere{' '}
-                  <span className="font-black text-ink-800">{solicitud.cantidad_recreadores}</span>{' '}
-                  recreador{solicitud.cantidad_recreadores !== 1 ? 'es' : ''} y solo has asignado{' '}
-                  <span className="font-black text-amber-600">{selectedIds.length}</span>.
-                </p>
-                <p className="text-ink-400 text-xs mt-2">¿Deseas continuar de todas formas?</p>
-              </div>
+              <AlertBanner tone="warning" title="Cantidad incompleta">
+                La solicitud requiere {solicitud.cantidad_recreadores} recreador{solicitud.cantidad_recreadores !== 1 ? 'es' : ''} y solo has asignado {selectedIds.length}. ¿Deseas continuar de todas formas?
+              </AlertBanner>
 
               <div className="flex gap-3">
                 <button onClick={() => { setShowCountWarning(false); setConfirming(false) }} className="btn-secondary flex-1">

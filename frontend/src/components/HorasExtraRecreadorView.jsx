@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import api from '../services/api'
 import { getMondayOfDate, toYMD } from '../utils/hours'
 import HoraExtraDetailModal from './HoraExtraDetailModal'
+import AlertBanner from './ui/AlertBanner'
+import { getErrorMessage } from '../utils/apiError'
 
 const MESES_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
@@ -21,6 +23,7 @@ export default function HorasExtraRecreadorView() {
   const [referencia, setReferencia] = useState(() => new Date())
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [diaSeleccionado, setDiaSeleccionado] = useState(null)
 
   const { fechaDesde, fechaHasta, label } = useMemo(() => {
@@ -48,11 +51,12 @@ export default function HorasExtraRecreadorView() {
 
   const fetchData = useCallback(async () => {
     setLoading(true)
+    setError(null)
     try {
       const { data: res } = await api.get('/horas-extra/mias', { params: { fecha_desde: fechaDesde, fecha_hasta: fechaHasta } })
       setData(res)
     } catch (e) {
-      console.error(e)
+      setError(getErrorMessage(e, 'No se pudieron cargar tus horas extra'))
     } finally {
       setLoading(false)
     }
@@ -81,6 +85,11 @@ export default function HorasExtraRecreadorView() {
 
   return (
     <div className="space-y-4">
+      {error && (
+        <AlertBanner tone="error" title="No se pudieron cargar tus horas extra" onRetry={fetchData}>
+          {error}
+        </AlertBanner>
+      )}
       {/* Selector de periodo */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex gap-1 border border-ink-200 rounded-md p-1 w-fit">

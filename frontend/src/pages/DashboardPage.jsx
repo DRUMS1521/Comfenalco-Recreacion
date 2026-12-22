@@ -22,6 +22,8 @@ import AsistenteChat from '../components/AsistenteChat'
 import ComercialApp from '../comercial/ComercialApp'
 import HistorialReprogramacion from '../comercial/HistorialReprogramacion'
 import { MotivoModal } from '../comercial/ui'
+import AlertBanner from '../components/ui/AlertBanner'
+import { getErrorMessage } from '../utils/apiError'
 
 // Diferidas: recharts pesa más que todo el resto de la app y solo se necesita al
 // abrir Estadísticas; Viáticos solo lo usa el jefe de recreación.
@@ -240,6 +242,7 @@ export default function DashboardPage() {
   const [resumen, setResumen] = useState({ total: 0, por_estado: {}, finalizadas_semana: 0 })
   const [eventosHoy, setEventosHoy] = useState([])
   const [loading, setLoading] = useState(true)
+  const [errorCarga, setErrorCarga] = useState(null)
   // Un usuario solo de cotizaciones entra directo a su módulo
   const [tab, setTab] = useState(() =>
     (user?.is_cotizador && !user?.is_admin && !user?.is_promotor && !user?.is_recreador)
@@ -304,8 +307,9 @@ export default function DashboardPage() {
       if (searchDebounced) params.q = searchDebounced
       const { data } = await api.get('/solicitudes/paginadas', { params })
       setPagina(data)
+      setErrorCarga(null)
     } catch (e) {
-      console.error(e)
+      setErrorCarga(getErrorMessage(e, 'No se pudieron cargar las solicitudes'))
     } finally {
       setLoading(false)
     }
@@ -319,8 +323,9 @@ export default function DashboardPage() {
         params: { incluir_administrativo: incluirAdmin },
       })
       setSolicitudes(data)
+      setErrorCarga(null)
     } catch (e) {
-      console.error(e)
+      setErrorCarga(getErrorMessage(e, 'No se pudieron cargar las solicitudes'))
     }
   }, [solicitudes.length, incluirAdmin])
 
@@ -411,7 +416,7 @@ export default function DashboardPage() {
       await refrescar()
       notify.success(`Estado actualizado: ${ESTADO_CONFIG[estado]?.label || estado}`)
     } catch (err) {
-      notify.error(err.response?.data?.detail || 'Error al actualizar estado')
+      notify.apiError(err, 'No se pudo actualizar el estado')
     }
   }
 
@@ -422,7 +427,7 @@ export default function DashboardPage() {
       await refrescar()
       notify.success('Actividad marcada como finalizada')
     } catch (err) {
-      notify.error(err.response?.data?.detail || 'Error al finalizar')
+      notify.apiError(err, 'No se pudo finalizar la actividad')
     }
   }
 
@@ -695,6 +700,12 @@ export default function DashboardPage() {
                 </svg>
               </button>
             </div>
+          )}
+
+          {errorCarga && (
+            <AlertBanner tone="error" title="No se pudieron cargar las solicitudes" onRetry={refrescar}>
+              {errorCarga}
+            </AlertBanner>
           )}
 
           {/* Contenido principal */}
@@ -1127,7 +1138,7 @@ export default function DashboardPage() {
               setRechazoReprog(null)
               await refrescar()
             } catch (err) {
-              notify.error(err.response?.data?.detail || 'No se pudo rechazar')
+              notify.apiError(err, 'No se pudo rechazar')
             }
           }}
         />

@@ -7,6 +7,8 @@ import Filtros, { filtrosVacios, paramsDeFiltros } from './Filtros'
 import CalendarioComercial from './CalendarioComercial'
 import { rangoPeriodo, pct, iniciales } from './constants'
 import { Card, EstadoBadge, Kpi, MixBarras, MotivoModal } from './ui'
+import AlertBanner from '../components/ui/AlertBanner'
+import { getErrorMessage } from '../utils/apiError'
 import HistorialReprogramacion from './HistorialReprogramacion'
 
 export default function GestorComercialView({ tab }) {
@@ -15,12 +17,14 @@ export default function GestorComercialView({ tab }) {
   const [dash, setDash] = useState(null)
   const [cola, setCola] = useState({ en_validacion: [], reprogramaciones: [], devueltas_recreacion: [], en_correccion: [], congeladas: [] })
   const [loading, setLoading] = useState(true)
+  const [errorCarga, setErrorCarga] = useState(null)
   const [motivo, setMotivo] = useState(null)
   const [solucionar, setSolucionar] = useState(null)
   const rango = rangoPeriodo(filtros.periodo)
 
   const cargar = useCallback(async () => {
     setLoading(true)
+    setErrorCarga(null)
     try {
       const params = paramsDeFiltros(filtros, rango)
       const [{ data: cat }, { data: d }, { data: c }] = await Promise.all([
@@ -32,7 +36,8 @@ export default function GestorComercialView({ tab }) {
       setDash(d)
       setCola(c)
     } catch (e) {
-      notify.error(e.response?.data?.detail || 'No se pudo cargar la validación')
+      setErrorCarga(getErrorMessage(e, 'No se pudo cargar la validación'))
+      notify.apiError(e, 'No se pudo cargar la validación')
     } finally {
       setLoading(false)
     }
@@ -49,7 +54,7 @@ export default function GestorComercialView({ tab }) {
       notify.success('Solicitud confirmada y enviada a Recreación')
       cargar()
     } catch (e) {
-      notify.error(e.response?.data?.detail || 'No se pudo confirmar')
+      notify.apiError(e, 'No se pudo confirmar')
     }
   }
 
@@ -68,7 +73,7 @@ export default function GestorComercialView({ tab }) {
       setMotivo(null)
       cargar()
     } catch (e) {
-      notify.error(e.response?.data?.detail || 'No se pudo devolver')
+      notify.apiError(e, 'No se pudo devolver')
     }
   }
 
@@ -78,7 +83,7 @@ export default function GestorComercialView({ tab }) {
       notify.success('Reprogramación aprobada y enviada a Recreación')
       cargar()
     } catch (e) {
-      notify.error(e.response?.data?.detail || 'No se pudo aprobar la reprogramación')
+      notify.apiError(e, 'No se pudo aprobar la reprogramación')
     }
   }
 
@@ -104,6 +109,11 @@ export default function GestorComercialView({ tab }) {
   return (
     <div className="space-y-5">
       {banner}
+      {errorCarga && (
+        <AlertBanner tone="error" title="No se pudo cargar la validación" onRetry={cargar}>
+          {errorCarga}
+        </AlertBanner>
+      )}
       <div>
         <h1 className="text-2xl font-bold text-ink-900">{tab === 'estadisticas' ? 'Estadísticas de mi equipo' : 'Validación comercial'}</h1>
         <p className="text-sm text-ink-400 mt-0.5">

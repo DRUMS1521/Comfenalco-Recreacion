@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ESTADOS, colorTipo, pct } from './constants'
 
 export function EstadoBadge({ estado, visible }) {
@@ -165,6 +166,8 @@ export function Tendencia({ series }) {
 }
 
 export function MotivoModal({ title, info, onClose, onConfirm, confirmLabel = 'Devolver' }) {
+  const [motivo, setMotivo] = useState('')
+  const [error, setError] = useState('')
   return (
     <div className="modal-overlay">
       <div className="absolute inset-0" onClick={onClose} />
@@ -174,17 +177,29 @@ export function MotivoModal({ title, info, onClose, onConfirm, confirmLabel = 'D
         </div>
         <form
           className="p-5 space-y-4"
+          noValidate
           onSubmit={(e) => {
             e.preventDefault()
-            const motivo = e.target.motivo.value.trim()
-            if (!motivo) return
-            onConfirm(motivo)
+            const texto = motivo.trim()
+            if (!texto) {
+              setError('Escribe el motivo para continuar')
+              return
+            }
+            onConfirm(texto)
           }}
         >
           {info && <div className="text-sm text-ink-600 bg-ink-50 border border-ink-100 rounded-md p-3">{info}</div>}
           <div>
             <label className="field-label">Motivo *</label>
-            <textarea name="motivo" rows={3} required className="field-input resize-none" placeholder="Explica qué debe corregirse" />
+            <textarea
+              name="motivo"
+              rows={3}
+              value={motivo}
+              onChange={(e) => { setMotivo(e.target.value); if (error) setError('') }}
+              className={`field-input resize-none ${error ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
+              placeholder="Explica qué debe corregirse"
+            />
+            {error && <p className="text-red-700 text-xs mt-1">{error}</p>}
           </div>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={onClose} className="btn-secondary">Cancelar</button>

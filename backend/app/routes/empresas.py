@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 from app.core.database import get_db
 from app.models.empresa import Empresa
-from app.schemas.empresa import EmpresaCreate, EmpresaResponse
+from app.schemas.empresa import EmpresaCreate, EmpresaResponse, nit_solo_digitos
 from app.services.auth_service import get_current_user
 from app.models.user import User
 from app.core.roles import es_jefe_mercadeo
@@ -46,8 +46,9 @@ def crear_empresa(
             status_code=403,
             detail="Solo Recreación o el Jefe de Mercadeo pueden registrar empresas",
         )
-    existing = db.query(Empresa).filter(Empresa.nit == data.nit).first()
-    if existing:
+    nit_nuevo = nit_solo_digitos(data.nit)
+    existentes = db.query(Empresa).all()
+    if any(nit_solo_digitos(emp.nit) == nit_nuevo for emp in existentes):
         raise HTTPException(status_code=400, detail="Ya existe una empresa con ese NIT")
     empresa = Empresa(nombre=data.nombre, nit=data.nit)
     db.add(empresa)

@@ -30,7 +30,7 @@ export default function UsersView() {
       const { data } = await api.get('/users/')
       setUsers(data)
     } catch (err) {
-      notify.error(err.response?.data?.detail || 'Error al cargar usuarios')
+      notify.apiError(err, 'No se pudieron cargar los usuarios')
     } finally {
       setLoading(false)
     }
@@ -54,7 +54,7 @@ export default function UsersView() {
       }
       setModalUser(undefined)
     } catch (err) {
-      notify.error(err.response?.data?.detail || 'Error al guardar')
+      notify.apiError(err, 'No se pudo guardar el usuario')
     } finally {
       setSaving(false)
     }
@@ -66,7 +66,7 @@ export default function UsersView() {
       setUsers((prev) => prev.map((u) => u.id === data.id ? data : u))
       notify.success(data.is_active ? `${data.full_name} activado` : `${data.full_name} desactivado`)
     } catch (err) {
-      notify.error(err.response?.data?.detail || 'Error al cambiar estado')
+      notify.apiError(err, 'No se pudo cambiar el estado del usuario')
     }
   }
 
