@@ -5,7 +5,7 @@ import { notify } from '../utils/notify'
 import { formatHora } from '../utils/timeFormat'
 import Filtros, { filtrosVacios, paramsDeFiltros } from './Filtros'
 import CalendarioComercial from './CalendarioComercial'
-import { rangoPeriodo, pct } from './constants'
+import { rangoPeriodo, pct, puedeReprogramarEstado } from './constants'
 import { Card, EstadoBadge, Kpi, MixDona } from './ui'
 import ReprogramarModal from './ReprogramarModal'
 import HistorialReprogramacion from './HistorialReprogramacion'
@@ -51,7 +51,7 @@ export default function PromotorComercialView({ tab }) {
 
   const porCorregir = lista.filter((s) => s.estado === 'por corregir')
   const congeladas = lista.filter((s) => s.estado === 'congelada')
-  const puedeReprogramar = (s) => ['pendiente', 'programado', 'congelada'].includes(s.estado)
+  const puedeReprogramar = (s) => puedeReprogramarEstado(s.estado)
   const k = dash?.kpis || {}
   const gestor = catalogos?.mi_gestor?.nombre || 'tu Gestor'
 

@@ -52,9 +52,9 @@ ESTADOS_VALIDADOS_COMERCIALMENTE = {
     ESTADO_CONGELADA,
 }
 
-# Se puede disparar Reprogramar desde estos estados.
+# Reprogramar solo aplica a actividades ya asignadas, o congeladas
+# cuando una reprogramación previa fue rechazada y se propone otra fecha.
 ESTADOS_REPROGRAMABLES = {
-    ESTADO_PENDIENTE,
     ESTADO_PROGRAMADO,
     ESTADO_CONGELADA,
 }

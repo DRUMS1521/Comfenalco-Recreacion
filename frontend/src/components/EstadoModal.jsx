@@ -15,6 +15,35 @@ const ESTADO_CONFIG = {
 
 const ESTADOS = ['pendiente', 'programado', 'por corregir', 'eliminado']
 
+function primerValor(...valores) {
+  for (const v of valores) {
+    if (v !== null && v !== undefined && String(v).trim()) return String(v).trim()
+  }
+  return ''
+}
+
+function sucursalDe(solicitud) {
+  return solicitud?.sucursal && typeof solicitud.sucursal === 'object' ? solicitud.sucursal : null
+}
+
+function nombreSucursal(solicitud) {
+  const suc = sucursalDe(solicitud)
+  const nombre = primerValor(solicitud?.sucursal_nombre, suc?.nombre)
+  if (nombre) return nombre
+  if (solicitud?.empresa_id && !suc) return 'Sede principal'
+  return ''
+}
+
+function FilaResumen({ label, value }) {
+  if (!value) return null
+  return (
+    <div>
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{label}</p>
+      <p className="text-sm text-slate-800 font-medium break-words">{value}</p>
+    </div>
+  )
+}
+
 // Tipos con los que se clasifica el exceso sobre el límite semanal.
 const TIPOS_HORA_EXTRA = [
   { value: 'diurnas',     label: 'Extras diurnas',     desc: 'Exceso en jornada diurna' },
@@ -229,7 +258,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
 
   return (
     <div className="modal-overlay">
-      <div className="bg-white rounded-md border border-ink-200 w-full max-w-sm overflow-hidden max-h-[90vh] flex flex-col">
+      <div className="bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4 flex items-center justify-between shrink-0">
           <div>
@@ -547,6 +576,35 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                     Solicitud de <span className="font-semibold text-ink-700">{solicitud.empresa}</span>
                   </p>
                 )}
+                {(() => {
+                  const suc = sucursalDe(solicitud)
+                  const sede = nombreSucursal(solicitud)
+                  const municipio = primerValor(solicitud.municipio, solicitud.ciudad, suc?.municipio, suc?.ciudad)
+                  const direccion = primerValor(solicitud.direccion, solicitud.ubicacion, solicitud.lugar, suc?.direccion, suc?.ubicacion, suc?.lugar)
+                  const contacto = primerValor(solicitud.persona_contacto, solicitud.contacto, suc?.persona_contacto, suc?.contacto)
+                  const celular = primerValor(solicitud.celular, solicitud.telefono, solicitud.telefono_email, suc?.celular, suc?.telefono, suc?.telefono_email)
+                  const semana = semanaDesde && semanaHasta ? formatSemanaRango(semanaDesde, semanaHasta) : ''
+                  return (
+                    <div className="mt-3 text-left rounded-md border border-slate-200 bg-white p-3 space-y-2.5">
+                      <FilaResumen label="Empresa" value={solicitud.empresa} />
+                      <FilaResumen label="Sucursal / Sede" value={sede} />
+                      <FilaResumen label="Tipo de actividad" value={solicitud.tipo_servicio} />
+                      <FilaResumen
+                        label="Fecha y horario"
+                        value={[
+                          formatFechaLarga(solicitud.fecha_evento),
+                          `${formatHora(solicitud.hora_inicio)}${solicitud.hora_fin ? ` – ${formatHora(solicitud.hora_fin)}` : ''}`,
+                          horasNuevas ? `${fmt(horasNuevas)}h` : '',
+                          semana ? `Semana ${semana}` : '',
+                        ].filter(Boolean).join(' · ')}
+                      />
+                      <FilaResumen label="Municipio" value={municipio} />
+                      <FilaResumen label="Dirección" value={direccion} />
+                      <FilaResumen label="Contacto" value={contacto} />
+                      <FilaResumen label="Celular" value={celular} />
+                    </div>
+                  )
+                })()}
                 <div className={`inline-flex items-center gap-2 mt-3 px-4 py-2 rounded-full border ${cfg.bg} ${cfg.text}`}>
                   <span className={`w-2.5 h-2.5 rounded-full ${cfg.color}`} />
                   <span className="font-bold text-sm">{cfg.label}</span>

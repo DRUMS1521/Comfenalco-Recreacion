@@ -149,7 +149,7 @@ def solicitar_reprogramacion(
     _autorizar_reprogramacion(db, sol, actor)
     if sol.estado not in ESTADOS_REPROGRAMABLES:
         raise ValueError(
-            "Solo se reprograman solicitudes aprobadas, programadas o congeladas"
+            "Solo se reprograman solicitudes ya programadas o congeladas"
         )
     if data.hora_fin <= data.hora_inicio:
         raise ValueError("La hora de fin debe ser mayor a la de inicio")
@@ -167,7 +167,7 @@ def solicitar_reprogramacion(
     if not reservar_estado(db, sol.id, estado_origen, estado_destino):
         db.rollback()
         raise ValueError(
-            "Solo se reprograman solicitudes aprobadas, programadas o congeladas"
+            "Solo se reprograman solicitudes ya programadas o congeladas"
         )
     db.refresh(sol)
 

@@ -41,7 +41,7 @@ export function colorTipo(tipo) {
   return COLOR_TIPO[tipo] || '#4f4f48'
 }
 
-export const ESTADOS_REPROGRAMABLES = ['pendiente', 'programado', 'congelada']
+export const ESTADOS_REPROGRAMABLES = ['programado', 'congelada']
 
 export function puedeReprogramarEstado(estado) {
   return ESTADOS_REPROGRAMABLES.includes(estado)

@@ -22,6 +22,7 @@ import AsistenteChat from '../components/AsistenteChat'
 import ComercialApp from '../comercial/ComercialApp'
 import ReprogramarModal from '../comercial/ReprogramarModal'
 import ReprogramacionPendienteCard from '../comercial/ReprogramacionPendienteCard'
+import ReprogramacionReviewModal from '../comercial/ReprogramacionReviewModal'
 import { puedeReprogramarEstado } from '../comercial/constants'
 import { MotivoModal } from '../comercial/ui'
 import AlertBanner from '../components/ui/AlertBanner'
@@ -286,6 +287,7 @@ export default function DashboardPage() {
   const [reprogramaciones, setReprogramaciones] = useState([])
   const [rechazoReprog, setRechazoReprog] = useState(null)
   const [reprogramarTarget, setReprogramarTarget] = useState(null)
+  const [revisionReprog, setRevisionReprog] = useState(null)
 
   const isRecreador = user?.is_recreador
   const isAdmin = user?.is_admin
@@ -651,32 +653,31 @@ export default function DashboardPage() {
 
           {isAdmin && tab === 'lista' && (
             <div className="space-y-3">
-              <div className="rounded-md border border-primary-200 bg-gradient-to-r from-[#f0faf4] to-[#fbf7ee] px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+              <div className="rounded-md border border-slate-200 bg-white px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-full bg-primary-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                  <div className="w-10 h-10 rounded-full bg-[#1a6b3a] text-white flex items-center justify-center shrink-0">
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                     </svg>
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-sm font-bold text-ink-900">Reprogramaciones por aprobar / reasignar</h2>
-                    <p className="text-xs text-ink-500 mt-0.5">Compara Antes vs Ahora y reasigna recreadores.</p>
+                    <h2 className="text-sm font-bold text-slate-900">Reprogramaciones por aprobar / reasignar</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">Abre cada solicitud para comparar Antes vs Ahora.</p>
                   </div>
                 </div>
-                <span className="shrink-0 inline-flex items-center justify-center min-w-[2rem] h-8 px-2.5 rounded-full bg-primary-600 text-white text-sm font-bold">
+                <span className="shrink-0 inline-flex items-center justify-center min-w-[2rem] h-8 px-2.5 rounded-full bg-[#1a6b3a] text-white text-sm font-bold">
                   {reprogramaciones.length}
                 </span>
               </div>
               {reprogramaciones.length === 0 ? (
                 <p className="card-corp px-4 sm:px-5 py-4 text-sm text-ink-400">Sin reprogramaciones pendientes de Recreación</p>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-2">
                   {reprogramaciones.map((s) => (
                     <ReprogramacionPendienteCard
                       key={s.id}
                       solicitud={s}
-                      onVerDetalle={setDetailTarget}
-                      onAprobar={setEstadoTarget}
+                      onRevisar={setRevisionReprog}
                       onRechazar={setRechazoReprog}
                     />
                   ))}
@@ -1139,6 +1140,16 @@ export default function DashboardPage() {
           onReprogramar={isAdmin && puedeReprogramarEstado(detailTarget.estado)
             ? (sol) => { setDetailTarget(null); setReprogramarTarget(sol) }
             : null}
+        />
+      )}
+
+      {revisionReprog && (
+        <ReprogramacionReviewModal
+          solicitud={revisionReprog}
+          onClose={() => setRevisionReprog(null)}
+          onVerDetalle={(sol) => { setRevisionReprog(null); setDetailTarget(sol) }}
+          onRechazar={(sol) => { setRevisionReprog(null); setRechazoReprog(sol) }}
+          onAprobar={(sol) => { setRevisionReprog(null); setEstadoTarget(sol) }}
         />
       )}
 

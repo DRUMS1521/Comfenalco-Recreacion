@@ -5,7 +5,6 @@ import pytest
 
 from app.core.estados import (
     ESTADO_CONGELADA,
-    ESTADO_PENDIENTE,
     ESTADO_PROGRAMADO,
     ESTADO_REPROG_COMERCIAL,
     ESTADO_REPROG_RECREACION,
@@ -284,15 +283,17 @@ def test_busqueda_empresas_por_nit_y_nombre(client, mundo):
     assert all("Banco" not in e["nombre"] for e in por_nombre)
 
 
-def test_reprogramar_desde_pendiente_aprobada(client, mundo, ventana_abierta):
+def test_no_reprograma_solicitud_pendiente(client, mundo, ventana_abierta):
     hp = login(client, "promo1")
     sid = client.post("/solicitudes/", json=SOLICITUD, headers=hp).json()["id"]
     hg = login(client, "gestor1")
     client.post(f"/comercial/solicitudes/{sid}/confirmar", headers=hg)
     r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hp)
-    assert r.status_code == 200, r.text
-    assert r.json()["estado"] == ESTADO_REPROG_COMERCIAL
-    assert r.json()["reprogramaciones"][0]["estado_anterior"] == ESTADO_PENDIENTE
+    assert r.status_code == 400, r.text
+    assert "programadas o congeladas" in r.json()["detail"].lower()
+    ha = login(client, "admin")
+    r_admin = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=ha)
+    assert r_admin.status_code == 400
 
 
 def test_gestor_reprograma_equipo_salta_validacion_comercial(client, mundo, ventana_abierta):
