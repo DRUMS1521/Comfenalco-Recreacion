@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react'
 import useAuth from '../hooks/useAuth'
 import Sidebar from '../components/Sidebar'
 import SolicitudModal from '../components/SolicitudModal'
@@ -249,7 +249,31 @@ function SolicitudCard({ sol, isAdmin, onVerDetalle, onCambiarEstado, onFinaliza
   )
 }
 
-const PAGE_SIZE = 10
+const PAGE_SIZE_DEFAULT = 20
+const PAGE_SIZES = [20, 50, 100]
+
+function paginasConElipsis(page, totalPages) {
+  if (totalPages <= 0) return []
+  if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1)
+  const visibles = new Set([1, totalPages, page, page - 1, page + 1])
+  if (page <= 3) {
+    visibles.add(2)
+    visibles.add(3)
+    visibles.add(4)
+  }
+  if (page >= totalPages - 2) {
+    visibles.add(totalPages - 1)
+    visibles.add(totalPages - 2)
+    visibles.add(totalPages - 3)
+  }
+  const nums = [...visibles].filter((n) => n >= 1 && n <= totalPages).sort((a, b) => a - b)
+  const out = []
+  nums.forEach((n, i) => {
+    if (i > 0 && n - nums[i - 1] > 1) out.push('…')
+    out.push(n)
+  })
+  return out
+}
 
 export default function DashboardPage() {
   const { user } = useAuth()
@@ -258,9 +282,11 @@ export default function DashboardPage() {
   // bajo demanda). El listado del admin usa paginación en servidor.
   const [solicitudes, setSolicitudes] = useState([])
   // Página actual del listado (admin) resuelta en el servidor
-  const [pagina, setPagina] = useState({ items: [], total: 0, page: 1, page_size: PAGE_SIZE, pages: 1 })
+  const [pagina, setPagina] = useState({ items: [], total: 0, page: 1, page_size: PAGE_SIZE_DEFAULT, pages: 0, total_pages: 0 })
   // Contadores por estado resueltos con GROUP BY en el servidor
   const [resumen, setResumen] = useState({ total: 0, por_estado: {}, finalizadas_semana: 0 })
+  const listaRef = useRef(null)
+  const primeraCarga = useRef(true)
   const [eventosHoy, setEventosHoy] = useState([])
   const [loading, setLoading] = useState(true)
   const [errorCarga, setErrorCarga] = useState(null)
@@ -284,6 +310,11 @@ export default function DashboardPage() {
   const [searchDebounced, setSearchDebounced] = useState('')
   const [sortDir, setSortDir] = useState('asc')   // 'asc' | 'desc' por fecha_evento
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_DEFAULT)
+  const [tipoSolicitud, setTipoSolicitud] = useState('todas')
+  const [fechaDesde, setFechaDesde] = useState('')
+  const [fechaHasta, setFechaHasta] = useState('')
+  const [cargandoPagina, setCargandoPagina] = useState(false)
   // El descarte del aviso de hoy se recuerda durante la sesión (antes volvía a
   // aparecer en cada recarga).
   const [dismissedHoy, setDismissedHoy] = useState(
@@ -320,23 +351,56 @@ export default function DashboardPage() {
 
   /** Página del listado del admin: filtra, cuenta y ordena en el servidor. */
   const fetchPagina = useCallback(async () => {
-    setLoading(true)
+    if (primeraCarga.current) setLoading(true)
+    else setCargandoPagina(true)
     try {
       const params = {
-        page, page_size: PAGE_SIZE, sort_dir: sortDir,
+        page, page_size: pageSize, sort_dir: sortDir,
+        orden: sortDir === 'desc' ? 'fecha_desc' : 'fecha_asc',
         incluir_administrativo: incluirAdmin,
+        incluir_administrativas: incluirAdmin,
+        tipo_solicitud: tipoSolicitud,
       }
-      if (filtroEstado) params.estado = filtroEstado
+      if (tipoSolicitud === 'todas') {
+        if (filtroEstado) params.estado = filtroEstado
+        else params.estado = 'todas'
+      } else {
+        params.estado = 'todas'
+      }
       if (searchDebounced) params.q = searchDebounced
+      if (fechaDesde) params.fecha_desde = fechaDesde
+      if (fechaHasta) params.fecha_hasta = fechaHasta
       const { data } = await api.get('/solicitudes/paginadas', { params })
       setPagina(data)
+      if (data.kpis) {
+        setResumen((prev) => ({
+          ...prev,
+          pendientes: data.kpis.pendientes,
+          programadas: data.kpis.programadas,
+          por_corregir: data.kpis.por_corregir,
+          finalizadas_semana: data.kpis.finalizadas_semana,
+          finalizadas_total: data.kpis.finalizadas_total,
+          administrativas: data.kpis.administrativas,
+          reprogramaciones_por_aprobar: data.kpis.reprogramaciones_por_aprobar,
+          por_estado: {
+            ...(prev.por_estado || {}),
+            pendiente: data.kpis.pendientes,
+            programado: data.kpis.programadas,
+            'por corregir': data.kpis.por_corregir,
+            finalizado: data.kpis.finalizadas_total,
+            'reprogramacion por aprobar': data.kpis.reprogramaciones_por_aprobar,
+          },
+        }))
+      }
       setErrorCarga(null)
     } catch (e) {
       setErrorCarga(getErrorMessage(e, 'No se pudieron cargar las solicitudes'))
     } finally {
+      primeraCarga.current = false
       setLoading(false)
+      setCargandoPagina(false)
     }
-  }, [page, filtroEstado, searchDebounced, sortDir, incluirAdmin])
+  }, [page, pageSize, filtroEstado, searchDebounced, sortDir, incluirAdmin, tipoSolicitud, fechaDesde, fechaHasta])
 
   /** Lista completa bajo demanda (calendarios, vistas por día, recreador/promotor). */
   const fetchListaCompleta = useCallback(async (force = false) => {
@@ -417,8 +481,33 @@ export default function DashboardPage() {
     }
   }, [user?.is_admin])
 
-  // Reset page cuando cambia filtro, búsqueda u orden
-  useEffect(() => { setPage(1) }, [filtroEstado, searchDebounced, sortDir])
+  // Reset page cuando cambia filtro, búsqueda, tipo, fechas, tamaño u orden
+  useEffect(() => { setPage(1) }, [filtroEstado, searchDebounced, sortDir, tipoSolicitud, fechaDesde, fechaHasta, pageSize, incluirAdmin])
+
+  const irAPagina = (siguiente) => {
+    setPage(siguiente)
+    listaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const hayFiltrosActivos = Boolean(
+    search || tipoSolicitud !== 'todas' || fechaDesde || fechaHasta || (filtroEstado && filtroEstado !== 'pendiente')
+  )
+
+  const limpiarFiltros = () => {
+    setSearch('')
+    setSearchDebounced('')
+    setTipoSolicitud('todas')
+    setFechaDesde('')
+    setFechaHasta('')
+    setFiltroEstado('pendiente')
+    setSortDir('asc')
+    setPage(1)
+  }
+
+  const aplicarEstado = (estado) => {
+    setTipoSolicitud('todas')
+    setFiltroEstado(estado === 'todas' ? null : estado)
+  }
 
   // La búsqueda se envía al servidor con un pequeño retardo (evita una petición por tecla)
   useEffect(() => {
@@ -533,9 +622,11 @@ export default function DashboardPage() {
   // El admin ya no filtra, ordena ni pagina en el navegador: la página y el total
   // vienen resueltos por el servidor.
   const solicitudesFiltradas = pagina.items
-  const totalPages = pagina.pages
+  const totalPages = pagina.total_pages ?? pagina.pages ?? 0
   const paginadas = pagina.items
   const totalResultados = pagina.total
+  const mostrandoDesde = totalResultados === 0 ? 0 : (pagina.page - 1) * pagina.page_size + 1
+  const mostrandoHasta = Math.min(pagina.page * pagina.page_size, totalResultados)
 
   const PAGE_TITLES = {
     lista:        isRecreador ? 'Mis Asignaciones' : isPromotor ? 'Mis Solicitudes' : 'Solicitudes',
@@ -597,11 +688,11 @@ export default function DashboardPage() {
             isAdmin ? (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 {ADMIN_STATS.map((s) => {
-                  const activo = filtroEstado === s.estado
+                  const activo = tipoSolicitud === 'todas' && filtroEstado === s.estado
                   return (
                     <button
                       key={s.estado}
-                      onClick={() => setFiltroEstado(s.estado)}
+                      onClick={() => aplicarEstado(s.estado)}
                       className={`relative text-left rounded-md border p-4 flex items-center gap-3
                         transition-colors duration-150
                         ${activo ? s.activeCls : s.inactiveCls}`}
@@ -647,41 +738,6 @@ export default function DashboardPage() {
             )
           )}
 
-          {isAdmin && tab === 'lista' && (
-            <div className="space-y-3">
-              <div className="rounded-md border border-slate-200 bg-white px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-full bg-[#1a6b3a] text-white flex items-center justify-center shrink-0">
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-sm font-bold text-slate-900">Reprogramaciones por aprobar / reasignar</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">Abre cada solicitud para comparar Antes vs Ahora.</p>
-                  </div>
-                </div>
-                <span className="shrink-0 inline-flex items-center justify-center min-w-[2rem] h-8 px-2.5 rounded-full bg-[#1a6b3a] text-white text-sm font-bold">
-                  {reprogramaciones.length}
-                </span>
-              </div>
-              {reprogramaciones.length === 0 ? (
-                <p className="card-corp px-4 sm:px-5 py-4 text-sm text-ink-400">Sin reprogramaciones pendientes de Recreación</p>
-              ) : (
-                <div className="space-y-2">
-                  {reprogramaciones.map((s) => (
-                    <ReprogramacionPendienteCard
-                      key={s.id}
-                      solicitud={s}
-                      onRevisar={setRevisionReprog}
-                      onRechazar={setRechazoReprog}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
           {/* Banner: Eventos de hoy (solo admin, tab lista) */}
           {isAdmin && tab === 'lista' && eventosHoy.length > 0 && !dismissedHoy && (
             <div className="view-enter bg-[#111827] border-l-2 border-[#16A34A] rounded-md px-4 py-2.5 flex items-center gap-3">
@@ -707,7 +763,7 @@ export default function DashboardPage() {
                 </p>
               </div>
               <button
-                onClick={() => setFiltroEstado('programado')}
+                onClick={() => aplicarEstado('programado')}
                 className="shrink-0 text-xs font-semibold uppercase tracking-wider text-white bg-[#1A6B3A] hover:bg-[#14532D] px-3.5 py-2 rounded-md transition-colors"
               >
                 Ver
@@ -733,7 +789,7 @@ export default function DashboardPage() {
           {tab === 'empresas' && isAdmin ? (
             <div className="view-enter"><EmpresasView /></div>
           ) : (
-          <div className="card-corp overflow-hidden">
+          <div ref={listaRef} className="card-corp overflow-hidden bg-white border-[#E5E7EB]">
 
             {/* Tab: Lista */}
             {tab === 'lista' && (
@@ -742,88 +798,151 @@ export default function DashboardPage() {
                   <div className="p-4 sm:p-6">
                     <PromotorDashboard />
                   </div>
-                ) : loading ? (
-                  <SkeletonList rows={6} />
                 ) : isAdmin ? (
                   /* ───── Vista Admin ───── */
                   <>
-                    {/* Toolbar: búsqueda + sort + contador */}
-                    <div className="px-4 sm:px-5 py-3 border-b border-ink-100 flex items-center gap-3 flex-wrap">
-                      {/* Búsqueda */}
-                      <div className="relative flex-1 min-w-[160px]">
-                        <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-300"
-                          fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                        </svg>
-                        <input
-                          type="text"
-                          value={search}
-                          onChange={(e) => setSearch(e.target.value)}
-                          placeholder="Buscar empresa, ciudad, servicio..."
-                          className="field-input pl-8 py-2.5 sm:py-2 text-xs"
-                        />
-                        {search && (
-                          <button onClick={() => setSearch('')}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-300 hover:text-ink-600">
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                            </svg>
+                    {/* Toolbar: tipo + búsqueda + fechas + sort */}
+                    <div className="px-4 sm:px-5 py-3 border-b border-[#E5E7EB] bg-white space-y-3">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {[
+                          { key: 'todas', label: 'Solicitudes' },
+                          { key: 'por_programar', label: 'Por programar' },
+                          { key: 'por_reprogramar', label: 'Por reprogramar' },
+                        ].map((chip) => {
+                          const activo = tipoSolicitud === chip.key
+                          return (
+                            <button
+                              key={chip.key}
+                              type="button"
+                              onClick={() => {
+                                setTipoSolicitud(chip.key)
+                                if (chip.key === 'todas' && !filtroEstado) {
+                                  setFiltroEstado('pendiente')
+                                }
+                                // Evita 0 resultados si la tarjeta KPI contradice la cola
+                                if (chip.key === 'por_programar' && filtroEstado && filtroEstado !== 'pendiente') {
+                                  setFiltroEstado(null)
+                                }
+                                if (chip.key === 'por_reprogramar' && filtroEstado) {
+                                  setFiltroEstado(null)
+                                }
+                              }}
+                              className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                                activo
+                                  ? 'bg-[#111827] text-white border-[#111827]'
+                                  : 'bg-white text-ink-600 border-[#E5E7EB] hover:border-[#1A6B3A] hover:text-[#1A6B3A]'
+                              }`}
+                            >
+                              {chip.label}
+                            </button>
+                          )
+                        })}
+                        {hayFiltrosActivos && (
+                          <button
+                            type="button"
+                            onClick={limpiarFiltros}
+                            className="ml-auto text-xs font-semibold text-[#1A6B3A] hover:underline"
+                          >
+                            Limpiar filtros
                           </button>
                         )}
                       </div>
 
-                      {/* Sort */}
-                      <button
-                        onClick={() => setSortDir((d) => d === 'asc' ? 'desc' : 'asc')}
-                        title={sortDir === 'asc' ? 'Más recientes primero' : 'Más antiguas primero'}
-                        className="btn-secondary btn-sm shrink-0"
-                      >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                            d={sortDir === 'asc'
-                              ? 'M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12'
-                              : 'M3 4h13M3 8h9m-9 4h9m5-4v12m0 0l-4-4m4 4l4-4'
-                            } />
-                        </svg>
-                        {sortDir === 'asc' ? 'Fecha ↑' : 'Fecha ↓'}
-                      </button>
-
-                      {/* Interruptor de administrativas (ocultas por defecto) */}
-                      {resumen.administrativas > 0 && (
-                        <label
-                          className="flex items-center gap-2 text-xs text-ink-500 shrink-0 cursor-pointer select-none py-2 sm:py-0"
-                          title="Las tareas administrativas del cronograma migrado se ocultan por defecto"
-                        >
+                      <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+                        <div className="relative flex-1 min-w-[160px]">
+                          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-300"
+                            fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                          </svg>
                           <input
-                            type="checkbox"
-                            checked={incluirAdmin}
-                            onChange={(e) => setIncluirAdmin(e.target.checked)}
-                            className="accent-primary-800 w-4 h-4 shrink-0"
+                            type="text"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder="Buscar empresa, ciudad, servicio..."
+                            className="field-input pl-8 py-2.5 sm:py-2 text-xs bg-white border-[#E5E7EB]"
                           />
-                          Incluir administrativas
-                          <span className="text-ink-400">({resumen.administrativas})</span>
+                          {search && (
+                            <button onClick={() => setSearch('')}
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-300 hover:text-ink-600">
+                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                          <input
+                            type="date"
+                            value={fechaDesde}
+                            onChange={(e) => setFechaDesde(e.target.value)}
+                            aria-label="Fecha desde"
+                            className="field-input py-2 text-xs bg-white border-[#E5E7EB] flex-1 sm:flex-none sm:w-[9.5rem] min-w-0"
+                          />
+                          <span className="text-ink-300 text-xs shrink-0">–</span>
+                          <input
+                            type="date"
+                            value={fechaHasta}
+                            onChange={(e) => setFechaHasta(e.target.value)}
+                            aria-label="Fecha hasta"
+                            className="field-input py-2 text-xs bg-white border-[#E5E7EB] flex-1 sm:flex-none sm:w-[9.5rem] min-w-0"
+                          />
+                        </div>
+
+                        {tipoSolicitud === 'todas' && (
+                          <label className="flex items-center gap-1.5 text-xs text-ink-500 shrink-0">
+                            <span className="hidden sm:inline">Estado</span>
+                            <select
+                              value={filtroEstado || 'todas'}
+                              onChange={(e) => aplicarEstado(e.target.value)}
+                              aria-label="Filtrar por estado"
+                              className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-auto min-w-[11rem]"
+                            >
+                              <option value="pendiente">Pendientes por aprobar</option>
+                              <option value="programado">Pendientes de ejecutar</option>
+                              <option value="finalizado">Finalizadas</option>
+                              <option value="por corregir">Por corregir</option>
+                              <option value="todas">Todas</option>
+                            </select>
+                          </label>
+                        )}
+
+                        <label className="flex items-center gap-1.5 text-xs text-ink-500 shrink-0">
+                          <span className="hidden sm:inline">Orden</span>
+                          <select
+                            value={sortDir}
+                            onChange={(e) => setSortDir(e.target.value)}
+                            aria-label="Ordenar por fecha"
+                            className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-auto min-w-[11.5rem]"
+                          >
+                            <option value="asc">Más antigua primero</option>
+                            <option value="desc">Más reciente primero</option>
+                          </select>
                         </label>
-                      )}
 
-                      {/* Contador */}
-                      <span className="text-xs text-ink-400 shrink-0">
-                        {totalResultados} resultado{totalResultados !== 1 ? 's' : ''}
-                      </span>
+                        {resumen.administrativas > 0 && (
+                          <label
+                            className="flex items-center gap-2 text-xs text-ink-500 shrink-0 cursor-pointer select-none py-2 sm:py-0"
+                            title="Las tareas administrativas del cronograma migrado se ocultan por defecto"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={incluirAdmin}
+                              onChange={(e) => setIncluirAdmin(e.target.checked)}
+                              className="accent-primary-800 w-4 h-4 shrink-0"
+                            />
+                            Incluir administrativas
+                            <span className="text-ink-400">({resumen.administrativas})</span>
+                          </label>
+                        )}
 
-                      {/* Ver todas */}
-                      {filtroEstado && (
-                        <button
-                          onClick={() => { setFiltroEstado(null); setSearch('') }}
-                          className="text-xs text-[#1A6B3A] hover:text-[#14532D] font-semibold uppercase tracking-wide shrink-0 hover:underline"
-                        >
-                          Ver todas
-                        </button>
-                      )}
+                      </div>
                     </div>
 
-                    {/* Lista */}
-                    {solicitudesFiltradas.length === 0 ? (
+                    {loading ? (
+                      <SkeletonList rows={6} />
+                    ) : solicitudesFiltradas.length === 0 ? (
                       <div className="text-center py-14 px-4">
                         <div className="w-11 h-11 mx-auto mb-3 rounded-md border border-ink-200 flex items-center justify-center text-ink-300">
                           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -838,16 +957,25 @@ export default function DashboardPage() {
                             ? `Sin resultados para "${search}"`
                             : filtroEstado === 'pendiente'
                               ? 'Sin solicitudes pendientes'
-                              : 'No hay solicitudes en este estado'}
+                              : 'No hay solicitudes con estos filtros'}
                         </p>
                         <p className="text-xs text-ink-400 mt-1">
-                          {search ? 'Intenta con otro término' : 'Todo al día por aquí'}
+                          {search ? 'Intenta con otro término' : 'Prueba otro filtro o elige Todas en el selector de estado'}
                         </p>
                       </div>
                     ) : (
-                      <>
-                        <div className="divide-y divide-ink-100">
-                          {paginadas.map((sol) => (
+                      <div className={`transition-opacity duration-150 ${cargandoPagina ? 'opacity-60' : 'opacity-100'} ${
+                        tipoSolicitud === 'por_reprogramar' ? 'p-3 sm:p-4 space-y-2 bg-[#F8FAFC]' : 'divide-y divide-ink-100'
+                      }`}>
+                        {paginadas.map((sol) => (
+                          tipoSolicitud === 'por_reprogramar' && sol.estado === 'reprogramacion por aprobar' ? (
+                            <ReprogramacionPendienteCard
+                              key={sol.id}
+                              solicitud={sol}
+                              onRevisar={setRevisionReprog}
+                              onRechazar={setRechazoReprog}
+                            />
+                          ) : (
                             <AdminSolicitudCard
                               key={sol.id}
                               sol={sol}
@@ -855,62 +983,77 @@ export default function DashboardPage() {
                               onCambiarEstado={setEstadoTarget}
                               onReprogramar={setReprogramarTarget}
                             />
-                          ))}
-                        </div>
+                          )
+                        ))}
+                      </div>
+                    )}
 
-                        {/* Paginación */}
+                    {!loading && (
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 sm:px-5 py-3 border-t border-[#E5E7EB] bg-white">
+                        <div className="flex items-center gap-3 flex-wrap">
+                          <span className="text-xs text-ink-500">
+                            {totalResultados === 0
+                              ? '0 resultados'
+                              : `Mostrando ${mostrandoDesde}–${mostrandoHasta} de ${totalResultados} resultados`}
+                          </span>
+                          <label className="flex items-center gap-1.5 text-xs text-ink-500">
+                            <select
+                              value={pageSize}
+                              onChange={(e) => setPageSize(Number(e.target.value))}
+                              className="field-input py-1.5 text-xs bg-white border-[#E5E7EB] w-auto"
+                            >
+                              {PAGE_SIZES.map((n) => (
+                                <option key={n} value={n}>{n} por página</option>
+                              ))}
+                            </select>
+                          </label>
+                          {cargandoPagina && (
+                            <span className="text-[11px] text-ink-400">Actualizando…</span>
+                          )}
+                        </div>
                         {totalPages > 1 && (
-                          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 sm:px-5 py-3 border-t border-ink-100">
-                            <span className="text-xs text-ink-400">
-                              Página {page} de {totalPages}
-                            </span>
-                            <div className="flex items-center justify-center gap-1 flex-wrap">
-                              <button
-                                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                                disabled={page === 1}
-                                className="p-2.5 sm:p-1.5 rounded-md text-ink-400 hover:text-ink-800 hover:bg-ink-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                              >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                                </svg>
-                              </button>
-                              {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
-                                const p = totalPages <= 7
-                                  ? i + 1
-                                  : page <= 4
-                                    ? i + 1
-                                    : page >= totalPages - 3
-                                      ? totalPages - 6 + i
-                                      : page - 3 + i
-                                return (
-                                  <button
-                                    key={p}
-                                    onClick={() => setPage(p)}
-                                    className={`w-10 h-10 sm:w-7 sm:h-7 rounded-md text-xs font-semibold transition-colors ${
-                                      p === page
-                                        ? 'bg-primary-800 text-white'
-                                        : 'text-ink-500 hover:bg-ink-100'
-                                    }`}
-                                  >
-                                    {p}
-                                  </button>
-                                )
-                              })}
-                              <button
-                                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                                disabled={page === totalPages}
-                                className="p-2.5 sm:p-1.5 rounded-md text-ink-400 hover:text-ink-800 hover:bg-ink-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                              >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                </svg>
-                              </button>
-                            </div>
+                          <div className="flex items-center justify-center gap-1 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => irAPagina(Math.max(1, page - 1))}
+                              disabled={page === 1}
+                              className="px-2.5 py-1.5 rounded-md text-xs font-semibold text-ink-500 hover:text-ink-800 hover:bg-ink-100 disabled:opacity-30 disabled:cursor-not-allowed"
+                            >
+                              ‹ Anterior
+                            </button>
+                            {paginasConElipsis(page, totalPages).map((p, idx) => (
+                              p === '…' ? (
+                                <span key={`e-${idx}`} className="px-1 text-ink-400 text-xs">…</span>
+                              ) : (
+                                <button
+                                  key={p}
+                                  type="button"
+                                  onClick={() => irAPagina(p)}
+                                  className={`min-w-8 h-8 sm:min-w-7 sm:h-7 px-1.5 rounded-md text-xs font-semibold transition-colors ${
+                                    p === page
+                                      ? 'bg-[#111827] text-white'
+                                      : 'text-ink-500 hover:bg-ink-100'
+                                  }`}
+                                >
+                                  {p}
+                                </button>
+                              )
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => irAPagina(Math.min(totalPages, page + 1))}
+                              disabled={page === totalPages}
+                              className="px-2.5 py-1.5 rounded-md text-xs font-semibold text-ink-500 hover:text-ink-800 hover:bg-ink-100 disabled:opacity-30 disabled:cursor-not-allowed"
+                            >
+                              Siguiente ›
+                            </button>
                           </div>
                         )}
-                      </>
+                      </div>
                     )}
                   </>
+                ) : loading ? (
+                  <SkeletonList rows={6} />
                 ) : isRecreador ? (
                   /* ───── Vista Recreador por día ───── */
                   (() => {

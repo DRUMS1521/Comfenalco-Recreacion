@@ -296,6 +296,19 @@ class SolicitudResponse(BaseModel):
         from_attributes = True
 
 
+class KpisSolicitudes(BaseModel):
+    """Conteos de las tarjetas del dashboard, calculados en SQL."""
+    pendientes: int = 0
+    programadas: int = 0
+    por_corregir: int = 0
+    finalizadas_semana: int = 0
+    finalizadas_total: int = 0
+    administrativas: int = 0
+    reprogramaciones_por_aprobar: int = 0
+    semana_desde: Optional[str] = None
+    semana_hasta: Optional[str] = None
+
+
 class PaginaSolicitudes(BaseModel):
     """Envelope del listado paginado en servidor."""
     items: List[SolicitudResponse]
@@ -303,6 +316,8 @@ class PaginaSolicitudes(BaseModel):
     page: int
     page_size: int
     pages: int
+    total_pages: int = 0
+    kpis: Optional[KpisSolicitudes] = None
 
 
 class ResumenSolicitudes(BaseModel):
@@ -315,6 +330,11 @@ class ResumenSolicitudes(BaseModel):
     # Cuántas quedan fuera por estar clasificadas como administrativas (para que
     # el filtro nunca oculte datos en silencio).
     administrativas: int = 0
+    pendientes: int = 0
+    programadas: int = 0
+    por_corregir: int = 0
+    finalizadas_total: int = 0
+    reprogramaciones_por_aprobar: int = 0
 
 
 class ConflictoHorario(BaseModel):

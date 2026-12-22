@@ -1,13 +1,28 @@
-from sqlalchemy.orm import Session
-from sqlalchemy import or_, func as sqlfunc
+from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import or_, and_, func as sqlfunc
 from sqlalchemy.sql import func
 from typing import Optional, List, Dict, Any, Tuple
 from datetime import date, datetime, timedelta, timezone
 from sqlalchemy.exc import IntegrityError
-from app.models.solicitud import Solicitud, SolicitudIdempotencia
+from app.models.solicitud import (
+    Solicitud,
+    SolicitudIdempotencia,
+    SolicitudEvento,
+)
 from app.models.user import User
 from app.models.hora_extra import HorasExtraClasificada
 from app.schemas.solicitud import SolicitudCreate, SolicitudResponse, RecreadorInfo, ReprogramacionOut
+from app.core.estados import (
+    ESTADO_POR_CORREGIR,
+    ESTADO_REPROG_COMERCIAL,
+    ESTADO_REPROG_RECREACION,
+    PREFIJO_RECHAZO_REPROGRAMACION,
+    ACCION_REPROGRAMACION_SOLICITADA,
+    ACCION_REPROGRAMACION_APROBADA_GESTOR,
+    ACCION_REPROGRAMACION_RECHAZADA_GESTOR,
+    ACCION_REPROGRAMACION_APROBADA_RECREACION,
+    ACCION_REPROGRAMACION_RECHAZADA_RECREACION,
+)
 from app.services.email_service import send_solicitud_email
 from app.services.horas_utils import (
     LIMITE_HORAS_SEMANALES,
@@ -16,9 +31,22 @@ from app.services.horas_utils import (
     turnos_se_solapan,
 )
 
-# Tamaño de página por defecto y máximo aceptado en el listado paginado.
-PAGE_SIZE_DEFAULT = 10
+# Tamaño de página por defecto y valores aceptados en el listado paginado.
+PAGE_SIZE_DEFAULT = 20
 PAGE_SIZE_MAX = 100
+PAGE_SIZES_PERMITIDOS = (10, 20, 50, 100)
+TIPOS_SOLICITUD = ("todas", "nuevas", "reprogramaciones", "por_programar", "por_reprogramar")
+ALIAS_TIPO_SOLICITUD = {
+    "nuevas": "por_programar",
+    "reprogramaciones": "por_reprogramar",
+}
+ACCIONES_REPROGRAMACION = (
+    ACCION_REPROGRAMACION_SOLICITADA,
+    ACCION_REPROGRAMACION_APROBADA_GESTOR,
+    ACCION_REPROGRAMACION_RECHAZADA_GESTOR,
+    ACCION_REPROGRAMACION_APROBADA_RECREACION,
+    ACCION_REPROGRAMACION_RECHAZADA_RECREACION,
+)
 
 
 def _users_map(db: Session, solicitudes: List[Solicitud]) -> Dict[int, User]:
@@ -246,6 +274,82 @@ def excluir_administrativas(query, incluir_administrativo: bool = False):
     )
 
 
+def _clause_rechazo_reprogramacion_por_corregir():
+    """Reprogramación rechazada: queda en por corregir esperando nueva fecha."""
+    return and_(
+        Solicitud.estado == ESTADO_POR_CORREGIR,
+        or_(
+            and_(
+                Solicitud.motivo_congelacion.isnot(None),
+                Solicitud.motivo_congelacion != "",
+            ),
+            Solicitud.motivo_devolucion.ilike(f"{PREFIJO_RECHAZO_REPROGRAMACION}%"),
+        ),
+    )
+
+
+def _clause_flujo_reprogramacion_pendiente():
+    """Hay una reprogramación en curso o un rechazo que aún pide nueva fecha."""
+    return or_(
+        Solicitud.estado.in_([ESTADO_REPROG_RECREACION, ESTADO_REPROG_COMERCIAL]),
+        _clause_rechazo_reprogramacion_por_corregir(),
+    )
+
+
+def _clause_por_reprogramar():
+    """Cola de acción: por aprobar/reasignar, o rechazada esperando nueva fecha."""
+    return or_(
+        Solicitud.estado == ESTADO_REPROG_RECREACION,
+        _clause_rechazo_reprogramacion_por_corregir(),
+    )
+
+
+def _clause_es_reprogramacion():
+    """Solicitud ligada a una reprogramación: pendiente de aprobar, ya
+    reprogramada (hay snapshot o evento) o rechazada (queda por corregir)."""
+    return or_(
+        Solicitud.estado.in_([ESTADO_REPROG_RECREACION, ESTADO_REPROG_COMERCIAL]),
+        Solicitud.reprogramaciones.any(),
+        Solicitud.eventos.any(SolicitudEvento.accion.in_(list(ACCIONES_REPROGRAMACION))),
+        and_(
+            Solicitud.motivo_reprogramacion.isnot(None),
+            Solicitud.motivo_reprogramacion != "",
+        ),
+        _clause_rechazo_reprogramacion_por_corregir(),
+    )
+
+
+def _normalizar_estado(estado: Optional[str]) -> Optional[str]:
+    if not estado:
+        return None
+    valor = estado.strip()
+    if not valor or valor.lower() in ("todas", "todos", "all"):
+        return None
+    return valor
+
+
+def _normalizar_tipo_solicitud(tipo_solicitud: Optional[str]) -> str:
+    valor = (tipo_solicitud or "todas").strip().lower() or "todas"
+    if valor not in TIPOS_SOLICITUD:
+        raise ValueError(
+            "tipo_solicitud debe ser todas, por_programar o por_reprogramar"
+        )
+    return ALIAS_TIPO_SOLICITUD.get(valor, valor)
+
+
+def _validar_fecha(valor: Optional[str], campo: str) -> Optional[str]:
+    if not valor:
+        return None
+    texto = valor.strip()
+    if not texto:
+        return None
+    try:
+        date.fromisoformat(texto)
+    except ValueError as exc:
+        raise ValueError(f"{campo} debe tener formato YYYY-MM-DD") from exc
+    return texto
+
+
 def _apply_filters(
     query,
     estado: Optional[str] = None,
@@ -253,10 +357,24 @@ def _apply_filters(
     fecha_desde: Optional[str] = None,
     fecha_hasta: Optional[str] = None,
     incluir_administrativo: bool = False,
+    tipo_solicitud: Optional[str] = None,
 ):
     query = excluir_administrativas(query, incluir_administrativo)
-    if estado:
+    tipo = _normalizar_tipo_solicitud(tipo_solicitud)
+    estado = _normalizar_estado(estado)
+    # Las colas de trabajo definen su propio estado: un KPI incompatible
+    # (p. ej. Finalizadas + Por programar) no debe vaciar el listado.
+    if tipo == "por_programar":
+        query = query.filter(
+            Solicitud.estado == "pendiente",
+            ~_clause_flujo_reprogramacion_pendiente(),
+        )
+    elif tipo == "por_reprogramar":
+        query = query.filter(_clause_por_reprogramar())
+    elif estado:
         query = query.filter(Solicitud.estado == estado)
+    fecha_desde = _validar_fecha(fecha_desde, "fecha_desde")
+    fecha_hasta = _validar_fecha(fecha_hasta, "fecha_hasta")
     if fecha_desde:
         query = query.filter(Solicitud.fecha_evento >= fecha_desde)
     if fecha_hasta:
@@ -281,6 +399,24 @@ def _ordenar(query, sort_dir: str = "asc"):
     return query.order_by(Solicitud.fecha_evento.asc(), Solicitud.hora_inicio.asc())
 
 
+def _cargar_relaciones_pagina(query):
+    """Precarga relaciones solo de la página pedida (evita N+1)."""
+    return query.options(
+        selectinload(Solicitud.recreadores),
+        selectinload(Solicitud.reprogramaciones),
+        selectinload(Solicitud.horas_extra_clasificadas),
+        selectinload(Solicitud.eventos),
+    )
+
+
+def _normalizar_paginacion(page: int, page_size: int) -> Tuple[int, int]:
+    page = max(1, int(page))
+    page_size = int(page_size)
+    if page_size not in PAGE_SIZES_PERMITIDOS:
+        raise ValueError(f"page_size debe ser uno de {list(PAGE_SIZES_PERMITIDOS)}")
+    return page, page_size
+
+
 def get_solicitudes(
     db: Session,
     user_id: Optional[int] = None,
@@ -292,9 +428,12 @@ def get_solicitudes(
     sort_dir: str = "asc",
     incluir_administrativo: bool = False,
     current_user: Optional[User] = None,
+    tipo_solicitud: Optional[str] = None,
 ) -> List[SolicitudResponse]:
     query = _scope_query(db, user_id, recreador_id, current_user)
-    query = _apply_filters(query, estado, search, fecha_desde, fecha_hasta, incluir_administrativo)
+    query = _apply_filters(
+        query, estado, search, fecha_desde, fecha_hasta, incluir_administrativo, tipo_solicitud
+    )
     solicitudes = _ordenar(query, sort_dir).all()
     return _enrich_many(solicitudes, db)
 
@@ -312,33 +451,45 @@ def get_solicitudes_paginadas(
     sort_dir: str = "asc",
     incluir_administrativo: bool = False,
     current_user: Optional[User] = None,
+    tipo_solicitud: Optional[str] = None,
+    incluir_kpis: bool = True,
 ) -> Dict[str, Any]:
     """Listado paginado en servidor: filtra, ordena y cuenta en SQL y solo
     materializa la página pedida (evita transferir y resolver miles de filas)."""
-    page = max(1, int(page))
-    page_size = min(max(1, int(page_size)), PAGE_SIZE_MAX)
+    page, page_size = _normalizar_paginacion(page, page_size)
 
     query = _scope_query(db, user_id, recreador_id, current_user)
-    query = _apply_filters(query, estado, search, fecha_desde, fecha_hasta, incluir_administrativo)
+    query = _apply_filters(
+        query, estado, search, fecha_desde, fecha_hasta, incluir_administrativo, tipo_solicitud
+    )
 
-    total = query.with_entities(sqlfunc.count(Solicitud.id)).scalar() or 0
-    pages = max(1, -(-total // page_size))  # techo entero
-    page = min(page, pages)
+    total = query.order_by(None).with_entities(sqlfunc.count(Solicitud.id)).scalar() or 0
+    total_pages = 0 if total == 0 else -(-total // page_size)
 
     solicitudes = (
-        _ordenar(query, sort_dir)
+        _cargar_relaciones_pagina(_ordenar(query, sort_dir))
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all()
     )
 
-    return {
+    payload = {
         "items": _enrich_many(solicitudes, db),
         "total": total,
         "page": page,
         "page_size": page_size,
-        "pages": pages,
+        "pages": total_pages,
+        "total_pages": total_pages,
     }
+    if incluir_kpis:
+        payload["kpis"] = get_kpis_solicitudes(
+            db,
+            user_id=user_id,
+            recreador_id=recreador_id,
+            incluir_administrativo=incluir_administrativo,
+            current_user=current_user,
+        )
+    return payload
 
 
 def _semana_actual() -> Tuple[str, str]:
@@ -385,6 +536,7 @@ def get_resumen_solicitudes(
         or 0
     )
 
+    por_corregir = por_estado.get("por corregir", 0) + por_estado.get("devuelta por recreacion", 0)
     return {
         "total": sum(por_estado.values()),
         "por_estado": por_estado,
@@ -392,6 +544,39 @@ def get_resumen_solicitudes(
         "semana_desde": desde,
         "semana_hasta": hasta,
         "administrativas": administrativas,
+        "pendientes": por_estado.get("pendiente", 0),
+        "programadas": por_estado.get("programado", 0),
+        "por_corregir": por_corregir,
+        "finalizadas_total": por_estado.get("finalizado", 0),
+        "reprogramaciones_por_aprobar": por_estado.get("reprogramacion por aprobar", 0),
+    }
+
+
+def get_kpis_solicitudes(
+    db: Session,
+    user_id: Optional[int] = None,
+    recreador_id: Optional[int] = None,
+    incluir_administrativo: bool = False,
+    current_user: Optional[User] = None,
+) -> Dict[str, Any]:
+    """KPIs de las tarjetas, independientes del tamaño de página."""
+    resumen = get_resumen_solicitudes(
+        db,
+        user_id=user_id,
+        recreador_id=recreador_id,
+        incluir_administrativo=incluir_administrativo,
+        current_user=current_user,
+    )
+    return {
+        "pendientes": resumen["pendientes"],
+        "programadas": resumen["programadas"],
+        "por_corregir": resumen["por_corregir"],
+        "finalizadas_semana": resumen["finalizadas_semana"],
+        "finalizadas_total": resumen["finalizadas_total"],
+        "administrativas": resumen["administrativas"],
+        "reprogramaciones_por_aprobar": resumen["reprogramaciones_por_aprobar"],
+        "semana_desde": resumen["semana_desde"],
+        "semana_hasta": resumen["semana_hasta"],
     }
 
 
