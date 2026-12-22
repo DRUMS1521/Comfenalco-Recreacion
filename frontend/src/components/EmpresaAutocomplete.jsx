@@ -11,7 +11,7 @@ function coincide(empresa, termino) {
   return nombre.includes(q) || nit.includes(q) || (qPlano && nitPlano.includes(qPlano))
 }
 
-export default function EmpresaAutocomplete({ value, onChange, error, inputCls }) {
+export default function EmpresaAutocomplete({ value, onChange, onSelect, error, inputCls }) {
   const [empresas, setEmpresas] = useState([])
   const [texto, setTexto] = useState(value || '')
   const [abierto, setAbierto] = useState(false)
@@ -51,6 +51,7 @@ export default function EmpresaAutocomplete({ value, onChange, error, inputCls }
 
   const elegir = (empresa) => {
     onChange(empresa.nombre)
+    onSelect?.(empresa)
     setTexto(empresa.nombre)
     setAbierto(false)
   }
@@ -61,7 +62,7 @@ export default function EmpresaAutocomplete({ value, onChange, error, inputCls }
         type="text"
         value={texto}
         autoComplete="off"
-        placeholder="Busca por nombre o NIT..."
+        placeholder="Buscar empresa por NIT o nombre..."
         className={inputCls || `field-input ${error ? 'border-red-500' : ''}`}
         onFocus={() => setAbierto(true)}
         onChange={(e) => {
@@ -71,6 +72,7 @@ export default function EmpresaAutocomplete({ value, onChange, error, inputCls }
           setActivo(0)
           const exacta = empresas.find((emp) => emp.nombre === v)
           onChange(exacta ? exacta.nombre : '')
+          onSelect?.(exacta || null)
         }}
         onKeyDown={(e) => {
           if (!abierto && (e.key === 'ArrowDown' || e.key === 'Enter')) {
@@ -104,7 +106,15 @@ export default function EmpresaAutocomplete({ value, onChange, error, inputCls }
                 className={`w-full text-left px-3 py-2 text-sm ${i === activo ? 'bg-primary-50 text-primary-900' : 'text-ink-800 hover:bg-ink-50'}`}
               >
                 <span className="font-semibold block">{e.nombre}</span>
-                <span className="text-xs text-ink-400">NIT {e.nit}</span>
+                <span className="text-xs text-ink-500">
+                  NIT {e.nit}
+                  {e.municipio ? ` · ${e.municipio}` : ''}
+                </span>
+                <span className="text-xs text-primary-800 font-semibold block">
+                  {(e.sucursales_activas_count || 0) > 0
+                    ? `${e.sucursales_activas_count} sucursal${e.sucursales_activas_count !== 1 ? 'es' : ''} activa${e.sucursales_activas_count !== 1 ? 's' : ''}`
+                    : 'Sin sucursales activas'}
+                </span>
               </button>
             </li>
           ))}

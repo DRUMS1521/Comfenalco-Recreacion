@@ -37,12 +37,28 @@ _COLUMNAS = [
     ("solicitudes", "aprobada_primer_intento", "BOOLEAN", "BOOLEAN"),
     ("solicitudes", "motivo_reprogramacion", "TEXT", "TEXT"),
     ("solicitudes", "motivo_congelacion", "TEXT", "TEXT"),
+    ("empresas", "direccion", "TEXT", "TEXT"),
+    ("empresas", "municipio", "TEXT", "TEXT"),
+    ("empresas", "persona_contacto", "TEXT", "TEXT"),
+    ("empresas", "celular", "TEXT", "TEXT"),
+    ("empresas", "observacion", "TEXT", "TEXT"),
+    ("solicitudes", "empresa_id", "INTEGER", "INTEGER"),
+    ("solicitudes", "sucursal_id", "INTEGER", "INTEGER"),
+    ("empresas", "latitud", "FLOAT", "DOUBLE PRECISION"),
+    ("empresas", "longitud", "FLOAT", "DOUBLE PRECISION"),
+    ("empresa_sucursales", "latitud", "FLOAT", "DOUBLE PRECISION"),
+    ("empresa_sucursales", "longitud", "FLOAT", "DOUBLE PRECISION"),
+    ("solicitudes", "latitud", "FLOAT", "DOUBLE PRECISION"),
+    ("solicitudes", "longitud", "FLOAT", "DOUBLE PRECISION"),
 ]
 
 _INDICES = [
     ("ix_solicitudes_categoria_origen", "solicitudes", "categoria_origen"),
     ("ix_users_gestor_id", "users", "gestor_id"),
     ("ix_solicitudes_gestor_id", "solicitudes", "gestor_id"),
+    ("ix_solicitudes_empresa_id", "solicitudes", "empresa_id"),
+    ("ix_solicitudes_sucursal_id", "solicitudes", "sucursal_id"),
+    ("ix_empresa_sucursales_empresa_id", "empresa_sucursales", "empresa_id"),
 ]
 
 
@@ -127,6 +143,38 @@ def _ddl_eventos(dialecto: str) -> str:
         estado_anterior VARCHAR,
         estado_nuevo VARCHAR,
         motivo TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+    """
+
+
+def _ddl_empresa_sucursales(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS empresa_sucursales (
+            id SERIAL PRIMARY KEY,
+            empresa_id INTEGER NOT NULL REFERENCES empresas(id) ON DELETE CASCADE,
+            direccion VARCHAR NOT NULL,
+            municipio VARCHAR NOT NULL,
+            persona_contacto VARCHAR NOT NULL,
+            celular VARCHAR NOT NULL,
+            activa BOOLEAN NOT NULL DEFAULT TRUE,
+            latitud DOUBLE PRECISION,
+            longitud DOUBLE PRECISION,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS empresa_sucursales (
+        id INTEGER PRIMARY KEY,
+        empresa_id INTEGER NOT NULL,
+        direccion VARCHAR NOT NULL,
+        municipio VARCHAR NOT NULL,
+        persona_contacto VARCHAR NOT NULL,
+        celular VARCHAR NOT NULL,
+        activa BOOLEAN NOT NULL DEFAULT 1,
+        latitud FLOAT,
+        longitud FLOAT,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
     """
@@ -231,6 +279,35 @@ def aplicar_migraciones(engine) -> dict:
                 logger.error("No se pudo crear solicitud_eventos: %s", e)
         elif "solicitud_eventos" in tablas:
             resumen["omitidas"].append("solicitud_eventos (ya existe)")
+
+        if "empresa_sucursales" not in tablas and "empresas" in tablas:
+            try:
+                conn.execute(text(_ddl_empresa_sucursales(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("empresa_sucursales")
+                logger.info("Tabla creada: empresa_sucursales")
+                tablas.add("empresa_sucursales")
+            except Exception as e:
+                resumen["errores"].append(f"empresa_sucursales: {e}")
+                logger.error("No se pudo crear empresa_sucursales: %s", e)
+        elif "empresa_sucursales" in tablas:
+            resumen["omitidas"].append("empresa_sucursales (ya existe)")
+
+        if "empresa_sucursales" in tablas:
+            try:
+                existentes_idx = indices_de("empresa_sucursales")
+            except Exception:
+                existentes_idx = set()
+            if "ix_empresa_sucursales_empresa_id" not in existentes_idx:
+                try:
+                    conn.execute(text(
+                        "CREATE INDEX IF NOT EXISTS ix_empresa_sucursales_empresa_id "
+                        "ON empresa_sucursales (empresa_id)"
+                    ))
+                    conn.commit()
+                    resumen["aplicadas"].append("ix_empresa_sucursales_empresa_id")
+                except Exception as e:
+                    resumen["errores"].append(f"ix_empresa_sucursales_empresa_id: {e}")
 
         if "solicitud_eventos" in tablas:
             try:

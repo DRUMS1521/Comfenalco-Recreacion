@@ -1,11 +1,22 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from typing import List, Optional
 from app.core.database import get_db
-from app.models.empresa import Empresa
-from app.schemas.empresa import EmpresaCreate, EmpresaResponse, nit_solo_digitos
+from app.core.municipios_tolima import MUNICIPIOS_TOLIMA
+from app.models.empresa import Empresa, EmpresaSucursal
+from app.schemas.empresa import (
+    EmpresaCreate,
+    EmpresaResponse,
+    EmpresaUpdate,
+    MunicipiosTolimaResponse,
+    SucursalCreate,
+    SucursalEstado,
+    SucursalResponse,
+    SucursalUpdate,
+)
 from app.services.auth_service import get_current_user
+from app.services.empresa_service import empresa_to_response, nit_duplicado
 from app.models.user import User
 from app.core.roles import es_jefe_mercadeo
 
@@ -16,13 +27,53 @@ def _nit_digitos(valor: str) -> str:
     return "".join(ch for ch in (valor or "") if ch.isdigit())
 
 
+def _puede_gestionar(user: User) -> bool:
+    return bool(user.is_admin or es_jefe_mercadeo(user))
+
+
+def _exigir_gestion(user: User) -> None:
+    if not _puede_gestionar(user):
+        raise HTTPException(
+            status_code=403,
+            detail="Solo Recreación o el Jefe de Mercadeo pueden registrar empresas",
+        )
+
+
+def _empresa_or_404(db: Session, empresa_id: int) -> Empresa:
+    empresa = (
+        db.query(Empresa)
+        .options(selectinload(Empresa.sucursales))
+        .filter(Empresa.id == empresa_id)
+        .first()
+    )
+    if not empresa:
+        raise HTTPException(status_code=404, detail="Empresa no encontrada")
+    return empresa
+
+
+def _sucursal_or_404(db: Session, empresa_id: int, sucursal_id: int) -> EmpresaSucursal:
+    sucursal = (
+        db.query(EmpresaSucursal)
+        .filter(EmpresaSucursal.id == sucursal_id, EmpresaSucursal.empresa_id == empresa_id)
+        .first()
+    )
+    if not sucursal:
+        raise HTTPException(status_code=404, detail="Sucursal no encontrada")
+    return sucursal
+
+
+@router.get("/municipios", response_model=MunicipiosTolimaResponse)
+def listar_municipios_tolima(current_user: User = Depends(get_current_user)):
+    return {"municipios": list(MUNICIPIOS_TOLIMA), "total": len(MUNICIPIOS_TOLIMA)}
+
+
 @router.get("/", response_model=List[EmpresaResponse])
 def listar_empresas(
     q: Optional[str] = Query(None, description="Filtra por NIT o nombre parcial"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    query = db.query(Empresa)
+    query = db.query(Empresa).options(selectinload(Empresa.sucursales))
     termino = (q or "").strip()
     if termino:
         like = f"%{termino}%"
@@ -32,7 +83,16 @@ def listar_empresas(
             nit_plano = func.replace(func.replace(func.replace(Empresa.nit, ".", ""), "-", ""), " ", "")
             filtros.append(nit_plano.contains(digitos))
         query = query.filter(or_(*filtros))
-    return query.order_by(Empresa.nombre.asc()).all()
+    return [empresa_to_response(emp) for emp in query.order_by(Empresa.nombre.asc()).all()]
+
+
+@router.get("/{empresa_id}", response_model=EmpresaResponse)
+def obtener_empresa(
+    empresa_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return empresa_to_response(_empresa_or_404(db, empresa_id))
 
 
 @router.post("/", response_model=EmpresaResponse, status_code=status.HTTP_201_CREATED)
@@ -41,20 +101,124 @@ def crear_empresa(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    if not (current_user.is_admin or es_jefe_mercadeo(current_user)):
-        raise HTTPException(
-            status_code=403,
-            detail="Solo Recreación o el Jefe de Mercadeo pueden registrar empresas",
-        )
-    nit_nuevo = nit_solo_digitos(data.nit)
-    existentes = db.query(Empresa).all()
-    if any(nit_solo_digitos(emp.nit) == nit_nuevo for emp in existentes):
+    _exigir_gestion(current_user)
+    if nit_duplicado(db, data.nit):
         raise HTTPException(status_code=400, detail="Ya existe una empresa con ese NIT")
-    empresa = Empresa(nombre=data.nombre, nit=data.nit)
+    empresa = Empresa(
+        nombre=data.nombre,
+        nit=data.nit,
+        direccion=data.direccion,
+        municipio=data.municipio,
+        persona_contacto=data.persona_contacto,
+        celular=data.celular,
+        observacion=data.observacion,
+        latitud=data.latitud,
+        longitud=data.longitud,
+    )
     db.add(empresa)
+    db.flush()
+    for item in data.sucursales or []:
+        db.add(EmpresaSucursal(
+            empresa_id=empresa.id,
+            direccion=item.direccion,
+            municipio=item.municipio,
+            persona_contacto=item.persona_contacto,
+            celular=item.celular,
+            latitud=item.latitud,
+            longitud=item.longitud,
+            activa=True,
+        ))
     db.commit()
     db.refresh(empresa)
-    return empresa
+    return empresa_to_response(_empresa_or_404(db, empresa.id))
+
+
+@router.put("/{empresa_id}", response_model=EmpresaResponse)
+def actualizar_empresa(
+    empresa_id: int,
+    data: EmpresaUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    _exigir_gestion(current_user)
+    empresa = _empresa_or_404(db, empresa_id)
+    if nit_duplicado(db, data.nit, excluir_id=empresa.id):
+        raise HTTPException(status_code=400, detail="Ya existe una empresa con ese NIT")
+    empresa.nombre = data.nombre
+    empresa.nit = data.nit
+    empresa.direccion = data.direccion
+    empresa.municipio = data.municipio
+    empresa.persona_contacto = data.persona_contacto
+    empresa.celular = data.celular
+    empresa.observacion = data.observacion
+    empresa.latitud = data.latitud
+    empresa.longitud = data.longitud
+    db.commit()
+    return empresa_to_response(_empresa_or_404(db, empresa.id))
+
+
+@router.post("/{empresa_id}/sucursales", response_model=SucursalResponse, status_code=status.HTTP_201_CREATED)
+def crear_sucursal(
+    empresa_id: int,
+    data: SucursalCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    _exigir_gestion(current_user)
+    _empresa_or_404(db, empresa_id)
+    sucursal = EmpresaSucursal(
+        empresa_id=empresa_id,
+        direccion=data.direccion,
+        municipio=data.municipio,
+        persona_contacto=data.persona_contacto,
+        celular=data.celular,
+        latitud=data.latitud,
+        longitud=data.longitud,
+        activa=True,
+    )
+    db.add(sucursal)
+    db.commit()
+    db.refresh(sucursal)
+    return sucursal
+
+
+@router.put("/{empresa_id}/sucursales/{sucursal_id}", response_model=SucursalResponse)
+def actualizar_sucursal(
+    empresa_id: int,
+    sucursal_id: int,
+    data: SucursalUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    _exigir_gestion(current_user)
+    sucursal = _sucursal_or_404(db, empresa_id, sucursal_id)
+    sucursal.direccion = data.direccion
+    sucursal.municipio = data.municipio
+    sucursal.persona_contacto = data.persona_contacto
+    sucursal.celular = data.celular
+    sucursal.latitud = data.latitud
+    sucursal.longitud = data.longitud
+    if data.activa is not None:
+        sucursal.activa = data.activa
+    db.commit()
+    db.refresh(sucursal)
+    return sucursal
+
+
+@router.patch("/{empresa_id}/sucursales/{sucursal_id}/estado", response_model=SucursalResponse)
+def cambiar_estado_sucursal(
+    empresa_id: int,
+    sucursal_id: int,
+    data: SucursalEstado,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    _exigir_gestion(current_user)
+    sucursal = _sucursal_or_404(db, empresa_id, sucursal_id)
+    sucursal.activa = data.activa
+    db.commit()
+    db.refresh(sucursal)
+    return sucursal
 
 
 @router.delete("/{empresa_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -63,7 +227,7 @@ def eliminar_empresa(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    # Ningún rol comercial edita ni elimina empresas.
+    # El Jefe de Mercadeo puede crear y editar, pero no eliminar.
     if not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Solo el administrador puede eliminar empresas")
     empresa = db.query(Empresa).filter(Empresa.id == empresa_id).first()

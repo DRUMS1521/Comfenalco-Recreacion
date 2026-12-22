@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import TimePicker from './TimePicker'
 import EmpresaAutocomplete from './EmpresaAutocomplete'
+import MapPicker from './MapPicker'
 
 const TIPOS_PUBLICO = ['Infantil', 'Adultos', 'Adulto Mayor', 'Mixto', 'Juvenil', 'Empresarial']
 const TIPOS_SERVICIO = [
@@ -18,6 +19,8 @@ const TIPOS_SERVICIO = [
 
 const initialForm = {
   empresa: '',
+  empresa_id: null,
+  sucursal_id: null,
   fecha_evento: '',
   hora_inicio: '',
   hora_fin: '',
@@ -31,6 +34,8 @@ const initialForm = {
   telefono_email: '',
   telefono_email_2: '',
   observaciones: '',
+  latitud: null,
+  longitud: null,
 }
 
 function Field({ label, required, error, children }) {
@@ -45,9 +50,40 @@ function Field({ label, required, error, children }) {
   )
 }
 
+function etiquetaSede(municipio, direccion, fallback) {
+  const partes = [municipio, direccion].filter(Boolean)
+  return partes.length ? partes.join(' — ') : fallback
+}
+
+function datosDeSede(empresa, sucursalId) {
+  if (!empresa) return null
+  if (!sucursalId) {
+    return {
+      ciudad: empresa.municipio || '',
+      direccion: empresa.direccion || '',
+      contacto: empresa.persona_contacto || '',
+      telefono_email: empresa.celular || '',
+      latitud: empresa.latitud ?? null,
+      longitud: empresa.longitud ?? null,
+    }
+  }
+  const suc = (empresa.sucursales || []).find((s) => s.id === Number(sucursalId))
+  if (!suc) return null
+  return {
+    ciudad: suc.municipio || '',
+    direccion: suc.direccion || '',
+    contacto: suc.persona_contacto || '',
+    telefono_email: suc.celular || '',
+    latitud: suc.latitud ?? null,
+    longitud: suc.longitud ?? null,
+  }
+}
+
 export default function SolicitudModal({ onClose, onSuccess, solicitud = null, modo = 'crear' }) {
   const [form, setForm] = useState(() => solicitud ? {
     empresa: solicitud.empresa || '',
+    empresa_id: solicitud.empresa_id || null,
+    sucursal_id: solicitud.sucursal_id || null,
     fecha_evento: solicitud.fecha_evento || '',
     hora_inicio: solicitud.hora_inicio || '',
     hora_fin: solicitud.hora_fin || '',
@@ -61,7 +97,10 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     telefono_email: solicitud.telefono_email || '',
     telefono_email_2: solicitud.telefono_email_2 || '',
     observaciones: solicitud.observaciones || '',
+    latitud: solicitud.latitud ?? null,
+    longitud: solicitud.longitud ?? null,
   } : initialForm)
+  const [empresaSel, setEmpresaSel] = useState(null)
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [nota, setNota] = useState('')
@@ -69,8 +108,59 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     globalThis.crypto?.randomUUID?.() || `sol-${Date.now()}-${Math.random().toString(16).slice(2)}`
   ))[0]
 
+  useEffect(() => {
+    if (!solicitud?.empresa_id && !solicitud?.empresa) return
+    const cargar = async () => {
+      try {
+        if (solicitud.empresa_id) {
+          const { data } = await api.get(`/empresas/${solicitud.empresa_id}`)
+          setEmpresaSel(data)
+          return
+        }
+        const { data } = await api.get('/empresas/', { params: { q: solicitud.empresa } })
+        const exacta = (data || []).find((e) => e.nombre === solicitud.empresa)
+        if (exacta) {
+          setEmpresaSel(exacta)
+          setForm((prev) => ({ ...prev, empresa_id: exacta.id }))
+        }
+      } catch {
+        /* La solicitud histórica puede no tener empresa registrada. */
+      }
+    }
+    cargar()
+  }, [solicitud])
+
+  const sedes = useMemo(() => {
+    if (!empresaSel) return []
+    const principal = {
+      id: 'principal',
+      label: `Sede principal · ${etiquetaSede(empresaSel.municipio, empresaSel.direccion, empresaSel.nombre)}`,
+    }
+    const extras = (empresaSel.sucursales || [])
+      .filter((s) => s.activa || s.id === form.sucursal_id)
+      .map((s) => ({
+        id: String(s.id),
+        label: `${s.activa ? 'Sucursal' : 'Sucursal inactiva'} · ${etiquetaSede(s.municipio, s.direccion, `Sucursal ${s.id}`)}`,
+      }))
+    return [principal, ...extras]
+  }, [empresaSel, form.sucursal_id])
+
   const inputCls = (field) =>
     `field-input ${errors[field] ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`
+
+  const aplicarSede = (empresa, sucursalId) => {
+    const datos = datosDeSede(empresa, sucursalId)
+    setForm((prev) => ({
+      ...prev,
+      sucursal_id: sucursalId || null,
+      ciudad: datos?.ciudad || prev.ciudad,
+      direccion: datos?.direccion || prev.direccion,
+      contacto: datos?.contacto || prev.contacto,
+      telefono_email: datos?.telefono_email || prev.telefono_email,
+      latitud: datos ? (datos.latitud ?? null) : prev.latitud,
+      longitud: datos ? (datos.longitud ?? null) : prev.longitud,
+    }))
+  }
 
   const validate = () => {
     const e = {}
@@ -117,6 +207,10 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
         ...form,
         cantidad_recreadores: Number(form.cantidad_recreadores),
         cantidad_personas: Number(form.cantidad_personas),
+        empresa_id: form.empresa_id || null,
+        sucursal_id: form.sucursal_id || null,
+        latitud: form.latitud,
+        longitud: form.longitud,
       }
       if (modo === 'corregir' && solicitud) {
         await api.post(`/comercial/solicitudes/${solicitud.id}/corregir`, payload)
@@ -180,13 +274,55 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                     setForm((prev) => ({ ...prev, empresa: nombre }))
                     if (errors.empresa) setErrors((prev) => ({ ...prev, empresa: undefined }))
                   }}
+                  onSelect={(empresa) => {
+                    setEmpresaSel(empresa)
+                    if (!empresa) {
+                      setForm((prev) => ({ ...prev, empresa_id: null, sucursal_id: null }))
+                      return
+                    }
+                    setForm((prev) => ({
+                      ...prev,
+                      empresa: empresa.nombre,
+                      empresa_id: empresa.id,
+                      sucursal_id: null,
+                    }))
+                    aplicarSede(empresa, null)
+                    if (errors.empresa) setErrors((prev) => ({ ...prev, empresa: undefined }))
+                  }}
                 />
               </Field>
             </div>
 
+            {empresaSel && (
+              <div className="sm:col-span-2 rounded-md border-2 border-primary-600 bg-primary-50 p-3">
+                <Field label="Sede / Sucursal" error={errors.sede}>
+                  <select
+                    name="sede"
+                    value={form.sucursal_id ? String(form.sucursal_id) : 'principal'}
+                    onChange={(e) => {
+                      const valor = e.target.value
+                      aplicarSede(empresaSel, valor === 'principal' ? null : Number(valor))
+                    }}
+                    className={inputCls('sede')}
+                  >
+                    {sedes.map((sede) => (
+                      <option key={sede.id} value={sede.id}>{sede.label}</option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-primary-800 mt-1">
+                    {(empresaSel.sucursales_activas_count || 0) > 0
+                      ? `Esta empresa tiene ${empresaSel.sucursales_activas_count} sucursal${empresaSel.sucursales_activas_count !== 1 ? 'es' : ''} activa${empresaSel.sucursales_activas_count !== 1 ? 's' : ''}. Elige la sede de la solicitud.`
+                      : 'Elige la sede principal o una sucursal para autocompletar ubicación, contacto y el pin del mapa.'}
+                    {' '}Puedes editar dirección y pin si el evento es en otro punto.
+                  </p>
+                </Field>
+              </div>
+            )}
+
             {/* Fecha */}
             <Field label="Fecha del evento" required error={errors.fecha_evento}>
               <input type="date" name="fecha_evento" value={form.fecha_evento} onChange={handleChange}
+                min={today}
                 className={inputCls('fecha_evento')} />
             </Field>
 
@@ -225,6 +361,19 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               <input type="text" name="direccion" value={form.direccion} onChange={handleChange}
                 placeholder="Calle, barrio, instalación..." className={inputCls('direccion')} />
             </Field>
+
+            <div className="sm:col-span-2">
+              <Field label="Ubicación en el mapa">
+                <MapPicker
+                  municipio={form.ciudad}
+                  direccion={form.direccion}
+                  latitud={form.latitud}
+                  longitud={form.longitud}
+                  onDireccionChange={(direccion) => setForm((prev) => ({ ...prev, direccion }))}
+                  onCoordsChange={(latitud, longitud) => setForm((prev) => ({ ...prev, latitud, longitud }))}
+                />
+              </Field>
+            </div>
 
             {/* Cantidad recreadores */}
             <Field label="Cantidad de recreadores" required error={errors.cantidad_recreadores}>

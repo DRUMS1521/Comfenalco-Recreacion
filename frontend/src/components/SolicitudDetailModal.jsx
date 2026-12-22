@@ -1,5 +1,6 @@
 import { formatHora } from '../utils/timeFormat'
 import HistorialReprogramacion from '../comercial/HistorialReprogramacion'
+import AbrirEnGoogleMaps from './AbrirEnGoogleMaps'
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    cls: 'border-yellow-400 text-yellow-100' },
@@ -107,6 +108,14 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
               : formatHora(sol.hora_inicio) || '—'} />
             <Row label="Ciudad" value={sol.ciudad} />
             <Row label="Dirección" value={sol.direccion} full />
+            <div className="col-span-2">
+              <AbrirEnGoogleMaps
+                latitud={sol.latitud}
+                longitud={sol.longitud}
+                direccion={sol.direccion}
+                municipio={sol.ciudad}
+              />
+            </div>
           </Section>
 
           <Section title="Detalles del Servicio">
