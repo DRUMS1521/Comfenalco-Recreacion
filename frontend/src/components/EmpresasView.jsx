@@ -6,8 +6,7 @@ import AlertBanner from './ui/AlertBanner'
 import ConfirmModal from './ui/ConfirmModal'
 import { getErrorMessage } from '../utils/apiError'
 import { notify } from '../utils/notify'
-import { formatCelular } from '../utils/celular'
-import AbrirEnGoogleMaps from './AbrirEnGoogleMaps'
+import EmpresaPanel360 from './EmpresaPanel360'
 
 function iniciales(nombre) {
   if (!nombre) return '?'
@@ -96,6 +95,7 @@ export default function EmpresasView({ soloCrear = false }) {
   const [cambioEstado, setCambioEstado] = useState(null)
   const [guardandoEstado, setGuardandoEstado] = useState(false)
   const [copiado, setCopiado] = useState(false)
+  const [pestana, setPestana] = useState('resumen')
 
   const fetchEmpresas = useCallback(async (preferId = null) => {
     setLoading(true)
@@ -149,6 +149,7 @@ export default function EmpresasView({ soloCrear = false }) {
     setSeleccionadaId(emp.id)
     setDetalleMovil(true)
     setCopiado(false)
+    setPestana('resumen')
   }
 
   const copiarCelular = async (celular) => {
@@ -316,8 +317,6 @@ export default function EmpresasView({ soloCrear = false }) {
 
   const sucursales = sucursalesDe(seleccionada)
   const completa = perfilCompleto(seleccionada)
-  const tieneSede = Boolean(seleccionada?.direccion || seleccionada?.latitud)
-  const tieneContacto = Boolean(seleccionada?.persona_contacto || seleccionada?.celular)
 
   const ficha = !seleccionada ? (
     <section className="flex-1 min-w-0 bg-white border border-[#E5E7EB] rounded-md shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center justify-center p-8">
@@ -334,7 +333,7 @@ export default function EmpresasView({ soloCrear = false }) {
       </button>
 
       <div className="bg-[#111827] text-white rounded-md overflow-hidden">
-        <div className="px-4 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-start gap-4">
+        <div className="px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-start gap-4">
           <Avatar nombre={seleccionada.nombre} tono="verde" size="lg" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -363,178 +362,35 @@ export default function EmpresasView({ soloCrear = false }) {
           </button>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-px bg-white/10">
-          <div className="bg-[#111827] px-4 sm:px-6 py-3">
+          <div className="bg-[#111827] px-4 sm:px-6 py-2.5">
             <p className="text-[11px] uppercase tracking-wider text-[#9CA3AF] font-semibold">Sucursales</p>
             <p className="text-lg font-bold text-white mt-0.5">{conteoSucursales(seleccionada)}</p>
           </div>
-          <div className="bg-[#111827] px-4 sm:px-6 py-3">
+          <div className="bg-[#111827] px-4 sm:px-6 py-2.5">
             <p className="text-[11px] uppercase tracking-wider text-[#9CA3AF] font-semibold">Activas</p>
             <p className="text-lg font-bold text-white mt-0.5">
               {seleccionada.sucursales_activas_count ?? sucursales.filter((s) => s.activa).length}
             </p>
           </div>
-          <div className="bg-[#111827] px-4 sm:px-6 py-3 col-span-2 sm:col-span-1">
+          <div className="bg-[#111827] px-4 sm:px-6 py-2.5 col-span-2 sm:col-span-1">
             <p className="text-[11px] uppercase tracking-wider text-[#9CA3AF] font-semibold">Perfil</p>
             <p className="text-lg font-bold text-white mt-0.5">{completa ? 'Completo' : 'Por completar'}</p>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <article className="card-corp p-4 sm:p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Sede principal</p>
-          {tieneSede || seleccionada.municipio ? (
-            <>
-              <p className="text-sm font-semibold text-[#111827] mt-2 break-words">
-                {seleccionada.direccion || 'Dirección pendiente'}
-              </p>
-              <p className="text-sm text-[#4B5563] mt-1">{seleccionada.municipio || 'Municipio pendiente'}</p>
-              {seleccionada.observacion && (
-                <p className="text-xs text-[#6B7280] mt-2 break-words">{seleccionada.observacion}</p>
-              )}
-              <div className="mt-4">
-                {tieneSede ? (
-                  <AbrirEnGoogleMaps
-                    latitud={seleccionada.latitud}
-                    longitud={seleccionada.longitud}
-                    direccion={seleccionada.direccion}
-                    municipio={seleccionada.municipio}
-                    variant="button"
-                  />
-                ) : (
-                  <button type="button" onClick={() => abrirEditar(seleccionada)} className="btn-primary btn-sm">
-                    Completar sede
-                  </button>
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="mt-3">
-              <p className="text-sm text-[#6B7280]">La sede principal aún no tiene dirección ni municipio.</p>
-              <button type="button" onClick={() => abrirEditar(seleccionada)} className="btn-primary btn-sm mt-3">
-                Completar sede
-              </button>
-            </div>
-          )}
-        </article>
-
-        <article className="card-corp p-4 sm:p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Contacto</p>
-          {tieneContacto ? (
-            <div className="flex items-start gap-3 mt-3">
-              <Avatar nombre={seleccionada.persona_contacto || seleccionada.nombre} tono="verde" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-[#111827] break-words">
-                  {seleccionada.persona_contacto || 'Sin nombre de contacto'}
-                </p>
-                {seleccionada.celular ? (
-                  <div className="flex flex-wrap items-center gap-2 mt-1">
-                    <p className="text-sm font-mono text-[#4B5563]">{formatCelular(seleccionada.celular)}</p>
-                    <button
-                      type="button"
-                      onClick={() => copiarCelular(seleccionada.celular)}
-                      className="text-[11px] font-semibold uppercase tracking-wide text-[#1A6B3A] hover:underline"
-                    >
-                      {copiado ? 'Copiado' : 'Copiar'}
-                    </button>
-                  </div>
-                ) : (
-                  <p className="text-xs text-[#B45309] mt-1">Celular pendiente</p>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="mt-3">
-              <p className="text-sm text-[#6B7280]">Sin contacto registrado</p>
-              <button
-                type="button"
-                onClick={() => abrirEditar(seleccionada)}
-                className="text-sm font-semibold text-[#1A6B3A] hover:underline mt-2"
-              >
-                Completar contacto
-              </button>
-            </div>
-          )}
-        </article>
-      </div>
-
-      <article className="card-corp overflow-hidden">
-        <div className="px-4 sm:px-5 py-3 border-b border-[#E5E7EB] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <h4 className="text-sm font-bold text-[#111827]">Sucursales</h4>
-            <span className="inline-flex items-center justify-center min-w-[1.5rem] h-6 px-1.5 rounded-full bg-[#ECFDF5] text-[#166534] border border-[#BBF7D0] text-xs font-bold">
-              {sucursales.length}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSucursalModal({ empresa: seleccionada, sucursal: null })}
-            className="btn-primary btn-sm shrink-0"
-          >
-            + Nueva sucursal
-          </button>
-        </div>
-
-        {sucursales.length === 0 ? (
-          <div className="px-4 sm:px-5 py-10 text-center">
-            <p className="text-sm font-semibold text-[#111827]">Esta empresa aún no tiene sucursales</p>
-            <p className="text-xs text-[#6B7280] mt-1">Agrega la primera sede adicional en el Tolima.</p>
-            <button
-              type="button"
-              onClick={() => setSucursalModal({ empresa: seleccionada, sucursal: null })}
-              className="btn-primary btn-sm mt-4"
-            >
-              + Nueva sucursal
-            </button>
-          </div>
-        ) : (
-          <div className="divide-y divide-[#E5E7EB]">
-            {sucursales.map((suc) => (
-              <div key={suc.id} className={`px-4 sm:px-5 py-4 ${suc.activa ? 'bg-white' : 'bg-ink-50'}`}>
-                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-[#111827] break-words">
-                        {suc.municipio} — {suc.direccion}
-                      </p>
-                      <span className={suc.activa ? 'badge-ok' : 'badge-corp'}>
-                        {suc.activa ? 'Activa' : 'Inactiva'}
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#4B5563] mt-1 break-words">
-                      {suc.persona_contacto} · {formatCelular(suc.celular)}
-                    </p>
-                    <div className="mt-2">
-                      <AbrirEnGoogleMaps
-                        latitud={suc.latitud}
-                        longitud={suc.longitud}
-                        direccion={suc.direccion}
-                        municipio={suc.municipio}
-                      />
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSucursalModal({ empresa: seleccionada, sucursal: suc })}
-                      className="btn-secondary btn-sm"
-                    >
-                      Editar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCambioEstado({ empresa: seleccionada, sucursal: suc })}
-                      className={suc.activa ? 'btn-danger btn-sm' : 'btn-outline btn-sm'}
-                    >
-                      {suc.activa ? 'Desactivar' : 'Reactivar'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </article>
+      <EmpresaPanel360
+        empresa={seleccionada}
+        sucursales={sucursales}
+        pestana={pestana}
+        setPestana={setPestana}
+        onNuevaSucursal={() => setSucursalModal({ empresa: seleccionada, sucursal: null })}
+        onEditarSucursal={(suc) => setSucursalModal({ empresa: seleccionada, sucursal: suc })}
+        onCambioEstado={(suc) => setCambioEstado({ empresa: seleccionada, sucursal: suc })}
+        onEditarEmpresa={abrirEditar}
+        copiado={copiado}
+        onCopiarCelular={copiarCelular}
+      />
     </section>
   )
 
