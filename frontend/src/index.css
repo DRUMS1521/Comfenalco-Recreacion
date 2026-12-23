@@ -343,6 +343,20 @@
   .chat-panel textarea { font-size: 16px; }
 }
 
+/* Rail de escritorio: se abre con hover o con foco de teclado.
+   :focus-within no sirve aquí: un clic de ratón deja :focus en el botón y el
+   menú se queda expandido al sacar el puntero. :focus-visible solo coincide
+   cuando el foco llega por teclado (Tab). */
+@media (min-width: 1024px) {
+  [data-sidebar]:has(:focus-visible) {
+    clip-path: inset(0 0 0 0);
+  }
+
+  [data-sidebar]:has(:focus-visible) .sidebar-label {
+    opacity: 1;
+  }
+}
+
 /* ── Animaciones del icono de Tommy ────────────────────────────────────────── */
 @keyframes tmPunto {
   0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
