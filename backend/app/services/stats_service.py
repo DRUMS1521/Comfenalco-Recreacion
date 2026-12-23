@@ -1,12 +1,38 @@
+from datetime import date, datetime
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Tuple
 from app.models.solicitud import Solicitud
 from app.models.user import User
 from app.models.empresa import Empresa
 # Cálculo de horas centralizado (antes duplicado en este módulo y en horas_extra_service).
 from app.services.horas_utils import calc_hours as _calc_hours  # noqa: F401
 from app.services.solicitud_service import excluir_administrativas
+from app.core.estados import (
+    ESTADO_CONGELADA,
+    ESTADO_DEVUELTA_RECREACION,
+    ESTADO_ELIMINADO,
+    ESTADO_FINALIZADO,
+    ESTADO_PENDIENTE,
+    ESTADO_POR_CORREGIR,
+    ESTADO_PROGRAMADO,
+    ESTADO_REPROG_COMERCIAL,
+    ESTADO_REPROG_RECREACION,
+    ESTADO_VALIDACION,
+    ESTADOS_OCULTOS_RECREACION,
+)
+from app.core.roles import (
+    CARGO_COTIZADOR,
+    CARGO_GESTOR,
+    CARGO_JEFE_MERCADEO,
+    CARGO_PROMOTOR,
+    CARGO_RECREADOR,
+    CARGO_SECRETARIA,
+    es_gestor_comercial,
+    es_jefe_mercadeo,
+    es_promotor_comercial,
+)
+from app.services.comercial_service import aplicar_alcance_comercial
 
 
 def _apply_filters(query, fecha_desde: Optional[str], fecha_hasta: Optional[str], tipo_servicio: Optional[str]):
@@ -259,4 +285,281 @@ def get_stats_empresarial(
             }
             for s in solicitudes
         ],
+    }
+
+
+MESES_CORTOS = (
+    "Ene", "Feb", "Mar", "Abr", "May", "Jun",
+    "Jul", "Ago", "Sep", "Oct", "Nov", "Dic",
+)
+
+ESTADOS_FINALIZADAS = {ESTADO_FINALIZADO}
+ESTADOS_PROGRAMADAS = {ESTADO_PROGRAMADO, ESTADO_REPROG_RECREACION, ESTADO_REPROG_COMERCIAL}
+ESTADOS_POR_CORREGIR = {ESTADO_POR_CORREGIR, ESTADO_DEVUELTA_RECREACION, ESTADO_CONGELADA}
+ESTADOS_PENDIENTES = {ESTADO_PENDIENTE, ESTADO_VALIDACION}
+
+TOP_TIPOS_SERVICIO = 7
+
+
+def _parse_fecha(valor: Optional[str]) -> Optional[date]:
+    if not valor:
+        return None
+    try:
+        return datetime.strptime(valor[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def _mes_label(anio: int, mes: int) -> str:
+    return f"{MESES_CORTOS[mes - 1]} {anio}"
+
+
+def _rango_meses(fecha_desde: Optional[str], fecha_hasta: Optional[str], fechas: List[str]) -> List[Tuple[int, int]]:
+    inicio = _parse_fecha(fecha_desde)
+    fin = _parse_fecha(fecha_hasta)
+    parsed = [_parse_fecha(f) for f in fechas]
+    parsed = [f for f in parsed if f]
+    if inicio is None and parsed:
+        inicio = min(parsed)
+    if fin is None and parsed:
+        fin = max(parsed)
+    if inicio is None or fin is None:
+        return []
+    if inicio > fin:
+        inicio, fin = fin, inicio
+    meses: List[Tuple[int, int]] = []
+    anio, mes = inicio.year, inicio.month
+    while (anio, mes) <= (fin.year, fin.month):
+        meses.append((anio, mes))
+        mes += 1
+        if mes > 12:
+            mes = 1
+            anio += 1
+    return meses
+
+
+def _agrupar_tipos(conteo: Dict[str, int]) -> List[Dict[str, Any]]:
+    ranking = sorted(
+        [{"nombre": nombre or "Sin tipo", "cantidad": cantidad} for nombre, cantidad in conteo.items()],
+        key=lambda item: (-item["cantidad"], item["nombre"]),
+    )
+    if len(ranking) <= TOP_TIPOS_SERVICIO:
+        return ranking
+    top = ranking[:TOP_TIPOS_SERVICIO]
+    resto = sum(item["cantidad"] for item in ranking[TOP_TIPOS_SERVICIO:])
+    if resto:
+        top.append({"nombre": "Otros", "cantidad": resto})
+    return top
+
+
+def resolver_alcance_stats(user: User) -> Dict[str, Any]:
+    """Matriz de alcance de estadísticas, alineada con los listados por rol."""
+    if user.is_admin or user.is_super_admin:
+        cargo = user.cargo or (CARGO_SECRETARIA if not user.is_super_admin else "Jefe de Recreación")
+        return {
+            "rol": "admin",
+            "alcance_rol": "consolidado_area",
+            "alcance_label": "Consolidado del área",
+            "alcance_badge": "Consolidado · Recreación",
+            "cargo_label": cargo,
+            "puede_filtrar_recreador": True,
+            "puede_alternar_area": True,
+        }
+    if es_jefe_mercadeo(user):
+        return {
+            "rol": "jefe_mercadeo",
+            "alcance_rol": "area_comercial",
+            "alcance_label": "Área comercial",
+            "alcance_badge": "Área comercial · Jefe de Mercadeo",
+            "cargo_label": user.cargo or CARGO_JEFE_MERCADEO,
+            "puede_filtrar_recreador": True,
+            "puede_alternar_area": False,
+        }
+    if es_gestor_comercial(user):
+        return {
+            "rol": "gestor",
+            "alcance_rol": "equipo_comercial",
+            "alcance_label": "Mi equipo comercial",
+            "alcance_badge": "Mi equipo · Gestor",
+            "cargo_label": user.cargo or CARGO_GESTOR,
+            "puede_filtrar_recreador": False,
+            "puede_alternar_area": False,
+        }
+    if es_promotor_comercial(user):
+        return {
+            "rol": "promotor",
+            "alcance_rol": "mis_solicitudes",
+            "alcance_label": "Mis solicitudes",
+            "alcance_badge": "Mis solicitudes · Promotor",
+            "cargo_label": user.cargo or CARGO_PROMOTOR,
+            "puede_filtrar_recreador": False,
+            "puede_alternar_area": False,
+        }
+    if user.is_recreador:
+        return {
+            "rol": "recreador",
+            "alcance_rol": "mis_actividades",
+            "alcance_label": "Mis actividades",
+            "alcance_badge": "Mis actividades · Recreador",
+            "cargo_label": user.cargo or CARGO_RECREADOR,
+            "puede_filtrar_recreador": False,
+            "puede_alternar_area": False,
+        }
+    if user.is_cotizador:
+        return {
+            "rol": "cotizador",
+            "alcance_rol": "mis_solicitudes",
+            "alcance_label": "Mis solicitudes",
+            "alcance_badge": "Mis solicitudes · Cotizador",
+            "cargo_label": user.cargo or CARGO_COTIZADOR,
+            "puede_filtrar_recreador": False,
+            "puede_alternar_area": False,
+        }
+    return {
+        "rol": "usuario",
+        "alcance_rol": "mis_solicitudes",
+        "alcance_label": "Mis solicitudes",
+        "alcance_badge": "Mis solicitudes",
+        "cargo_label": user.cargo or "Usuario",
+        "puede_filtrar_recreador": False,
+        "puede_alternar_area": False,
+    }
+
+
+def _query_alcance_stats(db: Session, user: User):
+    """Replica el alcance de los listados: admin, recreador, comercial y resto."""
+    query = db.query(Solicitud).filter(Solicitud.estado != ESTADO_ELIMINADO)
+    if user.is_admin or user.is_super_admin:
+        return query.filter(~Solicitud.estado.in_(list(ESTADOS_OCULTOS_RECREACION)))
+    if es_jefe_mercadeo(user) or es_gestor_comercial(user) or es_promotor_comercial(user):
+        return aplicar_alcance_comercial(query, db, user)
+    if user.is_recreador:
+        return query.filter(
+            or_(
+                Solicitud.recreador_id == user.id,
+                Solicitud.recreadores.any(User.id == user.id),
+            )
+        )
+    return query.filter(Solicitud.user_id == user.id)
+
+
+def get_stats_panel(
+    db: Session,
+    current_user: User,
+    fecha_desde: Optional[str] = None,
+    fecha_hasta: Optional[str] = None,
+    tipo_servicio: Optional[str] = None,
+    recreador_id: Optional[int] = None,
+    area: Optional[str] = None,
+    incluir_administrativo: bool = False,
+) -> Dict[str, Any]:
+    alcance = resolver_alcance_stats(current_user)
+    area_norm = (area or "recreacion").strip().lower()
+    if area_norm not in ("recreacion", "empresarial"):
+        area_norm = "recreacion"
+    if not alcance["puede_alternar_area"]:
+        area_norm = "recreacion"
+
+    if alcance["rol"] == "admin":
+        alcance["alcance_badge"] = (
+            "Consolidado · Empresarial" if area_norm == "empresarial" else "Consolidado · Recreación"
+        )
+
+    # Filtros que ampliarían el alcance se ignoran: nunca se confía en el query param.
+    recreador_filtro = recreador_id if alcance["puede_filtrar_recreador"] else None
+
+    base_q = excluir_administrativas(_query_alcance_stats(db, current_user), incluir_administrativo)
+    if recreador_filtro:
+        base_q = base_q.filter(
+            or_(
+                Solicitud.recreador_id == recreador_filtro,
+                Solicitud.recreadores.any(User.id == recreador_filtro),
+            )
+        )
+
+    tipos_q = _apply_filters(base_q, fecha_desde, fecha_hasta, None)
+    tipos_servicio = sorted({
+        row[0] for row in tipos_q.with_entities(Solicitud.tipo_servicio).all() if row[0]
+    })
+
+    filtered_q = _apply_filters(base_q, fecha_desde, fecha_hasta, tipo_servicio)
+    solicitudes = filtered_q.order_by(Solicitud.fecha_evento.asc()).all()
+
+    total = len(solicitudes)
+    finalizadas_list = [s for s in solicitudes if s.estado in ESTADOS_FINALIZADAS]
+    programadas_list = [s for s in solicitudes if s.estado in ESTADOS_PROGRAMADAS]
+    por_corregir_list = [s for s in solicitudes if s.estado in ESTADOS_POR_CORREGIR]
+    pendientes_list = [s for s in solicitudes if s.estado in ESTADOS_PENDIENTES]
+
+    finalizadas = len(finalizadas_list)
+    programadas = len(programadas_list)
+    por_corregir = len(por_corregir_list)
+    pendientes = len(pendientes_list)
+    total_verificadas = finalizadas + programadas + por_corregir + pendientes
+
+    horas_finalizadas = sum(_calc_hours(s.hora_inicio, s.hora_fin) for s in finalizadas_list)
+    tasa = round((finalizadas / total) * 100, 1) if total else 0.0
+    promedio = round(horas_finalizadas / finalizadas, 1) if finalizadas else 0.0
+
+    por_mes: Dict[str, Dict[str, int]] = {}
+    for s in solicitudes:
+        clave = (s.fecha_evento or "")[:7]
+        if len(clave) != 7:
+            continue
+        bucket = por_mes.setdefault(clave, {"total": 0, "finalizadas": 0})
+        bucket["total"] += 1
+        if s.estado in ESTADOS_FINALIZADAS:
+            bucket["finalizadas"] += 1
+
+    tendencia = []
+    for anio, mes in _rango_meses(fecha_desde, fecha_hasta, [s.fecha_evento for s in solicitudes]):
+        clave = f"{anio:04d}-{mes:02d}"
+        datos = por_mes.get(clave, {"total": 0, "finalizadas": 0})
+        tendencia.append({
+            "mes": clave,
+            "label": _mes_label(anio, mes),
+            "total": datos["total"],
+            "finalizadas": datos["finalizadas"],
+        })
+
+    tipo_count: Dict[str, int] = {}
+    for s in solicitudes:
+        tipo_count[s.tipo_servicio] = tipo_count.get(s.tipo_servicio, 0) + 1
+
+    recreadores = []
+    if alcance["puede_filtrar_recreador"]:
+        recreadores = [
+            {"id": u.id, "nombre": u.full_name or u.username}
+            for u in db.query(User).filter(User.is_recreador == True, User.is_active == True).order_by(User.full_name).all()  # noqa: E712
+        ]
+
+    return {
+        "alcance_rol": alcance["alcance_rol"],
+        "alcance_label": alcance["alcance_label"],
+        "alcance_badge": alcance["alcance_badge"],
+        "rol": alcance["rol"],
+        "cargo_label": alcance["cargo_label"],
+        "area": area_norm,
+        "puede_filtrar_recreador": alcance["puede_filtrar_recreador"],
+        "puede_alternar_area": alcance["puede_alternar_area"],
+        "total_solicitudes": total,
+        "finalizadas": finalizadas,
+        "programadas": programadas,
+        "por_corregir": por_corregir,
+        "pendientes": pendientes,
+        "total_verificadas": total_verificadas,
+        "tasa_cumplimiento": tasa,
+        "horas_finalizadas": round(horas_finalizadas, 1),
+        "promedio_horas_actividad": promedio,
+        "tendencia_mensual": tendencia,
+        "por_tipo_servicio": _agrupar_tipos(tipo_count),
+        "tipos_servicio": tipos_servicio,
+        "recreadores": recreadores,
+        "filtros_aplicados": {
+            "fecha_desde": fecha_desde,
+            "fecha_hasta": fecha_hasta,
+            "tipo_servicio": tipo_servicio,
+            "recreador_id": recreador_filtro,
+            "area": area_norm,
+        },
     }
