@@ -9,7 +9,7 @@ from app.core.estados import (
 from app.core.migrations import aplicar_migraciones
 from app.models.empresa import Empresa
 from app.models.solicitud import Solicitud
-from tests.conftest import SOLICITUD, login
+from tests.conftest import FECHA_EVENTO, SOLICITUD, login
 
 
 def test_migraciones_idempotentes_sobre_bd_existente(engine):
@@ -72,7 +72,7 @@ def test_promotor_solo_ve_sus_solicitudes_y_calendario(client, mundo):
 
     cal = client.get(
         "/comercial/calendario",
-        params={"fecha_desde": "2026-12-01", "fecha_hasta": "2026-12-31"},
+        params={"fecha_desde": FECHA_EVENTO, "fecha_hasta": FECHA_EVENTO},
         headers=hp1,
     ).json()
     assert all(item["id"] == s1["id"] for item in cal)

@@ -15,7 +15,7 @@ from app.core.estados import (
 )
 from app.core.jornada import evaluar_ventana
 from app.core.migrations import aplicar_migraciones
-from tests.conftest import SOLICITUD, login
+from tests.conftest import FECHA_EVENTO, FECHA_REPROG, FECHA_REPROG_2, SOLICITUD, login
 
 BOGOTA = ZoneInfo("America/Bogota")
 
@@ -103,7 +103,7 @@ def ventana_abierta(monkeypatch):
     return fijo
 
 
-def _programar(client, mundo, headers_promo, fecha="2026-12-22"):
+def _programar(client, mundo, headers_promo, fecha=FECHA_EVENTO):
     payload = dict(SOLICITUD, fecha_evento=fecha)
     sid = client.post("/solicitudes/", json=payload, headers=headers_promo).json()["id"]
     hg = login(client, "gestor1")
@@ -119,7 +119,7 @@ def _programar(client, mundo, headers_promo, fecha="2026-12-22"):
 
 
 REPROG = {
-    "fecha_evento": "2026-12-23",
+    "fecha_evento": FECHA_REPROG,
     "hora_inicio": "09:00",
     "hora_fin": "11:00",
     "tipo_servicio": "Pausa Activa",
@@ -138,16 +138,16 @@ def test_snapshot_antes_despues_y_desvincula_recreador(client, mundo, ventana_ab
     assert r.status_code == 200, r.text
     data = r.json()
     assert data["estado"] == ESTADO_REPROG_COMERCIAL
-    assert data["fecha_evento"] == "2026-12-23"
+    assert data["fecha_evento"] == FECHA_REPROG
     assert data["tipo_servicio"] == "Pausa Activa"
     assert data["recreador_id"] is None
     assert data["recreadores_asignados"] == []
     assert len(data["reprogramaciones"]) == 1
     snap = data["reprogramaciones"][0]
-    assert snap["fecha_evento_anterior"] == "2026-12-22"
+    assert snap["fecha_evento_anterior"] == FECHA_EVENTO
     assert snap["hora_inicio_anterior"] == SOLICITUD["hora_inicio"]
     assert snap["tipo_servicio_anterior"] == SOLICITUD["tipo_servicio"]
-    assert snap["fecha_evento_nueva"] == "2026-12-23"
+    assert snap["fecha_evento_nueva"] == FECHA_REPROG
     assert snap["hora_inicio_nueva"] == "09:00"
     assert snap["tipo_servicio_nueva"] == "Pausa Activa"
     assert snap["estado_anterior"] == ESTADO_PROGRAMADO
@@ -181,8 +181,8 @@ def test_flujo_completo_promotor_gestor_recreacion(client, mundo, ventana_abiert
     bandeja = client.get("/solicitudes/reprogramaciones", headers=ha).json()
     assert any(s["id"] == sid for s in bandeja)
     item = next(s for s in bandeja if s["id"] == sid)
-    assert item["reprogramaciones"][0]["fecha_evento_anterior"] == "2026-12-22"
-    assert item["fecha_evento"] == "2026-12-23"
+    assert item["reprogramaciones"][0]["fecha_evento_anterior"] == FECHA_EVENTO
+    assert item["fecha_evento"] == FECHA_REPROG
 
     reasig = client.post(
         f"/solicitudes/{sid}/reprogramacion/aprobar",
@@ -196,7 +196,7 @@ def test_flujo_completo_promotor_gestor_recreacion(client, mundo, ventana_abiert
     hr = login(client, "recre2")
     agenda = client.get("/solicitudes/", headers=hr).json()
     vista = next(s for s in agenda if s["id"] == sid)
-    assert vista["fecha_evento"] == "2026-12-23"
+    assert vista["fecha_evento"] == FECHA_REPROG
     assert vista["hora_inicio"] == "09:00"
 
 
@@ -359,11 +359,11 @@ def test_admin_reprograma_sin_jornada_y_pasa_a_recreacion(client, mundo, monkeyp
     assert r.status_code == 200, r.text
     data = r.json()
     assert data["estado"] == ESTADO_REPROG_RECREACION
-    assert data["fecha_evento"] == "2026-12-23"
+    assert data["fecha_evento"] == FECHA_REPROG
     assert data["recreadores_asignados"] == []
     snap = data["reprogramaciones"][0]
     assert snap["estado_circuito"] == ESTADO_REPROG_RECREACION
-    assert snap["fecha_evento_anterior"] == "2026-12-22"
+    assert snap["fecha_evento_anterior"] == FECHA_EVENTO
     bandeja = client.get("/solicitudes/reprogramaciones", headers=ha).json()
     assert any(s["id"] == sid for s in bandeja)
 
@@ -383,7 +383,7 @@ def test_superadmin_reprograma_sin_jornada(client, mundo, monkeypatch):
     assert r.json()["estado"] == ESTADO_REPROG_RECREACION
     ventana = client.get(
         "/comercial/reprogramacion/ventana",
-        params={"fecha_evento": "2026-12-22"},
+        params={"fecha_evento": FECHA_EVENTO},
         headers=hs,
     )
     assert ventana.status_code == 200, ventana.text
@@ -449,7 +449,7 @@ def test_admin_ve_por_corregir_y_puede_reprogramarla(client, mundo, ventana_abie
         headers=ha,
     )
     assert bloqueo.status_code == 400
-    nueva = dict(REPROG, fecha_evento="2026-12-24", motivo="Nueva fecha tras el rechazo")
+    nueva = dict(REPROG, fecha_evento=FECHA_REPROG_2, motivo="Nueva fecha tras el rechazo")
     r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=nueva, headers=ha)
     assert r.status_code == 200, r.text
     assert r.json()["estado"] == ESTADO_REPROG_RECREACION
@@ -458,12 +458,12 @@ def test_admin_ve_por_corregir_y_puede_reprogramarla(client, mundo, ventana_abie
 def test_promotor_corrige_fecha_y_reenvia_tras_rechazo(client, mundo, ventana_abierta):
     hp = login(client, "promo1")
     sid = _dejar_por_corregir_tras_rechazo(client, mundo, hp)
-    correccion = dict(SOLICITUD, fecha_evento="2026-12-24", hora_inicio="10:00", hora_fin="12:00")
+    correccion = dict(SOLICITUD, fecha_evento=FECHA_REPROG_2, hora_inicio="10:00", hora_fin="12:00")
     r = client.post(f"/comercial/solicitudes/{sid}/corregir", json=correccion, headers=hp)
     assert r.status_code == 200, r.text
     data = r.json()
     assert data["estado"] == ESTADO_VALIDACION
-    assert data["fecha_evento"] == "2026-12-24"
+    assert data["fecha_evento"] == FECHA_REPROG_2
     assert data["motivo_devolucion"] in (None, "")
     hg = login(client, "gestor1")
     conf = client.post(f"/comercial/solicitudes/{sid}/confirmar", headers=hg)
@@ -474,18 +474,18 @@ def test_promotor_corrige_fecha_y_reenvia_tras_rechazo(client, mundo, ventana_ab
 def test_promotor_reprograma_tras_rechazo(client, mundo, ventana_abierta):
     hp = login(client, "promo1")
     sid = _dejar_por_corregir_tras_rechazo(client, mundo, hp)
-    nueva = dict(REPROG, fecha_evento="2026-12-24", motivo="Nueva fecha pedida por la empresa")
+    nueva = dict(REPROG, fecha_evento=FECHA_REPROG_2, motivo="Nueva fecha pedida por la empresa")
     r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=nueva, headers=hp)
     assert r.status_code == 200, r.text
     assert r.json()["estado"] == ESTADO_REPROG_COMERCIAL
-    assert r.json()["fecha_evento"] == "2026-12-24"
+    assert r.json()["fecha_evento"] == FECHA_REPROG_2
 
 
 def test_superadmin_reprograma_tras_rechazo(client, mundo, ventana_abierta):
     hp = login(client, "promo1")
     sid = _dejar_por_corregir_tras_rechazo(client, mundo, hp)
     hs = login(client, "superadmin")
-    nueva = dict(REPROG, fecha_evento="2026-12-24", motivo="Nueva fecha tras el rechazo")
+    nueva = dict(REPROG, fecha_evento=FECHA_REPROG_2, motivo="Nueva fecha tras el rechazo")
     r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=nueva, headers=hs)
     assert r.status_code == 200, r.text
     assert r.json()["estado"] == ESTADO_REPROG_RECREACION
@@ -580,7 +580,7 @@ def test_rechaza_reprogramacion_identica_a_la_actual(client, mundo, ventana_abie
         hora_inicio="18:00:00",
         hora_fin="19:00:00",
         tipo_servicio="  Dance Ball Fit  ",
-        fecha_evento="2026-12-22",
+        fecha_evento=FECHA_EVENTO,
     )
     r2 = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=misma_con_espacios, headers=hp)
     assert r2.status_code in (400, 422), r2.text
@@ -618,12 +618,12 @@ def test_acepta_cambio_solo_fecha_hora_o_actividad(client, mundo, ventana_abiert
     ha = login(client, "admin")
 
     sid_fecha = _programar(client, mundo, hp)
-    solo_fecha = _payload_actual(fecha_evento="2026-12-23")
+    solo_fecha = _payload_actual(fecha_evento=FECHA_REPROG)
     r_fecha = client.post(
         f"/comercial/solicitudes/{sid_fecha}/reprogramar", json=solo_fecha, headers=ha
     )
     assert r_fecha.status_code == 200, r_fecha.text
-    assert r_fecha.json()["fecha_evento"] == "2026-12-23"
+    assert r_fecha.json()["fecha_evento"] == FECHA_REPROG
     assert r_fecha.json()["hora_inicio"] == SOLICITUD["hora_inicio"]
     assert r_fecha.json()["tipo_servicio"] == SOLICITUD["tipo_servicio"]
 

@@ -32,6 +32,34 @@ function redondear(n) {
   return Math.round(Number(n) * 1e6) / 1e6
 }
 
+function mapaDisponible(mapa) {
+  return Boolean(mapa && mapa._loaded && mapa._container && mapa._mapPane)
+}
+
+function detenerMapa(mapa) {
+  if (!mapa) return
+  try {
+    mapa.stop()
+  } catch {
+    // El pane ya no existe o la animación terminó.
+  }
+}
+
+function destruirMapa(mapa) {
+  if (!mapa) return
+  detenerMapa(mapa)
+  try {
+    mapa.off()
+  } catch {
+    // Los listeners ya se habían quitado.
+  }
+  try {
+    mapa.remove()
+  } catch {
+    // El contenedor ya se desmontó.
+  }
+}
+
 export default function MapPicker({
   municipio = '',
   direccion = '',
@@ -46,9 +74,26 @@ export default function MapPicker({
   const onCoordsRef = useRef(onCoordsChange)
   const onDirRef = useRef(onDireccionChange)
   const abortRef = useRef(null)
+  const montadoRef = useRef(true)
+  const timeoutsRef = useRef([])
   const [busqueda, setBusqueda] = useState('')
   const [estado, setEstado] = useState('')
   const [buscando, setBuscando] = useState(false)
+
+  const programarTimeout = (fn, ms) => {
+    const id = setTimeout(fn, ms)
+    timeoutsRef.current.push(id)
+    return id
+  }
+
+  const limpiarTimeouts = () => {
+    timeoutsRef.current.forEach((id) => clearTimeout(id))
+    timeoutsRef.current = []
+  }
+
+  const setEstadoSiMontado = (texto) => {
+    if (montadoRef.current) setEstado(texto)
+  }
 
   onCoordsRef.current = onCoordsChange
   onDirRef.current = onDireccionChange
@@ -56,31 +101,38 @@ export default function MapPicker({
   const pinFijo = tieneCoordenadas(latitud, longitud)
 
   const aplicarPin = (lat, lng, { reverse = true } = {}) => {
+    if (!montadoRef.current) return
     const la = redondear(lat)
     const lo = redondear(lng)
     onCoordsRef.current?.(la, lo)
     const mapa = mapaRef.current
-    if (!mapa) return
-    if (markerRef.current) {
-      markerRef.current.setLatLng([la, lo])
-    } else {
-      const marker = L.marker([la, lo], { draggable: true }).addTo(mapa)
-      marker.on('dragend', () => {
-        const pos = marker.getLatLng()
-        aplicarPin(pos.lat, pos.lng, { reverse: true })
-      })
-      markerRef.current = marker
+    if (!mapaDisponible(mapa)) return
+    try {
+      if (markerRef.current) {
+        markerRef.current.setLatLng([la, lo])
+      } else {
+        const marker = L.marker([la, lo], { draggable: true }).addTo(mapa)
+        marker.on('dragend', () => {
+          const pos = marker.getLatLng()
+          aplicarPin(pos.lat, pos.lng, { reverse: true })
+        })
+        markerRef.current = marker
+      }
+      detenerMapa(mapa)
+      mapa.setView([la, lo], Math.max(mapa.getZoom(), 16), { animate: false })
+    } catch {
+      return
     }
-    mapa.setView([la, lo], Math.max(mapa.getZoom(), 16))
     if (reverse) reverseGeocode(la, lo)
   }
 
   const reverseGeocode = async (lat, lng) => {
+    if (!montadoRef.current) return
     abortRef.current?.abort()
     const ctrl = new AbortController()
     abortRef.current = ctrl
-    setEstado('Buscando la dirección del pin…')
-    const timeout = setTimeout(() => ctrl.abort(), 6000)
+    setEstadoSiMontado('Buscando la dirección del pin…')
+    const timeout = programarTimeout(() => ctrl.abort(), 6000)
     try {
       const data = await nominatim('/reverse', {
         format: 'jsonv2',
@@ -89,24 +141,31 @@ export default function MapPicker({
         zoom: '18',
         addressdetails: '1',
       }, ctrl.signal)
+      if (!montadoRef.current) return
       const texto = data?.display_name
       if (texto) {
         onDirRef.current?.(texto)
-        setEstado('Dirección actualizada a partir del pin. Puedes editarla a mano.')
+        setEstadoSiMontado('Dirección actualizada a partir del pin. Puedes editarla a mano.')
       } else {
-        setEstado('Pin fijado. No se encontró una dirección; escríbela a mano.')
+        setEstadoSiMontado('Pin fijado. No se encontró una dirección; escríbela a mano.')
       }
     } catch {
-      setEstado('Pin fijado. No se pudo completar la dirección automática; puedes escribirla a mano.')
+      setEstadoSiMontado('Pin fijado. No se pudo completar la dirección automática; puedes escribirla a mano.')
     } finally {
       clearTimeout(timeout)
     }
   }
 
   useEffect(() => {
+    montadoRef.current = true
     if (!mapaEl.current || mapaRef.current) return undefined
     const centro = pinFijo ? [Number(latitud), Number(longitud)] : coordenadasMunicipio(municipio)
-    const mapa = L.map(mapaEl.current, { scrollWheelZoom: false }).setView(centro, pinFijo ? 16 : 13)
+    const mapa = L.map(mapaEl.current, {
+      scrollWheelZoom: false,
+      zoomAnimation: false,
+      fadeAnimation: false,
+      markerZoomAnimation: false,
+    }).setView(centro, pinFijo ? 16 : 13)
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap',
       maxZoom: 19,
@@ -114,10 +173,19 @@ export default function MapPicker({
     mapa.on('click', (e) => aplicarPin(e.latlng.lat, e.latlng.lng, { reverse: true }))
     mapaRef.current = mapa
     if (pinFijo) aplicarPin(latitud, longitud, { reverse: false })
-    const t = setTimeout(() => mapa.invalidateSize(), 180)
+    programarTimeout(() => {
+      if (!montadoRef.current || !mapaDisponible(mapaRef.current)) return
+      try {
+        mapa.invalidateSize()
+      } catch {
+        // El mapa se desmontó mientras el modal se cerraba.
+      }
+    }, 180)
     return () => {
-      clearTimeout(t)
-      mapa.remove()
+      montadoRef.current = false
+      abortRef.current?.abort()
+      limpiarTimeouts()
+      destruirMapa(mapa)
       mapaRef.current = null
       markerRef.current = null
     }
@@ -127,18 +195,31 @@ export default function MapPicker({
 
   useEffect(() => {
     const mapa = mapaRef.current
-    if (!mapa) return
+    if (!montadoRef.current || !mapaDisponible(mapa)) return undefined
     if (pinFijo) {
       aplicarPin(latitud, longitud, { reverse: false })
-      return
+      return undefined
     }
-    if (markerRef.current) {
-      mapa.removeLayer(markerRef.current)
-      markerRef.current = null
+    try {
+      if (markerRef.current) {
+        mapa.removeLayer(markerRef.current)
+        markerRef.current = null
+      }
+      const centro = municipio ? coordenadasMunicipio(municipio) : CENTRO_TOLIMA
+      detenerMapa(mapa)
+      mapa.setView(centro, municipio ? 13 : 8, { animate: false })
+    } catch {
+      return undefined
     }
-    const centro = municipio ? coordenadasMunicipio(municipio) : CENTRO_TOLIMA
-    mapa.setView(centro, municipio ? 13 : 8)
-    setTimeout(() => mapa.invalidateSize(), 120)
+    const t = programarTimeout(() => {
+      if (!montadoRef.current || !mapaDisponible(mapaRef.current)) return
+      try {
+        mapa.invalidateSize()
+      } catch {
+        // El mapa se desmontó mientras el modal se cerraba.
+      }
+    }, 120)
+    return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [municipio, latitud, longitud])
 
@@ -146,13 +227,13 @@ export default function MapPicker({
     e.preventDefault()
     const q = (busqueda || direccion || '').trim()
     if (!q) {
-      setEstado('Escribe una dirección para buscarla en el mapa.')
+      setEstadoSiMontado('Escribe una dirección para buscarla en el mapa.')
       return
     }
     setBuscando(true)
-    setEstado('Buscando la dirección…')
+    setEstadoSiMontado('Buscando la dirección…')
     const ctrl = new AbortController()
-    const timeout = setTimeout(() => ctrl.abort(), 7000)
+    const timeout = programarTimeout(() => ctrl.abort(), 7000)
     try {
       const partes = [q, municipio, 'Tolima', 'Colombia'].filter(Boolean).join(', ')
       const data = await nominatim('/search', {
@@ -164,25 +245,26 @@ export default function MapPicker({
         limit: '1',
         addressdetails: '1',
       }, ctrl.signal)
+      if (!montadoRef.current) return
       if (!data?.length) {
-        setEstado('No se encontró esa dirección. Puedes hacer clic en el mapa para fijar el pin.')
+        setEstadoSiMontado('No se encontró esa dirección. Puedes hacer clic en el mapa para fijar el pin.')
         return
       }
       const hit = data[0]
       aplicarPin(hit.lat, hit.lon, { reverse: false })
       if (hit.display_name) onDireccionChange?.(hit.display_name)
-      setEstado('Pin fijado según la búsqueda. Arrástralo si hace falta ajustar el punto.')
+      setEstadoSiMontado('Pin fijado según la búsqueda. Arrástralo si hace falta ajustar el punto.')
     } catch {
-      setEstado('La búsqueda tardó demasiado o no está disponible. Fija el pin a mano en el mapa.')
+      setEstadoSiMontado('La búsqueda tardó demasiado o no está disponible. Fija el pin a mano en el mapa.')
     } finally {
       clearTimeout(timeout)
-      setBuscando(false)
+      if (montadoRef.current) setBuscando(false)
     }
   }
 
   const limpiarPin = () => {
     onCoordsChange?.(null, null)
-    setEstado('Pin eliminado. Puedes volver a fijarlo en el mapa.')
+    setEstadoSiMontado('Pin eliminado. Puedes volver a fijarlo en el mapa.')
   }
 
   const mapsUrl = buildGoogleMapsUrl({ latitud, longitud, direccion, municipio })

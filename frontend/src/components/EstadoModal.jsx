@@ -310,7 +310,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                     const c = ESTADO_CONFIG[e]
                     const isActive = selected === e
                     return (
-                      <button key={e} onClick={() => { setSelected(e); setConfirming(false); setTipoHoraExtra('') }}
+                      <button key={e} onClick={() => { setSelected(e); setConfirming(false) }}
                         className={`flex items-center gap-2 px-3 py-2.5 rounded-md border text-sm font-medium transition-colors
                           ${isActive ? `border-current ${c.bg} ${c.text}` : 'border-ink-200 text-ink-600 hover:border-ink-400 hover:bg-ink-50'}`}>
                         <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${c.color}`} />

@@ -1,10 +1,23 @@
 import os
 import tempfile
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+
+
+def fecha_futura(dias=21):
+    """Fecha de evento siempre posterior a hoy (America/Bogota)."""
+    hoy = datetime.now(ZoneInfo("America/Bogota")).date()
+    return (hoy + timedelta(days=dias)).isoformat()
+
+
+FECHA_EVENTO = fecha_futura(21)
+FECHA_REPROG = fecha_futura(22)
+FECHA_REPROG_2 = fecha_futura(23)
 
 # Base aislada por sesión de pruebas: no toca backend/comfenalco.db.
 _fd, _DB_PATH = tempfile.mkstemp(suffix=".db")
@@ -143,7 +156,7 @@ def login(client, username):
 
 SOLICITUD = {
     "empresa": "Banco Agrario",
-    "fecha_evento": "2026-12-22",
+    "fecha_evento": FECHA_EVENTO,
     "hora_inicio": "18:00",
     "hora_fin": "19:00",
     "ciudad": "Ibagué",
