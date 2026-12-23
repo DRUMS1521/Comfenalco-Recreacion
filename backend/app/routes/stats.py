@@ -25,7 +25,10 @@ def stats_panel(
     fecha_hasta: Optional[str] = None,
     tipo_servicio: Optional[str] = None,
     recreador_id: Optional[int] = None,
+    empresa_id: Optional[int] = None,
+    promotor_id: Optional[int] = None,
     area: Optional[str] = None,
+    view: Optional[str] = None,
     incluir_administrativo: bool = ADMIN_POR_DEFECTO,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -38,7 +41,9 @@ def stats_panel(
         fecha_hasta=fecha_hasta,
         tipo_servicio=tipo_servicio,
         recreador_id=recreador_id,
-        area=area,
+        empresa_id=empresa_id,
+        promotor_id=promotor_id,
+        area=area or view,
         incluir_administrativo=incluir_administrativo,
     )
 
