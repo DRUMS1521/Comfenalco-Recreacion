@@ -4,6 +4,7 @@ export const SIDEBAR_GROUPS_STORAGE_KEY = 'comfenalco.sidebar.groups'
 
 export const SIDEBAR_GROUP_META = {
   operacion: { id: 'operacion', label: 'OPERACIÓN', accent: 'emerald' },
+  comercial: { id: 'comercial', label: 'COMERCIAL', accent: 'emerald' },
   control: { id: 'control', label: 'CONTROL Y EQUIPO', accent: 'blue' },
   sistema: { id: 'sistema', label: 'SISTEMA E IA', accent: 'violet' },
 }
@@ -46,11 +47,12 @@ export function buildSidebarGroups(flags = {}, badgeCount = 0) {
   const calendarioBadge = badgeCount > 0 ? badgeCount : null
 
   let operacion = []
+  let comercial = []
   let control = []
   let sistema = []
 
   if (soloCotizaciones) {
-    operacion = [item('cotizaciones', 'Cotizaciones')]
+    comercial = [item('cotizaciones', 'Cotizaciones')]
     sistema = [item('mcp-guia', 'Conectar mi IA')]
   } else if (isJefeMercadeo) {
     operacion = [
@@ -63,25 +65,25 @@ export function buildSidebarGroups(flags = {}, badgeCount = 0) {
     operacion = [
       item('validacion', 'Validación de mi equipo'),
       item('calendario', 'Calendario completo'),
-      ...(puedeCotizar ? [item('cotizaciones', 'Cotizaciones')] : []),
     ]
+    comercial = puedeCotizar ? [item('cotizaciones', 'Cotizaciones')] : []
     control = [item('estadisticas', 'Estadísticas de mi equipo')]
     sistema = [item('mcp-guia', 'Conectar mi IA')]
   } else if (isPromotor) {
     operacion = [
       item('inicio', 'Mi gestión'),
       item('calendario', 'Mi calendario'),
-      ...(puedeCotizar ? [item('cotizaciones', 'Cotizaciones')] : []),
     ]
+    comercial = puedeCotizar ? [item('cotizaciones', 'Cotizaciones')] : []
     control = [item('estadisticas', 'Estadísticas')]
     sistema = [item('mcp-guia', 'Conectar mi IA')]
   } else {
     operacion = [
       item('lista', isRecreador ? 'Mis Asignaciones' : 'Solicitudes'),
       item('calendario', 'Calendario', { badge: calendarioBadge }),
-      ...(puedeCotizar ? [item('cotizaciones', 'Cotizaciones')] : []),
       ...(isAdmin ? [item('empresas', 'Empresas')] : []),
     ]
+    comercial = puedeCotizar ? [item('cotizaciones', 'Cotizaciones')] : []
     control = [
       item('estadisticas', 'Estadísticas'),
       ...(isRecreador ? [item('horas-extra', 'Mis Horas Extras')] : []),
@@ -97,6 +99,7 @@ export function buildSidebarGroups(flags = {}, badgeCount = 0) {
 
   return [
     { ...SIDEBAR_GROUP_META.operacion, items: operacion },
+    { ...SIDEBAR_GROUP_META.comercial, items: comercial },
     { ...SIDEBAR_GROUP_META.control, items: control },
     { ...SIDEBAR_GROUP_META.sistema, items: sistema },
   ].filter((grupo) => grupo.items.length > 0)
@@ -111,7 +114,7 @@ export function findGroupIdForTab(groups, tab) {
 }
 
 export function defaultGroupOpenState() {
-  return { operacion: true, control: true, sistema: true }
+  return { operacion: true, comercial: true, control: true, sistema: true }
 }
 
 export function readGroupOpenState(storage) {
@@ -122,6 +125,7 @@ export function readGroupOpenState(storage) {
     const parsed = JSON.parse(raw)
     return {
       operacion: parsed.operacion !== false,
+      comercial: parsed.comercial !== false,
       control: parsed.control !== false,
       sistema: parsed.sistema !== false,
     }
