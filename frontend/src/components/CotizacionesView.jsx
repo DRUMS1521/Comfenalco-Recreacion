@@ -1,1108 +1,665 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
-import { createPortal } from 'react-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
+import useAuth from '../hooks/useAuth'
 import { notify } from '../utils/notify'
-import ConfirmModal from './ui/ConfirmModal'
 import ModalOverlay from './ui/ModalOverlay'
-import { isFormDirty } from './ui/useModalDismiss'
-import AlertBanner from './ui/AlertBanner'
-import FieldMessage, { fieldErrorCls } from './ui/FieldMessage'
 import { SkeletonTable } from './ui/Skeleton'
 
+const money = (n) => (n == null || n === '' ? '—' : `$ ${Number(n).toLocaleString('es-CO', { maximumFractionDigits: 0 })}`)
+const moneyExact = (n) => (n == null ? '—' : `$ ${Number(n).toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`)
+
 const ESTADOS = {
-  borrador:  { label: 'Borrador',  cls: 'border-ink-400 text-ink-600',  dot: 'bg-ink-400' },
-  enviada:   { label: 'Enviada',   cls: 'border-blue-600 text-blue-800', dot: 'bg-blue-500' },
-  aprobada:  { label: 'Aprobada',  cls: 'border-primary-700 text-primary-800', dot: 'bg-emerald-500' },
-  rechazada: { label: 'Rechazada', cls: 'border-red-600 text-red-800',   dot: 'bg-red-500' },
-  anulada:   { label: 'Anulada',   cls: 'border-ink-300 text-ink-400',   dot: 'bg-ink-300' },
-}
-const ESTADO_KEYS = Object.keys(ESTADOS)
-const money = (n) => `$ ${Number(n || 0).toLocaleString('es-CO')}`
-const corto = (n) => {
-  const v = Number(n || 0)
-  return v >= 1_000_000 ? `$ ${(v / 1_000_000).toFixed(1)} M` : money(v)
+  por_cotizar: { label: 'Por cotizar', cls: 'bg-slate-100 text-slate-700' },
+  cotizando: { label: 'Cotizando', cls: 'bg-sky-50 text-sky-700' },
+  en_vobo: { label: 'En VoBo', cls: 'bg-blue-50 text-blue-700' },
+  por_corregir: { label: 'Por corregir', cls: 'bg-orange-50 text-orange-700' },
+  aprobada: { label: 'Aprobada', cls: 'bg-emerald-50 text-emerald-800' },
 }
 
-function EstadoBadge({ estado }) {
-  const cfg = ESTADOS[estado] || { label: estado, cls: 'border-ink-400 text-ink-600' }
-  return <span className={`badge-corp ${cfg.cls}`}>{cfg.label}</span>
+const TABS = [
+  { id: 'todas', label: 'Todas' },
+  { id: 'por_cotizar', label: 'Por cotizar' },
+  { id: 'en_vobo', label: 'En VoBo' },
+  { id: 'por_corregir', label: 'Por corregir' },
+  { id: 'aprobada', label: 'Aprobadas' },
+]
+
+function Badge({ estado }) {
+  const cfg = ESTADOS[estado] || { label: estado, cls: 'bg-slate-100 text-slate-600' }
+  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${cfg.cls}`}>{cfg.label}</span>
 }
 
-function Icono({ d, className = 'w-4 h-4' }) {
+function fechaCorta(iso) {
+  if (!iso) return 'Pendiente'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })
+}
+
+function Stepper({ pasos, motivo }) {
+  if (!pasos?.length) return null
   return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={d} />
-    </svg>
-  )
-}
-
-const ICONOS = {
-  total: 'M9 12h6m-6 4h4M7 3h7l5 5v13a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z',
-  borrador: 'M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z',
-  enviada: 'M12 19l9 2-9-18-9 18 9-2zm0 0v-8',
-  aprobada: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z',
-  dinero: 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
-}
-
-/* ── Selector de productos del portafolio ── */
-function CatalogoPicker({ catalogo, onAgregar }) {
-  const [busqueda, setBusqueda] = useState('')
-  const [abierta, setAbierta] = useState(catalogo[0]?.id ?? null)
-
-  useEffect(() => { setAbierta(catalogo[0]?.id ?? null) }, [catalogo])
-
-  const categorias = useMemo(() => {
-    const t = busqueda.trim().toLowerCase()
-    if (!t) return catalogo
-    return catalogo
-      .map((c) => ({
-        ...c,
-        productos: c.productos.filter((p) =>
-          (p.nombre || '').toLowerCase().includes(t) ||
-          (p.descripcion || '').toLowerCase().includes(t) ||
-          (p.observaciones || '').toLowerCase().includes(t)),
-      }))
-      .filter((c) => c.productos.length > 0)
-  }, [catalogo, busqueda])
-
-  const totalCoincidencias = categorias.reduce((s, c) => s + c.productos.length, 0)
-
-  return (
-    <section className="card-corp overflow-hidden flex flex-col min-h-0">
-      <div className="px-4 py-3 border-b border-ink-100 shrink-0">
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <h4 className="text-[11px] font-bold text-ink-400 uppercase tracking-wider">
-            Portafolio del proveedor
-          </h4>
-          <span className="text-[11px] text-ink-400">{totalCoincidencias} productos</span>
-        </div>
-        <div className="relative">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-300">
-            <Icono d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" className="w-3.5 h-3.5" />
-          </span>
-          <input
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar producto, ingrediente u observación…"
-            className="field-input pl-8 py-2 text-sm"
-          />
-        </div>
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto scroll-area">
-        {categorias.length === 0 && (
-          <p className="text-sm text-ink-400 text-center py-10">Sin coincidencias</p>
-        )}
-        {categorias.map((c) => (
-          <div key={c.id} className="border-b border-ink-100 last:border-0">
-            <button
-              onClick={() => setAbierta(abierta === c.id ? null : c.id)}
-              className="w-full flex items-center justify-between gap-2 px-4 py-2.5 hover:bg-primary-50/40 transition-colors text-left"
-            >
-              <span className="text-xs font-bold uppercase tracking-wide text-ink-600 truncate">
-                {c.nombre}
-              </span>
-              <span className="flex items-center gap-2 shrink-0">
-                <span className="text-[11px] text-ink-400">{c.productos.length}</span>
-                <span className={`text-ink-300 transition-transform duration-200 ${abierta === c.id ? 'rotate-180' : ''}`}>
-                  <Icono d="M19 9l-7 7-7-7" className="w-3.5 h-3.5" />
-                </span>
-              </span>
-            </button>
-            {abierta === c.id && (
-              <div className="divide-y divide-ink-100 bg-ink-50/40">
-                {c.productos.map((p) => (
-                  <div key={p.id} className="px-3 py-2 flex items-start gap-2 hover:bg-white transition-colors">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[13px] text-ink-800 leading-tight">{p.nombre || p.descripcion}</p>
-                      <p className="text-[11px] text-ink-400 mt-0.5 truncate">
-                        {money(p.precio)}
-                        {p.precio_empacado ? ` · empacado ${money(p.precio_empacado)}` : ''}
-                        {p.cantidad_minima ? ` · mín ${p.cantidad_minima}` : ''}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => onAgregar(p)}
-                      title="Añadir a la cotización"
-                      className="shrink-0 w-8 h-8 rounded-md border border-ink-200 text-primary-800
-                        hover:bg-primary-800 hover:text-white hover:border-primary-800
-                        flex items-center justify-center transition-colors"
-                    >
-                      <Icono d="M12 4v16m8-8H4" className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
+    <div className="rounded-2xl border border-[#E5E7EB] bg-white px-3 py-3 sm:px-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {pasos.map((paso, idx) => {
+          const done = paso.estado === 'completado'
+          const active = paso.estado === 'activo'
+          const fix = paso.estado === 'por_corregir'
+          return (
+            <div key={paso.clave} className="flex min-w-0 flex-1 items-center gap-2">
+              <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                done ? 'bg-[#1A6B3A] text-white' : active ? 'border-2 border-[#1A6B3A] text-[#1A6B3A]' : fix ? 'border-2 border-orange-500 text-orange-600' : 'bg-slate-100 text-slate-400'
+              }`}>
+                {done ? '✓' : paso.n}
               </div>
-            )}
-          </div>
-        ))}
+              <div className="min-w-0">
+                <p className={`truncate text-sm font-semibold ${done || active ? 'text-[#0F172A]' : 'text-slate-400'}`}>{paso.titulo}</p>
+                <p className="truncate text-[11px] text-slate-500">
+                  {paso.responsable || 'Pendiente'}{paso.fecha ? ` · ${fechaCorta(paso.fecha)}` : ''}
+                </p>
+              </div>
+              {idx < pasos.length - 1 && <div className={`mx-1 hidden h-0.5 flex-1 sm:block ${done ? 'bg-[#1A6B3A]' : 'bg-slate-200'}`} />}
+            </div>
+          )
+        })}
       </div>
-    </section>
-  )
-}
-
-/* ── Editor de cotización ── */
-function CotizacionEditor({ cotizacion, onClose, onSaved }) {
-  const esNueva = !cotizacion?.id
-  const [proveedores, setProveedores] = useState([])
-  const [catalogo, setCatalogo] = useState([])
-  const [cargandoCat, setCargandoCat] = useState(false)
-  const [guardando, setGuardando] = useState(false)
-  const [form, setForm] = useState({
-    proveedor_id: cotizacion?.proveedor_id || '',
-    cliente: cotizacion?.cliente || '',
-    nit_cliente: cotizacion?.nit_cliente || '',
-    contacto: cotizacion?.contacto || '',
-    telefono_email: cotizacion?.telefono_email || '',
-    ciudad: cotizacion?.ciudad || '',
-    direccion: cotizacion?.direccion || '',
-    fecha_evento: cotizacion?.fecha_evento || '',
-    hora: cotizacion?.hora || '',
-    cantidad_personas: cotizacion?.cantidad_personas || '',
-    observaciones: cotizacion?.observaciones || '',
-    condiciones: cotizacion?.condiciones || '',
-  })
-  const [lineas, setLineas] = useState(cotizacion?.items || [])
-  const [errors, setErrors] = useState({})
-  const [baselineForm, setBaselineForm] = useState({
-    proveedor_id: cotizacion?.proveedor_id || '',
-    cliente: cotizacion?.cliente || '',
-    nit_cliente: cotizacion?.nit_cliente || '',
-    contacto: cotizacion?.contacto || '',
-    telefono_email: cotizacion?.telefono_email || '',
-    ciudad: cotizacion?.ciudad || '',
-    direccion: cotizacion?.direccion || '',
-    fecha_evento: cotizacion?.fecha_evento || '',
-    hora: cotizacion?.hora || '',
-    cantidad_personas: cotizacion?.cantidad_personas || '',
-    observaciones: cotizacion?.observaciones || '',
-    condiciones: cotizacion?.condiciones || '',
-  })
-  const [baselineLineas] = useState(cotizacion?.items || [])
-  const isDirty = isFormDirty(form, baselineForm) || isFormDirty(lineas, baselineLineas)
-
-  useEffect(() => {
-    api.get('/catalogo/proveedores', { params: { solo_activos: true } })
-      .then(({ data }) => {
-        setProveedores(data)
-        setForm((f) => {
-          const proveedor_id = f.proveedor_id || data[0]?.id || ''
-          if (esNueva && !f.proveedor_id && proveedor_id) {
-            setBaselineForm((b) => ({ ...b, proveedor_id }))
-          }
-          return { ...f, proveedor_id }
-        })
-      })
-      .catch(() => notify.error('No se pudieron cargar los proveedores'))
-  }, [esNueva])
-
-  useEffect(() => {
-    if (!form.proveedor_id) return
-    setCargandoCat(true)
-    api.get(`/catalogo/proveedores/${form.proveedor_id}`)
-      .then(({ data }) => setCatalogo(data.categorias || []))
-      .catch(() => notify.error('No se pudo cargar el portafolio'))
-      .finally(() => setCargandoCat(false))
-  }, [form.proveedor_id])
-
-  const cambiar = (campo, valor) => {
-    setForm((f) => ({ ...f, [campo]: valor }))
-    if (errors[campo]) setErrors((e) => ({ ...e, [campo]: '' }))
-  }
-
-  const agregarProducto = (p) => {
-    setLineas((prev) => [...prev, {
-      producto_id: p.id,
-      descripcion: p.nombre || p.descripcion,
-      presentacion: p.precio_empacado ? 'servido' : null,
-      precio_base: p.precio,
-      precio_empacado: p.precio_empacado,
-      precio_unitario: p.precio,
-      cantidad: 1,
-      inc_empaque: false, inc_bebida: false, inc_jugo: false,
-      monto_empaque: p.incremento_empaque || 0,
-      monto_bebida: p.incremento_bebida || 0,
-      monto_jugo: p.incremento_jugo || 0,
-      cantidad_minima: p.cantidad_minima,
-      notas: '',
-    }])
-  }
-
-  const agregarLibre = () => setLineas((prev) => [...prev, {
-    descripcion: '', precio_unitario: '', cantidad: 1,
-    inc_empaque: false, inc_bebida: false, inc_jugo: false, libre: true,
-  }])
-
-  const actualizarLinea = (idx, campo, valor) =>
-    setLineas((prev) => prev.map((l, i) => (i === idx ? { ...l, [campo]: valor } : l)))
-
-  const cambiarPresentacion = (idx, presentacion) =>
-    setLineas((prev) => prev.map((l, i) => {
-      if (i !== idx) return l
-      const precio = presentacion === 'empacado' && l.precio_empacado ? l.precio_empacado : l.precio_base
-      return { ...l, presentacion, precio_unitario: precio ?? l.precio_unitario }
-    }))
-
-  const quitarLinea = (idx) => setLineas((prev) => prev.filter((_, i) => i !== idx))
-
-  const unitarioDe = (l) =>
-    Number(l.precio_unitario || 0) +
-    (l.inc_empaque ? l.monto_empaque || 0 : 0) +
-    (l.inc_bebida ? l.monto_bebida || 0 : 0) +
-    (l.inc_jugo ? l.monto_jugo || 0 : 0)
-
-  const total = lineas.reduce((s, l) => s + unitarioDe(l) * Number(l.cantidad || 0), 0)
-  const totalUnidades = lineas.reduce((s, l) => s + Number(l.cantidad || 0), 0)
-  const proveedorActual = proveedores.find((p) => Number(p.id) === Number(form.proveedor_id))
-
-  const guardar = async () => {
-    const next = {}
-    if (!form.proveedor_id) next.proveedor_id = 'Selecciona un proveedor'
-    if (!form.cliente.trim()) next.cliente = 'Indica el cliente o la empresa'
-    if (lineas.length === 0) next.lineas = 'Añade al menos un producto'
-    if (Object.keys(next).length) {
-      setErrors(next)
-      notify.error('Revisa los campos marcados antes de guardar')
-      return
-    }
-    setErrors({})
-
-    const items = lineas.map((l) => ({
-      producto_id: l.producto_id || null,
-      descripcion: l.producto_id ? undefined : l.descripcion,
-      presentacion: l.presentacion || undefined,
-      precio_unitario: l.producto_id ? undefined : Number(l.precio_unitario || 0),
-      cantidad: Number(l.cantidad || 0),
-      inc_empaque: !!l.inc_empaque,
-      inc_bebida: !!l.inc_bebida,
-      inc_jugo: !!l.inc_jugo,
-      notas: l.notas || undefined,
-    }))
-
-    setGuardando(true)
-    try {
-      const payload = {
-        ...form,
-        proveedor_id: Number(form.proveedor_id),
-        cantidad_personas: form.cantidad_personas ? Number(form.cantidad_personas) : null,
-        items,
-      }
-      const { data } = esNueva
-        ? await api.post('/cotizaciones/', payload)
-        : await api.patch(`/cotizaciones/${cotizacion.id}`, payload)
-      notify.success(esNueva ? `Cotización ${data.numero} creada` : 'Cotización actualizada')
-      onSaved(data)
-    } catch (err) {
-      notify.apiError(err, 'No se pudo guardar la cotización')
-    } finally {
-      setGuardando(false)
-    }
-  }
-
-  const campo = (etiqueta, nombre, { colSpan, ...props } = {}) => (
-    <div className={colSpan ? 'sm:col-span-2' : ''}>
-      <label className="field-label">{etiqueta}</label>
-      <input
-        value={form[nombre]}
-        onChange={(e) => cambiar(nombre, e.target.value)}
-        className="field-input py-2 text-sm"
-        {...props}
-      />
+      {motivo && (
+        <p className="mt-3 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-800">
+          Por corregir: {motivo}
+        </p>
+      )}
     </div>
   )
+}
 
-  return createPortal(
-    <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={guardando}>
-      {({ requestClose }) => (
-      <div className="relative bg-white rounded-md border border-ink-200 shadow-xl
-        w-full max-w-5xl h-[94vh] sm:h-[92vh] flex flex-col overflow-hidden">
-
-        {/* Cabecera fija */}
-        <header className="relative z-10 bg-ink-900 border-b-2 border-[#16A34A] px-4 sm:px-5 py-3
-          flex items-center justify-between gap-3 shrink-0 shadow-[0_8px_16px_-12px_rgba(0,0,0,0.5)]">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-md bg-white/10 flex items-center justify-center shrink-0 text-[#16A34A]">
-              <Icono d={ICONOS.total} className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-white font-bold text-sm sm:text-base leading-tight truncate">
-                {esNueva ? 'Nueva cotización' : `Cotización ${cotizacion.numero}`}
-              </h3>
-              <p className="text-ink-300 text-[11px] truncate">
-                {proveedorActual ? `${proveedorActual.nombre} · precios fijos del portafolio` : 'Selecciona el proveedor'}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 shrink-0">
-            {!esNueva && <EstadoBadge estado={cotizacion.estado} />}
-            <button onClick={requestClose} title="Cerrar"
-              className="text-ink-300 hover:text-white p-2 rounded-md hover:bg-white/10 transition-colors">
-              <Icono d="M6 18L18 6M6 6l12 12" className="w-5 h-5" />
-            </button>
-          </div>
-        </header>
-
-        {/* Cuerpo con scroll propio */}
-        <div className="flex-1 min-h-0 overflow-y-auto scroll-area bg-ink-50/60 p-4 sm:p-5">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-
-            {/* Columna izquierda: cliente + portafolio */}
-            <div className="space-y-4 min-w-0">
-              <section className="card-corp overflow-hidden">
-                <div className="px-4 py-3 border-b border-ink-100 flex items-center gap-2">
-                  <span className="text-primary-800"><Icono d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></span>
-                  <h4 className="text-[11px] font-bold text-ink-400 uppercase tracking-wider">Datos del cliente</h4>
-                </div>
-                <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="sm:col-span-2">
-                    <label className="field-label">Proveedor *</label>
-                    <select value={form.proveedor_id} onChange={(e) => cambiar('proveedor_id', e.target.value)}
-                      className={fieldErrorCls(!!errors.proveedor_id, 'field-select py-2 text-sm')}>
-                      <option value="">Selecciona…</option>
-                      {proveedores.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-                    </select>
-                    <FieldMessage error={errors.proveedor_id} />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="field-label">Cliente / empresa *</label>
-                    <input
-                      value={form.cliente}
-                      onChange={(e) => cambiar('cliente', e.target.value)}
-                      placeholder="Nombre de la empresa"
-                      className={fieldErrorCls(!!errors.cliente, 'field-input py-2 text-sm')}
-                    />
-                    <FieldMessage error={errors.cliente} />
-                  </div>
-                  {campo('NIT', 'nit_cliente')}
-                  {campo('Contacto', 'contacto')}
-                  {campo('Teléfono / email', 'telefono_email')}
-                  {campo('Ciudad', 'ciudad', { placeholder: 'Ej: Ibagué' })}
-                  <div>
-                    <label className="field-label">Fecha del evento</label>
-                    <input type="date" value={form.fecha_evento}
-                      onChange={(e) => cambiar('fecha_evento', e.target.value)}
-                      className="field-input py-2 text-sm" />
-                  </div>
-                  <div>
-                    <label className="field-label">Hora</label>
-                    <input type="time" value={form.hora}
-                      onChange={(e) => cambiar('hora', e.target.value)}
-                      className="field-input py-2 text-sm" />
-                  </div>
-                  <div>
-                    <label className="field-label">Personas</label>
-                    <input type="number" min="1" value={form.cantidad_personas}
-                      onChange={(e) => cambiar('cantidad_personas', e.target.value)}
-                      className="field-input py-2 text-sm" />
-                  </div>
-                  {campo('Dirección', 'direccion')}
-                </div>
-              </section>
-
-            </div>
-
-            {/* Columna derecha: portafolio → líneas → notas */}
-            <div className="space-y-4 min-w-0">
-              {form.proveedor_id && (
-                cargandoCat ? (
-                  <section className="card-corp p-6 text-center text-sm text-ink-400">
-                    Cargando portafolio…
-                  </section>
-                ) : (
-                  <div className="max-h-[45vh] lg:max-h-none lg:h-[300px] flex flex-col min-h-0">
-                    <CatalogoPicker catalogo={catalogo} onAgregar={agregarProducto} />
-                  </div>
-                )
-              )}
-
-              <section className="card-corp overflow-hidden">
-                <div className="px-4 py-3 border-b border-ink-100 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-primary-800"><Icono d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></span>
-                    <h4 className="text-[11px] font-bold text-ink-400 uppercase tracking-wider">
-                      Líneas ({lineas.length})
-                    </h4>
-                  </div>
-                  <button onClick={agregarLibre} className="btn-secondary btn-sm">+ Línea libre</button>
-                </div>
-
-                {lineas.length === 0 ? (
-                  <div className="text-center py-10 px-4">
-                    <div className="w-11 h-11 mx-auto mb-3 rounded-md border border-ink-200 flex items-center justify-center text-ink-300">
-                      <Icono d="M12 4v16m8-8H4" className="w-5 h-5" />
-                    </div>
-                    <p className="text-sm text-ink-500">Añade productos desde el portafolio</p>
-                    <p className="text-xs text-ink-400 mt-1">El precio sale del catálogo; solo cambias cantidades</p>
-                    <FieldMessage error={errors.lineas} />
-                  </div>
-                ) : (
-                  <div className="divide-y divide-ink-100">
-                    {lineas.map((l, idx) => {
-                      const aviso = l.cantidad_minima && Number(l.cantidad) < l.cantidad_minima
-                      return (
-                        <div key={idx} className="p-3 sm:p-4">
-                          <div className="flex items-start gap-2">
-                            <span className="w-6 h-6 rounded-md bg-ink-100 text-ink-500 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-                              {idx + 1}
-                            </span>
-                            <div className="flex-1 min-w-0">
-                              {l.libre ? (
-                                <input value={l.descripcion}
-                                  onChange={(e) => actualizarLinea(idx, 'descripcion', e.target.value)}
-                                  placeholder="Descripción (domicilio, loza, transporte…)"
-                                  className="field-input py-2 text-sm" />
-                              ) : (
-                                <>
-                                  <p className="text-sm text-ink-800 leading-tight">{l.descripcion}</p>
-                                  <p className="text-[11px] text-ink-400 mt-0.5">
-                                    {money(unitarioDe(l))} por unidad
-                                    {l.presentacion ? ` · ${l.presentacion}` : ''}
-                                  </p>
-                                </>
-                              )}
-                            </div>
-                            <span className="text-sm font-bold text-ink-800 shrink-0 mt-1">
-                              {money(unitarioDe(l) * Number(l.cantidad || 0))}
-                            </span>
-                            <button onClick={() => quitarLinea(idx)} title="Quitar línea"
-                              className="p-2 -mr-1 rounded-md text-ink-300 hover:text-red-700 hover:bg-red-50 transition-colors shrink-0">
-                              <Icono d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" className="w-4 h-4" />
-                            </button>
-                          </div>
-
-                          <div className="mt-2 pl-8 flex flex-wrap items-center gap-2">
-                            {l.libre && (
-                              <div className="flex items-center gap-1.5">
-                                <label className="text-[11px] text-ink-500">Precio</label>
-                                <input type="number" min="0" value={l.precio_unitario}
-                                  onChange={(e) => actualizarLinea(idx, 'precio_unitario', e.target.value)}
-                                  className="field-input py-1.5 text-sm w-28" />
-                              </div>
-                            )}
-
-                            <div className="flex items-center gap-1.5">
-                              <label className="text-[11px] text-ink-500">Cant.</label>
-                              <input type="number" min="1" value={l.cantidad}
-                                onChange={(e) => actualizarLinea(idx, 'cantidad', e.target.value)}
-                                className="field-input py-1.5 text-sm w-20" />
-                            </div>
-
-                            {l.precio_empacado && (
-                              <select value={l.presentacion || 'servido'}
-                                onChange={(e) => cambiarPresentacion(idx, e.target.value)}
-                                className="field-select py-1.5 text-sm w-auto">
-                                <option value="servido">Servido</option>
-                                <option value="empacado">Empacado</option>
-                              </select>
-                            )}
-
-                            {!l.libre && (l.monto_empaque > 0 || l.monto_bebida > 0 || l.monto_jugo > 0) && (
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                {[['empaque', 'monto_empaque', 'inc_empaque', l.monto_empaque],
-                                  ['bebida', 'monto_bebida', 'inc_bebida', l.monto_bebida],
-                                  ['jugo', 'monto_jugo', 'inc_jugo', l.monto_jugo]]
-                                  .filter(([, , , monto]) => monto > 0)
-                                  .map(([etiqueta, , flag, monto]) => (
-                                    <button key={etiqueta}
-                                      onClick={() => actualizarLinea(idx, flag, !l[flag])}
-                                      className={`px-2 py-1.5 rounded-md border text-[11px] font-semibold transition-colors
-                                        ${l[flag]
-                                          ? 'border-[#1A6B3A] bg-[#ECFDF5] text-primary-800'
-                                          : 'border-ink-200 text-ink-500 hover:border-ink-400'}`}>
-                                      + {etiqueta} {money(monto)}
-                                    </button>
-                                  ))}
-                              </div>
-                            )}
-                          </div>
-
-                          {aviso && (
-                            <p className="mt-2 ml-8 text-[11px] text-orange-700 bg-orange-50 border-l-2 border-orange-400 px-2 py-1">
-                              Mínimo de despacho {l.cantidad_minima}: con menos unidades el domicilio se cobra aparte.
-                            </p>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </section>
-
-              <section className="card-corp p-4 space-y-3">
-                <h4 className="text-[11px] font-bold text-ink-400 uppercase tracking-wider">
-                  Notas y condiciones
-                </h4>
-                <div>
-                  <label className="field-label">Observaciones</label>
-                  <textarea rows="2" value={form.observaciones}
-                    onChange={(e) => cambiar('observaciones', e.target.value)}
-                    className="field-input py-2 text-sm" />
-                </div>
-                <div>
-                  <label className="field-label">Condiciones comerciales</label>
-                  <textarea rows="2" value={form.condiciones}
-                    onChange={(e) => cambiar('condiciones', e.target.value)}
-                    className="field-input py-2 text-sm" />
-                </div>
-              </section>
-            </div>
-          </div>
-        </div>
-
-        {/* Pie fijo: total siempre visible */}
-        <footer className="relative z-10 shrink-0 bg-white border-t border-ink-200 px-4 sm:px-5 py-3
-          flex flex-col sm:flex-row sm:items-center gap-3 shadow-[0_-8px_16px_-12px_rgba(0,0,0,0.35)]">
-          <div className="flex items-baseline gap-3 flex-1">
-            <span className="text-[11px] font-bold text-ink-400 uppercase tracking-wider">Total</span>
-            <span className="text-2xl font-bold text-ink-900 leading-none">{money(total)}</span>
-            <span className="text-[11px] text-ink-400">
-              {lineas.length} línea{lineas.length !== 1 ? 's' : ''} · {totalUnidades} unidad{totalUnidades !== 1 ? 'es' : ''}
-            </span>
-          </div>
-          <div className="flex gap-2 sm:gap-3">
-            <button onClick={requestClose} className="btn-secondary flex-1 sm:flex-none">Cancelar</button>
-            <button onClick={guardar} disabled={guardando} className="btn-primary flex-1 sm:flex-none">
-              {guardando ? 'Guardando…' : esNueva ? 'Crear cotización' : 'Guardar cambios'}
-            </button>
-          </div>
-        </footer>
-      </div>
-      )}
-    </ModalOverlay>,
-    document.body
+function Campo({ label, children }) {
+  return (
+    <label className="block text-sm">
+      <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</span>
+      {children}
+    </label>
   )
 }
 
-/* ── Envío por correo ── */
-function EnviarCotizacionModal({ cotizacion, onClose, onEnviado }) {
-  const correoEnTexto = (cotizacion.telefono_email || '').match(/[\w.+-]+@[\w-]+\.[\w.]+/)
-  const [form, setForm] = useState({
-    destinatario: correoEnTexto ? correoEnTexto[0] : '',
-    copia: '',
-    asunto: `Cotización ${cotizacion.numero} · Comfenalco Tolima`,
-    mensaje: `Adjuntamos la cotización ${cotizacion.numero} para ${cotizacion.cliente}. Quedamos atentos a cualquier ajuste.`,
-  })
-  const [initialForm] = useState({
-    destinatario: correoEnTexto ? correoEnTexto[0] : '',
-    copia: '',
-    asunto: `Cotización ${cotizacion.numero} · Comfenalco Tolima`,
-    mensaje: `Adjuntamos la cotización ${cotizacion.numero} para ${cotizacion.cliente}. Quedamos atentos a cualquier ajuste.`,
-  })
-  const [enviando, setEnviando] = useState(false)
-  const cambiar = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }))
-  const isDirty = isFormDirty(form, initialForm)
+const inputCls = 'w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#0F172A] outline-none focus:border-[#1A6B3A]'
 
-  const enviar = async () => {
-    if (!form.destinatario.trim()) return notify.error('Indica el correo del destinatario')
-    setEnviando(true)
-    try {
-      const payload = { destinatario: form.destinatario.trim() }
-      if (form.copia.trim()) payload.copia = form.copia.trim()
-      if (form.asunto.trim()) payload.asunto = form.asunto.trim()
-      if (form.mensaje.trim()) payload.mensaje = form.mensaje.trim()
-      const { data } = await api.post(`/cotizaciones/${cotizacion.id}/enviar`, payload)
-      notify.success(`Cotización ${data.numero} enviada a ${data.destinatario}`)
-      onEnviado()
-    } catch (err) {
-      notify.apiError(err, 'No se pudo enviar la cotización')
-    } finally {
-      setEnviando(false)
-    }
-  }
-
-  return createPortal(
-    <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={enviando}>
-      {({ requestClose }) => (
-      <div className="relative bg-white rounded-md border border-ink-200 shadow-xl
-        w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden">
-        <header className="bg-ink-900 border-b-2 border-[#16A34A] px-4 sm:px-5 py-3 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-md bg-white/10 flex items-center justify-center shrink-0 text-[#16A34A]">
-              <Icono d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-white font-bold text-sm">Enviar cotización por correo</h3>
-              <p className="text-ink-300 text-[11px] truncate">
-                {cotizacion.numero} · se adjunta el PDF membretado
-              </p>
-            </div>
-          </div>
-          <button onClick={requestClose} title="Cerrar"
-            className="text-ink-300 hover:text-white p-2 -m-1 rounded-md hover:bg-white/10 transition-colors">
-            <Icono d="M6 18L18 6M6 6l12 12" className="w-5 h-5" />
-          </button>
-        </header>
-
-        <div className="flex-1 min-h-0 overflow-y-auto scroll-area p-4 sm:p-5 space-y-3">
-          <div>
-            <label className="field-label">Para *</label>
-            <input type="email" value={form.destinatario}
-              onChange={(e) => cambiar('destinatario', e.target.value)}
-              placeholder="correo@empresa.com" className="field-input py-2 text-sm" />
-            {!correoEnTexto && (cotizacion.telefono_email || cotizacion.contacto) && (
-              <p className="text-[11px] text-ink-400 mt-1">
-                En la cotización figura «{cotizacion.telefono_email || cotizacion.contacto}», que no es un correo.
-              </p>
-            )}
-          </div>
-          <div>
-            <label className="field-label">Copia (opcional)</label>
-            <input type="email" value={form.copia}
-              onChange={(e) => cambiar('copia', e.target.value)}
-              placeholder="copia@comfenalcotolima.com" className="field-input py-2 text-sm" />
-          </div>
-          <div>
-            <label className="field-label">Asunto</label>
-            <input value={form.asunto} onChange={(e) => cambiar('asunto', e.target.value)}
-              className="field-input py-2 text-sm" />
-          </div>
-          <div>
-            <label className="field-label">Mensaje</label>
-            <textarea rows="3" value={form.mensaje} onChange={(e) => cambiar('mensaje', e.target.value)}
-              className="field-input py-2 text-sm" />
-          </div>
-          <p className="text-[11px] text-ink-400 bg-ink-50 border-l-2 border-ink-300 px-2 py-1.5">
-            Al enviarla, si estaba en borrador pasa a <b>Enviada</b>. El cliente recibe el
-            detalle en el cuerpo y el PDF con el membrete adjunto.
-          </p>
-        </div>
-
-        <footer className="shrink-0 border-t border-ink-200 px-4 sm:px-5 py-3 flex flex-col sm:flex-row gap-2 sm:gap-3 sm:justify-end">
-          <button onClick={requestClose} className="btn-secondary w-full sm:w-auto">Cancelar</button>
-          <button onClick={enviar} disabled={enviando} className="btn-primary w-full sm:w-auto">
-            {enviando ? 'Enviando…' : 'Enviar cotización'}
-          </button>
-        </footer>
-      </div>
-      )}
-    </ModalOverlay>,
-    document.body
-  )
-}
-
-/* ── Vista principal ── */
 export default function CotizacionesView() {
-  const [pagina, setPagina] = useState({ items: [], total: 0, page: 1, pages: 1 })
-  const [resumen, setResumen] = useState({ total: 0, por_estado: {}, valor_total: 0 })
-  const [estado, setEstado] = useState('')
-  const [busqueda, setBusqueda] = useState('')
-  const [busquedaDebounced, setBusquedaDebounced] = useState('')
-  const [page, setPage] = useState(1)
-  const [cargando, setCargando] = useState(true)
-  const [editor, setEditor] = useState(null)
+  const { user } = useAuth()
+  const interno = Boolean(user?.is_admin || user?.is_super_admin || user?.is_cotizador)
+  const jefatura = Boolean(user?.is_admin || user?.is_super_admin)
+
+  const [lista, setLista] = useState({ items: [], total: 0, por_estado: {}, por_linea: {}, aprobadas_valor: 0, en_vobo: 0 })
+  const [estado, setEstado] = useState('todas')
+  const [linea, setLinea] = useState('todas')
+  const [q, setQ] = useState('')
+  const [selId, setSelId] = useState(null)
   const [detalle, setDetalle] = useState(null)
-  const [paraEnviar, setParaEnviar] = useState(null)
-  const [paraEliminar, setParaEliminar] = useState(null)
-  const [eliminando, setEliminando] = useState(false)
-  const [errorCarga, setErrorCarga] = useState(null)
+  const [vista, setVista] = useState(interno ? 'pyg' : 'final')
+  const [cargando, setCargando] = useState(true)
+  const [modalNueva, setModalNueva] = useState(false)
+  const [modalCorregir, setModalCorregir] = useState(false)
+  const [modalCatalogo, setModalCatalogo] = useState(false)
+  const [modalStaff, setModalStaff] = useState(false)
+  const [motivo, setMotivo] = useState('')
+  const [catalogo, setCatalogo] = useState([])
+  const [itemsEdit, setItemsEdit] = useState([])
+  const [turismoMeta, setTurismoMeta] = useState({ pax_a: 0, pax_b: 0, pax_c: 0, pax_d: 0 })
+  const [form, setForm] = useState({
+    empresa: '', linea: 'eventos', tipo_evento: '', fecha_tentativa: '', lugar: '', ciudad: 'Ibagué', pax: 50, requerimientos: '',
+  })
+  const [staff, setStaff] = useState({ recreadores: 4, jornadas: 1, taxis_ida_vuelta: 4, almuerzos: 4, seguros: 4 })
 
-  const fetchResumen = useCallback(async () => {
-    try {
-      const { data } = await api.get('/cotizaciones/resumen')
-      setResumen(data)
-    } catch (e) { console.error(e) }
-  }, [])
-
-  const fetchPagina = useCallback(async () => {
+  const cargarLista = useCallback(async () => {
     setCargando(true)
     try {
-      const params = { page, page_size: 10 }
-      if (estado) params.estado = estado
-      if (busquedaDebounced) params.q = busquedaDebounced
-      const { data } = await api.get('/cotizaciones/', { params })
-      setPagina(data)
-      setErrorCarga(null)
+      const { data } = await api.get('/cotizaciones-eventos/', {
+        params: { estado: estado === 'todas' ? undefined : estado, linea: linea === 'todas' ? undefined : linea, q: q || undefined },
+      })
+      setLista(data)
+      if (!selId && data.items?.[0]) setSelId(data.items[0].id)
     } catch (e) {
-      setErrorCarga('No se pudieron cargar las cotizaciones')
       notify.apiError(e, 'No se pudieron cargar las cotizaciones')
     } finally {
       setCargando(false)
     }
-  }, [page, estado, busquedaDebounced])
+  }, [estado, linea, q, selId])
 
-  useEffect(() => { fetchResumen() }, [fetchResumen])
-  useEffect(() => { fetchPagina() }, [fetchPagina])
-  useEffect(() => { setPage(1) }, [estado, busquedaDebounced])
-  useEffect(() => {
-    const t = setTimeout(() => setBusquedaDebounced(busqueda), 300)
-    return () => clearTimeout(t)
-  }, [busqueda])
-
-  const refrescar = async () => { await Promise.all([fetchPagina(), fetchResumen()]) }
-
-  const cambiarEstado = async (cot, nuevo) => {
+  const cargarDetalle = useCallback(async (id) => {
+    if (!id) { setDetalle(null); return }
     try {
-      await api.patch(`/cotizaciones/${cot.id}/estado`, { estado: nuevo })
-      notify.success(`Cotización ${cot.numero} → ${ESTADOS[nuevo]?.label || nuevo}`)
-      setDetalle(null)
-      refrescar()
+      const { data } = await api.get(`/cotizaciones-eventos/${id}`)
+      setDetalle(data)
+      setItemsEdit((data.pyg?.items || []).map((it) => ({ ...it })))
+      setTurismoMeta({
+        pax_a: data.pyg?.pax_a || 0, pax_b: data.pyg?.pax_b || 0,
+        pax_c: data.pyg?.pax_c || 0, pax_d: data.pyg?.pax_d || 0,
+      })
+      setVista(interno ? 'pyg' : 'final')
+    } catch (e) {
+      notify.apiError(e, 'No se pudo abrir la cotización')
+    }
+  }, [interno])
+
+  useEffect(() => { cargarLista() }, [estado, linea]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { cargarDetalle(selId) }, [selId, cargarDetalle])
+
+  const seleccionada = useMemo(
+    () => lista.items.find((i) => i.id === selId) || detalle,
+    [lista.items, selId, detalle],
+  )
+
+  const crear = async (e) => {
+    e.preventDefault()
+    try {
+      const { data } = await api.post('/cotizaciones-eventos/', { ...form, pax: Number(form.pax) })
+      notify.success(`Solicitud radicada ${data.radicado}`)
+      setModalNueva(false)
+      setSelId(data.id)
+      await cargarLista()
     } catch (err) {
-      notify.apiError(err, 'No se pudo cambiar el estado')
+      notify.apiError(err, 'No se pudo radicar la solicitud')
     }
   }
 
-  const descargarPdf = async (cot) => {
+  const guardarPyg = async () => {
     try {
-      const res = await api.get(`/cotizaciones/${cot.id}/pdf`, { responseType: 'blob' })
-      const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }))
-      const enlace = document.createElement('a')
-      enlace.href = url
-      enlace.download = `${cot.numero}.pdf`
-      document.body.appendChild(enlace)
-      enlace.click()
-      enlace.remove()
+      const payload = {
+        items: itemsEdit.map((it) => ({
+          concepto: it.concepto, proveedor: it.proveedor, cantidad: Number(it.cantidad),
+          valor_unitario: Number(it.valor_unitario), politica_pct: it.politica_pct == null ? undefined : Number(it.politica_pct),
+          regimen_iva: it.regimen_iva || 'exento', es_recreador: Boolean(it.es_recreador), rubro_id: it.rubro_id,
+        })),
+        pax: detalle.pax,
+        ...turismoMeta,
+      }
+      const { data } = await api.put(`/cotizaciones-eventos/${detalle.id}/pyg`, payload)
+      setDetalle(data)
+      notify.success('P&G actualizado')
+      await cargarLista()
+    } catch (err) {
+      notify.apiError(err, 'No se pudo guardar el P&G')
+    }
+  }
+
+  const enviarVobo = async () => {
+    try {
+      if (interno && ['por_cotizar', 'cotizando', 'por_corregir'].includes(detalle.estado)) await guardarPyg()
+      const { data } = await api.post(`/cotizaciones-eventos/${detalle.id}/enviar-vobo`)
+      setDetalle(data)
+      notify.success('Enviada a VoBo de Jefatura')
+      await cargarLista()
+    } catch (err) {
+      notify.apiError(err, 'No se pudo enviar a VoBo')
+    }
+  }
+
+  const aprobar = async () => {
+    try {
+      const { data } = await api.post(`/cotizaciones-eventos/${detalle.id}/aprobar`)
+      setDetalle(data)
+      notify.success('Cotización aprobada y publicada al Promotor')
+      await cargarLista()
+    } catch (err) {
+      notify.apiError(err, 'No se pudo aprobar')
+    }
+  }
+
+  const corregir = async (e) => {
+    e.preventDefault()
+    try {
+      const { data } = await api.post(`/cotizaciones-eventos/${detalle.id}/corregir`, { motivo })
+      setDetalle(data)
+      setModalCorregir(false)
+      setMotivo('')
+      notify.success('Devuelta al cotizador')
+      await cargarLista()
+    } catch (err) {
+      notify.apiError(err, 'No se pudo devolver')
+    }
+  }
+
+  const descargarPdf = async () => {
+    try {
+      const res = await api.get(`/cotizaciones-eventos/${detalle.id}/pdf`, { responseType: 'blob' })
+      const url = URL.createObjectURL(res.data)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${detalle.radicado}.pdf`
+      a.click()
       URL.revokeObjectURL(url)
-      notify.success(`PDF de ${cot.numero} descargado`)
     } catch (err) {
-      notify.apiError(err, 'No se pudo generar el PDF')
+      notify.apiError(err, 'No se pudo descargar el PDF')
     }
   }
 
-  const eliminar = async () => {
-    if (!paraEliminar) return
-    setEliminando(true)
+  const abrirCatalogo = async () => {
     try {
-      await api.delete(`/cotizaciones/${paraEliminar.id}`)
-      notify.success('Cotización eliminada')
-      setParaEliminar(null)
-      refrescar()
+      const { data } = await api.get('/cotizaciones-eventos/catalogo', { params: { linea: detalle?.linea } })
+      setCatalogo(data)
+      setModalCatalogo(true)
     } catch (err) {
-      notify.apiError(err, 'No se pudo eliminar')
-    } finally {
-      setEliminando(false)
+      notify.apiError(err, 'No se pudo cargar el catálogo')
     }
   }
 
-  const KPI = [
-    { key: 'total', label: 'Cotizaciones', valor: resumen.total, tile: 'bg-ink-100 text-ink-600' },
-    { key: 'borrador', label: 'En borrador', valor: resumen.por_estado?.borrador || 0, tile: 'bg-amber-50 text-amber-700' },
-    { key: 'enviada', label: 'Enviadas', valor: resumen.por_estado?.enviada || 0, tile: 'bg-blue-50 text-blue-700' },
-    { key: 'aprobada', label: 'Aprobadas', valor: resumen.por_estado?.aprobada || 0, tile: 'bg-primary-50 text-primary-800' },
-  ]
+  const agregarRubro = (rubro) => {
+    setItemsEdit((prev) => [...prev, {
+      concepto: rubro.nombre, proveedor: rubro.proveedor_sugerido, cantidad: detalle?.pax || 1,
+      valor_unitario: rubro.valor_unitario, politica_pct: detalle?.linea === 'turismo' ? 0 : (rubro.politica_pct ?? 10),
+      regimen_iva: rubro.regimen_iva, rubro_id: rubro.id,
+    }])
+    setModalCatalogo(false)
+  }
+
+  const calcularStaff = async () => {
+    try {
+      const { data } = await api.post('/cotizaciones-eventos/calcular-recreadores', staff)
+      const jornada = data.detalle.find((d) => d.concepto === 'Jornada recreador')
+      if (jornada) {
+        setItemsEdit((prev) => [...prev, {
+          concepto: 'Jornada recreadores', proveedor: 'Comfenalco - Recreación',
+          cantidad: jornada.cantidad, valor_unitario: jornada.valor_unitario,
+          politica_pct: detalle?.linea === 'turismo' ? 0 : 10, regimen_iva: 'incluido', es_recreador: true,
+        }])
+      }
+      setModalStaff(false)
+      notify.success(`Staff calculado: ${money(data.total)}`)
+    } catch (err) {
+      notify.apiError(err, 'No se pudo calcular el staff')
+    }
+  }
+
+  const editable = interno && detalle && ['por_cotizar', 'cotizando', 'por_corregir'].includes(detalle.estado)
+  const pyg = detalle?.pyg
+  const final = detalle?.cotizacion_final
 
   return (
-    <div className="space-y-4">
-      {errorCarga && (
-        <AlertBanner tone="error" title="No se pudieron cargar las cotizaciones" onRetry={fetchPagina}>
-          {errorCarga}
-        </AlertBanner>
-      )}
-      {/* Encabezado */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h2 className="text-ink-800 font-bold text-base">Cotizaciones de proveedores</h2>
-          <p className="text-xs text-ink-400 mt-0.5">
-            Portafolio vigente 2026 · precios fijos por proveedor
+    <div className="min-h-[calc(100vh-4rem)] bg-[#F8FAFC] text-[#0F172A]">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Cotizaciones</h1>
+          <p className="text-sm text-slate-500">
+            {lista.total} cotizaciones
+            {interno && lista.aprobadas_valor ? ` · ${money(lista.aprobadas_valor)} aprobadas` : ''}
+            {interno && lista.en_vobo ? ` · ${lista.en_vobo} esperan tu VoBo` : ''}
           </p>
         </div>
-        <button onClick={() => setEditor({})} className="btn-primary w-full sm:w-auto justify-center">
-          <Icono d="M12 4v16m8-8H4" />
-          Nueva cotización
+        <button onClick={() => setModalNueva(true)} className="rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532D]">
+          + Nueva cotización
         </button>
       </div>
 
-      {/* Indicadores */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 [&>*]:min-w-0">
-        {KPI.map((k) => (
-          <div key={k.key} className="card-corp p-3 sm:p-4 flex items-center gap-3 min-w-0">
-            <div className={`hidden sm:flex w-9 h-9 rounded-md items-center justify-center shrink-0 ${k.tile}`}>
-              <Icono d={ICONOS[k.key] || ICONOS.total} />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xl sm:text-2xl font-bold text-ink-900 leading-none">{k.valor}</p>
-              <p className="text-[11px] sm:text-xs text-ink-500 mt-0.5 leading-tight">{k.label}</p>
-            </div>
-          </div>
-        ))}
+      <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap gap-1 border-b border-[#E5E7EB]">
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setEstado(tab.id)}
+              className={`px-3 py-2 text-sm font-semibold ${estado === tab.id ? 'border-b-2 border-[#1A6B3A] text-[#1A6B3A]' : 'text-slate-500'}`}
+            >
+              {tab.label} {tab.id === 'todas' ? lista.total : (lista.por_estado?.[tab.id] ?? '')}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {['todas', 'eventos', 'turismo'].map((id) => (
+            <button
+              key={id}
+              onClick={() => setLinea(id)}
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${linea === id ? 'bg-[#1A6B3A] text-white' : 'border border-[#E5E7EB] bg-white text-slate-600'}`}
+            >
+              {id === 'todas' ? 'Todas' : id === 'eventos' ? `Eventos ${lista.por_linea?.eventos || 0}` : `Turismo ${lista.por_linea?.turismo || 0}`}
+            </button>
+          ))}
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && cargarLista()}
+            placeholder="Buscar radicado o empresa"
+            className="w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-sm sm:w-56"
+          />
+        </div>
       </div>
 
-      {/* Valor cotizado */}
-      <div className="bg-ink-900 border-l-2 border-[#16A34A] rounded-md px-4 py-3 flex items-center gap-3">
-        <div className="w-9 h-9 rounded-md bg-white/10 flex items-center justify-center shrink-0 text-[#16A34A]">
-          <Icono d={ICONOS.dinero} className="w-5 h-5" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-white font-semibold text-sm leading-tight">
-            {money(resumen.valor_total)} cotizados
-          </p>
-          <p className="text-ink-300 text-[11px] mt-0.5">
-            Suma de todas las cotizaciones vigentes (sin contar las anuladas)
-          </p>
-        </div>
-      </div>
-
-      <div className="card-corp overflow-hidden">
-        {/* Filtros */}
-        <div className="px-4 sm:px-5 py-3 border-b border-ink-100 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1 min-w-0">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-300">
-              <Icono d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" className="w-3.5 h-3.5" />
-            </span>
-            <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar cliente, número, contacto…"
-              className="field-input pl-8 py-2.5 sm:py-2 text-xs" />
-          </div>
-          <select value={estado} onChange={(e) => setEstado(e.target.value)}
-            className="field-select w-full sm:w-44 py-2.5 sm:py-2 text-xs">
-            <option value="">Todos los estados</option>
-            {ESTADO_KEYS.map((k) => <option key={k} value={k}>{ESTADOS[k].label}</option>)}
-          </select>
-          <span className="text-xs text-ink-400 shrink-0">{pagina.total} resultado{pagina.total !== 1 ? 's' : ''}</span>
-        </div>
-
-        {cargando ? (
-          <SkeletonTable rows={5} cols={5} />
-        ) : pagina.items.length === 0 ? (
-          <div className="text-center py-14 px-4">
-            <div className="w-12 h-12 mx-auto mb-3 rounded-md border border-ink-200 flex items-center justify-center text-ink-300">
-              <Icono d={ICONOS.total} className="w-5 h-5" />
-            </div>
-            <p className="text-sm font-medium text-ink-600">
-              {busqueda || estado ? 'Sin resultados con este filtro' : 'Aún no hay cotizaciones'}
-            </p>
-            <p className="text-xs text-ink-400 mt-1 mb-4">
-              {busqueda || estado ? 'Prueba con otro término' : 'El portafolio de EVALB ya está cargado y listo'}
-            </p>
-            {!busqueda && !estado && (
-              <button onClick={() => setEditor({})} className="btn-primary">Crear la primera</button>
-            )}
-          </div>
-        ) : (
-          <>
-            {/* Escritorio */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-ink-200 bg-ink-50">
-                    <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-ink-400 uppercase tracking-wider">Número</th>
-                    <th className="text-left px-3 py-2.5 text-[11px] font-semibold text-ink-400 uppercase tracking-wider">Cliente</th>
-                    <th className="text-left px-3 py-2.5 text-[11px] font-semibold text-ink-400 uppercase tracking-wider">Evento</th>
-                    <th className="text-left px-3 py-2.5 text-[11px] font-semibold text-ink-400 uppercase tracking-wider">Estado</th>
-                    <th className="text-right px-3 py-2.5 text-[11px] font-semibold text-ink-400 uppercase tracking-wider">Total</th>
-                    <th className="px-3 py-2.5"></th>
+      <div className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white">
+        {cargando ? <div className="p-4"><SkeletonTable rows={6} /></div> : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-left text-sm">
+              <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Radicado</th>
+                  <th className="px-4 py-3">Empresa / evento</th>
+                  <th className="px-4 py-3">Línea</th>
+                  <th className="hidden px-4 py-3 md:table-cell">Promotor</th>
+                  <th className="px-4 py-3">PAX</th>
+                  <th className="px-4 py-3">Total</th>
+                  <th className="px-4 py-3">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lista.items.map((row) => (
+                  <tr
+                    key={row.id}
+                    onClick={() => setSelId(row.id)}
+                    className={`cursor-pointer border-t border-[#E5E7EB] ${selId === row.id ? 'bg-emerald-50/70' : 'hover:bg-slate-50'}`}
+                  >
+                    <td className="whitespace-nowrap px-4 py-3 font-semibold">{row.radicado}</td>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold">{row.empresa}</p>
+                      <p className="text-xs text-slate-500">{row.tipo_evento}</p>
+                    </td>
+                    <td className="px-4 py-3 capitalize">{row.linea}</td>
+                    <td className="hidden px-4 py-3 md:table-cell">{row.promotor_nombre}</td>
+                    <td className="px-4 py-3">{row.pax}</td>
+                    <td className="px-4 py-3 font-semibold">{money(row.total)}</td>
+                    <td className="px-4 py-3"><Badge estado={row.estado} /></td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-ink-100">
-                  {pagina.items.map((c) => (
-                    <tr key={c.id} className="group hover:bg-primary-50/40 transition-colors">
-                      <td className="px-4 py-3">
-                        <span className="font-mono text-[11px] text-ink-500 bg-ink-100 rounded px-1.5 py-0.5">
-                          {c.numero}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3">
-                        <button onClick={() => setDetalle(c)}
-                          className="font-semibold text-ink-800 hover:text-primary-800 text-left leading-tight">
-                          {c.cliente}
-                        </button>
-                        <p className="text-[11px] text-ink-400 mt-0.5">
-                          {c.proveedor_nombre} · {c.items.length} línea{c.items.length !== 1 ? 's' : ''}
-                          {c.cantidad_personas ? ` · ${c.cantidad_personas} personas` : ''}
-                        </p>
-                      </td>
-                      <td className="px-3 py-3 text-xs text-ink-600 whitespace-nowrap">
-                        {c.fecha_evento || '—'}
-                        {c.ciudad ? <span className="block text-[11px] text-ink-400">{c.ciudad}</span> : null}
-                      </td>
-                      <td className="px-3 py-3"><EstadoBadge estado={c.estado} /></td>
-                      <td className="px-3 py-3 text-right font-bold text-ink-900 whitespace-nowrap">{money(c.total)}</td>
-                      <td className="px-3 py-3">
-                        <div className="flex items-center justify-end gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity">
-                          <button onClick={() => setDetalle(c)} title="Ver detalle"
-                            className="btn-ghost p-2 rounded-md hover:bg-primary-50">
-                            <Icono d="M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                          </button>
-                          <button onClick={() => setEditor(c)} title="Editar"
-                            className="btn-ghost p-2 rounded-md hover:bg-primary-50">
-                            <Icono d={ICONOS.borrador} />
-                          </button>
-                          <button onClick={() => setParaEliminar(c)} title="Eliminar"
-                            className="p-2 rounded-md text-ink-400 hover:text-red-700 hover:bg-red-50 transition-colors">
-                            <Icono d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Móvil */}
-            <div className="md:hidden divide-y divide-ink-100">
-              {pagina.items.map((c) => (
-                <button key={c.id} onClick={() => setDetalle(c)}
-                  className="w-full text-left p-4 hover:bg-primary-50/40 transition-colors space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-ink-800 text-sm truncate">{c.cliente}</p>
-                      <p className="text-[11px] text-ink-400 font-mono mt-0.5">{c.numero}</p>
-                    </div>
-                    <EstadoBadge estado={c.estado} />
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[11px] text-ink-500">
-                      {c.fecha_evento || 'Sin fecha'} · {c.items.length} línea{c.items.length !== 1 ? 's' : ''}
-                    </span>
-                    <span className="font-bold text-ink-900">{money(c.total)}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-
-            {pagina.pages > 1 && (
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 sm:px-5 py-3 border-t border-ink-100">
-                <span className="text-xs text-ink-400 text-center sm:text-left">
-                  Página {pagina.page} de {pagina.pages}
-                </span>
-                <div className="flex items-center justify-center gap-2">
-                  <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={pagina.page === 1}
-                    className="btn-secondary btn-sm disabled:opacity-40">Anterior</button>
-                  <button onClick={() => setPage((p) => Math.min(pagina.pages, p + 1))} disabled={pagina.page === pagina.pages}
-                    className="btn-secondary btn-sm disabled:opacity-40">Siguiente</button>
-                </div>
-              </div>
-            )}
-          </>
+                ))}
+                {!lista.items.length && (
+                  <tr><td colSpan={7} className="px-4 py-10 text-center text-slate-400">No hay cotizaciones con este filtro</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
-      {/* Detalle */}
-      {detalle && createPortal(
-        <ModalOverlay onClose={() => setDetalle(null)}>
-          {({ requestClose }) => (
-          <div className="relative bg-white rounded-md border border-ink-200 shadow-xl
-            w-full max-w-2xl h-[92vh] sm:h-auto sm:max-h-[90vh] flex flex-col overflow-hidden">
-            <header className="bg-ink-900 border-b-2 border-[#16A34A] px-4 sm:px-5 py-3 flex items-start justify-between gap-3 shrink-0">
-              <div className="min-w-0">
-                <h3 className="text-white font-bold text-sm sm:text-base truncate">{detalle.cliente}</h3>
-                <p className="text-ink-300 text-[11px] mt-0.5 truncate">
-                  {detalle.numero} · {detalle.proveedor_nombre} · {detalle.creado_por_nombre}
-                </p>
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <button onClick={() => { setEditor(detalle); setDetalle(null) }} title="Editar"
-                  className="text-ink-300 hover:text-white p-2 rounded-md hover:bg-white/10 transition-colors">
-                  <Icono d={ICONOS.borrador} className="w-5 h-5" />
-                </button>
-                <button onClick={requestClose} title="Cerrar"
-                  className="text-ink-300 hover:text-white p-2 -m-1 rounded-md hover:bg-white/10 transition-colors">
-                  <Icono d="M6 18L18 6M6 6l12 12" className="w-5 h-5" />
-                </button>
-              </div>
-            </header>
+      {detalle && (
+        <section className="mt-4 space-y-3">
+          <Stepper pasos={detalle.stepper} motivo={detalle.estado === 'por_corregir' ? detalle.motivo_correccion : null} />
 
-            <div className="flex-1 min-h-0 overflow-y-auto scroll-area p-4 sm:p-5 space-y-4">
-              <div className="flex items-center gap-2 flex-wrap">
-                <EstadoBadge estado={detalle.estado} />
-                {detalle.fecha_evento && (
-                  <span className="text-xs text-ink-500">{detalle.fecha_evento} {detalle.hora || ''}</span>
-                )}
-                {detalle.cantidad_personas ? <span className="text-xs text-ink-400">· {detalle.cantidad_personas} personas</span> : null}
+          <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 sm:p-5">
+            <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-500">{detalle.radicado} · v{detalle.version}</p>
+                <h2 className="text-lg font-bold">{detalle.empresa} · {detalle.tipo_evento} · {detalle.pax} PAX</h2>
               </div>
-
-              <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                {detalle.nit_cliente && <p><span className="text-[11px] text-ink-400 block">NIT</span>{detalle.nit_cliente}</p>}
-                {detalle.contacto && <p><span className="text-[11px] text-ink-400 block">Contacto</span>{detalle.contacto}</p>}
-                {detalle.telefono_email && <p className="col-span-2"><span className="text-[11px] text-ink-400 block">Teléfono / email</span>{detalle.telefono_email}</p>}
-                {detalle.ciudad && <p><span className="text-[11px] text-ink-400 block">Ciudad</span>{detalle.ciudad}</p>}
-                {detalle.direccion && <p><span className="text-[11px] text-ink-400 block">Dirección</span>{detalle.direccion}</p>}
-              </div>
-
-              <div className="border border-ink-200 rounded-md overflow-hidden divide-y divide-ink-100">
-                {detalle.items.map((i, idx) => (
-                  <div key={i.id} className="px-3 py-2.5 flex items-start gap-3">
-                    <span className="w-5 h-5 rounded bg-ink-100 text-ink-500 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-                      {idx + 1}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-ink-800 leading-tight">{i.descripcion}</p>
-                      <p className="text-[11px] text-ink-400 mt-0.5">
-                        {i.cantidad} × {money(i.precio_unitario)}
-                        {i.presentacion ? ` · ${i.presentacion}` : ''}
-                      </p>
-                      {i.aviso_minimo && <p className="text-[11px] text-orange-700 mt-0.5">{i.aviso_minimo}</p>}
-                    </div>
-                    <span className="text-sm font-semibold text-ink-800 shrink-0">{money(i.subtotal)}</span>
-                  </div>
-                ))}
-              </div>
-
-              {(detalle.observaciones || detalle.condiciones) && (
-                <div className="space-y-2">
-                  {detalle.observaciones && (
-                    <p className="text-sm text-ink-600"><span className="text-[11px] text-ink-400 block">Observaciones</span>{detalle.observaciones}</p>
-                  )}
-                  {detalle.condiciones && (
-                    <p className="text-sm text-ink-600"><span className="text-[11px] text-ink-400 block">Condiciones</span>{detalle.condiciones}</p>
-                  )}
+              {interno && (
+                <div className="flex rounded-full border border-[#E5E7EB] bg-slate-50 p-1 text-xs font-semibold">
+                  <button onClick={() => setVista('pyg')} className={`rounded-full px-3 py-1.5 ${vista === 'pyg' ? 'bg-white text-[#1A6B3A] shadow-sm' : 'text-slate-500'}`}>
+                    P&G Interno
+                  </button>
+                  <button onClick={() => setVista('final')} className={`rounded-full px-3 py-1.5 ${vista === 'final' ? 'bg-white text-[#1A6B3A] shadow-sm' : 'text-slate-500'}`}>
+                    Cotización Final Promotor
+                  </button>
                 </div>
               )}
-
-              <div>
-                <label className="field-label">Cambiar estado</label>
-                <div className="flex flex-wrap gap-1.5">
-                  {ESTADO_KEYS.map((k) => (
-                    <button key={k} onClick={() => cambiarEstado(detalle, k)}
-                      className={`px-3 py-2 rounded-md border text-[11px] font-semibold transition-colors
-                        ${detalle.estado === k
-                          ? 'border-primary-800 bg-primary-50 text-primary-800'
-                          : 'border-ink-200 text-ink-500 hover:border-ink-400'}`}>
-                      {ESTADOS[k].label}
-                    </button>
-                  ))}
-                </div>
-              </div>
             </div>
 
-            <footer className="relative z-10 shrink-0 border-t border-ink-200 px-4 sm:px-5 py-3
-              flex flex-col sm:flex-row sm:items-center gap-3 shadow-[0_-8px_16px_-12px_rgba(0,0,0,0.35)]">
-              <div className="flex-1">
-                <p className="text-[11px] font-bold text-ink-400 uppercase tracking-wider">Total</p>
-                <p className="text-xl font-bold text-ink-900 leading-none">{money(detalle.total)}</p>
+            {interno && vista === 'pyg' && detalle.linea === 'eventos' && (
+              <div className="grid gap-4 xl:grid-cols-[1fr_260px]">
+                <div className="overflow-x-auto">
+                  <table className="min-w-[720px] w-full text-sm">
+                    <thead className="text-[11px] uppercase text-slate-500">
+                      <tr>
+                        <th className="py-2 text-left">Rubro</th>
+                        <th className="py-2 text-left">Proveedor</th>
+                        <th className="py-2">Cant.</th>
+                        <th className="py-2">V. unit.</th>
+                        <th className="py-2">Pol.</th>
+                        <th className="py-2">IVA</th>
+                        <th className="py-2 text-right">Total neto</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(editable ? itemsEdit : (pyg?.items || [])).map((it, idx) => (
+                        <tr key={idx} className="border-t border-[#E5E7EB]">
+                          <td className="py-2 pr-2">
+                            {editable ? <input className={inputCls} value={it.concepto} onChange={(e) => setItemsEdit((p) => p.map((x, i) => i === idx ? { ...x, concepto: e.target.value } : x))} /> : it.concepto}
+                          </td>
+                          <td className="py-2 pr-2 text-slate-500">
+                            {editable ? <input className={inputCls} value={it.proveedor || ''} onChange={(e) => setItemsEdit((p) => p.map((x, i) => i === idx ? { ...x, proveedor: e.target.value } : x))} /> : it.proveedor}
+                          </td>
+                          <td className="py-2">
+                            {editable ? <input className={`${inputCls} w-20`} type="number" value={it.cantidad} onChange={(e) => setItemsEdit((p) => p.map((x, i) => i === idx ? { ...x, cantidad: e.target.value } : x))} /> : it.cantidad}
+                          </td>
+                          <td className="py-2">
+                            {editable ? <input className={`${inputCls} w-28`} type="number" value={it.valor_unitario} onChange={(e) => setItemsEdit((p) => p.map((x, i) => i === idx ? { ...x, valor_unitario: e.target.value } : x))} /> : money(it.valor_unitario)}
+                          </td>
+                          <td className="py-2">
+                            {editable ? <input className={`${inputCls} w-16`} type="number" value={it.politica_pct} onChange={(e) => setItemsEdit((p) => p.map((x, i) => i === idx ? { ...x, politica_pct: e.target.value } : x))} /> : `${it.politica_pct}%`}
+                          </td>
+                          <td className="py-2">
+                            {editable ? (
+                              <select className={inputCls} value={it.regimen_iva} onChange={(e) => setItemsEdit((p) => p.map((x, i) => i === idx ? { ...x, regimen_iva: e.target.value } : x))}>
+                                <option value="19">19%</option>
+                                <option value="5">5%</option>
+                                <option value="exento">Exento</option>
+                                <option value="incluido">IVA incl.</option>
+                              </select>
+                            ) : (it.regimen_iva === 'exento' ? 'Exento' : it.regimen_iva === 'incluido' ? 'IVA incl.' : `${it.regimen_iva}%`)}
+                          </td>
+                          <td className="py-2 text-right font-semibold">{moneyExact(it.total_neto)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {editable && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button onClick={abrirCatalogo} className="rounded-lg border border-[#E5E7EB] px-3 py-1.5 text-sm">Catálogo</button>
+                      <button onClick={() => setItemsEdit((p) => [...p, { concepto: '', proveedor: '', cantidad: 1, valor_unitario: 0, politica_pct: 10, regimen_iva: '19' }])} className="rounded-lg border border-[#E5E7EB] px-3 py-1.5 text-sm">Rubro libre</button>
+                      <button onClick={() => setModalStaff(true)} className="rounded-lg border border-[#E5E7EB] px-3 py-1.5 text-sm">Apoyo logístico / recreadores</button>
+                      <button onClick={guardarPyg} className="rounded-lg bg-[#1A6B3A] px-3 py-1.5 text-sm font-semibold text-white">Guardar P&G</button>
+                    </div>
+                  )}
+                </div>
+                <aside className="rounded-xl bg-slate-50 p-4 text-sm">
+                  <p className="flex justify-between"><span>Base gravada</span><b>{moneyExact(pyg?.base_gravada)}</b></p>
+                  <p className="mt-1 flex justify-between"><span>Base exenta</span><b>{moneyExact(pyg?.base_exenta)}</b></p>
+                  <p className="mt-1 flex justify-between"><span>IVA</span><b>{moneyExact(pyg?.iva_total)}</b></p>
+                  <p className="mt-3 text-xs uppercase text-slate-500">Total a pagar</p>
+                  <p className="text-2xl font-bold text-[#1A6B3A]">{moneyExact(pyg?.total_pagar)}</p>
+                  <p className="text-xs text-slate-500">Valor por PAX {moneyExact(pyg?.valor_pax)}</p>
+                  <p className="mt-3 rounded-lg bg-emerald-50 px-2 py-1 text-xs text-emerald-800">Política total {moneyExact(pyg?.politica_total)}</p>
+                </aside>
               </div>
-              <div className="flex gap-2">
-                <button onClick={() => descargarPdf(detalle)} className="btn-secondary flex-1 sm:flex-none">
-                  <Icono d="M12 10v6m0 0l-3-3m3 3l3-3M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                  PDF
-                </button>
-                <button onClick={() => { setParaEnviar(detalle); setDetalle(null) }} className="btn-primary flex-1 sm:flex-none">
-                  <Icono d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                  Enviar por correo
-                </button>
+            )}
+
+            {interno && vista === 'pyg' && detalle.linea === 'turismo' && (
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-xl border border-[#E5E7EB] p-3"><p className="text-xs text-slate-500">Ventas</p><p className="text-xl font-bold">{money(pyg?.ventas_totales)}</p></div>
+                  <div className="rounded-xl border border-[#E5E7EB] p-3"><p className="text-xs text-slate-500">Costos</p><p className="text-xl font-bold">{money(pyg?.costos_totales)}</p></div>
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3"><p className="text-xs text-emerald-700">Subsidio</p><p className="text-xl font-bold text-emerald-800">{money(pyg?.subsidio)}</p><p className="text-xs">{pyg?.subsidio_pct}% del costo</p></div>
+                </div>
+                <div>
+                  <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Costos de ventas por proveedor</p>
+                  <div className="overflow-x-auto">
+                    <table className="min-w-[560px] w-full text-sm">
+                      <tbody>
+                        {(editable ? itemsEdit : (pyg?.items || [])).map((it, idx) => (
+                          <tr key={idx} className="border-t border-[#E5E7EB]">
+                            <td className="py-2">{editable ? <input className={inputCls} value={it.concepto} onChange={(e) => setItemsEdit((p) => p.map((x, i) => i === idx ? { ...x, concepto: e.target.value } : x))} /> : it.concepto}</td>
+                            <td className="py-2 text-slate-500">{it.proveedor}</td>
+                            <td className="py-2">{editable ? <input className={`${inputCls} w-20`} type="number" value={it.cantidad} onChange={(e) => setItemsEdit((p) => p.map((x, i) => i === idx ? { ...x, cantidad: e.target.value } : x))} /> : it.cantidad}</td>
+                            <td className="py-2">{editable ? <input className={`${inputCls} w-28`} type="number" value={it.valor_unitario} onChange={(e) => setItemsEdit((p) => p.map((x, i) => i === idx ? { ...x, valor_unitario: e.target.value } : x))} /> : money(it.valor_unitario)}</td>
+                            <td className="py-2 text-right font-semibold">{money(Number(it.cantidad) * Number(it.valor_unitario))}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div>
+                  <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Matriz automática por categoría</p>
+                  {editable && (
+                    <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {['a', 'b', 'c', 'd'].map((c) => (
+                        <Campo key={c} label={`PAX Cat. ${c.toUpperCase()}`}>
+                          <input className={inputCls} type="number" value={turismoMeta[`pax_${c}`]} onChange={(e) => setTurismoMeta((m) => ({ ...m, [`pax_${c}`]: Number(e.target.value) }))} />
+                        </Campo>
+                      ))}
+                    </div>
+                  )}
+                  <div className="grid gap-2 sm:grid-cols-4">
+                    {(pyg?.matriz || []).map((m) => (
+                      <div key={m.categoria} className="rounded-xl border border-[#E5E7EB] p-3">
+                        <p className="text-xs font-bold">Cat. {m.categoria} {m.factor_pct > 0 ? `+${m.factor_pct}%` : `${m.factor_pct}%`}</p>
+                        <p className="text-lg font-bold">{money(m.tarifa)}</p>
+                        <p className="text-xs text-slate-500">{m.pax} PAX · {money(m.recaudo)}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                {editable && (
+                  <div className="flex flex-wrap gap-2">
+                    <button onClick={abrirCatalogo} className="rounded-lg border border-[#E5E7EB] px-3 py-1.5 text-sm">Catálogo</button>
+                    <button onClick={() => setItemsEdit((p) => [...p, { concepto: '', proveedor: '', cantidad: detalle.pax, valor_unitario: 0, regimen_iva: 'exento' }])} className="rounded-lg border border-[#E5E7EB] px-3 py-1.5 text-sm">Costo libre</button>
+                    <button onClick={guardarPyg} className="rounded-lg bg-[#1A6B3A] px-3 py-1.5 text-sm font-semibold text-white">Guardar costeo</button>
+                  </div>
+                )}
               </div>
-            </footer>
+            )}
+
+            {(!interno || vista === 'final') && (
+              <div>
+                {!final && (
+                  <p className="rounded-xl bg-slate-50 px-4 py-6 text-sm text-slate-600">
+                    {detalle.mensaje_estado || 'La cotización final se publica cuando Jefatura aprueba.'}
+                  </p>
+                )}
+                {final && detalle.linea === 'eventos' && (
+                  <div className="overflow-x-auto">
+                    <table className="min-w-[520px] w-full text-sm">
+                      <thead className="text-[11px] uppercase text-slate-500">
+                        <tr><th className="py-2 text-left">Concepto</th><th>Cant.</th><th>Valor unitario</th><th>IVA</th><th className="text-right">Total</th></tr>
+                      </thead>
+                      <tbody>
+                        {final.items.map((it, idx) => (
+                          <tr key={idx} className="border-t border-[#E5E7EB]">
+                            <td className="py-2">{it.concepto}</td>
+                            <td className="py-2 text-center">{it.cantidad}</td>
+                            <td className="py-2 text-center">{money(it.valor_unitario)}</td>
+                            <td className="py-2 text-center">{money(it.iva)}</td>
+                            <td className="py-2 text-right font-semibold">{money(it.total)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <p className="mt-3 text-right text-xl font-bold text-[#1A6B3A]">{money(final.total)}</p>
+                    <p className="text-right text-xs text-slate-500">Valor por PAX {money(final.valor_pax)}</p>
+                  </div>
+                )}
+                {final && detalle.linea === 'turismo' && (
+                  <div>
+                    <div className="grid gap-2 sm:grid-cols-4">
+                      {final.tarifas.map((t) => (
+                        <div key={t.categoria} className="rounded-xl border border-[#E5E7EB] p-3">
+                          <p className="text-xs font-bold">Categoría {t.categoria}</p>
+                          <p className="text-lg font-bold">{money(t.tarifa)}</p>
+                          <p className="text-xs text-slate-500">{t.pax} PAX</p>
+                        </div>
+                      ))}
+                    </div>
+                    {final.incluye && <p className="mt-3 text-sm text-slate-600"><b>Incluye:</b> {final.incluye}</p>}
+                    <p className="mt-3 text-right text-xl font-bold text-[#1A6B3A]">{money(final.total)}</p>
+                  </div>
+                )}
+                {final?.condiciones && (
+                  <ul className="mt-4 list-disc space-y-1 pl-5 text-xs text-slate-500">
+                    {final.condiciones.map((c) => <li key={c}>{c}</li>)}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              {(detalle.estado === 'aprobada' || (interno && detalle.items !== undefined) || final) && (interno || detalle.estado === 'aprobada') && (
+                <button onClick={descargarPdf} className="rounded-lg border border-[#1A6B3A] px-4 py-2 text-sm font-semibold text-[#1A6B3A]">
+                  Descargar PDF limpio
+                </button>
+              )}
+              {interno && ['cotizando', 'por_corregir', 'por_cotizar'].includes(detalle.estado) && (
+                <button onClick={enviarVobo} className="rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white">Enviar a VoBo</button>
+              )}
+              {jefatura && detalle.estado === 'en_vobo' && (
+                <>
+                  <button onClick={() => setModalCorregir(true)} className="rounded-lg border border-orange-300 px-4 py-2 text-sm font-semibold text-orange-700">Enviar a corregir</button>
+                  <button onClick={aprobar} className="rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white">Aprobar y publicar</button>
+                </>
+              )}
+            </div>
           </div>
-          )}
-        </ModalOverlay>,
-        document.body
+        </section>
       )}
 
-      {paraEnviar && (
-        <EnviarCotizacionModal
-          cotizacion={paraEnviar}
-          onClose={() => setParaEnviar(null)}
-          onEnviado={() => { setParaEnviar(null); setDetalle(null); refrescar() }}
-        />
+      {modalNueva && (
+        <ModalOverlay onClose={() => setModalNueva(false)} labelledBy="nueva-cotizacion">
+          <form onSubmit={crear} className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
+            <h3 id="nueva-cotizacion" className="mb-4 text-lg font-bold">Nueva solicitud de cotización</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Campo label="Empresa"><input required className={inputCls} value={form.empresa} onChange={(e) => setForm({ ...form, empresa: e.target.value })} /></Campo>
+              <Campo label="Línea">
+                <select className={inputCls} value={form.linea} onChange={(e) => setForm({ ...form, linea: e.target.value })}>
+                  <option value="eventos">Eventos & Servicios</option>
+                  <option value="turismo">Turismo & Pasadías</option>
+                </select>
+              </Campo>
+              <Campo label="Tipo de evento / destino"><input className={inputCls} value={form.tipo_evento} onChange={(e) => setForm({ ...form, tipo_evento: e.target.value })} /></Campo>
+              <Campo label="Fecha tentativa"><input type="date" className={inputCls} value={form.fecha_tentativa} onChange={(e) => setForm({ ...form, fecha_tentativa: e.target.value })} /></Campo>
+              <Campo label="Lugar"><input className={inputCls} value={form.lugar} onChange={(e) => setForm({ ...form, lugar: e.target.value })} /></Campo>
+              <Campo label="Ciudad"><input className={inputCls} value={form.ciudad} onChange={(e) => setForm({ ...form, ciudad: e.target.value })} /></Campo>
+              <Campo label="PAX"><input type="number" min="1" className={inputCls} value={form.pax} onChange={(e) => setForm({ ...form, pax: e.target.value })} /></Campo>
+            </div>
+            <div className="mt-3">
+              <Campo label="Requerimientos"><textarea className={inputCls} rows={3} value={form.requerimientos} onChange={(e) => setForm({ ...form, requerimientos: e.target.value })} /></Campo>
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setModalNueva(false)} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
+              <button type="submit" className="rounded-lg bg-[#1A6B3A] px-3 py-2 text-sm font-semibold text-white">Radicar</button>
+            </div>
+          </form>
+        </ModalOverlay>
       )}
 
-      {paraEliminar && (
-        <ConfirmModal
-          title="Eliminar cotización"
-          message={`¿Eliminar la cotización ${paraEliminar.numero}? Esta acción no se puede deshacer.`}
-          confirmLabel="Eliminar"
-          loading={eliminando}
-          onClose={() => setParaEliminar(null)}
-          onConfirm={eliminar}
-        />
+      {modalCorregir && (
+        <ModalOverlay onClose={() => setModalCorregir(false)} labelledBy="corregir-cotizacion">
+          <form onSubmit={corregir} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+            <h3 id="corregir-cotizacion" className="mb-3 text-lg font-bold">Enviar a corregir</h3>
+            <Campo label="Motivo obligatorio">
+              <textarea required className={inputCls} rows={4} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+            </Campo>
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setModalCorregir(false)} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
+              <button type="submit" className="rounded-lg bg-orange-600 px-3 py-2 text-sm font-semibold text-white">Devolver</button>
+            </div>
+          </form>
+        </ModalOverlay>
       )}
 
-      {editor && (
-        <CotizacionEditor
-          cotizacion={editor}
-          onClose={() => setEditor(null)}
-          onSaved={() => { setEditor(null); refrescar() }}
-        />
+      {modalCatalogo && (
+        <ModalOverlay onClose={() => setModalCatalogo(false)} labelledBy="catalogo-rubros">
+          <div className="max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
+            <h3 id="catalogo-rubros" className="mb-3 text-lg font-bold">Catálogo maestro</h3>
+            <div className="divide-y">
+              {catalogo.map((r) => (
+                <button key={r.id} onClick={() => agregarRubro(r)} className="flex w-full items-center justify-between py-2 text-left text-sm hover:bg-slate-50">
+                  <span><b>{r.nombre}</b><span className="block text-xs text-slate-500">{r.categoria} · {r.proveedor_sugerido}</span></span>
+                  <span>{money(r.valor_unitario)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </ModalOverlay>
+      )}
+
+      {modalStaff && (
+        <ModalOverlay onClose={() => setModalStaff(false)} labelledBy="staff-recreadores">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+            <h3 id="staff-recreadores" className="mb-3 text-lg font-bold">Apoyo logístico / recreadores</h3>
+            <div className="grid grid-cols-2 gap-2">
+              {Object.entries(staff).map(([k, v]) => (
+                <Campo key={k} label={k.replaceAll('_', ' ')}>
+                  <input type="number" className={inputCls} value={v} onChange={(e) => setStaff({ ...staff, [k]: Number(e.target.value) })} />
+                </Campo>
+              ))}
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button onClick={() => setModalStaff(false)} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
+              <button onClick={calcularStaff} className="rounded-lg bg-[#1A6B3A] px-3 py-2 text-sm font-semibold text-white">Inyectar jornada</button>
+            </div>
+          </div>
+        </ModalOverlay>
       )}
     </div>
   )

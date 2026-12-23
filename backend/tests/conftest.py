@@ -34,6 +34,13 @@ from app.models.empresa import Empresa, EmpresaSucursal  # noqa: E402,F401
 from app.models.mcp_audit import McpAuditLog  # noqa: E402,F401
 from app.models.mcp_token import McpRoleConfig, McpToken  # noqa: E402,F401
 from app.models.solicitud import Solicitud, SolicitudIdempotencia, SolicitudReprogramacion  # noqa: E402,F401
+from app.models.cotizacion_evento import (  # noqa: E402,F401
+    CatalogoRubroEvento,
+    CotizacionEvento,
+    CotizacionEventoHistorial,
+    CotizacionEventoItem,
+    ParametroLaboralEvento,
+)
 from app.models.user import User  # noqa: E402
 
 

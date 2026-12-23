@@ -443,6 +443,7 @@ export default function DashboardPage() {
   const vistaSolicitudesAdmin = tab === 'lista' && isAdmin
   const vistaFullBleed = vistaSolicitudesAdmin
     || tab === 'estadisticas' || tab === 'mcp-admin' || tab === 'mcp-guia' || tab === 'usuarios'
+    || tab === 'cotizaciones'
 
   return (
     <div className="flex min-h-screen bg-ink-50">
@@ -461,10 +462,10 @@ export default function DashboardPage() {
       {/* min-w-0: sin esto el contenido no puede encogerse y la página
           desbordaba a lo ancho en móvil (969-1216 px en una pantalla de 390) */}
       <div className="flex-1 min-w-0 ml-0 pt-14 lg:ml-[72px] lg:pt-0">
-        <main className={`${tab === 'empresas' ? 'max-w-[1600px]' : vistaFullBleed ? 'max-w-none' : 'max-w-6xl 2xl:max-w-7xl'} mx-auto ${vistaFullBleed ? 'px-0 py-0' : 'px-4 sm:px-6 py-6 sm:py-8'} ${vistaSolicitudesAdmin ? '' : 'space-y-5'}`}>
+        <main className={`${tab === 'empresas' ? 'max-w-[1600px]' : vistaFullBleed ? 'max-w-none' : 'max-w-6xl 2xl:max-w-7xl'} mx-auto ${vistaFullBleed && tab !== 'cotizaciones' ? 'px-0 py-0' : 'px-4 sm:px-6 py-6 sm:py-8'} ${vistaSolicitudesAdmin ? '' : 'space-y-5'}`}>
 
           {/* Header de página */}
-          {tab !== 'empresas' && tab !== 'estadisticas' && tab !== 'mcp-admin' && tab !== 'mcp-guia' && tab !== 'usuarios' && !vistaSolicitudesAdmin && (
+          {tab !== 'empresas' && tab !== 'estadisticas' && tab !== 'mcp-admin' && tab !== 'mcp-guia' && tab !== 'usuarios' && tab !== 'cotizaciones' && !vistaSolicitudesAdmin && (
           <div className="flex items-center justify-between">
             <div>
               <p className="text-ink-400 text-sm">{greeting()}, {user?.full_name?.split(' ')[0] || user?.username}</p>
@@ -702,7 +703,7 @@ export default function DashboardPage() {
 
             {/* Tab: Cotizaciones (admin, promotor y persona de cotizaciones) */}
             {tab === 'cotizaciones' && (isAdmin || isPromotor || isCotizador) && (
-              <div className="p-4 sm:p-6 view-enter">
+              <div className="view-enter">
                 <Suspense fallback={<SkeletonList rows={6} />}>
                   <CotizacionesView />
                 </Suspense>

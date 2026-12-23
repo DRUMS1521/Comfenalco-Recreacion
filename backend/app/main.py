@@ -8,7 +8,7 @@ from app.core.database import Base, engine, SessionLocal
 from app.core.migrations import aplicar_migraciones
 from app.routes import (
     auth, solicitudes, stats, empresas, users, horas_extra, viaticos,
-    cotizaciones, asistente, comercial, mcp, mcp_admin,
+    cotizaciones, asistente, comercial, mcp, mcp_admin, cotizaciones_eventos,
 )
 from app.models.empresa import Empresa, EmpresaSucursal  # noqa: F401
 from app.models.mcp_audit import McpAuditLog  # noqa: F401
@@ -17,6 +17,13 @@ from app.models.solicitud import (  # noqa: F401
     SolicitudEvento,
     SolicitudIdempotencia,
     SolicitudReprogramacion,
+)
+from app.models.cotizacion_evento import (  # noqa: F401
+    CatalogoRubroEvento,
+    CotizacionEvento,
+    CotizacionEventoHistorial,
+    CotizacionEventoItem,
+    ParametroLaboralEvento,
 )
 
 logger = logging.getLogger("comfenalco")
@@ -126,6 +133,11 @@ async def lifespan(app: FastAPI):
         asegurar_directorio_usuarios()
     except Exception as e:  # noqa: BLE001
         logger.warning("No se pudo asegurar el directorio de usuarios: %s", e)
+    try:
+        from app.services.seed_cotizaciones_eventos import asegurar_cotizaciones_eventos
+        asegurar_cotizaciones_eventos()
+    except Exception as e:  # noqa: BLE001
+        logger.warning("No se pudo sembrar cotizaciones de eventos: %s", e)
 
     yield
 
@@ -173,6 +185,7 @@ app.include_router(horas_extra.router)
 app.include_router(viaticos.router)
 app.include_router(cotizaciones.router)
 app.include_router(cotizaciones.catalogo_router)
+app.include_router(cotizaciones_eventos.router)
 app.include_router(asistente.router)
 app.include_router(comercial.router)
 app.include_router(mcp.router)
