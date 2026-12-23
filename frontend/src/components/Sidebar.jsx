@@ -99,14 +99,39 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
   // En móvil/tablet la navegación es una barra superior + cajón lateral: el rail
   // de iconos de escritorio (64 px, etiquetas al hover) no es usable en táctil.
   const [abierto, setAbierto] = useState(false)
+  // En escritorio el rail se abre al entrar el puntero y se cierra al instante
+  // del clic, aunque el mouse siga quieto encima del botón. :hover CSS no sirve
+  // para eso: mientras el puntero permanece sobre el sidebar, el rail no se
+  // contraería. El bloqueo se limpia en mouseleave para el siguiente hover.
+  const [railExpandido, setRailExpandido] = useState(false)
 
-  const handleLogout = () => {
+  // Un clic de ratón deja :focus en el botón. El teclado (Enter/Espacio,
+  // detail === 0) sí debe conservar el foco.
+  const soltarFocoSiEsPuntero = (e) => {
+    if (e?.detail !== 0) e.currentTarget?.blur()
+  }
+
+  const contraerRailTrasClic = (e) => {
+    soltarFocoSiEsPuntero(e)
+    if (e?.detail !== 0) setRailExpandido(false)
+  }
+
+  const handleLogout = (e) => {
+    contraerRailTrasClic(e)
     logout()
     navigate('/login')
   }
 
-  const irA = (key) => { setTab(key); setAbierto(false) }
-  const nuevaSolicitud = () => { setAbierto(false); onNuevaSolicitud?.() }
+  const irA = (key, e) => {
+    contraerRailTrasClic(e)
+    setTab(key)
+    setAbierto(false)
+  }
+  const nuevaSolicitud = (e) => {
+    contraerRailTrasClic(e)
+    setAbierto(false)
+    onNuevaSolicitud?.()
+  }
 
   // Bloquea el scroll del fondo y cierra con Escape mientras el cajón está abierto
   useEffect(() => {
@@ -202,12 +227,15 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
         cajón que entra deslizándose (transform). */}
     <div
       data-sidebar
+      data-expandido={railExpandido ? 'true' : undefined}
+      onMouseEnter={() => setRailExpandido(true)}
+      onMouseLeave={() => setRailExpandido(false)}
       className={`group fixed left-0 top-0 h-screen z-50 flex flex-col w-60
         bg-[#111827] border-r border-white/10 shadow-[10px_0_30px_-12px_rgba(0,0,0,0.55)]
         transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
         ${abierto ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
         lg:transition-[clip-path]
-        lg:[clip-path:inset(0_176px_0_0)] lg:hover:[clip-path:inset(0_0_0_0)] lg:focus-within:[clip-path:inset(0_0_0_0)]
+        lg:[clip-path:inset(0_176px_0_0)]
         motion-reduce:transition-none`}
       aria-hidden={!abierto ? undefined : false}>
 
@@ -216,7 +244,7 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
         <div className="w-10 h-10 bg-white rounded-md flex items-center justify-center shrink-0 p-1">
           <img src={logo} alt="Comfenalco Tolima" className="w-full h-full object-contain" />
         </div>
-        <div className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-opacity duration-200 lg:delay-75 whitespace-nowrap overflow-hidden">
+        <div className="opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75 whitespace-nowrap overflow-hidden">
           <p className="text-white font-bold text-sm leading-tight">Comfenalco</p>
           <p className="text-ink-400 text-[11px]">Servicios de Recreación</p>
         </div>
@@ -228,7 +256,7 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
           text-white font-bold text-sm ring-1 ring-[#16A34A]/40">
           {getInitials(user?.full_name || user?.username)}
         </div>
-        <div className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-opacity duration-200 lg:delay-75 whitespace-nowrap overflow-hidden min-w-0">
+        <div className="opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75 whitespace-nowrap overflow-hidden min-w-0">
           <p className="text-white font-semibold text-sm truncate leading-tight">
             {user?.full_name || user?.username}
           </p>
@@ -241,7 +269,7 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
         {navItems.map(({ key, label, badge }) => (
           <button
             key={key}
-            onClick={() => irA(key)}
+            onClick={(e) => irA(key, e)}
             title={label}
             className={`w-full flex items-center gap-3 px-2 py-3 lg:py-2.5 rounded-md border-l-2 transition-colors duration-150 group/item
               focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/70 ${
@@ -253,13 +281,13 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
             <div className="w-6 h-6 shrink-0 flex items-center justify-center">
               {NAV_ICONS[key]}
             </div>
-            <span className="text-sm font-medium whitespace-nowrap opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-opacity duration-200 lg:delay-75 flex-1 text-left">
+            <span className="text-sm font-medium whitespace-nowrap opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75 flex-1 text-left">
               {label}
             </span>
             {badge && (
               <span className="shrink-0 bg-[#1A6B3A] text-white text-[10px] w-5 h-5 rounded-full
                 flex items-center justify-center font-bold
-                opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-opacity duration-200 lg:delay-75">
+                opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75">
                 {badge}
               </span>
             )}
@@ -281,7 +309,7 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                 </svg>
               </div>
-              <span className="text-sm font-medium whitespace-nowrap opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-opacity duration-200 lg:delay-75">
+              <span className="text-sm font-medium whitespace-nowrap opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75">
                 Nueva Solicitud
               </span>
             </button>
@@ -303,7 +331,7 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
                 d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
             </svg>
           </div>
-          <span className="text-sm font-medium whitespace-nowrap opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-opacity duration-200 lg:delay-75">
+          <span className="text-sm font-medium whitespace-nowrap opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75">
             Salir
           </span>
         </button>
