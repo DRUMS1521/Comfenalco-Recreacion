@@ -394,8 +394,8 @@ export default function Sidebar({
               focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E]/80
               h-11 lg:h-10 px-3"
           >
-            <span className="w-6 h-6 shrink-0 flex items-center justify-center">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <span className="sidebar-cta-icon w-6 h-6 shrink-0 flex items-center justify-center text-white">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M12 4v16m8-8H4" />
               </svg>
             </span>

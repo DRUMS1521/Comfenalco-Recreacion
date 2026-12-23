@@ -376,8 +376,24 @@
     width: 44px;
     height: 44px;
     padding: 0;
+    gap: 0;
     border-radius: 12px;
     justify-content: center;
+    align-items: center;
+    color: #fff;
+  }
+  /* El texto y el atajo siguen en el flujo aunque estén transparentes: en 44 px
+     empujan el + fuera del recorte. En el rail colapsado solo queda el icono. */
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-cta .sidebar-label,
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-cta kbd {
+    display: none;
+  }
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-cta-icon,
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-cta-icon svg {
+    width: 22px;
+    height: 22px;
+    color: #fff;
+    stroke: #fff;
   }
   [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-nav {
     padding-left: 0;
