@@ -419,8 +419,8 @@ def resolver_alcance_stats(user: User) -> Dict[str, Any]:
             "alcance_badge": "Mis actividades · Recreador",
             "cargo_label": user.cargo or CARGO_RECREADOR,
             "puede_filtrar_recreador": False,
-            "puede_filtrar_promotor": False,
-            "puede_filtrar_empresa": False,
+            "puede_filtrar_promotor": True,
+            "puede_filtrar_empresa": True,
             "puede_alternar_area": False,
             "areas_disponibles": ["recreacion"],
             "area_default": "recreacion",
@@ -767,9 +767,9 @@ def get_stats_panel(
 
     # Filtros que ampliarían el alcance se ignoran: nunca se confía en el query param.
     recreador_filtro = recreador_id if (area_norm == "recreacion" and alcance["puede_filtrar_recreador"]) else None
-    empresa_filtro = empresa_id if (area_norm == "empresarial" and alcance["puede_filtrar_empresa"]) else None
+    empresa_filtro = empresa_id if alcance["puede_filtrar_empresa"] else None
     promotor_filtro = None
-    if area_norm == "empresarial" and promotor_id and _promotor_en_alcance(db, current_user, alcance, promotor_id):
+    if promotor_id and _promotor_en_alcance(db, current_user, alcance, promotor_id):
         promotor_filtro = promotor_id
 
     base_q = excluir_administrativas(
@@ -814,6 +814,13 @@ def get_stats_panel(
     cobertura_empresas = 0.0
     promedio_horas_empresa = 0.0
 
+    if alcance["puede_filtrar_empresa"]:
+        por_id_catalogo, _ = _catalogo_empresas(db)
+        empresas = [{"id": e.id, "nombre": e.nombre} for e in por_id_catalogo.values()]
+        empresas.sort(key=lambda item: item["nombre"])
+    if alcance["puede_filtrar_promotor"]:
+        promotores = _promotores_visibles(db, current_user, alcance)
+
     if area_norm == "recreacion":
         if alcance["puede_filtrar_recreador"]:
             recreadores = [
@@ -824,9 +831,6 @@ def get_stats_panel(
     else:
         por_id, por_nombre = _catalogo_empresas(db)
         empresas_registradas = len(por_id)
-        empresas = [{"id": e.id, "nombre": e.nombre} for e in por_id.values()]
-        empresas.sort(key=lambda item: item["nombre"])
-        promotores = _promotores_visibles(db, current_user, alcance)
         por_empresa = _ranking_empresas(solicitudes, por_id, por_nombre)
         empresas_atendidas = len(por_empresa)
         cobertura_empresas = (
@@ -841,8 +845,8 @@ def get_stats_panel(
                 por_promotor = [p for p in por_promotor if p["id"] == promotor_filtro]
 
     puede_filtrar_recreador = bool(area_norm == "recreacion" and alcance["puede_filtrar_recreador"])
-    puede_filtrar_promotor = bool(area_norm == "empresarial" and alcance["puede_filtrar_promotor"])
-    puede_filtrar_empresa = bool(area_norm == "empresarial" and alcance["puede_filtrar_empresa"])
+    puede_filtrar_promotor = bool(alcance["puede_filtrar_promotor"])
+    puede_filtrar_empresa = bool(alcance["puede_filtrar_empresa"])
 
     return {
         "alcance_rol": alcance["alcance_rol"],

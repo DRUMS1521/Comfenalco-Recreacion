@@ -23,6 +23,8 @@ ADMIN_POR_DEFECTO = not settings.EXCLUIR_ADMINISTRATIVAS_POR_DEFECTO
 def stats_panel(
     fecha_desde: Optional[str] = None,
     fecha_hasta: Optional[str] = None,
+    desde: Optional[str] = None,
+    hasta: Optional[str] = None,
     tipo_servicio: Optional[str] = None,
     recreador_id: Optional[int] = None,
     empresa_id: Optional[int] = None,
@@ -37,8 +39,8 @@ def stats_panel(
     return get_stats_panel(
         db,
         current_user,
-        fecha_desde=fecha_desde,
-        fecha_hasta=fecha_hasta,
+        fecha_desde=fecha_desde or desde,
+        fecha_hasta=fecha_hasta or hasta,
         tipo_servicio=tipo_servicio,
         recreador_id=recreador_id,
         empresa_id=empresa_id,
