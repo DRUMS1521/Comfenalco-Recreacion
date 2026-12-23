@@ -26,6 +26,9 @@ _COLUMNAS = [
     ("users", "is_gestor", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
     ("users", "is_jefe_mercadeo", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
     ("users", "gestor_id", "INTEGER", "INTEGER"),
+    ("mcp_audit_logs", "token_id", "INTEGER", "INTEGER"),
+    ("mcp_audit_logs", "role", "VARCHAR", "VARCHAR"),
+    ("mcp_audit_logs", "user_id", "INTEGER", "INTEGER"),
     ("solicitudes", "categoria_origen", "VARCHAR", "VARCHAR"),
     ("solicitudes", "categoria_origen_motivo", "VARCHAR", "VARCHAR"),
     ("solicitudes", "categoria_revisada", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
@@ -191,6 +194,9 @@ def _ddl_mcp_audit_logs(dialecto: str) -> str:
             result_summary TEXT,
             actor_email VARCHAR,
             client_ip VARCHAR,
+            token_id INTEGER,
+            role VARCHAR,
+            user_id INTEGER,
             created_at TIMESTAMPTZ DEFAULT NOW()
         )
         """
@@ -203,7 +209,70 @@ def _ddl_mcp_audit_logs(dialecto: str) -> str:
         result_summary TEXT,
         actor_email VARCHAR,
         client_ip VARCHAR,
+        token_id INTEGER,
+        role VARCHAR,
+        user_id INTEGER,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+    """
+
+
+def _ddl_mcp_role_configs(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS mcp_role_configs (
+            role VARCHAR PRIMARY KEY,
+            enabled BOOLEAN NOT NULL DEFAULT FALSE,
+            description TEXT,
+            updated_at TIMESTAMPTZ DEFAULT NOW(),
+            updated_by INTEGER
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS mcp_role_configs (
+        role VARCHAR PRIMARY KEY,
+        enabled BOOLEAN NOT NULL DEFAULT 0,
+        description TEXT,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_by INTEGER
+    )
+    """
+
+
+def _ddl_mcp_tokens(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS mcp_tokens (
+            id SERIAL PRIMARY KEY,
+            name VARCHAR NOT NULL,
+            role VARCHAR NOT NULL,
+            user_id INTEGER,
+            token_prefix VARCHAR NOT NULL,
+            token_hash VARCHAR NOT NULL UNIQUE,
+            is_active BOOLEAN NOT NULL DEFAULT TRUE,
+            created_by_id INTEGER,
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            last_used_at TIMESTAMPTZ,
+            usage_count INTEGER NOT NULL DEFAULT 0,
+            revoked_at TIMESTAMPTZ,
+            expires_at TIMESTAMPTZ
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS mcp_tokens (
+        id INTEGER PRIMARY KEY,
+        name VARCHAR NOT NULL,
+        role VARCHAR NOT NULL,
+        user_id INTEGER,
+        token_prefix VARCHAR NOT NULL,
+        token_hash VARCHAR NOT NULL UNIQUE,
+        is_active BOOLEAN NOT NULL DEFAULT 1,
+        created_by_id INTEGER,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        last_used_at DATETIME,
+        usage_count INTEGER NOT NULL DEFAULT 0,
+        revoked_at DATETIME,
+        expires_at DATETIME
     )
     """
 
@@ -321,6 +390,54 @@ def aplicar_migraciones(engine) -> dict:
         elif "mcp_audit_logs" in tablas:
             resumen["omitidas"].append("mcp_audit_logs (ya existe)")
 
+        if "mcp_role_configs" not in tablas:
+            try:
+                conn.execute(text(_ddl_mcp_role_configs(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("mcp_role_configs")
+                logger.info("Tabla creada: mcp_role_configs")
+                tablas.add("mcp_role_configs")
+            except Exception as e:
+                resumen["errores"].append(f"mcp_role_configs: {e}")
+                logger.error("No se pudo crear mcp_role_configs: %s", e)
+        elif "mcp_role_configs" in tablas:
+            resumen["omitidas"].append("mcp_role_configs (ya existe)")
+
+        if "mcp_tokens" not in tablas:
+            try:
+                conn.execute(text(_ddl_mcp_tokens(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("mcp_tokens")
+                logger.info("Tabla creada: mcp_tokens")
+                tablas.add("mcp_tokens")
+            except Exception as e:
+                resumen["errores"].append(f"mcp_tokens: {e}")
+                logger.error("No se pudo crear mcp_tokens: %s", e)
+        elif "mcp_tokens" in tablas:
+            resumen["omitidas"].append("mcp_tokens (ya existe)")
+
+        if "mcp_tokens" in tablas:
+            try:
+                existentes_idx = indices_de("mcp_tokens")
+            except Exception:
+                existentes_idx = set()
+            for nombre, columna in (
+                ("ix_mcp_tokens_role", "role"),
+                ("ix_mcp_tokens_user_id", "user_id"),
+                ("ix_mcp_tokens_token_prefix", "token_prefix"),
+                ("ix_mcp_tokens_token_hash", "token_hash"),
+            ):
+                if nombre not in existentes_idx:
+                    try:
+                        conn.execute(text(
+                            f"CREATE INDEX IF NOT EXISTS {nombre} "
+                            f"ON mcp_tokens ({columna})"
+                        ))
+                        conn.commit()
+                        resumen["aplicadas"].append(nombre)
+                    except Exception as e:
+                        resumen["errores"].append(f"{nombre}: {e}")
+
         if "mcp_audit_logs" in tablas:
             try:
                 existentes_idx = indices_de("mcp_audit_logs")
@@ -330,6 +447,9 @@ def aplicar_migraciones(engine) -> dict:
                 ("ix_mcp_audit_logs_tool_name", "tool_name"),
                 ("ix_mcp_audit_logs_status", "status"),
                 ("ix_mcp_audit_logs_created_at", "created_at"),
+                ("ix_mcp_audit_logs_token_id", "token_id"),
+                ("ix_mcp_audit_logs_role", "role"),
+                ("ix_mcp_audit_logs_user_id", "user_id"),
             ):
                 if nombre not in existentes_idx:
                     try:

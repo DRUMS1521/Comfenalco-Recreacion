@@ -7,7 +7,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
 from app.core.database import SessionLocal
-from app.mcp.auth import autorizar_request, client_ip
+from app.mcp.auth import McpAuthContext, autenticar_request, client_ip
 from app.mcp.protocol import cerrar_sesion, manejar_payload, nueva_sesion
 
 router = APIRouter(tags=["mcp"])
@@ -23,29 +23,33 @@ def _session_id(request: Request) -> str | None:
 
 @router.api_route("/mcp", methods=["GET", "POST", "DELETE"])
 async def mcp_endpoint(request: Request):
-    rechazo = autorizar_request(request)
-    if rechazo is not None:
-        return rechazo
-
-    if request.method == "GET":
-        # El spec permite 405 si el servidor no ofrece el stream SSE iniciado por GET.
-        return Response(status_code=405, headers={"Allow": "POST, DELETE"})
-
-    if request.method == "DELETE":
-        cerrar_sesion(_session_id(request))
-        return Response(status_code=200)
-
-    try:
-        payload = await request.json()
-    except Exception:
-        return JSONResponse(
-            status_code=400,
-            content={"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}},
-        )
-
+    payload = None
+    resultado = None
     db = SessionLocal()
     try:
-        resultado = manejar_payload(db, payload, client_ip=client_ip(request))
+        auth = autenticar_request(request, db)
+        if not isinstance(auth, McpAuthContext):
+            return auth
+
+        if request.method == "GET":
+            # El spec permite 405 si el servidor no ofrece el stream SSE iniciado por GET.
+            return Response(status_code=405, headers={"Allow": "POST, DELETE"})
+
+        if request.method == "DELETE":
+            cerrar_sesion(_session_id(request))
+            return Response(status_code=200)
+
+        try:
+            payload = await request.json()
+        except Exception:
+            return JSONResponse(
+                status_code=400,
+                content={"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}},
+            )
+
+        resultado = manejar_payload(
+            db, payload, client_ip=client_ip(request), ctx=auth
+        )
     finally:
         db.close()
 

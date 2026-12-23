@@ -4,6 +4,7 @@ import os
 import pytest
 
 from app.models.mcp_audit import McpAuditLog
+from app.models.mcp_token import McpToken
 from app.models.solicitud import Solicitud, SolicitudReprogramacion
 from app.models.user import User
 from tests.conftest import FECHA_EVENTO
@@ -63,7 +64,9 @@ def mcp_listo(client, mundo, mcp_token):
     return client
 
 
-def test_mcp_fail_closed_sin_token(client, monkeypatch):
+def test_mcp_fail_closed_sin_token(client, db, monkeypatch):
+    db.query(McpToken).delete()
+    db.commit()
     monkeypatch.delenv("MCP_SUPERADMIN_TOKEN", raising=False)
     monkeypatch.setenv("MCP_SUPERADMIN_TOKEN", "")
     r = client.post(
