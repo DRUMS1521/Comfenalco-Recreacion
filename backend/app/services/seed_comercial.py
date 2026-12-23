@@ -200,7 +200,7 @@ def _sembrar_demo(db, users_by_name):
     comerciales = (
         db.query(Solicitud)
         .join(User, User.id == Solicitud.user_id)
-        .filter(User.cargo == "Promotor Comercial")
+        .filter(User.is_promotor.is_(True), User.is_gestor.is_(False))
         .count()
     )
     if comerciales:

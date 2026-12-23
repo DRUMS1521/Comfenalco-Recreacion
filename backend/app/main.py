@@ -121,6 +121,11 @@ async def lifespan(app: FastAPI):
         asegurar_equipo_comercial()
     except Exception as e:  # noqa: BLE001
         logger.warning("No se pudo asegurar el equipo comercial: %s", e)
+    try:
+        from app.services.seed_directorio import asegurar_directorio_usuarios
+        asegurar_directorio_usuarios()
+    except Exception as e:  # noqa: BLE001
+        logger.warning("No se pudo asegurar el directorio de usuarios: %s", e)
 
     yield
 

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
+import { parseCargo } from '../utils/userDirectory'
 
 const CARGOS = [
   'Jefe de Recreación',
@@ -9,6 +10,7 @@ const CARGOS = [
   'Promotor Comercial',
   'Gestor Comercial',
   'Jefe de Mercadeo',
+  'Persona de Cotizaciones',
 ]
 
 const CARGO_DESCRIPCION = {
@@ -18,6 +20,15 @@ const CARGO_DESCRIPCION = {
   'Promotor Comercial': 'Radica solicitudes para validación de su Gestor Comercial',
   'Gestor Comercial': 'Valida las solicitudes de sus promotores asignados',
   'Jefe de Mercadeo': 'Visión estratégica del área comercial y creación de empresas',
+  'Persona de Cotizaciones': 'Gestiona el catálogo de proveedores y las cotizaciones',
+}
+
+function cargoParaFormulario(cargo) {
+  const { rolBase } = parseCargo(cargo)
+  if (!cargo) return 'Recreador'
+  if (CARGOS.includes(rolBase)) return rolBase
+  if (rolBase === 'Secretaría de Recreación') return 'Secretaria de Recreación'
+  return CARGOS.includes(cargo) ? cargo : 'Recreador'
 }
 
 function formDesdeUsuario(user) {
@@ -26,7 +37,7 @@ function formDesdeUsuario(user) {
     email: user?.email || '',
     full_name: user?.full_name || '',
     password: '',
-    cargo: user?.cargo || 'Recreador',
+    cargo: cargoParaFormulario(user?.cargo),
     gestor_id: user?.gestor_id || '',
   }
 }
@@ -69,7 +80,8 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
       const payload = {}
       if (form.full_name !== user.full_name) payload.full_name = form.full_name
       if (form.email !== user.email) payload.email = form.email
-      if (form.cargo !== user.cargo) payload.cargo = form.cargo
+      const cargoOriginal = cargoParaFormulario(user.cargo)
+      if (form.cargo !== cargoOriginal) payload.cargo = form.cargo
       if (form.password) payload.password = form.password
       if (form.cargo === 'Promotor Comercial') payload.gestor_id = form.gestor_id ? Number(form.gestor_id) : null
       onSave(payload)

@@ -1,0 +1,99 @@
+import { useState, useRef, useEffect } from 'react'
+import ModalOverlay from './ui/ModalOverlay'
+import { isFormDirty } from './ui/useModalDismiss'
+
+export default function PasswordModal({ user, onClose, onSave, saving }) {
+  const [form, setForm] = useState({ password: '', confirm: '' })
+  const [initialForm] = useState({ password: '', confirm: '' })
+  const [errors, setErrors] = useState({})
+  const inputRef = useRef(null)
+  const isDirty = isFormDirty(form, initialForm)
+
+  useEffect(() => {
+    setTimeout(() => inputRef.current?.focus(), 100)
+  }, [user])
+
+  const validate = () => {
+    const errs = {}
+    if (!form.password) errs.password = 'Indica la nueva contraseña'
+    else if (form.password.length < 6) errs.password = 'La contraseña debe tener mínimo 6 caracteres'
+    if (form.confirm !== form.password) errs.confirm = 'Las contraseñas no coinciden'
+    setErrors(errs)
+    return Object.keys(errs).length === 0
+  }
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    if (!validate()) return
+    onSave({ password: form.password })
+  }
+
+  return (
+    <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={saving} labelledBy="password-modal-title">
+      {({ requestClose }) => (
+        <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden">
+          <div className="bg-[#0B1526] border-b-2 border-[#1A6B3A] px-6 py-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 id="password-modal-title" className="text-white font-bold text-lg">Cambiar clave</h2>
+                <p className="text-slate-300 text-xs mt-0.5">
+                  Nueva contraseña para {user?.full_name || user?.username}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={requestClose}
+                className="text-slate-300 hover:text-white transition-colors p-1 rounded-md hover:bg-white/10"
+                aria-label="Cerrar"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="p-6 space-y-4" noValidate>
+            <div>
+              <label className="field-label">Nueva contraseña *</label>
+              <input
+                ref={inputRef}
+                type="password"
+                value={form.password}
+                onChange={(e) => {
+                  setForm({ ...form, password: e.target.value })
+                  if (errors.password) setErrors((p) => ({ ...p, password: '' }))
+                }}
+                placeholder="Mínimo 6 caracteres"
+                className={`field-input ${errors.password ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
+              />
+              {errors.password && <p className="text-red-700 text-xs mt-1">{errors.password}</p>}
+            </div>
+            <div>
+              <label className="field-label">Confirmar contraseña *</label>
+              <input
+                type="password"
+                value={form.confirm}
+                onChange={(e) => {
+                  setForm({ ...form, confirm: e.target.value })
+                  if (errors.confirm) setErrors((p) => ({ ...p, confirm: '' }))
+                }}
+                placeholder="Repite la contraseña"
+                className={`field-input ${errors.confirm ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
+              />
+              {errors.confirm && <p className="text-red-700 text-xs mt-1">{errors.confirm}</p>}
+            </div>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button type="button" onClick={requestClose} className="btn-secondary">
+                Cancelar
+              </button>
+              <button type="submit" disabled={saving} className="btn-primary">
+                {saving ? 'Guardando...' : 'Actualizar clave'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </ModalOverlay>
+  )
+}
