@@ -1,7 +1,19 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import useAuth from '../hooks/useAuth'
 import logo from '../assets/logo-comfenalco.svg'
+import {
+  buildSidebarGroups,
+  findGroupIdForTab,
+  focoEnCampoEditable,
+  hayModalBloqueante,
+  readGroupOpenState,
+  resolveSidebarAccess,
+  writeGroupOpenState,
+} from './sidebarNav'
+
+const RAIL_COLAPSADO = 72
 
 function SidebarClock() {
   const [now, setNow] = useState(new Date())
@@ -9,12 +21,12 @@ function SidebarClock() {
     const t = setInterval(() => setNow(new Date()), 1000)
     return () => clearInterval(t)
   }, [])
-  const hora  = now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  const hora = now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   const fecha = now.toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' })
   return (
     <div className="mt-1.5">
       <p className="font-mono text-sm font-bold text-white leading-none whitespace-nowrap">{hora}</p>
-      <p className="text-[11px] text-primary-300 capitalize mt-0.5 whitespace-nowrap">{fecha}</p>
+      <p className="text-[11px] text-emerald-300/80 capitalize mt-0.5 whitespace-nowrap truncate">{fecha}</p>
     </div>
   )
 }
@@ -22,6 +34,11 @@ function SidebarClock() {
 function getInitials(name) {
   if (!name) return '?'
   return name.split(' ').slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+}
+
+function esMac() {
+  if (typeof navigator === 'undefined') return false
+  return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '')
 }
 
 const NAV_ICONS = {
@@ -105,53 +122,159 @@ const NAV_ICONS = {
   ),
 }
 
-export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor, isGestor = false, isJefeMercadeo = false, isSuperAdmin, isCotizador, badgeCount = 0, onNuevaSolicitud }) {
+const ACCENT_DOT = {
+  emerald: 'bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.7)]',
+  blue: 'bg-[#60A5FA] shadow-[0_0_8px_rgba(96,165,250,0.65)]',
+  violet: 'bg-[#A78BFA] shadow-[0_0_8px_rgba(167,139,250,0.65)]',
+}
+
+function RailTooltip({ tooltip }) {
+  if (!tooltip) return null
+  return createPortal(
+    <div
+      role="tooltip"
+      data-sidebar-tooltip
+      className="pointer-events-none fixed z-[80] -translate-y-1/2"
+      style={{ top: tooltip.top, left: tooltip.left }}
+    >
+      <div className="relative rounded-lg border border-white/10 bg-[#0F172A] px-3 py-2 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.7)]">
+        <span
+          aria-hidden="true"
+          className="absolute left-0 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-l border-white/10 bg-[#0F172A]"
+        />
+        <p className="text-sm font-semibold text-white whitespace-nowrap">{tooltip.label}</p>
+        {tooltip.group && (
+          <p className="text-[11px] text-slate-400 whitespace-nowrap mt-0.5">{tooltip.group}</p>
+        )}
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+export default function Sidebar({
+  tab,
+  setTab,
+  isAdmin,
+  isRecreador,
+  isPromotor,
+  isGestor = false,
+  isJefeMercadeo = false,
+  isSuperAdmin,
+  isCotizador,
+  badgeCount = 0,
+  onNuevaSolicitud,
+}) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  // En móvil/tablet la navegación es una barra superior + cajón lateral: el rail
-  // de iconos de escritorio (64 px, etiquetas al hover) no es usable en táctil.
   const [abierto, setAbierto] = useState(false)
-  // En escritorio el rail se abre al entrar el puntero y se cierra al instante
-  // del clic, aunque el mouse siga quieto encima del botón. :hover CSS no sirve
-  // para eso: mientras el puntero permanece sobre el sidebar, el rail no se
-  // contraería. El bloqueo se limpia en mouseleave para el siguiente hover.
   const [railExpandido, setRailExpandido] = useState(false)
+  const [gruposAbiertos, setGruposAbiertos] = useState(() =>
+    readGroupOpenState(typeof localStorage !== 'undefined' ? localStorage : null),
+  )
+  const [tooltip, setTooltip] = useState(null)
+  const [esEscritorio, setEsEscritorio] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true,
+  )
 
-  // Un clic de ratón deja :focus en el botón. El teclado (Enter/Espacio,
-  // detail === 0) sí debe conservar el foco.
+  const flags = { isAdmin, isRecreador, isPromotor, isGestor, isJefeMercadeo, isSuperAdmin, isCotizador }
+  const grupos = buildSidebarGroups(flags, badgeCount)
+  const { puedeNuevaSolicitud } = resolveSidebarAccess(flags)
+  const atajoNueva = esMac() ? '⌘N' : 'Ctrl+N'
+
   const soltarFocoSiEsPuntero = (e) => {
     if (e?.detail !== 0) e.currentTarget?.blur()
   }
 
-  const contraerRailTrasClic = (e) => {
+  const ocultarTooltip = () => setTooltip(null)
+
+  const mostrarTooltipSiColapsado = useCallback((e, label, group) => {
+    if (!esEscritorio || railExpandido) {
+      setTooltip(null)
+      return
+    }
+    const rect = e.currentTarget.getBoundingClientRect()
+    setTooltip({
+      label,
+      group,
+      top: rect.top + rect.height / 2,
+      left: RAIL_COLAPSADO + 10,
+    })
+  }, [esEscritorio, railExpandido])
+
+  const contraerRailTrasClic = (e, tooltipInfo) => {
     soltarFocoSiEsPuntero(e)
-    if (e?.detail !== 0) setRailExpandido(false)
+    if (e?.detail !== 0) {
+      setRailExpandido(false)
+      if (tooltipInfo && esEscritorio) {
+        const rect = e.currentTarget.getBoundingClientRect()
+        setTooltip({
+          ...tooltipInfo,
+          top: rect.top + rect.height / 2,
+          left: RAIL_COLAPSADO + 10,
+        })
+      } else {
+        setTooltip(null)
+      }
+    }
   }
 
   const handleLogout = (e) => {
-    contraerRailTrasClic(e)
+    contraerRailTrasClic(e, { label: 'Salir', group: 'Sesión' })
     logout()
     navigate('/login')
   }
 
-  const irA = (key, e) => {
-    contraerRailTrasClic(e)
+  const irA = (key, e, tooltipInfo) => {
+    contraerRailTrasClic(e, tooltipInfo)
     setTab(key)
     setAbierto(false)
   }
+
   const nuevaSolicitud = (e) => {
-    contraerRailTrasClic(e)
+    contraerRailTrasClic(e, { label: 'Nueva Solicitud', group: 'Acción rápida' })
     setAbierto(false)
     onNuevaSolicitud?.()
   }
 
-  // Bloquea el scroll del fondo y cierra con Escape mientras el cajón está abierto
+  const alternarGrupo = (id, e) => {
+    soltarFocoSiEsPuntero(e)
+    setGruposAbiertos((prev) => {
+      const next = { ...prev, [id]: !prev[id] }
+      writeGroupOpenState(typeof localStorage !== 'undefined' ? localStorage : null, next)
+      return next
+    })
+  }
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const sync = () => setEsEscritorio(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
+
+  useEffect(() => {
+    if (railExpandido || !esEscritorio) setTooltip(null)
+  }, [railExpandido, esEscritorio])
+
+  useEffect(() => {
+    const groupId = findGroupIdForTab(grupos, tab)
+    if (!groupId) return
+    setGruposAbiertos((prev) => {
+      if (prev[groupId] !== false) return prev
+      const next = { ...prev, [groupId]: true }
+      writeGroupOpenState(typeof localStorage !== 'undefined' ? localStorage : null, next)
+      return next
+    })
+  }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!abierto) return
     const previo = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const alPulsar = (e) => {
-      if (e.key === 'Escape' && !document.querySelector('.modal-overlay')) setAbierto(false)
+      if (e.key === 'Escape' && !hayModalBloqueante()) setAbierto(false)
     }
     window.addEventListener('keydown', alPulsar)
     return () => {
@@ -160,60 +283,34 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
     }
   }, [abierto])
 
-  const puedeCotizar = isAdmin || isPromotor || isGestor || isCotizador
-  // Un usuario solo de cotizaciones no ve el módulo de recreación
-  const soloCotizaciones = isCotizador && !isAdmin && !isPromotor && !isRecreador && !isGestor && !isJefeMercadeo
+  useEffect(() => {
+    if (!puedeNuevaSolicitud) return undefined
+    const alPulsar = (e) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'n') return
+      if (e.repeat) return
+      if (focoEnCampoEditable(e.target) || hayModalBloqueante()) return
+      e.preventDefault()
+      setAbierto(false)
+      setRailExpandido(false)
+      setTooltip(null)
+      onNuevaSolicitud?.()
+    }
+    window.addEventListener('keydown', alPulsar)
+    return () => window.removeEventListener('keydown', alPulsar)
+  }, [puedeNuevaSolicitud, onNuevaSolicitud])
 
-  const mcpGuia = { key: 'mcp-guia', label: 'Conectar mi IA' }
-  const navItems = soloCotizaciones
-    ? [{ key: 'cotizaciones', label: 'Cotizaciones' }, mcpGuia]
-    : isJefeMercadeo
-      ? [
-          { key: 'resumen', label: 'Estadísticas' },
-          { key: 'empresas', label: 'Empresas' },
-          { key: 'calendario', label: 'Calendario completo' },
-          mcpGuia,
-        ]
-      : isGestor
-        ? [
-            { key: 'validacion', label: 'Validación de mi equipo' },
-            { key: 'estadisticas', label: 'Estadísticas de mi equipo' },
-            { key: 'calendario', label: 'Calendario completo' },
-            ...(puedeCotizar ? [{ key: 'cotizaciones', label: 'Cotizaciones' }] : []),
-            mcpGuia,
-          ]
-      : isPromotor
-      ? [
-          { key: 'inicio', label: 'Mi gestión' },
-          { key: 'estadisticas', label: 'Estadísticas' },
-          { key: 'calendario', label: 'Mi calendario' },
-          ...(puedeCotizar ? [{ key: 'cotizaciones', label: 'Cotizaciones' }] : []),
-          mcpGuia,
-        ]
-      : [
-          { key: 'lista',        label: isRecreador ? 'Mis Asignaciones' : 'Solicitudes' },
-          { key: 'calendario',   label: 'Calendario', badge: badgeCount > 0 ? badgeCount : null },
-          ...(isAdmin ? [{ key: 'empresas', label: 'Empresas' }] : []),
-          { key: 'estadisticas', label: 'Estadísticas' },
-          ...(isRecreador ? [{ key: 'horas-extra', label: 'Mis Horas Extras' }] : []),
-          ...(isAdmin ? [{ key: 'horas-extra', label: 'Horas Extras y Recargos' }] : []),
-          ...(puedeCotizar ? [{ key: 'cotizaciones', label: 'Cotizaciones' }] : []),
-          ...(isSuperAdmin ? [{ key: 'usuarios', label: 'Usuarios' }] : []),
-          ...(isSuperAdmin ? [{ key: 'mcp-admin', label: 'MCP / IA' }] : []),
-          ...(isSuperAdmin ? [{ key: 'viaticos', label: 'Mis Viáticos' }] : []),
-          mcpGuia,
-        ]
+  const railColapsadoEscritorio = esEscritorio && !railExpandido
 
   return (
     <>
-    {/* Barra superior solo en móvil/tablet (en escritorio manda el rail lateral) */}
-    <header className="lg:hidden fixed top-0 inset-x-0 z-40 h-14 bg-[#111827] text-white
-      flex items-center gap-2 px-2 border-b border-white/10">
+    <header className="lg:hidden fixed top-0 inset-x-0 z-40 h-14 bg-[#0B1220] text-white
+      flex items-center gap-2 px-2 border-b border-white/[0.08]">
       <button
+        type="button"
         onClick={() => setAbierto(true)}
         aria-label="Abrir menú de navegación"
         aria-expanded={abierto}
-        className="w-11 h-11 flex items-center justify-center rounded-md text-ink-200
+        className="w-11 h-11 flex items-center justify-center rounded-md text-slate-300
           hover:bg-white/10 hover:text-white transition-colors
           focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]"
       >
@@ -231,46 +328,42 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
       </div>
     </header>
 
-    {/* Fondo del cajón (solo móvil) */}
     {abierto && (
       <div
         onClick={() => setAbierto(false)}
         aria-hidden="true"
-        className="lg:hidden fixed inset-0 z-40 bg-ink-900/60"
+        className="lg:hidden fixed inset-0 z-40 bg-[#0B1220]/70"
       />
     )}
 
-    {/* En escritorio el panel mide 240 px y lo que se anima es un clip-path: no
-        hay animación de width, así que el navegador no recalcula el layout en cada
-        frame. El recorte además limita los clics. En móvil el mismo panel es un
-        cajón que entra deslizándose (transform). */}
     <div
       data-sidebar
       data-expandido={railExpandido ? 'true' : undefined}
       onMouseEnter={() => setRailExpandido(true)}
-      onMouseLeave={() => setRailExpandido(false)}
-      className={`group fixed left-0 top-0 h-screen z-50 flex flex-col w-60
-        bg-[#111827] border-r border-white/10 shadow-[10px_0_30px_-12px_rgba(0,0,0,0.55)]
+      onMouseLeave={() => {
+        setRailExpandido(false)
+        ocultarTooltip()
+      }}
+      className={`group fixed left-0 top-0 h-screen z-50 flex flex-col w-[272px]
+        bg-[#0B1220] border-r border-white/[0.08] shadow-[10px_0_30px_-12px_rgba(0,0,0,0.55)]
         transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
         ${abierto ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
         lg:transition-[clip-path]
-        lg:[clip-path:inset(0_176px_0_0)]
+        lg:[clip-path:inset(0_200px_0_0)]
         motion-reduce:transition-none`}
       aria-hidden={!abierto ? undefined : false}>
 
-      {/* Logo */}
-      <div className="flex items-center gap-3 px-3 py-4 border-b border-white/10 shrink-0">
+      <div className="flex items-center gap-3 px-3.5 py-3 lg:py-3 border-b border-white/[0.08] shrink-0">
         <div className="w-10 h-10 bg-white rounded-md flex items-center justify-center shrink-0 p-1">
           <img src={logo} alt="Comfenalco Tolima" className="w-full h-full object-contain" />
         </div>
         <div className="opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75 whitespace-nowrap overflow-hidden">
           <p className="text-white font-bold text-sm leading-tight">Comfenalco</p>
-          <p className="text-ink-400 text-[11px]">Servicios de Recreación</p>
+          <p className="text-slate-400 text-[11px]">Servicios de Recreación</p>
         </div>
       </div>
 
-      {/* Usuario + reloj */}
-      <div className="flex items-center gap-3 px-3 py-4 border-b border-white/10 shrink-0">
+      <div className="flex items-center gap-3 px-3.5 py-3 border-b border-white/[0.08] shrink-0">
         <div className="w-10 h-10 bg-[#1A6B3A] rounded-full flex items-center justify-center shrink-0
           text-white font-bold text-sm ring-1 ring-[#16A34A]/40">
           {getInitials(user?.full_name || user?.username)}
@@ -283,68 +376,163 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
         </div>
       </div>
 
-      {/* Navegación */}
-      <nav className="flex-1 px-2 py-3 space-y-0.5 overflow-hidden">
-        {navItems.map(({ key, label, badge }) => (
+      {puedeNuevaSolicitud && (
+        <div className="sidebar-cta-wrap px-2.5 pt-2.5 shrink-0">
           <button
-            key={key}
-            onClick={(e) => irA(key, e)}
-            title={label}
-            className={`w-full flex items-center gap-3 px-2 py-3 lg:py-2.5 rounded-md border-l-2 transition-colors duration-150 group/item
-              focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/70 ${
-              tab === key
-                ? 'bg-[#1A6B3A]/50 border-[#16A34A] text-white'
-                : 'border-transparent text-ink-300 hover:bg-white/5 hover:text-white'
-            }`}
+            type="button"
+            data-sidebar-cta
+            aria-label="Nueva Solicitud"
+            onClick={nuevaSolicitud}
+            onMouseEnter={(e) => mostrarTooltipSiColapsado(e, 'Nueva Solicitud', 'Acción rápida')}
+            onMouseLeave={ocultarTooltip}
+            className="sidebar-cta w-full flex items-center justify-center lg:justify-start gap-2.5
+              rounded-xl bg-[#16A34A] text-white font-semibold text-sm overflow-hidden
+              shadow-[0_8px_20px_-10px_rgba(22,163,74,0.9)]
+              hover:bg-[#1A6B3A] hover:shadow-[0_10px_24px_-8px_rgba(34,197,94,0.85)]
+              hover:-translate-y-px
+              transition-all duration-200
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E]/80
+              h-11 lg:h-10 px-3"
           >
-            <div className="w-6 h-6 shrink-0 flex items-center justify-center">
-              {NAV_ICONS[key]}
-            </div>
-            <span className="text-sm font-medium whitespace-nowrap opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75 flex-1 text-left">
-              {label}
+            <span className="sidebar-cta-icon w-6 h-6 shrink-0 flex items-center justify-center text-white">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M12 4v16m8-8H4" />
+              </svg>
             </span>
-            {badge && (
-              <span className="shrink-0 bg-[#1A6B3A] text-white text-[10px] w-5 h-5 rounded-full
-                flex items-center justify-center font-bold
-                opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75">
-                {badge}
-              </span>
-            )}
+            <span className="whitespace-nowrap opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75 flex-1 text-left">
+              Nueva Solicitud
+            </span>
+            <kbd className="hidden lg:inline-flex sidebar-label opacity-100 lg:opacity-0 transition-opacity duration-200 lg:delay-75
+              items-center rounded-md border border-white/20 bg-black/15 px-1.5 py-0.5
+              text-[10px] font-semibold tracking-wide text-white/90">
+              {atajoNueva}
+            </kbd>
           </button>
-        ))}
+        </div>
+      )}
 
-        {/* Nueva solicitud (solo no-recreadores y no-promotores — promotor lo tiene en su dashboard) */}
-        {!isRecreador && !isPromotor && !isGestor && !isJefeMercadeo && !soloCotizaciones && (
-          <>
-            <div className="my-2 border-t border-white/10" />
-            <button
-              onClick={nuevaSolicitud}
-              title="Nueva Solicitud"
-              className="w-full flex items-center gap-3 px-2 py-3 lg:py-2.5 rounded-md border-l-2 border-transparent
-                text-ink-400 hover:bg-white/5 hover:text-[#16A34A] hover:border-[#16A34A] transition-colors duration-150"
-            >
-              <div className="w-6 h-6 shrink-0 flex items-center justify-center">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+      <nav className="sidebar-nav flex-1 min-h-0 px-2 py-2 overflow-y-auto overflow-x-hidden scroll-area-sidebar">
+        {grupos.map((grupo, indice) => {
+          const abiertoGrupo = gruposAbiertos[grupo.id] !== false
+          const contieneActivo = grupo.items.some((entrada) => entrada.key === tab)
+          return (
+            <div key={grupo.id} className={indice > 0 ? 'mt-2' : ''} data-sidebar-group={grupo.id}>
+              <button
+                type="button"
+                data-sidebar-group-toggle={grupo.id}
+                aria-expanded={abiertoGrupo}
+                onClick={(e) => alternarGrupo(grupo.id, e)}
+                className="sidebar-group-toggle flex w-full items-center gap-2 px-2 py-1.5 lg:py-1 rounded-md
+                  text-left hover:bg-white/[0.04] transition-colors duration-150
+                  focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/70"
+              >
+                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${ACCENT_DOT[grupo.accent]}`} />
+                <span className="sidebar-label opacity-100 lg:opacity-0 transition-opacity duration-200 lg:delay-75
+                  text-[10px] font-bold tracking-[0.14em] text-slate-400 flex-1 whitespace-nowrap">
+                  {grupo.label}
+                </span>
+                <span className="sidebar-label opacity-100 lg:opacity-0 transition-opacity duration-200 lg:delay-75
+                  text-[10px] font-semibold text-slate-500 tabular-nums">
+                  {grupo.items.length}
+                </span>
+                {!abiertoGrupo && contieneActivo && (
+                  <span className="sidebar-label opacity-100 lg:opacity-0 w-1.5 h-1.5 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.8)]" />
+                )}
+                <svg
+                  className={`sidebar-label opacity-100 lg:opacity-0 w-3.5 h-3.5 text-slate-500 transition-transform duration-200 ${
+                    abiertoGrupo ? 'rotate-0' : '-rotate-90'
+                  }`}
+                  fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>
+              </button>
+
+              {/* En el rail colapsado se ven todos los iconos; el acordeón aplica al expandir y en móvil. */}
+              <div
+                className={`grid transition-[grid-template-rows] duration-200 ease-out ${
+                  abiertoGrupo || railColapsadoEscritorio ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                }`}
+              >
+                <div className="overflow-hidden space-y-0.5 pt-0.5">
+                  {grupo.items.map(({ key, label, badge, live }) => {
+                    const activo = tab === key
+                    return (
+                      <button
+                        type="button"
+                        key={key}
+                        data-sidebar-item={key}
+                        aria-label={label}
+                        aria-current={activo ? 'page' : undefined}
+                        onClick={(e) => irA(key, e, { label, group: grupo.label })}
+                        onMouseEnter={(e) => mostrarTooltipSiColapsado(e, label, grupo.label)}
+                        onMouseLeave={ocultarTooltip}
+                        className={`sidebar-item relative w-full flex items-center gap-3 px-2 py-2 rounded-lg
+                          transition-all duration-150
+                          focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/70 ${
+                          activo
+                            ? 'bg-[#16A34A]/15 text-white font-bold border border-[#22C55E]/35 shadow-[inset_3px_0_0_#22C55E,0_0_16px_rgba(34,197,94,0.18)]'
+                            : 'border border-transparent text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                        }`}
+                      >
+                        <div className="relative w-6 h-6 shrink-0 flex items-center justify-center sidebar-item-icon transition-transform duration-150">
+                          {NAV_ICONS[key]}
+                          {live && (
+                            <span className="lg:hidden absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.9)]" />
+                          )}
+                          {live && railColapsadoEscritorio && (
+                            <span className="hidden lg:block absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.9)]" />
+                          )}
+                          {badge && railColapsadoEscritorio && (
+                            <span className="hidden lg:flex absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full
+                              bg-[#16A34A] text-white text-[9px] font-bold items-center justify-center">
+                              {badge > 99 ? '99+' : badge}
+                            </span>
+                          )}
+                        </div>
+                        <span className={`text-sm whitespace-nowrap opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75 flex-1 min-w-0 text-left ${
+                          activo ? 'font-bold text-white' : 'font-medium'
+                        }`}>
+                          {label}
+                        </span>
+                        {live && (
+                          <span className="sidebar-label opacity-100 lg:opacity-0 transition-opacity duration-200 lg:delay-75
+                            shrink-0 inline-flex items-center gap-1 rounded-full border border-[#22C55E]/30 bg-[#16A34A]/15
+                            px-1.5 py-0.5 text-[10px] font-semibold text-[#86EFAC]">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse" />
+                            Activo
+                          </span>
+                        )}
+                        {badge && (
+                          <span className="shrink-0 min-w-[1.35rem] h-5 px-1.5 rounded-full
+                            bg-[#16A34A] text-white text-[10px] font-bold
+                            flex items-center justify-center
+                            opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75">
+                            {badge}
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
-              <span className="text-sm font-medium whitespace-nowrap opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75">
-                Nueva Solicitud
-              </span>
-            </button>
-          </>
-        )}
+            </div>
+          )
+        })}
       </nav>
 
-      {/* Salir */}
-      <div className="px-2 py-4 border-t border-white/10 shrink-0">
+      <div className="px-2 py-2.5 border-t border-white/[0.08] shrink-0 bg-[#0B1220] relative z-10">
         <button
+          type="button"
+          data-sidebar-logout
+          aria-label="Salir"
           onClick={handleLogout}
-          title="Salir"
-          className="w-full flex items-center gap-3 px-2 py-3 lg:py-2.5 rounded-md border-l-2 border-transparent
-            text-ink-400 hover:bg-red-900/20 hover:text-red-400 hover:border-red-500 transition-colors duration-150"
+          onMouseEnter={(e) => mostrarTooltipSiColapsado(e, 'Salir', 'Sesión')}
+          onMouseLeave={ocultarTooltip}
+          className="sidebar-item w-full flex items-center gap-3 px-2 py-2.5 rounded-lg border border-transparent
+            text-slate-400 hover:bg-red-900/20 hover:text-red-400 transition-all duration-150"
         >
-          <div className="w-6 h-6 shrink-0 flex items-center justify-center">
+          <div className="w-6 h-6 shrink-0 flex items-center justify-center sidebar-item-icon transition-transform duration-150">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                 d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -356,6 +544,7 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
         </button>
       </div>
     </div>
+    <RailTooltip tooltip={esEscritorio && !railExpandido ? tooltip : null} />
     </>
   )
 }

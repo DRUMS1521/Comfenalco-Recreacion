@@ -361,6 +361,72 @@
   [data-sidebar]:has(:focus-visible) .sidebar-label {
     opacity: 1;
   }
+
+  /* Rail colapsado (~72 px): iconos y CTA centrados en la franja visible.
+     El panel mide 272 px y el clip-path recorta el resto, así que el centrado
+     no puede usar el ancho completo del panel. */
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-cta-wrap {
+    width: 72px;
+    padding-left: 0;
+    padding-right: 0;
+    display: flex;
+    justify-content: center;
+  }
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-cta {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    gap: 0;
+    border-radius: 12px;
+    justify-content: center;
+    align-items: center;
+    color: #fff;
+  }
+  /* El texto y el atajo siguen en el flujo aunque estén transparentes: en 44 px
+     empujan el + fuera del recorte. En el rail colapsado solo queda el icono. */
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-cta .sidebar-label,
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-cta kbd {
+    display: none;
+  }
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-cta-icon,
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-cta-icon svg {
+    width: 22px;
+    height: 22px;
+    color: #fff;
+    stroke: #fff;
+  }
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-nav {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-item {
+    width: 72px;
+    padding-left: 24px;
+    padding-right: 8px;
+    gap: 0;
+  }
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-group-toggle {
+    width: 72px;
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+.sidebar-item:hover .sidebar-item-icon {
+  transform: scale(1.08);
+}
+
+.scroll-area-sidebar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+.scroll-area-sidebar::-webkit-scrollbar {
+  width: 8px;
+}
+.scroll-area-sidebar::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
 }
 
 /* ── Animaciones del icono de Tommy ────────────────────────────────────────── */

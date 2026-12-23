@@ -1,0 +1,151 @@
+/** Visibilidad y agrupación del menú lateral. Conserva los mismos permisos por rol. */
+
+export const SIDEBAR_GROUPS_STORAGE_KEY = 'comfenalco.sidebar.groups'
+
+export const SIDEBAR_GROUP_META = {
+  operacion: { id: 'operacion', label: 'OPERACIÓN', accent: 'emerald' },
+  control: { id: 'control', label: 'CONTROL Y EQUIPO', accent: 'blue' },
+  sistema: { id: 'sistema', label: 'SISTEMA E IA', accent: 'violet' },
+}
+
+export function resolveSidebarAccess({
+  isAdmin = false,
+  isRecreador = false,
+  isPromotor = false,
+  isGestor = false,
+  isJefeMercadeo = false,
+  isCotizador = false,
+} = {}) {
+  const puedeCotizar = Boolean(isAdmin || isPromotor || isGestor || isCotizador)
+  const soloCotizaciones = Boolean(
+    isCotizador && !isAdmin && !isPromotor && !isRecreador && !isGestor && !isJefeMercadeo,
+  )
+  // Recreador, promotor, gestor y jefe no crean solicitudes desde el rail:
+  // el recreador no radica, y el comercial lo hace desde su propio tablero.
+  const puedeNuevaSolicitud = Boolean(
+    !isRecreador && !isPromotor && !isGestor && !isJefeMercadeo && !soloCotizaciones,
+  )
+  return { puedeCotizar, soloCotizaciones, puedeNuevaSolicitud }
+}
+
+function item(key, label, extra = {}) {
+  return { key, label, ...extra }
+}
+
+export function buildSidebarGroups(flags = {}, badgeCount = 0) {
+  const {
+    isAdmin = false,
+    isRecreador = false,
+    isPromotor = false,
+    isGestor = false,
+    isJefeMercadeo = false,
+    isSuperAdmin = false,
+  } = flags
+
+  const { puedeCotizar, soloCotizaciones } = resolveSidebarAccess(flags)
+  const calendarioBadge = badgeCount > 0 ? badgeCount : null
+
+  let operacion = []
+  let control = []
+  let sistema = []
+
+  if (soloCotizaciones) {
+    operacion = [item('cotizaciones', 'Cotizaciones')]
+    sistema = [item('mcp-guia', 'Conectar mi IA')]
+  } else if (isJefeMercadeo) {
+    operacion = [
+      item('calendario', 'Calendario completo'),
+      item('empresas', 'Empresas'),
+    ]
+    control = [item('resumen', 'Estadísticas')]
+    sistema = [item('mcp-guia', 'Conectar mi IA')]
+  } else if (isGestor) {
+    operacion = [
+      item('validacion', 'Validación de mi equipo'),
+      item('calendario', 'Calendario completo'),
+      ...(puedeCotizar ? [item('cotizaciones', 'Cotizaciones')] : []),
+    ]
+    control = [item('estadisticas', 'Estadísticas de mi equipo')]
+    sistema = [item('mcp-guia', 'Conectar mi IA')]
+  } else if (isPromotor) {
+    operacion = [
+      item('inicio', 'Mi gestión'),
+      item('calendario', 'Mi calendario'),
+      ...(puedeCotizar ? [item('cotizaciones', 'Cotizaciones')] : []),
+    ]
+    control = [item('estadisticas', 'Estadísticas')]
+    sistema = [item('mcp-guia', 'Conectar mi IA')]
+  } else {
+    operacion = [
+      item('lista', isRecreador ? 'Mis Asignaciones' : 'Solicitudes'),
+      item('calendario', 'Calendario', { badge: calendarioBadge }),
+      ...(puedeCotizar ? [item('cotizaciones', 'Cotizaciones')] : []),
+      ...(isAdmin ? [item('empresas', 'Empresas')] : []),
+    ]
+    control = [
+      item('estadisticas', 'Estadísticas'),
+      ...(isRecreador ? [item('horas-extra', 'Mis Horas Extras')] : []),
+      ...(isAdmin && !isRecreador ? [item('horas-extra', 'Horas Extras y Recargos')] : []),
+      ...(isSuperAdmin ? [item('viaticos', 'Mis Viáticos')] : []),
+    ]
+    sistema = [
+      ...(isSuperAdmin ? [item('usuarios', 'Usuarios')] : []),
+      ...(isSuperAdmin ? [item('mcp-admin', 'MCP / IA', { live: true })] : []),
+      item('mcp-guia', 'Conectar mi IA'),
+    ]
+  }
+
+  return [
+    { ...SIDEBAR_GROUP_META.operacion, items: operacion },
+    { ...SIDEBAR_GROUP_META.control, items: control },
+    { ...SIDEBAR_GROUP_META.sistema, items: sistema },
+  ].filter((grupo) => grupo.items.length > 0)
+}
+
+export function visibleNavKeys(groups) {
+  return groups.flatMap((grupo) => grupo.items.map((entrada) => entrada.key))
+}
+
+export function findGroupIdForTab(groups, tab) {
+  return groups.find((grupo) => grupo.items.some((entrada) => entrada.key === tab))?.id ?? null
+}
+
+export function defaultGroupOpenState() {
+  return { operacion: true, control: true, sistema: true }
+}
+
+export function readGroupOpenState(storage) {
+  const defaults = defaultGroupOpenState()
+  try {
+    const raw = storage?.getItem(SIDEBAR_GROUPS_STORAGE_KEY)
+    if (!raw) return defaults
+    const parsed = JSON.parse(raw)
+    return {
+      operacion: parsed.operacion !== false,
+      control: parsed.control !== false,
+      sistema: parsed.sistema !== false,
+    }
+  } catch {
+    return defaults
+  }
+}
+
+export function writeGroupOpenState(storage, state) {
+  try {
+    storage?.setItem(SIDEBAR_GROUPS_STORAGE_KEY, JSON.stringify(state))
+  } catch {
+    /* almacenamiento no disponible */
+  }
+}
+
+export function focoEnCampoEditable(target) {
+  if (!target || typeof target !== 'object') return false
+  const tag = String(target.tagName || '').toLowerCase()
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return true
+  if (target.isContentEditable) return true
+  return Boolean(target.closest?.('[contenteditable="true"]'))
+}
+
+export function hayModalBloqueante(doc = typeof document !== 'undefined' ? document : null) {
+  return Boolean(doc?.querySelector('.modal-overlay, [data-modal-overlay]'))
+}
