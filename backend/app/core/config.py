@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     # clasificadas como administrativas (ruido de la migración del cronograma).
     EXCLUIR_ADMINISTRATIVAS_POR_DEFECTO: bool = True
 
+    # Servidor MCP Super Admin. Si el token está vacío, /mcp queda cerrado.
+    MCP_SUPERADMIN_TOKEN: str = ""
+    MCP_SUPERADMIN_EMAIL: str = ""
+
     class Config:
         env_file = ".env"
         extra = "ignore"

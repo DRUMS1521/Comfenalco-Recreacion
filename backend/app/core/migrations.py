@@ -180,6 +180,34 @@ def _ddl_empresa_sucursales(dialecto: str) -> str:
     """
 
 
+def _ddl_mcp_audit_logs(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS mcp_audit_logs (
+            id SERIAL PRIMARY KEY,
+            tool_name VARCHAR NOT NULL,
+            arguments_json TEXT,
+            status VARCHAR NOT NULL,
+            result_summary TEXT,
+            actor_email VARCHAR,
+            client_ip VARCHAR,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS mcp_audit_logs (
+        id INTEGER PRIMARY KEY,
+        tool_name VARCHAR NOT NULL,
+        arguments_json TEXT,
+        status VARCHAR NOT NULL,
+        result_summary TEXT,
+        actor_email VARCHAR,
+        client_ip VARCHAR,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+    """
+
+
 def _ddl_idempotencia(dialecto: str) -> str:
     if dialecto.startswith("postgres"):
         return """
@@ -279,6 +307,40 @@ def aplicar_migraciones(engine) -> dict:
                 logger.error("No se pudo crear solicitud_eventos: %s", e)
         elif "solicitud_eventos" in tablas:
             resumen["omitidas"].append("solicitud_eventos (ya existe)")
+
+        if "mcp_audit_logs" not in tablas:
+            try:
+                conn.execute(text(_ddl_mcp_audit_logs(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("mcp_audit_logs")
+                logger.info("Tabla creada: mcp_audit_logs")
+                tablas.add("mcp_audit_logs")
+            except Exception as e:
+                resumen["errores"].append(f"mcp_audit_logs: {e}")
+                logger.error("No se pudo crear mcp_audit_logs: %s", e)
+        elif "mcp_audit_logs" in tablas:
+            resumen["omitidas"].append("mcp_audit_logs (ya existe)")
+
+        if "mcp_audit_logs" in tablas:
+            try:
+                existentes_idx = indices_de("mcp_audit_logs")
+            except Exception:
+                existentes_idx = set()
+            for nombre, columna in (
+                ("ix_mcp_audit_logs_tool_name", "tool_name"),
+                ("ix_mcp_audit_logs_status", "status"),
+                ("ix_mcp_audit_logs_created_at", "created_at"),
+            ):
+                if nombre not in existentes_idx:
+                    try:
+                        conn.execute(text(
+                            f"CREATE INDEX IF NOT EXISTS {nombre} "
+                            f"ON mcp_audit_logs ({columna})"
+                        ))
+                        conn.commit()
+                        resumen["aplicadas"].append(nombre)
+                    except Exception as e:
+                        resumen["errores"].append(f"{nombre}: {e}")
 
         if "empresa_sucursales" not in tablas and "empresas" in tablas:
             try:
