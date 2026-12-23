@@ -1338,6 +1338,23 @@ export default function DashboardPage() {
           solicitudes={solicitudes}
           resumen={resumen}
           onClose={() => setShowWelcome(false)}
+          onNavigate={(destino, extra) => {
+            setShowWelcome(false)
+            setTab('lista')
+            if (isAdmin) {
+              if (destino === 'pendiente' || destino === 'por corregir' || destino === 'programado') {
+                aplicarEstado(destino)
+              }
+              return
+            }
+            if (isRecreador) {
+              if (destino === 'hoy' || destino === 'programado') {
+                setDiaSeleccionado(hoy)
+              } else if (destino === 'finalizar' && extra?.fecha_evento) {
+                setDiaSeleccionado(extra.fecha_evento)
+              }
+            }
+          }}
         />
       )}
     </div>
