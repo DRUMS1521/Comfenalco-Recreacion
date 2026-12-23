@@ -28,10 +28,8 @@ import { MotivoModal } from '../comercial/ui'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
 
-// Diferidas: recharts pesa más que todo el resto de la app y solo se necesita al
-// abrir Estadísticas; Viáticos solo lo usa el jefe de recreación.
-const StatsRecreador = lazy(() => import('../components/StatsRecreador'))
-const StatsAdmin = lazy(() => import('../components/StatsAdmin'))
+// Diferidas: el panel de estadísticas y Viáticos no hacen falta en el primer paint.
+const StatsPanel = lazy(() => import('../components/StatsPanel'))
 const ViaticosView = lazy(() => import('../components/ViaticosView'))
 const CotizacionesView = lazy(() => import('../components/CotizacionesView'))
 
@@ -661,10 +659,10 @@ export default function DashboardPage() {
       {/* min-w-0: sin esto el contenido no puede encogerse y la página
           desbordaba a lo ancho en móvil (969-1216 px en una pantalla de 390) */}
       <div className="flex-1 min-w-0 ml-0 pt-14 lg:ml-16 lg:pt-0">
-        <main className={`${tab === 'empresas' ? 'max-w-[1600px]' : 'max-w-6xl 2xl:max-w-7xl'} mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5`}>
+        <main className={`${tab === 'empresas' ? 'max-w-[1600px]' : tab === 'estadisticas' ? 'max-w-none' : 'max-w-6xl 2xl:max-w-7xl'} mx-auto ${tab === 'estadisticas' ? 'px-0 py-0' : 'px-4 sm:px-6 py-6 sm:py-8'} space-y-5`}>
 
           {/* Header de página */}
-          {tab !== 'empresas' && (
+          {tab !== 'empresas' && tab !== 'estadisticas' && (
           <div className="flex items-center justify-between">
             <div>
               <p className="text-ink-400 text-sm">{greeting()}, {user?.full_name?.split(' ')[0] || user?.username}</p>
@@ -1198,12 +1196,9 @@ export default function DashboardPage() {
 
             {/* Tab: Estadísticas */}
             {tab === 'estadisticas' && (
-              <div className="p-4 sm:p-6 view-enter">
+              <div className="view-enter">
                 <Suspense fallback={<SkeletonChart className="h-80" />}>
-                  {isAdmin
-                    ? <StatsAdmin recreadores={recreadores} />
-                    : <StatsRecreador />
-                  }
+                  <StatsPanel />
                 </Suspense>
               </div>
             )}

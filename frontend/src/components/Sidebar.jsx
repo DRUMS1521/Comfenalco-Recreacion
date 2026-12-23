@@ -170,6 +170,7 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
       : isPromotor
       ? [
           { key: 'inicio', label: 'Mi gestión' },
+          { key: 'estadisticas', label: 'Estadísticas' },
           { key: 'calendario', label: 'Mi calendario' },
           ...(puedeCotizar ? [{ key: 'cotizaciones', label: 'Cotizaciones' }] : []),
         ]

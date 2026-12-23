@@ -1,0 +1,530 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import api from '../services/api'
+import useAuth from '../hooks/useAuth'
+import AlertBanner from './ui/AlertBanner'
+import { getErrorMessage } from '../utils/apiError'
+
+const PERIODOS = [
+  { key: '7d', label: '7 d' },
+  { key: '30d', label: '30 d' },
+  { key: 'trimestre', label: 'Trimestre' },
+  { key: 'anio', label: 'Año' },
+]
+
+const ESTADOS = [
+  { key: 'finalizadas', label: 'Finalizadas', badge: 'bg-[#ECFDF5] text-[#166534] border-[#BBF7D0]', bar: 'bg-[#16A34A]' },
+  { key: 'programadas', label: 'Programadas', badge: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]', bar: 'bg-[#2563EB]' },
+  { key: 'por_corregir', label: 'Por Corregir', badge: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]', bar: 'bg-[#DC2626]' },
+  { key: 'pendientes', label: 'Pendientes', badge: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]', bar: 'bg-[#D97706]' },
+]
+
+const BARRAS_TIPO = [
+  'from-[#14532D] to-[#16A34A]',
+  'from-[#166534] to-[#22C55E]',
+  'from-[#1A6B3A] to-[#4ADE80]',
+  'from-[#15803D] to-[#86EFAC]',
+  'from-[#16A34A] to-[#BBF7D0]',
+  'from-[#22C55E] to-[#DCFCE7]',
+  'from-[#4ADE80] to-[#ECFDF5]',
+  'from-[#86EFAC] to-[#F0FDF4]',
+]
+
+function ymd(d) {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+function rangoPeriodo(key) {
+  const hoy = new Date()
+  const hasta = ymd(hoy)
+  if (key === '7d') {
+    const d = new Date(hoy)
+    d.setDate(d.getDate() - 6)
+    return { desde: ymd(d), hasta }
+  }
+  if (key === '30d') {
+    const d = new Date(hoy)
+    d.setDate(d.getDate() - 29)
+    return { desde: ymd(d), hasta }
+  }
+  if (key === 'trimestre') {
+    const q = Math.floor(hoy.getMonth() / 3)
+    const desde = new Date(hoy.getFullYear(), q * 3, 1)
+    return { desde: ymd(desde), hasta }
+  }
+  if (key === 'anio') {
+    return { desde: `${hoy.getFullYear()}-01-01`, hasta }
+  }
+  return { desde: '', hasta: '' }
+}
+
+function greeting() {
+  const h = new Date().getHours()
+  if (h < 12) return 'Buenos días'
+  if (h < 18) return 'Buenas tardes'
+  return 'Buenas noches'
+}
+
+function fmtEntero(n) {
+  return Number(n || 0).toLocaleString('es-CO')
+}
+
+function fmtHoras(n) {
+  return `${Number(n || 0).toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} h`
+}
+
+function fmtPromedio(n) {
+  return Number(n || 0).toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+}
+
+function AnilloCumplimiento({ valor }) {
+  const pct = Math.max(0, Math.min(100, Number(valor) || 0))
+  const r = 28
+  const c = 2 * Math.PI * r
+  const offset = c - (pct / 100) * c
+  return (
+    <div
+      className="relative w-[52px] h-[52px] sm:w-[72px] sm:h-[72px] shrink-0"
+      aria-label={`Tasa de cumplimiento ${pct}%`}
+    >
+      <svg viewBox="0 0 72 72" className="w-full h-full -rotate-90">
+        <circle cx="36" cy="36" r={r} fill="none" stroke="#E5E7EB" strokeWidth="7" />
+        <circle
+          cx="36" cy="36" r={r} fill="none" stroke="#16A34A" strokeWidth="7"
+          strokeLinecap="round" strokeDasharray={c} strokeDashoffset={offset}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-[11px] sm:text-sm font-bold text-[#111827] leading-none">{Math.round(pct)}%</span>
+        <span className="hidden sm:block text-[9px] uppercase tracking-wide text-[#6B7280] mt-0.5">Tasa</span>
+      </div>
+    </div>
+  )
+}
+
+function TendenciaChart({ serie }) {
+  const [hover, setHover] = useState(null)
+  const width = 640
+  const height = 240
+  const pad = { top: 18, right: 18, bottom: 36, left: 36 }
+  const innerW = width - pad.left - pad.right
+  const innerH = height - pad.top - pad.bottom
+  const maxY = Math.max(1, ...serie.map((p) => Math.max(p.total, p.finalizadas)))
+
+  const puntos = serie.map((p, i) => {
+    const x = pad.left + (serie.length === 1 ? innerW / 2 : (i / (serie.length - 1)) * innerW)
+    const yTotal = pad.top + innerH - (p.total / maxY) * innerH
+    const yFin = pad.top + innerH - (p.finalizadas / maxY) * innerH
+    return { ...p, x, yTotal, yFin }
+  })
+
+  const linea = (campo) => puntos.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p[campo]}`).join(' ')
+  const area = puntos.length
+    ? `${linea('yTotal')} L ${puntos[puntos.length - 1].x} ${pad.top + innerH} L ${puntos[0].x} ${pad.top + innerH} Z`
+    : ''
+
+  if (!serie.length) {
+    return (
+      <div className="h-[240px] flex flex-col items-center justify-center text-center px-6">
+        <div className="w-12 h-12 rounded-full bg-[#F0FDF4] text-[#1A6B3A] flex items-center justify-center mb-3">
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 3v18h18M7 14l4-4 3 3 5-6" />
+          </svg>
+        </div>
+        <p className="text-sm font-medium text-[#374151]">Sin datos en este período</p>
+        <p className="text-xs text-[#6B7280] mt-1">Cuando haya solicitudes en tu alcance, la tendencia aparecerá aquí.</p>
+      </div>
+    )
+  }
+
+  const activo = hover != null ? puntos[hover] : null
+
+  return (
+    <div className="relative">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="w-full h-[240px]"
+        role="img"
+        aria-label="Tendencia mensual de solicitudes"
+        onMouseLeave={() => setHover(null)}
+      >
+        {[0, 0.5, 1].map((t) => {
+          const y = pad.top + innerH - t * innerH
+          const label = Math.round(maxY * t)
+          return (
+            <g key={t}>
+              <line x1={pad.left} x2={width - pad.right} y1={y} y2={y} stroke="#E5E7EB" strokeDasharray="3 4" />
+              <text x={pad.left - 8} y={y + 3} textAnchor="end" className="fill-[#9CA3AF]" fontSize="10">{label}</text>
+            </g>
+          )
+        })}
+        <path d={area} fill="#16A34A" opacity="0.12" />
+        <path d={linea('yTotal')} fill="none" stroke="#14532D" strokeWidth="2.5" />
+        <path d={linea('yFin')} fill="none" stroke="#16A34A" strokeWidth="2" strokeDasharray="5 4" />
+        {puntos.map((p, i) => (
+          <g key={p.mes}>
+            <circle cx={p.x} cy={p.yTotal} r={hover === i ? 5 : 3.5} fill="#14532D" />
+            <circle cx={p.x} cy={p.yFin} r={hover === i ? 4.5 : 3} fill="#fff" stroke="#16A34A" strokeWidth="2" />
+            <text x={p.x} y={height - 12} textAnchor="middle" fontSize="10" className="fill-[#6B7280]">{p.label}</text>
+            <rect
+              x={p.x - Math.max(16, innerW / Math.max(serie.length, 1) / 2)}
+              y={pad.top}
+              width={Math.max(32, innerW / Math.max(serie.length, 1))}
+              height={innerH}
+              fill="transparent"
+              onMouseEnter={() => setHover(i)}
+            />
+          </g>
+        ))}
+      </svg>
+      {activo && (
+        <div
+          className="pointer-events-none absolute z-10 bg-white border border-[#E5E7EB] rounded-md shadow-lg px-3 py-2 text-xs"
+          style={{
+            left: `${(activo.x / width) * 100}%`,
+            top: `${(Math.min(activo.yTotal, activo.yFin) / height) * 100}%`,
+            transform: 'translate(-50%, calc(-100% - 10px))',
+          }}
+        >
+          <p className="font-semibold text-[#111827]">{activo.label}</p>
+          <p className="text-[#14532D] mt-0.5">Total: <span className="font-bold">{activo.total}</span></p>
+          <p className="text-[#16A34A]">Finalizadas: <span className="font-bold">{activo.finalizadas}</span></p>
+        </div>
+      )}
+      <div className="flex items-center gap-4 mt-1 text-xs text-[#4B5563]">
+        <span className="inline-flex items-center gap-1.5"><span className="w-4 h-0.5 bg-[#14532D]" /> Total</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-[#16A34A]" /> Finalizadas</span>
+      </div>
+    </div>
+  )
+}
+
+export default function StatsPanel() {
+  const { user } = useAuth()
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [fechaDesde, setFechaDesde] = useState('')
+  const [fechaHasta, setFechaHasta] = useState('')
+  const [tipoServicio, setTipoServicio] = useState('')
+  const [recreadorId, setRecreadorId] = useState('')
+  const [area, setArea] = useState('recreacion')
+  const [periodo, setPeriodo] = useState('')
+
+  const fetchStats = useCallback(async (overrides = {}) => {
+    const fd = overrides.fechaDesde ?? fechaDesde
+    const fh = overrides.fechaHasta ?? fechaHasta
+    const ts = overrides.tipoServicio ?? tipoServicio
+    const rid = overrides.recreadorId ?? recreadorId
+    const ar = overrides.area ?? area
+    setLoading(true)
+    setError(null)
+    try {
+      const params = new URLSearchParams()
+      if (fd) params.append('fecha_desde', fd)
+      if (fh) params.append('fecha_hasta', fh)
+      if (ts) params.append('tipo_servicio', ts)
+      if (rid) params.append('recreador_id', rid)
+      if (ar) params.append('area', ar)
+      const { data: res } = await api.get(`/stats/panel?${params}`)
+      setData(res)
+    } catch (e) {
+      setError(getErrorMessage(e, 'No se pudieron cargar las estadísticas'))
+    } finally {
+      setLoading(false)
+    }
+  }, [fechaDesde, fechaHasta, tipoServicio, recreadorId, area])
+
+  useEffect(() => { fetchStats() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const aplicarPeriodo = (key) => {
+    const rango = rangoPeriodo(key)
+    setPeriodo(key)
+    setFechaDesde(rango.desde)
+    setFechaHasta(rango.hasta)
+    fetchStats({ fechaDesde: rango.desde, fechaHasta: rango.hasta })
+  }
+
+  const aplicarFiltros = (e) => {
+    e.preventDefault()
+    setPeriodo('')
+    fetchStats()
+  }
+
+  const limpiar = () => {
+    setFechaDesde('')
+    setFechaHasta('')
+    setTipoServicio('')
+    setRecreadorId('')
+    setPeriodo('')
+    fetchStats({ fechaDesde: '', fechaHasta: '', tipoServicio: '', recreadorId: '' })
+  }
+
+  const cambiarArea = (nueva) => {
+    setArea(nueva)
+    fetchStats({ area: nueva })
+  }
+
+  const hasFilters = Boolean(fechaDesde || fechaHasta || tipoServicio || recreadorId)
+  const puedeRecreador = Boolean(data?.puede_filtrar_recreador)
+  const puedeArea = Boolean(data?.puede_alternar_area)
+  const nombre = user?.full_name?.split(' ')[0] || user?.username || ''
+  const total = data?.total_solicitudes ?? 0
+  const verificadas = data?.total_verificadas ?? 0
+  const ranking = data?.por_tipo_servicio ?? []
+  const maxTipo = Math.max(1, ...ranking.map((t) => t.cantidad))
+  const mitad = Math.ceil(ranking.length / 2)
+  const columnas = [ranking.slice(0, mitad), ranking.slice(mitad)]
+
+  const badge = data?.alcance_badge || data?.alcance_label || 'Cargando alcance'
+
+  const resumenEstados = useMemo(() => ESTADOS.map((e) => ({
+    ...e,
+    valor: data?.[e.key] ?? 0,
+    pct: total ? Math.round(((data?.[e.key] ?? 0) / total) * 100) : 0,
+  })), [data, total])
+
+  return (
+    <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]" data-testid="stats-panel">
+      <header className="bg-[#0F172A] text-white px-3 sm:px-6 pt-4 pb-12 sm:pt-6 sm:pb-20">
+        <div className="max-w-6xl 2xl:max-w-7xl mx-auto">
+          <div className="flex flex-col gap-2.5 sm:gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm text-slate-300">{greeting()}, {nombre}</p>
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-0.5 sm:mt-1">
+                <h1 className="text-xl sm:text-3xl font-bold tracking-tight">Estadísticas</h1>
+                <span
+                  data-testid="stats-alcance"
+                  className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-[11px] font-medium text-slate-100"
+                >
+                  {badge}
+                </span>
+              </div>
+              <p className="text-[11px] sm:text-xs text-slate-400 mt-1 sm:mt-2">
+                {data?.alcance_label ? `Estás viendo: ${data.alcance_label}` : 'Cifras según el alcance de tu rol'}
+              </p>
+            </div>
+            <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2">
+              {puedeArea && (
+                <div className="inline-flex rounded-md border border-white/15 bg-white/5 p-0.5" data-testid="stats-area">
+                  {[
+                    { key: 'recreacion', label: 'Recreación' },
+                    { key: 'empresarial', label: 'Empresarial' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => cambiarArea(opt.key)}
+                      className={`px-2 py-1 sm:px-3 sm:py-1.5 rounded text-[11px] sm:text-xs font-semibold transition-colors ${
+                        area === opt.key ? 'bg-white text-[#0F172A]' : 'text-slate-200 hover:bg-white/10'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => fetchStats()}
+                className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-semibold uppercase tracking-wide hover:bg-white/15"
+              >
+                Actualizar
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5 sm:gap-2 mt-2.5 sm:mt-5" data-testid="stats-periodos">
+            {PERIODOS.map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                onClick={() => aplicarPeriodo(p.key)}
+                className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold border transition-colors ${
+                  periodo === p.key
+                    ? 'bg-[#16A34A] border-[#16A34A] text-white'
+                    : 'border-white/20 text-slate-200 hover:bg-white/10'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+            {periodo && (
+              <button
+                type="button"
+                onClick={limpiar}
+                className="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-medium text-slate-300 hover:text-white"
+              >
+                Todo el período
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <div className="max-w-6xl 2xl:max-w-7xl mx-auto px-3 sm:px-6 -mt-8 sm:-mt-12 pb-20 sm:pb-10 space-y-3 sm:space-y-5">
+        {error && (
+          <AlertBanner tone="error" title="No se pudieron cargar las estadísticas" onRetry={() => fetchStats()}>
+            {error}
+          </AlertBanner>
+        )}
+
+        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4 sm:gap-3" data-testid="stats-kpis">
+          <article className="relative bg-white border border-[#E5E7EB] rounded-xl p-3 sm:p-4 shadow-[0_8px_24px_rgba(15,23,42,0.08)] flex items-start sm:items-center justify-between gap-2 sm:gap-3">
+            <div className="min-w-0 pr-1">
+              <p className="text-[11px] sm:text-xs font-medium text-[#6B7280] leading-tight">Total solicitudes</p>
+              <p className="text-2xl sm:text-3xl font-bold text-[#111827] mt-1" data-testid="kpi-total">{fmtEntero(total)}</p>
+              <p className="text-[10px] sm:text-[11px] text-[#6B7280] mt-1 leading-tight">Tasa de cumplimiento</p>
+            </div>
+            <div className="absolute top-2 right-2 sm:static">
+              <AnilloCumplimiento valor={data?.tasa_cumplimiento ?? 0} />
+            </div>
+          </article>
+          <article className="bg-white border border-[#E5E7EB] rounded-xl p-3 sm:p-4 shadow-[0_8px_24px_rgba(15,23,42,0.08)]">
+            <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#ECFDF5] text-[#16A34A] flex items-center justify-center mb-2 sm:mb-3">
+              <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <p className="text-[11px] sm:text-xs font-medium text-[#6B7280]">Finalizadas</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#111827] mt-1">{fmtEntero(data?.finalizadas)}</p>
+          </article>
+          <article className="bg-white border border-[#E5E7EB] rounded-xl p-3 sm:p-4 shadow-[0_8px_24px_rgba(15,23,42,0.08)]">
+            <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center mb-2 sm:mb-3">
+              <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <p className="text-[11px] sm:text-xs font-medium text-[#6B7280]">Programadas</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#111827] mt-1">{fmtEntero(data?.programadas)}</p>
+          </article>
+          <article className="bg-white border border-[#E5E7EB] rounded-xl p-3 sm:p-4 shadow-[0_8px_24px_rgba(15,23,42,0.08)]">
+            <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#F0FDF4] text-[#1A6B3A] flex items-center justify-center mb-2 sm:mb-3">
+              <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <p className="text-[11px] sm:text-xs font-medium text-[#6B7280]">Horas finalizadas</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#111827] mt-1 leading-tight">{fmtHoras(data?.horas_finalizadas)}</p>
+            <span className="inline-flex mt-1.5 sm:mt-2 rounded-full bg-[#ECFDF5] text-[#166534] border border-[#BBF7D0] px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-medium leading-tight">
+              <span className="sm:hidden">Promedio {fmtPromedio(data?.promedio_horas_actividad)} h</span>
+              <span className="hidden sm:inline">Promedio {fmtPromedio(data?.promedio_horas_actividad)} h / actividad</span>
+            </span>
+          </article>
+        </div>
+
+        <form onSubmit={aplicarFiltros} className="bg-white border border-[#E5E7EB] rounded-xl p-3 sm:p-5" data-testid="stats-filtros">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3 sm:items-end">
+            <label className="flex flex-col gap-1 text-xs font-medium text-[#6B7280] min-w-0">
+              Desde
+              <input type="date" value={fechaDesde} onChange={(e) => { setFechaDesde(e.target.value); setPeriodo('') }} className="field-input py-1.5 sm:py-2 w-full" />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-medium text-[#6B7280] min-w-0">
+              Hasta
+              <input type="date" value={fechaHasta} onChange={(e) => { setFechaHasta(e.target.value); setPeriodo('') }} className="field-input py-1.5 sm:py-2 w-full" />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-medium text-[#6B7280] min-w-0 col-span-2 sm:col-span-1">
+              Tipo de servicio
+              <select value={tipoServicio} onChange={(e) => setTipoServicio(e.target.value)} className="field-select py-1.5 sm:py-2 w-full sm:min-w-[180px]">
+                <option value="">Todos</option>
+                {(data?.tipos_servicio ?? []).map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+            </label>
+            {puedeRecreador && (
+              <label className="flex flex-col gap-1 text-xs font-medium text-[#6B7280] min-w-0 col-span-2 sm:col-span-1" data-testid="filtro-recreador">
+                Recreador
+                <select value={recreadorId} onChange={(e) => setRecreadorId(e.target.value)} className="field-select py-1.5 sm:py-2 w-full sm:min-w-[180px]">
+                  <option value="">Todos</option>
+                  {(data?.recreadores ?? []).map((r) => (
+                    <option key={r.id} value={r.id}>{r.nombre}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <div className="col-span-2 sm:contents flex items-center gap-2">
+              <button type="submit" className="btn-primary btn-sm w-full sm:w-auto">Aplicar</button>
+              {hasFilters && (
+                <button type="button" onClick={limpiar} className="text-sm text-[#6B7280] hover:text-[#111827] px-2 py-2 shrink-0">
+                  Limpiar
+                </button>
+              )}
+            </div>
+          </div>
+        </form>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
+          <section className="lg:col-span-2 bg-white border border-[#E5E7EB] rounded-xl p-3 sm:p-5">
+            <h2 className="font-bold text-[#111827] text-sm">Tendencia mensual de solicitudes</h2>
+            <p className="text-xs text-[#6B7280] mt-0.5 mb-2 sm:mb-3">Total frente a finalizadas en tu alcance</p>
+            <TendenciaChart serie={data?.tendencia_mensual ?? []} />
+          </section>
+          <section className="bg-white border border-[#E5E7EB] rounded-xl p-3 pr-14 sm:p-5">
+            <h2 className="font-bold text-[#111827] text-sm">Resumen por estado</h2>
+            <p className="text-xs text-[#6B7280] mt-0.5 mb-3 sm:mb-4">Los 4 estados operativos</p>
+            <div className="space-y-2.5 sm:space-y-3">
+              {resumenEstados.map((e) => (
+                <div key={e.key}>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${e.badge}`}>{e.label}</span>
+                    <span className="text-xs font-bold text-[#111827] shrink-0">{e.valor} <span className="font-normal text-[#6B7280]">({e.pct}%)</span></span>
+                  </div>
+                  <div className="w-full bg-[#F1F5F9] rounded-full h-2">
+                    <div className={`h-2 rounded-full ${e.bar}`} style={{ width: `${e.pct}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 sm:mt-4 pt-2.5 sm:pt-3 border-t border-[#E5E7EB] flex items-center justify-between text-sm">
+              <span className="text-[#6B7280]">Total verificadas</span>
+              <span className="font-bold text-[#111827]">{fmtEntero(verificadas)}</span>
+            </div>
+          </section>
+        </div>
+
+        <section className="bg-white border border-[#E5E7EB] rounded-xl p-3 sm:p-5" data-testid="stats-tipos">
+          <h2 className="font-bold text-[#111827] text-sm">Actividades por tipo de servicio</h2>
+          <p className="text-xs text-[#6B7280] mt-0.5 mb-3 sm:mb-4">Top 7 y el resto agrupado en Otros</p>
+          {ranking.length === 0 ? (
+            <p className="text-sm text-[#6B7280] py-6 sm:py-8 text-center">No hay actividades en tu alcance para este período.</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2.5 sm:gap-y-3">
+              {columnas.map((col, ci) => (
+                <div key={ci} className="space-y-2.5 sm:space-y-3">
+                  {col.map((item, i) => {
+                    const idx = ci === 0 ? i : mitad + i
+                    const pct = Math.round((item.cantidad / maxTipo) * 100)
+                    return (
+                      <div key={item.nombre}>
+                        <div className="flex items-center justify-between gap-3 text-xs mb-1">
+                          <span className="text-[#374151] truncate">{item.nombre}</span>
+                          <span className="font-bold text-[#111827] shrink-0">{item.cantidad}</span>
+                        </div>
+                        <div className="w-full bg-[#F1F5F9] rounded-full h-2.5 overflow-hidden">
+                          <div
+                            className={`h-2.5 rounded-full bg-gradient-to-r ${BARRAS_TIPO[idx % BARRAS_TIPO.length]}`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {loading && (
+          <div className="fixed bottom-6 right-6 bg-white border border-[#E5E7EB] rounded-md shadow-lg px-4 py-2.5 flex items-center gap-2 text-sm text-[#4B5563]">
+            <div className="w-4 h-4 border-2 border-[#BBF7D0] border-t-[#1A6B3A] rounded-full animate-spin" />
+            Actualizando...
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
