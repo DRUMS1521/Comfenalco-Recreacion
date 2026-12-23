@@ -1,3 +1,11 @@
+# MCP de Comfenalco Recreación (v2, por rol)
+
+La v1 Super Admin sigue vigente. Además, Super Admin puede emitir tokens MCP por rol desde el panel **MCP / IA**. Cada token autentica `/mcp` y solo ve las herramientas y los datos de su rol.
+
+Solo `super_admin` crea, rota o revoca tokens y habilita el MCP de cada rol. El resto de usuarios consulta **Conectar mi IA** para ver su estado, sus herramientas y el instructivo.
+
+Los tokens se guardan como hash SHA-256. El valor en claro se muestra una sola vez.
+
 # MCP Super Admin de Sistemas (v1)
 
 Servidor MCP embebido en el backend FastAPI. Expone Streamable HTTP en `/mcp` y es compatible con clientes MCP estándar (Grok Bot, Cursor, Claude Desktop).

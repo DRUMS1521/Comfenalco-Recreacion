@@ -32,6 +32,8 @@ import { getErrorMessage } from '../utils/apiError'
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
 const ViaticosView = lazy(() => import('../components/ViaticosView'))
 const CotizacionesView = lazy(() => import('../components/CotizacionesView'))
+const McpAdminView = lazy(() => import('../components/McpAdminView'))
+const McpGuideView = lazy(() => import('../components/McpGuideView'))
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    cls: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]' },
@@ -635,6 +637,8 @@ export default function DashboardPage() {
     'horas-extra': isRecreador ? 'Mis Horas Extras' : 'Horas Extras y Recargos',
     viaticos:     'Mis Viáticos',
     cotizaciones: 'Cotizaciones',
+    'mcp-admin':  'MCP / IA',
+    'mcp-guia':   'Conectar mi IA',
   }
 
   const esComercial = user?.is_jefe_mercadeo || user?.is_gestor
@@ -659,10 +663,10 @@ export default function DashboardPage() {
       {/* min-w-0: sin esto el contenido no puede encogerse y la página
           desbordaba a lo ancho en móvil (969-1216 px en una pantalla de 390) */}
       <div className="flex-1 min-w-0 ml-0 pt-14 lg:ml-16 lg:pt-0">
-        <main className={`${tab === 'empresas' ? 'max-w-[1600px]' : tab === 'estadisticas' ? 'max-w-none' : 'max-w-6xl 2xl:max-w-7xl'} mx-auto ${tab === 'estadisticas' ? 'px-0 py-0' : 'px-4 sm:px-6 py-6 sm:py-8'} space-y-5`}>
+        <main className={`${tab === 'empresas' ? 'max-w-[1600px]' : (tab === 'estadisticas' || tab === 'mcp-admin' || tab === 'mcp-guia') ? 'max-w-none' : 'max-w-6xl 2xl:max-w-7xl'} mx-auto ${(tab === 'estadisticas' || tab === 'mcp-admin' || tab === 'mcp-guia') ? 'px-0 py-0' : 'px-4 sm:px-6 py-6 sm:py-8'} space-y-5`}>
 
           {/* Header de página */}
-          {tab !== 'empresas' && tab !== 'estadisticas' && (
+          {tab !== 'empresas' && tab !== 'estadisticas' && tab !== 'mcp-admin' && tab !== 'mcp-guia' && (
           <div className="flex items-center justify-between">
             <div>
               <p className="text-ink-400 text-sm">{greeting()}, {user?.full_name?.split(' ')[0] || user?.username}</p>
@@ -786,6 +790,18 @@ export default function DashboardPage() {
           {/* Contenido principal */}
           {tab === 'empresas' && isAdmin ? (
             <div className="view-enter"><EmpresasView /></div>
+          ) : tab === 'mcp-admin' && isSuperAdmin ? (
+            <div className="view-enter">
+              <Suspense fallback={<div className="p-6"><SkeletonList rows={6} /></div>}>
+                <McpAdminView />
+              </Suspense>
+            </div>
+          ) : tab === 'mcp-guia' ? (
+            <div className="view-enter">
+              <Suspense fallback={<div className="p-6"><SkeletonList rows={6} /></div>}>
+                <McpGuideView />
+              </Suspense>
+            </div>
           ) : (
           <div ref={listaRef} className="card-corp overflow-hidden bg-white border-[#E5E7EB]">
 

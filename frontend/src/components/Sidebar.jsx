@@ -85,6 +85,18 @@ const NAV_ICONS = {
         d="M9 12h6m-6 4h4M7 3h7l5 5v13a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z" />
     </svg>
   ),
+  'mcp-admin': (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+        d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+    </svg>
+  ),
+  'mcp-guia': (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+        d="M13 10V3L4 14h7v7l9-11h-7z" />
+    </svg>
+  ),
   viaticos: (
     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
@@ -152,13 +164,15 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
   // Un usuario solo de cotizaciones no ve el módulo de recreación
   const soloCotizaciones = isCotizador && !isAdmin && !isPromotor && !isRecreador && !isGestor && !isJefeMercadeo
 
+  const mcpGuia = { key: 'mcp-guia', label: 'Conectar mi IA' }
   const navItems = soloCotizaciones
-    ? [{ key: 'cotizaciones', label: 'Cotizaciones' }]
+    ? [{ key: 'cotizaciones', label: 'Cotizaciones' }, mcpGuia]
     : isJefeMercadeo
       ? [
           { key: 'resumen', label: 'Estadísticas' },
           { key: 'empresas', label: 'Empresas' },
           { key: 'calendario', label: 'Calendario completo' },
+          mcpGuia,
         ]
       : isGestor
         ? [
@@ -166,6 +180,7 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
             { key: 'estadisticas', label: 'Estadísticas de mi equipo' },
             { key: 'calendario', label: 'Calendario completo' },
             ...(puedeCotizar ? [{ key: 'cotizaciones', label: 'Cotizaciones' }] : []),
+            mcpGuia,
           ]
       : isPromotor
       ? [
@@ -173,6 +188,7 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
           { key: 'estadisticas', label: 'Estadísticas' },
           { key: 'calendario', label: 'Mi calendario' },
           ...(puedeCotizar ? [{ key: 'cotizaciones', label: 'Cotizaciones' }] : []),
+          mcpGuia,
         ]
       : [
           { key: 'lista',        label: isRecreador ? 'Mis Asignaciones' : 'Solicitudes' },
@@ -183,7 +199,9 @@ export default function Sidebar({ tab, setTab, isAdmin, isRecreador, isPromotor,
           ...(isAdmin ? [{ key: 'horas-extra', label: 'Horas Extras y Recargos' }] : []),
           ...(puedeCotizar ? [{ key: 'cotizaciones', label: 'Cotizaciones' }] : []),
           ...(isSuperAdmin ? [{ key: 'usuarios', label: 'Usuarios' }] : []),
+          ...(isSuperAdmin ? [{ key: 'mcp-admin', label: 'MCP / IA' }] : []),
           ...(isSuperAdmin ? [{ key: 'viaticos', label: 'Mis Viáticos' }] : []),
+          mcpGuia,
         ]
 
   return (

@@ -27,6 +27,13 @@ from app.core.estados import (
 from app.core.roles import CARGO_PROMOTOR, es_gestor_comercial
 from app.core.security import get_password_hash
 from app.mcp.audit import redactar
+from app.mcp.scope import (
+    aplicar_alcance_cotizaciones,
+    aplicar_alcance_empresas,
+    aplicar_alcance_solicitudes,
+    empresa_en_alcance,
+)
+from app.models.cotizacion import Cotizacion, Proveedor
 from app.models.empresa import Empresa, EmpresaSucursal
 from app.models.mcp_audit import McpAuditLog
 from app.models.solicitud import Solicitud, SolicitudReprogramacion
@@ -292,9 +299,10 @@ def list_solicitudes(
     promotor_id: Any = None,
     limit: Any = 50,
     offset: Any = 0,
-    **_: Any,
+    **kwargs: Any,
 ) -> Dict[str, Any]:
     query = db.query(Solicitud)
+    query = aplicar_alcance_solicitudes(query, db, kwargs.get("_mcp_ctx"))
     estado_norm = _normalizar_estado(estado)
     if estado_norm:
         query = query.filter(Solicitud.estado == estado_norm)
@@ -376,10 +384,11 @@ def list_reprogramaciones(
     pendientes_only: Any = False,
     limit: Any = 50,
     offset: Any = 0,
-    **_: Any,
+    **kwargs: Any,
 ) -> Dict[str, Any]:
     solo_pendientes = bool(_bool_opcional(pendientes_only) or False)
     query = db.query(Solicitud).options(selectinload(Solicitud.reprogramaciones))
+    query = aplicar_alcance_solicitudes(query, db, kwargs.get("_mcp_ctx"))
     if solo_pendientes:
         query = query.filter(
             Solicitud.estado.in_([ESTADO_REPROG_COMERCIAL, ESTADO_REPROG_RECREACION])
@@ -421,9 +430,10 @@ def list_empresas(
     municipio: Optional[str] = None,
     limit: Any = 50,
     offset: Any = 0,
-    **_: Any,
+    **kwargs: Any,
 ) -> Dict[str, Any]:
     query = db.query(Empresa).options(selectinload(Empresa.sucursales))
+    query = aplicar_alcance_empresas(query, db, kwargs.get("_mcp_ctx"))
     termino = (q or "").strip()
     if termino:
         like = f"%{termino}%"
@@ -455,10 +465,12 @@ def list_empresas(
     return {"total": total, "items": items}
 
 
-def get_empresa_detail(db: Session, empresa_id: Any, **_: Any) -> Dict[str, Any]:
+def get_empresa_detail(db: Session, empresa_id: Any, **kwargs: Any) -> Dict[str, Any]:
     emp_id = _int_opcional(empresa_id, "empresa_id")
     if emp_id is None:
         raise ToolError("empresa_id es obligatorio")
+    if not empresa_en_alcance(db, kwargs.get("_mcp_ctx"), emp_id):
+        raise ToolError("Empresa no encontrada")
     empresa = (
         db.query(Empresa)
         .options(selectinload(Empresa.sucursales))
@@ -480,10 +492,11 @@ def get_estadisticas(
     area: Optional[str] = None,
     tipo_servicio: Optional[str] = None,
     incluir_administrativo: Any = False,
-    **_: Any,
+    **kwargs: Any,
 ) -> Dict[str, Any]:
     incluir_admin = bool(_bool_opcional(incluir_administrativo) or False)
     query = db.query(Solicitud).filter(Solicitud.estado != "eliminado")
+    query = aplicar_alcance_solicitudes(query, db, kwargs.get("_mcp_ctx"))
     query = excluir_administrativas(query, incluir_admin)
     if fecha_desde:
         query = query.filter(Solicitud.fecha_evento >= str(fecha_desde).strip())
@@ -570,6 +583,9 @@ def list_mcp_audit_logs(
             "result_summary": fila.result_summary,
             "actor_email": fila.actor_email,
             "client_ip": fila.client_ip,
+            "token_id": fila.token_id,
+            "role": fila.role,
+            "user_id": fila.user_id,
             "created_at": fila.created_at.isoformat() if fila.created_at else None,
         })
     return {"total": total, "items": items}
@@ -808,6 +824,90 @@ def create_sucursal(db: Session, empresa_id: Any, **kwargs: Any) -> Dict[str, An
     }
 
 
+def list_cotizaciones(
+    db: Session,
+    estado: Optional[str] = None,
+    q: Optional[str] = None,
+    limit: Any = 50,
+    offset: Any = 0,
+    **kwargs: Any,
+) -> Dict[str, Any]:
+    query = db.query(Cotizacion)
+    query = aplicar_alcance_cotizaciones(query, db, kwargs.get("_mcp_ctx"))
+    if estado:
+        query = query.filter(Cotizacion.estado == str(estado).strip())
+    termino = (q or "").strip()
+    if termino:
+        like = f"%{termino}%"
+        query = query.filter(
+            or_(
+                Cotizacion.cliente.ilike(like),
+                Cotizacion.numero.ilike(like),
+                Cotizacion.contacto.ilike(like),
+            )
+        )
+    total = query.with_entities(func.count(Cotizacion.id)).scalar() or 0
+    filas = (
+        query.order_by(Cotizacion.id.desc())
+        .offset(_offset(offset))
+        .limit(_clamp_limit(limit))
+        .all()
+    )
+    items = []
+    for cot in filas:
+        items.append({
+            "id": cot.id,
+            "numero": cot.numero,
+            "cliente": cot.cliente,
+            "estado": cot.estado,
+            "ciudad": cot.ciudad,
+            "fecha_evento": cot.fecha_evento,
+            "total": cot.total,
+            "proveedor_id": cot.proveedor_id,
+            "creado_por_id": cot.creado_por_id,
+            "created_at": cot.created_at.isoformat() if cot.created_at else None,
+        })
+    return {"total": total, "items": items}
+
+
+def list_proveedores(
+    db: Session,
+    q: Optional[str] = None,
+    solo_activos: Any = True,
+    limit: Any = 50,
+    offset: Any = 0,
+    **_: Any,
+) -> Dict[str, Any]:
+    query = db.query(Proveedor)
+    activos = _bool_opcional(solo_activos)
+    if activos is None:
+        activos = True
+    if activos:
+        query = query.filter(Proveedor.activo.is_(True))
+    termino = (q or "").strip()
+    if termino:
+        like = f"%{termino}%"
+        query = query.filter(or_(Proveedor.nombre.ilike(like), Proveedor.nit.ilike(like)))
+    total = query.with_entities(func.count(Proveedor.id)).scalar() or 0
+    filas = (
+        query.order_by(Proveedor.nombre.asc())
+        .offset(_offset(offset))
+        .limit(_clamp_limit(limit))
+        .all()
+    )
+    items = [
+        {
+            "id": p.id,
+            "nombre": p.nombre,
+            "nit": p.nit,
+            "contacto": p.contacto,
+            "activo": bool(p.activo),
+        }
+        for p in filas
+    ]
+    return {"total": total, "items": items}
+
+
 def create_db_backup(db: Session, **_: Any) -> Dict[str, Any]:
     sqlite_path = _sqlite_path()
     if sqlite_path is None:
@@ -854,6 +954,8 @@ HANDLERS: Dict[str, Callable[..., Dict[str, Any]]] = {
     "create_empresa": create_empresa,
     "create_sucursal": create_sucursal,
     "create_db_backup": create_db_backup,
+    "list_cotizaciones": list_cotizaciones,
+    "list_proveedores": list_proveedores,
 }
 
 
@@ -1021,19 +1123,48 @@ TOOL_DEFINITIONS = [
         "description": "Genera un backup consistente de SQLite con sqlite3.Connection.backup() en backend/backups/.",
         "inputSchema": _schema({}),
     },
+    {
+        "name": "list_cotizaciones",
+        "description": "Consulta cotizaciones según el alcance del rol autenticado.",
+        "inputSchema": _schema({
+            "estado": {"type": "string"},
+            "q": {"type": "string"},
+            "limit": {"type": "integer", "maximum": 100},
+            "offset": {"type": "integer"},
+        }),
+    },
+    {
+        "name": "list_proveedores",
+        "description": "Consulta el catálogo de proveedores de cotizaciones.",
+        "inputSchema": _schema({
+            "q": {"type": "string"},
+            "solo_activos": {"type": "boolean"},
+            "limit": {"type": "integer", "maximum": 100},
+            "offset": {"type": "integer"},
+        }),
+    },
 ]
 
 
-def ejecutar_herramienta(db: Session, name: str, arguments: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def ejecutar_herramienta(
+    db: Session,
+    name: str,
+    arguments: Optional[Dict[str, Any]],
+    mcp_ctx: Any = None,
+) -> Dict[str, Any]:
     handler = HANDLERS.get(name)
     if not handler:
         raise ToolError(f"Herramienta desconocida: {name}")
-    args = arguments or {}
-    if not isinstance(args, dict):
+    args = dict(arguments or {})
+    if not isinstance(arguments or {}, dict):
         raise ToolError("arguments debe ser un objeto")
     # Defensa extra: ningún argumento puede ser SQL libre.
-    for clave in args:
+    for clave in list(args):
         if str(clave).lower() in {"sql", "query_sql", "raw_sql", "statement"}:
             raise ToolError("No se acepta SQL arbitrario")
+        if str(clave).startswith("_"):
+            args.pop(clave, None)
+    if mcp_ctx is not None:
+        args["_mcp_ctx"] = mcp_ctx
     resultado = handler(db, **args)
     return redactar(resultado)
