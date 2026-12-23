@@ -8,9 +8,10 @@ from app.core.database import Base, engine, SessionLocal
 from app.core.migrations import aplicar_migraciones
 from app.routes import (
     auth, solicitudes, stats, empresas, users, horas_extra, viaticos,
-    cotizaciones, asistente, comercial,
+    cotizaciones, asistente, comercial, mcp,
 )
 from app.models.empresa import Empresa, EmpresaSucursal  # noqa: F401
+from app.models.mcp_audit import McpAuditLog  # noqa: F401
 from app.models.solicitud import (  # noqa: F401
     SolicitudEvento,
     SolicitudIdempotencia,
@@ -145,6 +146,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Mcp-Session-Id"],
 )
 
 app.include_router(auth.router)
@@ -158,6 +160,7 @@ app.include_router(cotizaciones.router)
 app.include_router(cotizaciones.catalogo_router)
 app.include_router(asistente.router)
 app.include_router(comercial.router)
+app.include_router(mcp.router)
 
 
 @app.get("/")
