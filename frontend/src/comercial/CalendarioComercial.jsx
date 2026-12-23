@@ -4,131 +4,379 @@ import { formatHora } from '../utils/timeFormat'
 import { ESTADOS } from './constants'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
+import CalendarioDetalleModal, {
+  nombrePromotorEvento,
+  nombresRecreadoresEvento,
+} from './CalendarioDetalleModal'
 
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+const DIAS_FULL = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const VISTAS = [
+  ['dia', 'Día'],
+  ['semana', 'Semana'],
+  ['mes', 'Mes'],
+]
 
 function ymd(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+function addDays(fecha, n) {
+  const d = new Date(fecha)
+  d.setDate(d.getDate() + n)
+  return d
+}
+
+function lunesDe(fecha) {
+  const d = new Date(fecha)
+  const dia = d.getDay()
+  const diff = dia === 0 ? -6 : 1 - dia
+  d.setDate(d.getDate() + diff)
+  d.setHours(0, 0, 0, 0)
+  return d
+}
+
+function inicioMes(fecha) {
+  return new Date(fecha.getFullYear(), fecha.getMonth(), 1)
+}
+
+function finMes(fecha) {
+  return new Date(fecha.getFullYear(), fecha.getMonth() + 1, 0)
+}
+
+function rangoVisible(vista, cursor) {
+  if (vista === 'dia') {
+    const key = ymd(cursor)
+    return { desde: key, hasta: key }
+  }
+  if (vista === 'semana') {
+    const lunes = lunesDe(cursor)
+    return { desde: ymd(lunes), hasta: ymd(addDays(lunes, 6)) }
+  }
+  const primero = inicioMes(cursor)
+  const ultimo = finMes(cursor)
+  const desde = lunesDe(primero)
+  const hasta = addDays(lunesDe(ultimo), 6)
+  return { desde: ymd(desde), hasta: ymd(hasta) }
+}
+
+function etiquetaRango(vista, cursor) {
+  if (vista === 'dia') {
+    const idx = (cursor.getDay() + 6) % 7
+    return `${DIAS_FULL[idx]} ${cursor.getDate()} de ${MESES[cursor.getMonth()]} de ${cursor.getFullYear()}`
+  }
+  if (vista === 'semana') {
+    const lunes = lunesDe(cursor)
+    const domingo = addDays(lunes, 6)
+    if (lunes.getMonth() === domingo.getMonth()) {
+      return `${lunes.getDate()} – ${domingo.getDate()} de ${MESES[lunes.getMonth()]} de ${lunes.getFullYear()}`
+    }
+    return `${lunes.getDate()} ${MESES[lunes.getMonth()]} – ${domingo.getDate()} ${MESES[domingo.getMonth()]} ${domingo.getFullYear()}`
+  }
+  return `${MESES[cursor.getMonth()]} de ${cursor.getFullYear()}`
+}
+
+function ordenarPorHora(a, b) {
+  return String(a.hora_inicio || '').localeCompare(String(b.hora_inicio || ''))
+}
+
+function claveFecha(evento) {
+  return String(evento.fecha_evento || '').slice(0, 10)
+}
+
+function ChipEvento({ evento, onOpen }) {
+  const st = evento.interno ? 'interno' : evento.estado
+  const cfg = ESTADOS[st] || ESTADOS.pendiente
+  return (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onOpen(evento) }}
+      className={`block w-full truncate text-left text-[10px] leading-tight px-1 py-0.5 rounded mt-0.5 ${cfg.chip}`}
+      title={`${formatHora(evento.hora_inicio)} ${evento.empresa}`}
+    >
+      {formatHora(evento.hora_inicio)} {evento.empresa}
+    </button>
+  )
+}
+
+function TarjetaEvento({ evento, onOpen, compact = false }) {
+  const st = evento.interno ? 'interno' : evento.estado
+  const cfg = ESTADOS[st] || ESTADOS.pendiente
+  const recreador = nombresRecreadoresEvento(evento)
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(evento)}
+      className="w-full text-left rounded-md border border-[#E5E7EB] bg-white hover:border-[#1A6B3A] p-3 transition-colors"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-[#0F172A] break-words">{evento.empresa}</p>
+          <p className="text-xs text-ink-500 mt-0.5">
+            {formatHora(evento.hora_inicio)}
+            {evento.hora_fin ? ` – ${formatHora(evento.hora_fin)}` : ''}
+            {evento.tipo_servicio ? ` · ${evento.tipo_servicio}` : ''}
+          </p>
+        </div>
+        <span className={`badge-corp shrink-0 ${cfg.cls || ''}`}>
+          {evento.interno ? 'Interno' : (cfg.label || evento.estado)}
+        </span>
+      </div>
+      {!compact && (
+        <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs text-ink-600">
+          <p className="break-words"><span className="font-semibold text-ink-400">Recreador: </span>{recreador || 'Sin asignar'}</p>
+          <p className="break-words"><span className="font-semibold text-ink-400">Promotor: </span>{nombrePromotorEvento(evento) || '—'}</p>
+          <p className="break-words sm:col-span-2"><span className="font-semibold text-ink-400">Dirección: </span>{evento.direccion || '—'}</p>
+        </div>
+      )}
+      {compact && (
+        <p className="text-[11px] text-ink-500 mt-1 truncate">{recreador || 'Sin recreador'} · {evento.tipo_servicio}</p>
+      )}
+    </button>
+  )
+}
+
 export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
   const hoy = new Date()
-  const [current, setCurrent] = useState({ year: hoy.getFullYear(), month: hoy.getMonth() })
+  hoy.setHours(0, 0, 0, 0)
+  const [vista, setVista] = useState('mes')
+  const [cursor, setCursor] = useState(hoy)
   const [items, setItems] = useState([])
-  const [sel, setSel] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [tick, setTick] = useState(0)
+  const [detalle, setDetalle] = useState(null)
+  const [soloProgramadas, setSoloProgramadas] = useState(rol === 'jefe')
 
-  const desde = ymd(new Date(current.year, current.month, 1))
-  const hasta = ymd(new Date(current.year, current.month + 1, 0))
+  const { desde, hasta } = rangoVisible(vista, cursor)
 
   useEffect(() => {
     let cancel = false
     setLoading(true)
     setError(null)
     api.get('/comercial/calendario', { params: { fecha_desde: desde, fecha_hasta: hasta } })
-      .then(({ data }) => { if (!cancel) setItems(data) })
+      .then(({ data }) => { if (!cancel) setItems(Array.isArray(data) ? data : []) })
       .catch((e) => { if (!cancel) { setItems([]); setError(getErrorMessage(e, 'No se pudo cargar el calendario')) } })
       .finally(() => { if (!cancel) setLoading(false) })
     return () => { cancel = true }
   }, [desde, hasta, tick])
 
-  const porDia = useMemo(() => {
+  const visibles = useMemo(() => {
+    const lista = soloProgramadas ? items.filter((e) => e.estado === 'programado') : items
+    return lista.slice().sort((a, b) => {
+      const f = claveFecha(a).localeCompare(claveFecha(b))
+      return f !== 0 ? f : ordenarPorHora(a, b)
+    })
+  }, [items, soloProgramadas])
+
+  const porFecha = useMemo(() => {
     const m = {}
-    items.forEach((e) => {
-      const d = Number(e.fecha_evento.slice(-2))
-      ;(m[d] = m[d] || []).push(e)
+    visibles.forEach((e) => {
+      const key = claveFecha(e)
+      ;(m[key] = m[key] || []).push(e)
     })
     return m
-  }, [items])
+  }, [visibles])
 
-  const first = (new Date(current.year, current.month, 1).getDay() + 6) % 7
-  const days = new Date(current.year, current.month + 1, 0).getDate()
-  const cells = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)]
-  while (cells.length % 7) cells.push(null)
+  const abrirDetalle = async (evento) => {
+    setDetalle(evento)
+    try {
+      const { data } = await api.get(`/solicitudes/${evento.id}`)
+      setDetalle((actual) => (actual && actual.id === evento.id ? { ...evento, ...data } : actual))
+    } catch {
+      // El listado del calendario ya trae recreador, dirección, promotor y empresa.
+    }
+  }
+
+  const irHoy = () => {
+    const d = new Date()
+    d.setHours(0, 0, 0, 0)
+    setCursor(d)
+  }
+
+  const mover = (delta) => {
+    if (vista === 'dia') setCursor((c) => addDays(c, delta))
+    else if (vista === 'semana') setCursor((c) => addDays(c, delta * 7))
+    else setCursor((c) => new Date(c.getFullYear(), c.getMonth() + delta, 1))
+  }
+
+  const irADia = (fecha) => {
+    setCursor(fecha)
+    setVista('dia')
+  }
 
   const alcance = rol === 'promotor'
     ? 'Solo tus asignaciones'
     : 'Calendario completo · incluye actividades que no son de mercadeo'
 
+  const semanaDias = Array.from({ length: 7 }, (_, i) => addDays(lunesDe(cursor), i))
+  const primerMes = inicioMes(cursor)
+  const celdasMes = []
+  const offset = (primerMes.getDay() + 6) % 7
+  const gridStart = addDays(primerMes, -offset)
+  for (let i = 0; i < 42; i += 1) celdasMes.push(addDays(gridStart, i))
+
   return (
     <div className="card-corp overflow-hidden">
-      <div className="px-4 py-3 border-b border-ink-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-ink-700">{titulo}</h3>
-        <span className="text-[10px] uppercase tracking-wider text-ink-400 font-semibold break-words">{alcance} · solo lectura</span>
+      <div className="px-4 py-3 border-b border-[#E5E7EB] flex flex-col gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-ink-700">{titulo}</h3>
+          <span className="text-[10px] uppercase tracking-wider text-ink-400 font-semibold break-words">{alcance} · solo lectura</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-md border border-[#E5E7EB] overflow-hidden" role="tablist" aria-label="Vista del calendario">
+            {VISTAS.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={vista === key}
+                onClick={() => setVista(key)}
+                className={`px-3 py-1.5 text-xs font-semibold ${
+                  vista === key ? 'bg-[#1A6B3A] text-white' : 'bg-white text-ink-600 hover:bg-ink-50'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {rol !== 'promotor' && (
+            <label className="inline-flex items-center gap-2 text-xs text-ink-600">
+              <input
+                type="checkbox"
+                checked={soloProgramadas}
+                onChange={(e) => setSoloProgramadas(e.target.checked)}
+                className="rounded border-ink-300 text-[#1A6B3A] focus:ring-[#1A6B3A]"
+              />
+              Solo programadas
+            </label>
+          )}
+        </div>
       </div>
-      <div className="p-3 sm:p-4 overflow-x-auto">
+
+      <div className="p-3 sm:p-4">
         {error && (
           <AlertBanner tone="error" title="No se pudo cargar el calendario" onRetry={() => setTick((n) => n + 1)} className="mb-3">
             {error}
           </AlertBanner>
         )}
-        <div className="flex items-center justify-between mb-3">
-          <button className="p-2 rounded-md hover:bg-ink-100" onClick={() => setCurrent(({ year, month }) => month === 0 ? { year: year - 1, month: 11 } : { year, month: month - 1 })}>‹</button>
-          <p className="text-sm font-bold capitalize text-ink-800">{MESES[current.month]} de {current.year}</p>
-          <button className="p-2 rounded-md hover:bg-ink-100" onClick={() => setCurrent(({ year, month }) => month === 11 ? { year: year + 1, month: 0 } : { year, month: month + 1 })}>›</button>
+
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <button type="button" className="btn-secondary btn-sm" onClick={() => mover(-1)}>Anterior</button>
+          <div className="text-center min-w-0">
+            <p className="text-sm font-bold capitalize text-[#0F172A] break-words">{etiquetaRango(vista, cursor)}</p>
+            <button type="button" className="text-[11px] font-semibold text-[#1A6B3A] hover:underline" onClick={irHoy}>Hoy</button>
+          </div>
+          <button type="button" className="btn-secondary btn-sm" onClick={() => mover(1)}>Siguiente</button>
         </div>
+
         {loading ? (
           <div className="py-10 text-center text-ink-400 text-sm">Cargando calendario…</div>
         ) : (
           <>
-            <div className="min-w-[640px]">
-            <div className="grid grid-cols-7 gap-1 text-[10px] font-semibold uppercase text-ink-400 mb-1">
-              {DIAS.map((d) => <div key={d} className="text-center py-1">{d}</div>)}
-            </div>
-            <div className="grid grid-cols-7 gap-1">
-              {cells.map((d, i) => {
-                if (!d) return <div key={`e${i}`} />
-                const list = (porDia[d] || []).slice().sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio))
-                const vis = list.slice(0, 3)
-                return (
-                  <button
-                    key={d}
-                    onClick={() => setSel(sel === d ? null : d)}
-                    className={`min-h-[72px] text-left rounded-md border p-1 ${sel === d ? 'border-primary-700 bg-primary-50' : 'border-ink-100 bg-white hover:border-ink-300'}`}
-                  >
-                    <span className="text-[11px] font-semibold text-ink-600">{d}</span>
-                    {vis.map((e) => {
-                      const st = e.interno ? 'interno' : e.estado
-                      const cfg = ESTADOS[st] || ESTADOS.pendiente
-                      return (
-                        <span key={e.id} className={`block truncate text-[9px] leading-tight px-1 py-0.5 rounded mt-0.5 ${cfg.chip}`}>
-                          {formatHora(e.hora_inicio)} {e.empresa}
-                        </span>
-                      )
-                    })}
-                    {list.length > 3 && <span className="text-[9px] text-ink-400">+{list.length - 3} más</span>}
-                  </button>
-                )
-              })}
-            </div>
-            </div>
+            {vista === 'mes' && (
+              <div>
+                <div className="grid grid-cols-7 gap-1 text-[10px] font-semibold uppercase text-ink-400 mb-1">
+                  {DIAS.map((d) => <div key={d} className="text-center py-1">{d}</div>)}
+                </div>
+                <div className="grid grid-cols-7 gap-1">
+                  {celdasMes.map((fecha) => {
+                    const key = ymd(fecha)
+                    const list = porFecha[key] || []
+                    const fuera = fecha.getMonth() !== cursor.getMonth()
+                    const esHoy = key === ymd(hoy)
+                    const vis = list.slice(0, 3)
+                    return (
+                      <div
+                        key={key}
+                        className={`min-h-[72px] sm:min-h-[92px] rounded-md border p-1 ${
+                          esHoy ? 'border-[#1A6B3A] bg-[#F0FDF4]' : 'border-[#E5E7EB] bg-white'
+                        } ${fuera ? 'opacity-50' : ''}`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => irADia(fecha)}
+                          className="w-full text-left text-[11px] font-semibold text-ink-600"
+                        >
+                          {fecha.getDate()}
+                          {list.length > 0 && (
+                            <span className="sm:hidden ml-1 text-[10px] text-[#1A6B3A]">{list.length}</span>
+                          )}
+                        </button>
+                        <div className="hidden sm:block">
+                          {vis.map((e) => <ChipEvento key={e.id} evento={e} onOpen={abrirDetalle} />)}
+                          {list.length > 3 && (
+                            <button
+                              type="button"
+                              onClick={() => irADia(fecha)}
+                              className="text-[10px] text-[#1A6B3A] font-semibold mt-0.5"
+                            >
+                              +{list.length - 3} más
+                            </button>
+                          )}
+                        </div>
+                        {list.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => irADia(fecha)}
+                            className="sm:hidden mt-1 w-full text-[10px] text-[#1A6B3A] font-semibold"
+                          >
+                            Ver día
+                          </button>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {vista === 'semana' && (
+              <div className="grid grid-cols-1 md:grid-cols-7 gap-2">
+                {semanaDias.map((fecha, idx) => {
+                  const key = ymd(fecha)
+                  const list = porFecha[key] || []
+                  const esHoy = key === ymd(hoy)
+                  return (
+                    <div key={key} className={`rounded-md border p-2 min-h-[120px] ${esHoy ? 'border-[#1A6B3A] bg-[#F0FDF4]' : 'border-[#E5E7EB] bg-white'}`}>
+                      <button type="button" onClick={() => irADia(fecha)} className="w-full text-left mb-2">
+                        <p className="text-[10px] uppercase tracking-wider text-ink-400 font-semibold">{DIAS[idx]}</p>
+                        <p className="text-sm font-bold text-[#0F172A]">{fecha.getDate()} {MESES[fecha.getMonth()].slice(0, 3)}</p>
+                      </button>
+                      <div className="space-y-1.5">
+                        {list.length === 0 && <p className="text-[11px] text-ink-400">Sin eventos</p>}
+                        {list.map((e) => <TarjetaEvento key={e.id} evento={e} onOpen={abrirDetalle} compact />)}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {vista === 'dia' && (
+              <div className="space-y-2">
+                {(porFecha[ymd(cursor)] || []).length === 0 && (
+                  <p className="py-8 text-center text-sm text-ink-400">No hay solicitudes programadas este día</p>
+                )}
+                {(porFecha[ymd(cursor)] || []).map((e) => (
+                  <TarjetaEvento key={e.id} evento={e} onOpen={abrirDetalle} />
+                ))}
+              </div>
+            )}
+
             <div className="flex flex-wrap gap-2 mt-3 text-[10px] text-ink-500">
               {Object.entries(ESTADOS).filter(([k]) => rol !== 'promotor' || k !== 'interno').map(([k, v]) => (
                 <span key={k} className="flex items-center gap-1"><i className="w-2 h-2 rounded-sm" style={{ background: v.color }} />{k === 'interno' ? 'Interno (no mercadeo)' : v.label}</span>
               ))}
             </div>
-            {sel && (
-              <div className="mt-3 border border-ink-100 rounded-md divide-y divide-ink-100">
-                {(porDia[sel] || []).length === 0 && <p className="p-3 text-sm text-ink-400">Sin actividades este día</p>}
-                {(porDia[sel] || []).map((e) => (
-                  <div key={e.id} className="p-3 flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-semibold text-ink-800">{e.empresa}</p>
-                      <p className="text-xs text-ink-400">{formatHora(e.hora_inicio)} · {e.tipo_servicio}{rol !== 'promotor' && e.promotor_nombre ? ` · ${e.promotor_nombre}` : ''}</p>
-                    </div>
-                    <span className={`badge-corp ${(ESTADOS[e.interno ? 'interno' : e.estado] || {}).cls || ''}`}>
-                      {e.interno ? 'Interno' : (ESTADOS[e.estado]?.label || e.estado)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
           </>
         )}
       </div>
+
+      {detalle && (
+        <CalendarioDetalleModal evento={detalle} onClose={() => setDetalle(null)} />
+      )}
     </div>
   )
 }

@@ -78,6 +78,87 @@ def test_promotor_solo_ve_sus_solicitudes_y_calendario(client, mundo):
     assert all(item["id"] == s1["id"] for item in cal)
 
 
+def test_jefe_mercadeo_ve_calendario_programado_con_detalle(client, mundo):
+    hp = login(client, "promo1")
+    sid = client.post("/solicitudes/", json=SOLICITUD, headers=hp).json()["id"]
+    hg = login(client, "gestor1")
+    confirmar = client.post(f"/comercial/solicitudes/{sid}/confirmar", headers=hg)
+    assert confirmar.status_code == 200, confirmar.text
+    ha = login(client, "admin")
+    programar = client.patch(
+        f"/solicitudes/{sid}/estado",
+        json={"estado": "programado", "recreador_ids": [mundo["rec1"].id, mundo["rec2"].id]},
+        headers=ha,
+    )
+    assert programar.status_code == 200, programar.text
+
+    hj = login(client, "jefe")
+    r = client.get(
+        "/comercial/calendario",
+        params={"fecha_desde": FECHA_EVENTO, "fecha_hasta": FECHA_EVENTO},
+        headers=hj,
+    )
+    assert r.status_code == 200, r.text
+    items = r.json()
+    evento = next((item for item in items if item["id"] == sid), None)
+    assert evento is not None, items
+    assert evento["estado"] == "programado"
+    assert evento["empresa"] == "Banco Agrario"
+    assert evento["direccion"] == "Cra 5 #10-20"
+    assert evento["promotor"] == "Laura Gómez"
+    assert evento["promotor_nombre"] == "Laura Gómez"
+    assert "Gabriel Vaquiro" in (evento["recreador"] or "")
+    assert "Andres Garcia" in (evento["recreador"] or "")
+    nombres = {rec["full_name"] for rec in evento["recreadores_asignados"]}
+    assert nombres == {"Gabriel Vaquiro", "Andres Garcia"}
+
+    detalle = client.get(f"/solicitudes/{sid}", headers=hj)
+    assert detalle.status_code == 200, detalle.text
+    data = detalle.json()
+    assert data["empresa"] == "Banco Agrario"
+    assert data["direccion"] == "Cra 5 #10-20"
+    assert data["user_full_name"] == "Laura Gómez"
+    asignados = {rec["full_name"] for rec in data["recreadores_asignados"]}
+    assert asignados == {"Gabriel Vaquiro", "Andres Garcia"}
+
+    # El jefe consulta; no programa ni elimina.
+    prohibido = client.patch(
+        f"/solicitudes/{sid}/estado",
+        json={"estado": "pendiente"},
+        headers=hj,
+    )
+    assert prohibido.status_code == 403
+
+
+def test_calendario_promotor_no_ve_programadas_ajenas(client, mundo):
+    hp1 = login(client, "promo1")
+    hp2 = login(client, "promo2")
+    s1 = client.post("/solicitudes/", json=SOLICITUD, headers=hp1).json()["id"]
+    s2 = client.post("/solicitudes/", json=dict(SOLICITUD, empresa="Alpina S.A."), headers=hp2).json()["id"]
+    hg1 = login(client, "gestor1")
+    hg2 = login(client, "gestor2")
+    client.post(f"/comercial/solicitudes/{s1}/confirmar", headers=hg1)
+    client.post(f"/comercial/solicitudes/{s2}/confirmar", headers=hg2)
+    ha = login(client, "admin")
+    for sid in (s1, s2):
+        r = client.patch(
+            f"/solicitudes/{sid}/estado",
+            json={"estado": "programado", "recreador_ids": [mundo["rec1"].id]},
+            headers=ha,
+        )
+        assert r.status_code == 200, r.text
+
+    cal = client.get(
+        "/comercial/calendario",
+        params={"fecha_desde": FECHA_EVENTO, "fecha_hasta": FECHA_EVENTO},
+        headers=hp1,
+    )
+    assert cal.status_code == 200, cal.text
+    ids = {item["id"] for item in cal.json()}
+    assert s1 in ids
+    assert s2 not in ids
+
+
 def test_flujo_confirmar_pasa_a_pendiente_recreacion(client, mundo):
     hp = login(client, "promo1")
     sid = client.post("/solicitudes/", json=SOLICITUD, headers=hp).json()["id"]

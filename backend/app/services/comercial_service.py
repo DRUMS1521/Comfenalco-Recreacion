@@ -777,6 +777,30 @@ def listar_comercial(db: Session, user: User, **filtros) -> List[Dict[str, Any]]
     return out
 
 
+def _recreadores_de(sol: Solicitud, users: Dict[int, User]) -> List[Dict[str, Any]]:
+    """Recreadores asignados: relación M2M y, si falta, el recreador primario."""
+    asignados: List[Dict[str, Any]] = []
+    vistos = set()
+    for rec in (sol.recreadores or []):
+        if rec.id in vistos:
+            continue
+        vistos.add(rec.id)
+        asignados.append({
+            "id": rec.id,
+            "username": rec.username,
+            "full_name": rec.full_name,
+        })
+    if sol.recreador_id and sol.recreador_id not in vistos:
+        rec = users.get(sol.recreador_id)
+        if rec:
+            asignados.append({
+                "id": rec.id,
+                "username": rec.username,
+                "full_name": rec.full_name,
+            })
+    return asignados
+
+
 def calendario_comercial(
     db: Session,
     user: User,
@@ -791,18 +815,29 @@ def calendario_comercial(
     if es_promotor_comercial(user):
         query = query.filter(Solicitud.user_id == user.id)
         query = excluir_administrativas(query, False)
-    else:
-        # Jefe y Gestor ven la agenda completa de Recreación, incluidas internas.
+    elif es_jefe_mercadeo(user) or user.is_admin:
+        # El Jefe de Mercadeo ve la agenda completa, incluidas las programadas
+        # de Recreación. No se aplica el filtro de "solo lo mío" ni el de
+        # administrativas pensado para otros roles.
         query = excluir_administrativas(query, True)
-        if es_gestor_comercial(user):
-            # El gestor ve TODA la agenda para validar disponibilidad, no solo su equipo.
-            pass
+    else:
+        # Gestor: agenda completa para validar disponibilidad, no solo su equipo.
+        query = excluir_administrativas(query, True)
     sols = query.order_by(Solicitud.fecha_evento, Solicitud.hora_inicio).all()
-    users = _users_by_id(db, [s.user_id for s in sols])
+    ids_usuarios = [s.user_id for s in sols]
+    ids_usuarios += [s.recreador_id for s in sols if s.recreador_id]
+    users = _users_by_id(db, ids_usuarios)
     items = []
     for s in sols:
         creador = users.get(s.user_id)
         interno = s.categoria_origen == "administrativo"
+        recreadores = _recreadores_de(s, users)
+        nombres = [
+            (r.get("full_name") or r.get("username") or "").strip()
+            for r in recreadores
+        ]
+        nombres = [n for n in nombres if n]
+        promotor = (creador.full_name or creador.username) if creador else None
         items.append({
             "id": s.id,
             "empresa": s.empresa,
@@ -812,8 +847,24 @@ def calendario_comercial(
             "tipo_servicio": s.tipo_servicio,
             "estado": s.estado,
             "interno": interno,
-            "promotor_nombre": (creador.full_name or creador.username) if creador else None,
+            "promotor_nombre": promotor,
+            "promotor": promotor,
             "categoria_origen": s.categoria_origen,
+            "direccion": s.direccion,
+            "ciudad": s.ciudad,
+            "cantidad_personas": s.cantidad_personas,
+            "cantidad_recreadores": s.cantidad_recreadores,
+            "observaciones": s.observaciones,
+            "tipo_publico": s.tipo_publico,
+            "contacto": s.contacto,
+            "telefono_email": s.telefono_email,
+            "latitud": s.latitud,
+            "longitud": s.longitud,
+            "recreadores_asignados": recreadores,
+            "recreador": ", ".join(nombres) if nombres else None,
+            "user_id": s.user_id,
+            "user_full_name": creador.full_name if creador else None,
+            "user_username": creador.username if creador else None,
         })
     return items
 

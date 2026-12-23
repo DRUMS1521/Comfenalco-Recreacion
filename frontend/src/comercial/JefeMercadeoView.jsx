@@ -88,7 +88,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
         <EmpresasView soloCrear />
       )}
 
-      {tab === 'calendario' && <CalendarioComercial rol="jefe" titulo="Calendario mensual" />}
+      {tab === 'calendario' && <CalendarioComercial rol="jefe" titulo="Calendario de mercadeo" />}
 
       {tab === 'resumen' && (
         <>
