@@ -5,6 +5,7 @@ import EmpresasView from '../components/EmpresasView'
 import { notify } from '../utils/notify'
 import Filtros, { filtrosVacios, paramsDeFiltros } from './Filtros'
 import CalendarioComercial from './CalendarioComercial'
+import { mostrarPestanasJefeMercadeo } from './calendarioVista'
 import { rangoPeriodo, pct, iniciales } from './constants'
 import { Card, EstadoBadge, Kpi, MixDona, RankingEmpresas, Tendencia } from './ui'
 import HistorialReprogramacion from './HistorialReprogramacion'
@@ -68,6 +69,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
       </div>
       )}
 
+      {mostrarPestanasJefeMercadeo(tab) && (
       <div className="flex gap-1 border-b border-ink-200">
         {[
           ['resumen', 'Resumen'],
@@ -85,6 +87,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
           </button>
         ))}
       </div>
+      )}
 
       {tab === 'empresas' && (
         <EmpresasView soloCrear />
