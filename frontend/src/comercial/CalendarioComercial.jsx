@@ -61,6 +61,10 @@ function rangoVisible(vista, cursor) {
   return { desde: ymd(desde), hasta: ymd(hasta) }
 }
 
+function cap(texto) {
+  return texto ? texto.charAt(0).toUpperCase() + texto.slice(1) : texto
+}
+
 function etiquetaRango(vista, cursor) {
   if (vista === 'dia') {
     const idx = (cursor.getDay() + 6) % 7
@@ -72,9 +76,22 @@ function etiquetaRango(vista, cursor) {
     if (lunes.getMonth() === domingo.getMonth()) {
       return `${lunes.getDate()} – ${domingo.getDate()} de ${MESES[lunes.getMonth()]} de ${lunes.getFullYear()}`
     }
-    return `${lunes.getDate()} ${MESES[lunes.getMonth()]} – ${domingo.getDate()} ${MESES[domingo.getMonth()]} ${domingo.getFullYear()}`
+    return `${lunes.getDate()} de ${MESES[lunes.getMonth()]} – ${domingo.getDate()} de ${MESES[domingo.getMonth()]} de ${domingo.getFullYear()}`
   }
-  return `${MESES[cursor.getMonth()]} de ${cursor.getFullYear()}`
+  return `${cap(MESES[cursor.getMonth()])} de ${cursor.getFullYear()}`
+}
+
+function leyendaEstados(rol) {
+  const vistos = new Set()
+  const items = []
+  Object.entries(ESTADOS).forEach(([k, v]) => {
+    if (rol === 'promotor' && k === 'interno') return
+    const label = k === 'interno' ? 'Interno (no mercadeo)' : v.label
+    if (vistos.has(label)) return
+    vistos.add(label)
+    items.push({ key: k, label, color: v.color })
+  })
+  return items
 }
 
 function ordenarPorHora(a, b) {
@@ -104,6 +121,20 @@ function TarjetaEvento({ evento, onOpen, compact = false }) {
   const st = evento.interno ? 'interno' : evento.estado
   const cfg = ESTADOS[st] || ESTADOS.pendiente
   const recreador = nombresRecreadoresEvento(evento)
+  if (compact) {
+    return (
+      <button
+        type="button"
+        onClick={() => onOpen(evento)}
+        className="w-full text-left rounded-md border border-[#E5E7EB] bg-white hover:border-[#1A6B3A] p-2 transition-colors"
+      >
+        <p className="text-[11px] font-semibold text-[#1A6B3A]">{formatHora(evento.hora_inicio)}</p>
+        <p className="text-xs font-semibold text-[#0F172A] truncate" title={evento.empresa}>{evento.empresa}</p>
+        <p className="text-[11px] text-ink-500 truncate">{evento.tipo_servicio}</p>
+        <p className="text-[11px] text-ink-500 truncate">{recreador || 'Sin recreador'}</p>
+      </button>
+    )
+  }
   return (
     <button
       type="button"
@@ -123,16 +154,11 @@ function TarjetaEvento({ evento, onOpen, compact = false }) {
           {evento.interno ? 'Interno' : (cfg.label || evento.estado)}
         </span>
       </div>
-      {!compact && (
-        <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs text-ink-600">
-          <p className="break-words"><span className="font-semibold text-ink-400">Recreador: </span>{recreador || 'Sin asignar'}</p>
-          <p className="break-words"><span className="font-semibold text-ink-400">Promotor: </span>{nombrePromotorEvento(evento) || '—'}</p>
-          <p className="break-words sm:col-span-2"><span className="font-semibold text-ink-400">Dirección: </span>{evento.direccion || '—'}</p>
-        </div>
-      )}
-      {compact && (
-        <p className="text-[11px] text-ink-500 mt-1 truncate">{recreador || 'Sin recreador'} · {evento.tipo_servicio}</p>
-      )}
+      <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs text-ink-600">
+        <p className="break-words"><span className="font-semibold text-ink-400">Recreador: </span>{recreador || 'Sin asignar'}</p>
+        <p className="break-words"><span className="font-semibold text-ink-400">Promotor: </span>{nombrePromotorEvento(evento) || '—'}</p>
+        <p className="break-words sm:col-span-2"><span className="font-semibold text-ink-400">Dirección: </span>{evento.direccion || '—'}</p>
+      </div>
     </button>
   )
 }
@@ -265,7 +291,7 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
         <div className="flex items-center justify-between gap-2 mb-3">
           <button type="button" className="btn-secondary btn-sm" onClick={() => mover(-1)}>Anterior</button>
           <div className="text-center min-w-0">
-            <p className="text-sm font-bold capitalize text-[#0F172A] break-words">{etiquetaRango(vista, cursor)}</p>
+            <p className="text-sm font-bold text-[#0F172A] break-words">{etiquetaRango(vista, cursor)}</p>
             <button type="button" className="text-[11px] font-semibold text-[#1A6B3A] hover:underline" onClick={irHoy}>Hoy</button>
           </div>
           <button type="button" className="btn-secondary btn-sm" onClick={() => mover(1)}>Siguiente</button>
@@ -366,8 +392,8 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
             )}
 
             <div className="flex flex-wrap gap-2 mt-3 text-[10px] text-ink-500">
-              {Object.entries(ESTADOS).filter(([k]) => rol !== 'promotor' || k !== 'interno').map(([k, v]) => (
-                <span key={k} className="flex items-center gap-1"><i className="w-2 h-2 rounded-sm" style={{ background: v.color }} />{k === 'interno' ? 'Interno (no mercadeo)' : v.label}</span>
+              {leyendaEstados(rol).map((item) => (
+                <span key={item.key} className="flex items-center gap-1"><i className="w-2 h-2 rounded-sm" style={{ background: item.color }} />{item.label}</span>
               ))}
             </div>
           </>

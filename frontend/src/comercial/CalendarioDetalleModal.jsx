@@ -1,5 +1,5 @@
 import { formatHora } from '../utils/timeFormat'
-import { ESTADOS, etiquetaEstado } from './constants'
+import { etiquetaEstado } from './constants'
 import { formatFechaLarga } from './fechas'
 import ModalOverlay from '../components/ui/ModalOverlay'
 import AbrirEnGoogleMaps from '../components/AbrirEnGoogleMaps'
@@ -41,8 +41,6 @@ export function nombrePromotorEvento(evento) {
 
 export default function CalendarioDetalleModal({ evento, onClose }) {
   if (!evento) return null
-  const estadoKey = evento.interno ? 'interno' : evento.estado
-  const estadoCfg = ESTADOS[estadoKey] || ESTADOS.pendiente
   const recreador = nombresRecreadoresEvento(evento)
   const promotor = nombrePromotorEvento(evento)
   const horario = evento.hora_inicio
@@ -103,10 +101,6 @@ export default function CalendarioDetalleModal({ evento, onClose }) {
                 municipio={evento.ciudad}
               />
             )}
-
-            <span className={`badge-corp ${estadoCfg.cls || ''}`}>
-              {evento.interno ? 'Interno' : (estadoCfg.label || evento.estado)}
-            </span>
           </div>
 
           <div className="shrink-0 px-4 sm:px-5 py-4 border-t border-[#E5E7EB]">
