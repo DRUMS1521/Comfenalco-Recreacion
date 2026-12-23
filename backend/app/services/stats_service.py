@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy import and_, func, or_
 from typing import Optional, List, Dict, Any, Tuple
 from app.models.solicitud import Solicitud
 from app.models.user import User
@@ -32,7 +32,7 @@ from app.core.roles import (
     es_jefe_mercadeo,
     es_promotor_comercial,
 )
-from app.services.comercial_service import aplicar_alcance_comercial
+from app.services.comercial_service import aplicar_alcance_comercial, ids_promotores_de_gestor
 
 
 def _apply_filters(query, fecha_desde: Optional[str], fecha_hasta: Optional[str], tipo_servicio: Optional[str]):
@@ -363,6 +363,8 @@ def resolver_alcance_stats(user: User) -> Dict[str, Any]:
             "alcance_badge": "Consolidado · Recreación",
             "cargo_label": cargo,
             "puede_filtrar_recreador": True,
+            "puede_filtrar_promotor": True,
+            "puede_filtrar_empresa": True,
             "puede_alternar_area": True,
         }
     if es_jefe_mercadeo(user):
@@ -373,6 +375,8 @@ def resolver_alcance_stats(user: User) -> Dict[str, Any]:
             "alcance_badge": "Área comercial · Jefe de Mercadeo",
             "cargo_label": user.cargo or CARGO_JEFE_MERCADEO,
             "puede_filtrar_recreador": True,
+            "puede_filtrar_promotor": True,
+            "puede_filtrar_empresa": True,
             "puede_alternar_area": False,
         }
     if es_gestor_comercial(user):
@@ -383,6 +387,8 @@ def resolver_alcance_stats(user: User) -> Dict[str, Any]:
             "alcance_badge": "Mi equipo · Gestor",
             "cargo_label": user.cargo or CARGO_GESTOR,
             "puede_filtrar_recreador": False,
+            "puede_filtrar_promotor": True,
+            "puede_filtrar_empresa": True,
             "puede_alternar_area": False,
         }
     if es_promotor_comercial(user):
@@ -393,6 +399,8 @@ def resolver_alcance_stats(user: User) -> Dict[str, Any]:
             "alcance_badge": "Mis solicitudes · Promotor",
             "cargo_label": user.cargo or CARGO_PROMOTOR,
             "puede_filtrar_recreador": False,
+            "puede_filtrar_promotor": False,
+            "puede_filtrar_empresa": True,
             "puede_alternar_area": False,
         }
     if user.is_recreador:
@@ -403,6 +411,8 @@ def resolver_alcance_stats(user: User) -> Dict[str, Any]:
             "alcance_badge": "Mis actividades · Recreador",
             "cargo_label": user.cargo or CARGO_RECREADOR,
             "puede_filtrar_recreador": False,
+            "puede_filtrar_promotor": True,
+            "puede_filtrar_empresa": True,
             "puede_alternar_area": False,
         }
     if user.is_cotizador:
@@ -413,6 +423,8 @@ def resolver_alcance_stats(user: User) -> Dict[str, Any]:
             "alcance_badge": "Mis solicitudes · Cotizador",
             "cargo_label": user.cargo or CARGO_COTIZADOR,
             "puede_filtrar_recreador": False,
+            "puede_filtrar_promotor": False,
+            "puede_filtrar_empresa": True,
             "puede_alternar_area": False,
         }
     return {
@@ -422,6 +434,8 @@ def resolver_alcance_stats(user: User) -> Dict[str, Any]:
         "alcance_badge": "Mis solicitudes",
         "cargo_label": user.cargo or "Usuario",
         "puede_filtrar_recreador": False,
+        "puede_filtrar_promotor": False,
+        "puede_filtrar_empresa": True,
         "puede_alternar_area": False,
     }
 
@@ -443,6 +457,85 @@ def _query_alcance_stats(db: Session, user: User):
     return query.filter(Solicitud.user_id == user.id)
 
 
+def _nombre_empresa_norm(valor: Optional[str]) -> str:
+    return (valor or "").strip().lower()
+
+
+def _aplicar_filtro_empresa(query, db: Session, empresa_id: int):
+    """Cruza por FK y, en filas históricas sin FK, por nombre normalizado."""
+    empresa = db.query(Empresa).filter(Empresa.id == empresa_id).first()
+    if not empresa:
+        return query.filter(Solicitud.id == -1)
+    nombre = _nombre_empresa_norm(empresa.nombre)
+    return query.filter(
+        or_(
+            Solicitud.empresa_id == empresa.id,
+            and_(
+                Solicitud.empresa_id.is_(None),
+                func.lower(func.trim(Solicitud.empresa)) == nombre,
+            ),
+        )
+    )
+
+
+def _resolver_promotor_filtro(
+    db: Session,
+    user: User,
+    alcance: Dict[str, Any],
+    promotor_id: Optional[int],
+) -> Optional[int]:
+    if not promotor_id or not alcance.get("puede_filtrar_promotor"):
+        return None
+    if alcance["rol"] == "gestor":
+        if promotor_id not in ids_promotores_de_gestor(db, user.id):
+            return None
+    return promotor_id
+
+
+def _opciones_empresas(db: Session, alcance: Dict[str, Any], base_q) -> List[Dict[str, Any]]:
+    if not alcance.get("puede_filtrar_empresa"):
+        return []
+    if alcance["rol"] == "admin":
+        return [
+            {"id": e.id, "nombre": e.nombre}
+            for e in db.query(Empresa).order_by(Empresa.nombre).all()
+        ]
+    catalogo = db.query(Empresa).all()
+    por_id = {e.id: e for e in catalogo}
+    por_nombre = {_nombre_empresa_norm(e.nombre): e for e in catalogo}
+    vistos: Dict[int, Dict[str, Any]] = {}
+    for empresa_id, nombre in base_q.with_entities(Solicitud.empresa_id, Solicitud.empresa).distinct().all():
+        empresa = por_id.get(empresa_id) if empresa_id else por_nombre.get(_nombre_empresa_norm(nombre))
+        if empresa:
+            vistos[empresa.id] = {"id": empresa.id, "nombre": empresa.nombre}
+    return sorted(vistos.values(), key=lambda item: item["nombre"].lower())
+
+
+def _opciones_promotores(db: Session, user: User, alcance: Dict[str, Any], base_q) -> List[Dict[str, Any]]:
+    if not alcance.get("puede_filtrar_promotor"):
+        return []
+    if alcance["rol"] in ("admin", "jefe_mercadeo"):
+        usuarios = db.query(User).filter(User.is_active == True).order_by(User.full_name).all()  # noqa: E712
+        return [
+            {"id": u.id, "nombre": u.full_name or u.username}
+            for u in usuarios if es_promotor_comercial(u)
+        ]
+    if alcance["rol"] == "gestor":
+        ids = ids_promotores_de_gestor(db, user.id)
+        if not ids:
+            return []
+        usuarios = db.query(User).filter(User.id.in_(ids)).order_by(User.full_name).all()
+        return [{"id": u.id, "nombre": u.full_name or u.username} for u in usuarios]
+    ids = {row[0] for row in base_q.with_entities(Solicitud.user_id).distinct().all() if row[0]}
+    if not ids:
+        return []
+    usuarios = db.query(User).filter(User.id.in_(ids)).order_by(User.full_name).all()
+    return [
+        {"id": u.id, "nombre": u.full_name or u.username}
+        for u in usuarios if es_promotor_comercial(u)
+    ]
+
+
 def get_stats_panel(
     db: Session,
     current_user: User,
@@ -450,6 +543,8 @@ def get_stats_panel(
     fecha_hasta: Optional[str] = None,
     tipo_servicio: Optional[str] = None,
     recreador_id: Optional[int] = None,
+    empresa_id: Optional[int] = None,
+    promotor_id: Optional[int] = None,
     area: Optional[str] = None,
     incluir_administrativo: bool = False,
 ) -> Dict[str, Any]:
@@ -467,6 +562,8 @@ def get_stats_panel(
 
     # Filtros que ampliarían el alcance se ignoran: nunca se confía en el query param.
     recreador_filtro = recreador_id if alcance["puede_filtrar_recreador"] else None
+    empresa_filtro = empresa_id if alcance.get("puede_filtrar_empresa") else None
+    promotor_filtro = _resolver_promotor_filtro(db, current_user, alcance, promotor_id)
 
     base_q = excluir_administrativas(_query_alcance_stats(db, current_user), incluir_administrativo)
     if recreador_filtro:
@@ -476,6 +573,14 @@ def get_stats_panel(
                 Solicitud.recreadores.any(User.id == recreador_filtro),
             )
         )
+
+    empresas = _opciones_empresas(db, alcance, base_q)
+    promotores = _opciones_promotores(db, current_user, alcance, base_q)
+
+    if empresa_filtro:
+        base_q = _aplicar_filtro_empresa(base_q, db, empresa_filtro)
+    if promotor_filtro:
+        base_q = base_q.filter(Solicitud.user_id == promotor_filtro)
 
     tipos_q = _apply_filters(base_q, fecha_desde, fecha_hasta, None)
     tipos_servicio = sorted({
@@ -541,6 +646,8 @@ def get_stats_panel(
         "cargo_label": alcance["cargo_label"],
         "area": area_norm,
         "puede_filtrar_recreador": alcance["puede_filtrar_recreador"],
+        "puede_filtrar_promotor": alcance["puede_filtrar_promotor"],
+        "puede_filtrar_empresa": alcance["puede_filtrar_empresa"],
         "puede_alternar_area": alcance["puede_alternar_area"],
         "total_solicitudes": total,
         "finalizadas": finalizadas,
@@ -555,11 +662,15 @@ def get_stats_panel(
         "por_tipo_servicio": _agrupar_tipos(tipo_count),
         "tipos_servicio": tipos_servicio,
         "recreadores": recreadores,
+        "empresas": empresas,
+        "promotores": promotores,
         "filtros_aplicados": {
             "fecha_desde": fecha_desde,
             "fecha_hasta": fecha_hasta,
             "tipo_servicio": tipo_servicio,
             "recreador_id": recreador_filtro,
+            "empresa_id": empresa_filtro,
+            "promotor_id": promotor_filtro,
             "area": area_norm,
         },
     }

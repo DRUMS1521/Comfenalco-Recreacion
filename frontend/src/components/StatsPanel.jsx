@@ -67,6 +67,18 @@ function greeting() {
   return 'Buenas noches'
 }
 
+const FILTRO_LABEL = 'block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5'
+const FILTRO_CAMPO = 'h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-sm text-slate-800 transition-colors focus:bg-white focus:border-[#1A6B3A] focus:outline-none focus:ring-1 focus:ring-[#1A6B3A]'
+
+function CampoFiltro({ label, children, className = '' }) {
+  return (
+    <label className={`flex min-w-0 flex-col ${className}`}>
+      <span className={FILTRO_LABEL}>{label}</span>
+      {children}
+    </label>
+  )
+}
+
 function fmtEntero(n) {
   return Number(n || 0).toLocaleString('es-CO')
 }
@@ -210,6 +222,8 @@ export default function StatsPanel() {
   const [fechaHasta, setFechaHasta] = useState('')
   const [tipoServicio, setTipoServicio] = useState('')
   const [recreadorId, setRecreadorId] = useState('')
+  const [empresaId, setEmpresaId] = useState('')
+  const [promotorId, setPromotorId] = useState('')
   const [area, setArea] = useState('recreacion')
   const [periodo, setPeriodo] = useState('')
 
@@ -218,6 +232,8 @@ export default function StatsPanel() {
     const fh = overrides.fechaHasta ?? fechaHasta
     const ts = overrides.tipoServicio ?? tipoServicio
     const rid = overrides.recreadorId ?? recreadorId
+    const eid = overrides.empresaId ?? empresaId
+    const pid = overrides.promotorId ?? promotorId
     const ar = overrides.area ?? area
     setLoading(true)
     setError(null)
@@ -227,7 +243,12 @@ export default function StatsPanel() {
       if (fh) params.append('fecha_hasta', fh)
       if (ts) params.append('tipo_servicio', ts)
       if (rid) params.append('recreador_id', rid)
-      if (ar) params.append('area', ar)
+      if (eid) params.append('empresa_id', eid)
+      if (pid) params.append('promotor_id', pid)
+      if (ar) {
+        params.append('area', ar)
+        params.append('view', ar)
+      }
       const { data: res } = await api.get(`/stats/panel?${params}`)
       setData(res)
     } catch (e) {
@@ -235,7 +256,7 @@ export default function StatsPanel() {
     } finally {
       setLoading(false)
     }
-  }, [fechaDesde, fechaHasta, tipoServicio, recreadorId, area])
+  }, [fechaDesde, fechaHasta, tipoServicio, recreadorId, empresaId, promotorId, area])
 
   useEffect(() => { fetchStats() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -258,18 +279,30 @@ export default function StatsPanel() {
     setFechaHasta('')
     setTipoServicio('')
     setRecreadorId('')
+    setEmpresaId('')
+    setPromotorId('')
     setPeriodo('')
-    fetchStats({ fechaDesde: '', fechaHasta: '', tipoServicio: '', recreadorId: '' })
+    fetchStats({
+      fechaDesde: '', fechaHasta: '', tipoServicio: '', recreadorId: '',
+      empresaId: '', promotorId: '',
+    })
   }
 
   const cambiarArea = (nueva) => {
     setArea(nueva)
-    fetchStats({ area: nueva })
+    if (nueva === 'empresarial') setRecreadorId('')
+    fetchStats({ area: nueva, recreadorId: nueva === 'empresarial' ? '' : recreadorId })
   }
 
-  const hasFilters = Boolean(fechaDesde || fechaHasta || tipoServicio || recreadorId)
+  const hasFilters = Boolean(fechaDesde || fechaHasta || tipoServicio || recreadorId || empresaId || promotorId)
+  const filtrosActivos = [fechaDesde, fechaHasta, tipoServicio, recreadorId, empresaId, promotorId].filter(Boolean).length
   const puedeRecreador = Boolean(data?.puede_filtrar_recreador)
+  const puedePromotor = Boolean(data?.puede_filtrar_promotor)
+  const puedeEmpresa = data?.puede_filtrar_empresa !== false
   const puedeArea = Boolean(data?.puede_alternar_area)
+  const esEmpresarial = area === 'empresarial'
+  const mostrarRecreador = puedeRecreador && !esEmpresarial
+  const recreacionDosFilas = !esEmpresarial && mostrarRecreador
   const nombre = user?.full_name?.split(' ')[0] || user?.username || ''
   const total = data?.total_solicitudes ?? 0
   const verificadas = data?.total_verificadas ?? 0
@@ -415,45 +448,178 @@ export default function StatsPanel() {
           </article>
         </div>
 
-        <form onSubmit={aplicarFiltros} className="bg-white border border-[#E5E7EB] rounded-xl p-3 sm:p-5" data-testid="stats-filtros">
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3 sm:items-end">
-            <label className="flex flex-col gap-1 text-xs font-medium text-[#6B7280] min-w-0">
-              Desde
-              <input type="date" value={fechaDesde} onChange={(e) => { setFechaDesde(e.target.value); setPeriodo('') }} className="field-input py-1.5 sm:py-2 w-full" />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-[#6B7280] min-w-0">
-              Hasta
-              <input type="date" value={fechaHasta} onChange={(e) => { setFechaHasta(e.target.value); setPeriodo('') }} className="field-input py-1.5 sm:py-2 w-full" />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-[#6B7280] min-w-0 col-span-2 sm:col-span-1">
-              Tipo de servicio
-              <select value={tipoServicio} onChange={(e) => setTipoServicio(e.target.value)} className="field-select py-1.5 sm:py-2 w-full sm:min-w-[180px]">
-                <option value="">Todos</option>
+        <form onSubmit={aplicarFiltros} className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm" data-testid="stats-filtros">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              Filtros{filtrosActivos ? ` · ${filtrosActivos} activo${filtrosActivos === 1 ? '' : 's'}` : ''}
+            </p>
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={limpiar}
+                className={`text-xs font-medium text-slate-500 hover:text-slate-800 ${recreacionDosFilas ? 'lg:hidden' : ''}`}
+              >
+                Limpiar
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 items-end gap-2.5 lg:hidden" data-testid="stats-filtros-movil">
+            <CampoFiltro label="Desde">
+              <input type="date" value={fechaDesde} onChange={(e) => { setFechaDesde(e.target.value); setPeriodo('') }} className={FILTRO_CAMPO} />
+            </CampoFiltro>
+            <CampoFiltro label="Hasta">
+              <input type="date" value={fechaHasta} onChange={(e) => { setFechaHasta(e.target.value); setPeriodo('') }} className={FILTRO_CAMPO} />
+            </CampoFiltro>
+            <CampoFiltro label="Actividad" className={!puedeEmpresa && !puedePromotor && !mostrarRecreador ? 'col-span-2' : ''}>
+              <select value={tipoServicio} onChange={(e) => setTipoServicio(e.target.value)} className={FILTRO_CAMPO}>
+                <option value="">Todas</option>
                 {(data?.tipos_servicio ?? []).map((t) => (
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>
-            </label>
-            {puedeRecreador && (
-              <label className="flex flex-col gap-1 text-xs font-medium text-[#6B7280] min-w-0 col-span-2 sm:col-span-1" data-testid="filtro-recreador">
-                Recreador
-                <select value={recreadorId} onChange={(e) => setRecreadorId(e.target.value)} className="field-select py-1.5 sm:py-2 w-full sm:min-w-[180px]">
+            </CampoFiltro>
+            {puedeEmpresa && (
+              <CampoFiltro label="Empresa" data-testid="filtro-empresa">
+                <select value={empresaId} onChange={(e) => setEmpresaId(e.target.value)} className={FILTRO_CAMPO}>
+                  <option value="">Todas</option>
+                  {(data?.empresas ?? []).map((e) => (
+                    <option key={e.id} value={e.id}>{e.nombre}</option>
+                  ))}
+                </select>
+              </CampoFiltro>
+            )}
+            {puedePromotor && (
+              <CampoFiltro
+                label="Promotor"
+                className={!mostrarRecreador ? 'col-span-2' : ''}
+              >
+                <select value={promotorId} onChange={(e) => setPromotorId(e.target.value)} className={FILTRO_CAMPO}>
+                  <option value="">Todos</option>
+                  {(data?.promotores ?? []).map((p) => (
+                    <option key={p.id} value={p.id}>{p.nombre}</option>
+                  ))}
+                </select>
+              </CampoFiltro>
+            )}
+            {mostrarRecreador && (
+              <CampoFiltro label="Recreador" className={!puedePromotor ? 'col-span-2' : ''}>
+                <select value={recreadorId} onChange={(e) => setRecreadorId(e.target.value)} className={FILTRO_CAMPO}>
                   <option value="">Todos</option>
                   {(data?.recreadores ?? []).map((r) => (
                     <option key={r.id} value={r.id}>{r.nombre}</option>
                   ))}
                 </select>
-              </label>
+              </CampoFiltro>
             )}
-            <div className="col-span-2 sm:contents flex items-center gap-2">
-              <button type="submit" className="btn-primary btn-sm w-full sm:w-auto">Aplicar</button>
-              {hasFilters && (
-                <button type="button" onClick={limpiar} className="text-sm text-[#6B7280] hover:text-[#111827] px-2 py-2 shrink-0">
-                  Limpiar
-                </button>
-              )}
-            </div>
+            <button type="submit" className="col-span-2 h-10 w-full rounded-xl bg-[#1A6B3A] px-5 text-xs font-semibold uppercase tracking-wide text-white hover:bg-[#14532D]">
+              Aplicar
+            </button>
           </div>
+
+          {recreacionDosFilas ? (
+            <div className="hidden lg:flex lg:flex-col lg:gap-3" data-testid="stats-filtros-recreacion">
+              <div className="grid grid-cols-4 items-end gap-3">
+                <CampoFiltro label="Desde">
+                  <input type="date" value={fechaDesde} onChange={(e) => { setFechaDesde(e.target.value); setPeriodo('') }} className={FILTRO_CAMPO} />
+                </CampoFiltro>
+                <CampoFiltro label="Hasta">
+                  <input type="date" value={fechaHasta} onChange={(e) => { setFechaHasta(e.target.value); setPeriodo('') }} className={FILTRO_CAMPO} />
+                </CampoFiltro>
+                <CampoFiltro label="Actividad">
+                  <select value={tipoServicio} onChange={(e) => setTipoServicio(e.target.value)} className={FILTRO_CAMPO}>
+                    <option value="">Todas</option>
+                    {(data?.tipos_servicio ?? []).map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </CampoFiltro>
+                <CampoFiltro label="Recreador">
+                  <select value={recreadorId} onChange={(e) => setRecreadorId(e.target.value)} className={FILTRO_CAMPO} data-testid="filtro-recreador">
+                    <option value="">Todos</option>
+                    {(data?.recreadores ?? []).map((r) => (
+                      <option key={r.id} value={r.id}>{r.nombre}</option>
+                    ))}
+                  </select>
+                </CampoFiltro>
+              </div>
+              <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_auto] items-end gap-3">
+                <CampoFiltro label="Empresa">
+                  <select value={empresaId} onChange={(e) => setEmpresaId(e.target.value)} className={FILTRO_CAMPO} data-testid="filtro-empresa">
+                    <option value="">Todas</option>
+                    {(data?.empresas ?? []).map((e) => (
+                      <option key={e.id} value={e.id}>{e.nombre}</option>
+                    ))}
+                  </select>
+                </CampoFiltro>
+                <CampoFiltro label="Promotor">
+                  <select value={promotorId} onChange={(e) => setPromotorId(e.target.value)} className={FILTRO_CAMPO} data-testid="filtro-promotor">
+                    <option value="">Todos</option>
+                    {(data?.promotores ?? []).map((p) => (
+                      <option key={p.id} value={p.id}>{p.nombre}</option>
+                    ))}
+                  </select>
+                </CampoFiltro>
+                <div className="flex h-10 items-center justify-end gap-2">
+                  {hasFilters && (
+                    <button type="button" onClick={limpiar} className="h-10 px-2 text-xs font-medium text-slate-500 hover:text-slate-800">
+                      Limpiar
+                    </button>
+                  )}
+                  <button type="submit" className="h-10 rounded-xl bg-[#1A6B3A] px-5 text-xs font-semibold uppercase tracking-wide text-white hover:bg-[#14532D]">
+                    Aplicar
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div
+              className={`hidden lg:grid lg:items-end lg:gap-3 ${
+                puedePromotor
+                  ? 'lg:grid-cols-[minmax(130px,0.9fr)_minmax(130px,0.9fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.2fr)_auto]'
+                  : 'lg:grid-cols-[minmax(130px,0.9fr)_minmax(130px,0.9fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_auto]'
+              }`}
+              data-testid={esEmpresarial ? 'stats-filtros-empresarial' : 'stats-filtros-recreacion'}
+            >
+              <CampoFiltro label="Desde">
+                <input type="date" value={fechaDesde} onChange={(e) => { setFechaDesde(e.target.value); setPeriodo('') }} className={FILTRO_CAMPO} />
+              </CampoFiltro>
+              <CampoFiltro label="Hasta">
+                <input type="date" value={fechaHasta} onChange={(e) => { setFechaHasta(e.target.value); setPeriodo('') }} className={FILTRO_CAMPO} />
+              </CampoFiltro>
+              <CampoFiltro label="Actividad">
+                <select value={tipoServicio} onChange={(e) => setTipoServicio(e.target.value)} className={FILTRO_CAMPO}>
+                  <option value="">Todas</option>
+                  {(data?.tipos_servicio ?? []).map((t) => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </select>
+              </CampoFiltro>
+              {puedeEmpresa && (
+                <CampoFiltro label="Empresa">
+                  <select value={empresaId} onChange={(e) => setEmpresaId(e.target.value)} className={FILTRO_CAMPO} data-testid="filtro-empresa">
+                    <option value="">Todas</option>
+                    {(data?.empresas ?? []).map((e) => (
+                      <option key={e.id} value={e.id}>{e.nombre}</option>
+                    ))}
+                  </select>
+                </CampoFiltro>
+              )}
+              {puedePromotor && (
+                <CampoFiltro label="Promotor">
+                  <select value={promotorId} onChange={(e) => setPromotorId(e.target.value)} className={FILTRO_CAMPO} data-testid="filtro-promotor">
+                    <option value="">Todos</option>
+                    {(data?.promotores ?? []).map((p) => (
+                      <option key={p.id} value={p.id}>{p.nombre}</option>
+                    ))}
+                  </select>
+                </CampoFiltro>
+              )}
+              <button type="submit" className="h-10 rounded-xl bg-[#1A6B3A] px-5 text-xs font-semibold uppercase tracking-wide text-white hover:bg-[#14532D]">
+                Aplicar
+              </button>
+            </div>
+          )}
         </form>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">

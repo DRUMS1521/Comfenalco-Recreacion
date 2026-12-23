@@ -6,6 +6,7 @@ from app.core.estados import (
     ESTADO_PROGRAMADO,
     ESTADO_VALIDACION,
 )
+from app.models.empresa import Empresa
 from app.models.solicitud import Solicitud
 from tests.conftest import _user, login
 
@@ -282,3 +283,162 @@ def test_endpoints_legacy_siguen_cerrados_a_roles_individuales(client, mundo):
     assert client.get("/stats/admin", headers=recre).status_code == 403
     assert client.get("/stats/empresarial", headers=promo).status_code == 403
     assert client.get("/stats/recreador", headers=promo).status_code == 403
+
+
+def _empresas(db):
+    banco = db.query(Empresa).filter(Empresa.nombre == "Banco Agrario").first()
+    alpina = db.query(Empresa).filter(Empresa.nombre == "Alpina S.A.").first()
+    return banco, alpina
+
+
+def _sembrar_filtros(db, mundo):
+    banco, alpina = _empresas(db)
+    match = _crear(
+        db, mundo["p1"].id,
+        empresa="Banco Agrario",
+        empresa_id=banco.id,
+        fecha_evento="2026-12-10",
+        estado=ESTADO_PROGRAMADO,
+        tipo_servicio="Pausa Activa",
+        gestor_id=mundo["g1"].id,
+    )
+    _asignar(db, match, mundo["rec1"])
+
+    otra_empresa = _crear(
+        db, mundo["p1"].id,
+        empresa="Alpina S.A.",
+        empresa_id=alpina.id,
+        fecha_evento="2026-12-11",
+        estado=ESTADO_PROGRAMADO,
+        tipo_servicio="Pausa Activa",
+        gestor_id=mundo["g1"].id,
+    )
+    _asignar(db, otra_empresa, mundo["rec1"])
+
+    otro_promotor = _crear(
+        db, mundo["p2"].id,
+        empresa="Banco Agrario",
+        empresa_id=banco.id,
+        fecha_evento="2026-12-12",
+        estado=ESTADO_PROGRAMADO,
+        tipo_servicio="Pausa Activa",
+        gestor_id=mundo["g2"].id,
+    )
+    _asignar(db, otro_promotor, mundo["rec1"])
+
+    otro_tipo = _crear(
+        db, mundo["p1"].id,
+        empresa="Banco Agrario",
+        empresa_id=banco.id,
+        fecha_evento="2026-12-13",
+        estado=ESTADO_PROGRAMADO,
+        tipo_servicio="Rumba Kids",
+        gestor_id=mundo["g1"].id,
+    )
+    _asignar(db, otro_tipo, mundo["rec1"])
+
+    otra_fecha = _crear(
+        db, mundo["p1"].id,
+        empresa="Banco Agrario",
+        empresa_id=banco.id,
+        fecha_evento="2026-11-08",
+        estado=ESTADO_FINALIZADO,
+        tipo_servicio="Pausa Activa",
+        gestor_id=mundo["g1"].id,
+    )
+    _asignar(db, otra_fecha, mundo["rec1"])
+
+    otro_recreador = _crear(
+        db, mundo["p1"].id,
+        empresa="Banco Agrario",
+        empresa_id=banco.id,
+        fecha_evento="2026-12-14",
+        estado=ESTADO_PROGRAMADO,
+        tipo_servicio="Pausa Activa",
+        gestor_id=mundo["g1"].id,
+    )
+    _asignar(db, otro_recreador, mundo["rec2"])
+
+    db.commit()
+    return {"match": match, "banco": banco, "alpina": alpina}
+
+
+def test_panel_recreacion_filtra_empresa_promotor_actividad_fecha_y_recreador(client, db, mundo):
+    datos = _sembrar_filtros(db, mundo)
+    data = _panel(
+        client, "admin",
+        view="recreacion",
+        desde="2026-12-01",
+        hasta="2026-12-31",
+        tipo_servicio="Pausa Activa",
+        empresa_id=datos["banco"].id,
+        promotor_id=mundo["p1"].id,
+        recreador_id=mundo["rec1"].id,
+    )
+    assert data["area"] == "recreacion"
+    assert data["total_solicitudes"] == 1
+    assert data["programadas"] == 1
+    assert data["filtros_aplicados"]["empresa_id"] == datos["banco"].id
+    assert data["filtros_aplicados"]["promotor_id"] == mundo["p1"].id
+    assert data["filtros_aplicados"]["recreador_id"] == mundo["rec1"].id
+    assert data["filtros_aplicados"]["tipo_servicio"] == "Pausa Activa"
+    assert data["filtros_aplicados"]["fecha_desde"] == "2026-12-01"
+    assert data["filtros_aplicados"]["fecha_hasta"] == "2026-12-31"
+    nombres_emp = {e["nombre"] for e in data["empresas"]}
+    assert "Banco Agrario" in nombres_emp
+    assert "Alpina S.A." in nombres_emp
+    ids_promo = {p["id"] for p in data["promotores"]}
+    assert mundo["p1"].id in ids_promo
+    assert mundo["p2"].id in ids_promo
+
+
+def test_panel_empresarial_aplica_los_mismos_filtros_base(client, db, mundo):
+    datos = _sembrar_filtros(db, mundo)
+    data = _panel(
+        client, "admin",
+        view="empresarial",
+        fecha_desde="2026-12-01",
+        fecha_hasta="2026-12-31",
+        tipo_servicio="Pausa Activa",
+        empresa_id=datos["banco"].id,
+        promotor_id=mundo["p1"].id,
+    )
+    assert data["area"] == "empresarial"
+    # Quedan el match de rec1 y el de rec2: empresarial no exige recreador.
+    assert data["total_solicitudes"] == 2
+    assert data["empresas"]
+    assert data["promotores"]
+
+
+def test_promotor_no_puede_filtrar_otro_promotor(client, db, mundo):
+    _sembrar_filtros(db, mundo)
+    propio = _panel(client, "promo1", view="recreacion")
+    intento = _panel(client, "promo1", view="recreacion", promotor_id=mundo["p2"].id)
+    assert propio["puede_filtrar_promotor"] is False
+    assert intento["total_solicitudes"] == propio["total_solicitudes"]
+    assert intento["filtros_aplicados"]["promotor_id"] is None
+    assert intento["promotores"] == []
+
+
+def test_gestor_ignora_promotor_fuera_de_su_equipo(client, db, mundo):
+    _sembrar_filtros(db, mundo)
+    propio = _panel(client, "gestor1")
+    intento = _panel(client, "gestor1", promotor_id=mundo["p2"].id)
+    assert intento["total_solicitudes"] == propio["total_solicitudes"]
+    assert intento["filtros_aplicados"]["promotor_id"] is None
+    ids = {p["id"] for p in propio["promotores"]}
+    assert mundo["p1"].id in ids
+    assert mundo["p2"].id not in ids
+
+
+def test_recreador_filtra_empresa_sin_ampliar_alcance(client, db, mundo):
+    datos = _sembrar_filtros(db, mundo)
+    data = _panel(client, "recre1", empresa_id=datos["banco"].id, recreador_id=mundo["rec2"].id)
+    assert data["puede_filtrar_recreador"] is False
+    assert data["filtros_aplicados"]["recreador_id"] is None
+    assert data["total_solicitudes"] == 4
+    nombres = {e["nombre"] for e in data["empresas"]}
+    assert "Banco Agrario" in nombres
+    assert "Alpina S.A." in nombres
+    filtrado_alpina = _panel(client, "recre1", empresa_id=datos["alpina"].id)
+    assert filtrado_alpina["total_solicitudes"] == 1
