@@ -683,8 +683,8 @@ export default function DashboardPage() {
           </div>
           )}
 
-          {/* Stats / Filtros */}
-          {tab !== 'estadisticas' && tab !== 'empresas' && tab !== 'viaticos' && tab !== 'cotizaciones' && !isPromotor && (
+          {/* KPIs de solicitudes: solo en la vista de Solicitudes */}
+          {tab === 'lista' && !isPromotor && (
             isAdmin ? (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 {ADMIN_STATS.map((s) => {
