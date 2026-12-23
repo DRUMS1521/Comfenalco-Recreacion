@@ -8,15 +8,12 @@ import CalendarioDetalleModal, {
   nombrePromotorEvento,
   nombresRecreadoresEvento,
 } from './CalendarioDetalleModal'
+import { VISTAS_CALENDARIO, vistaInicialCalendario } from './calendarioVista'
 
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const DIAS_FULL = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
-const VISTAS = [
-  ['dia', 'Día'],
-  ['semana', 'Semana'],
-  ['mes', 'Mes'],
-]
+const VISTAS = VISTAS_CALENDARIO
 
 function ymd(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -166,7 +163,7 @@ function TarjetaEvento({ evento, onOpen, compact = false }) {
 export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
   const hoy = new Date()
   hoy.setHours(0, 0, 0, 0)
-  const [vista, setVista] = useState('mes')
+  const [vista, setVista] = useState(() => vistaInicialCalendario(rol))
   const [cursor, setCursor] = useState(hoy)
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
