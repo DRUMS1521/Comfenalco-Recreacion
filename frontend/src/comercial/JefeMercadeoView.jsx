@@ -58,6 +58,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
           {errorCarga}
         </AlertBanner>
       )}
+      {tab !== 'calendario' && (
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-ink-900">Estadísticas de Mercadeo</h1>
@@ -65,6 +66,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
         </div>
         <button onClick={() => setShowEmpresa(true)} className="btn-primary">+ Crear empresa</button>
       </div>
+      )}
 
       <div className="flex gap-1 border-b border-ink-200">
         {[
@@ -88,7 +90,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
         <EmpresasView soloCrear />
       )}
 
-      {tab === 'calendario' && <CalendarioComercial rol="jefe" titulo="Calendario mensual" />}
+      {tab === 'calendario' && <CalendarioComercial rol="jefe" titulo="Calendario de mercadeo" />}
 
       {tab === 'resumen' && (
         <>
