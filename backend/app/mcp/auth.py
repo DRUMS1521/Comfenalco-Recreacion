@@ -1,15 +1,20 @@
-"""Autenticación fail-closed del endpoint MCP Super Admin."""
+"""Autenticación fail-closed del endpoint MCP, con token maestro y tokens por rol."""
 from __future__ import annotations
 
+import hashlib
 import hmac
 import os
-from typing import Optional, Tuple
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Optional, Tuple, Union
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.mcp.roles import asegurar_configs_roles, rol_mcp_habilitado
+from app.models.mcp_token import McpToken
 from app.models.user import User
 
 WRITE_TOOLS = {
@@ -20,6 +25,23 @@ WRITE_TOOLS = {
     "create_sucursal",
     "create_db_backup",
 }
+
+WRITE_TOOLS_SUPER_ADMIN = {
+    "create_user",
+    "set_user_active",
+    "update_user_roles",
+    "create_db_backup",
+}
+
+
+@dataclass
+class McpAuthContext:
+    role: str
+    user: Optional[User]
+    user_id: Optional[int]
+    token_id: Optional[int]
+    actor_email: Optional[str]
+    is_env_master: bool = False
 
 
 def mcp_token_configurado() -> str:
@@ -54,6 +76,10 @@ def token_valido(recibido: Optional[str], esperado: str) -> bool:
     return hmac.compare_digest(recibido.encode("utf-8"), esperado.encode("utf-8"))
 
 
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 def respuesta_mcp_cerrado() -> JSONResponse:
     return JSONResponse(
         status_code=503,
@@ -74,8 +100,102 @@ def respuesta_no_autorizado() -> JSONResponse:
     )
 
 
+def hay_tokens_activos(db: Session) -> bool:
+    return (
+        db.query(McpToken.id)
+        .filter(McpToken.is_active.is_(True))
+        .first()
+        is not None
+    )
+
+
+def _ahora() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _expirado(expires_at: Optional[datetime]) -> bool:
+    if not expires_at:
+        return False
+    valor = expires_at
+    if valor.tzinfo is None:
+        valor = valor.replace(tzinfo=timezone.utc)
+    return valor <= _ahora()
+
+
+def _marcar_uso(db: Session, fila: McpToken) -> None:
+    fila.usage_count = int(fila.usage_count or 0) + 1
+    fila.last_used_at = _ahora()
+    db.add(fila)
+    db.commit()
+
+
+def autenticar_token_db(db: Session, recibido: str) -> Optional[McpAuthContext]:
+    asegurar_configs_roles(db)
+    digest = hash_token(recibido)
+    fila = (
+        db.query(McpToken)
+        .filter(McpToken.token_hash == digest, McpToken.is_active.is_(True))
+        .first()
+    )
+    if not fila:
+        return None
+    if _expirado(fila.expires_at):
+        return None
+    if not rol_mcp_habilitado(db, fila.role):
+        return None
+    user = None
+    if fila.user_id:
+        user = db.query(User).filter(User.id == fila.user_id).first()
+        if not user or not user.is_active:
+            return None
+    _marcar_uso(db, fila)
+    email = user.email if user else None
+    return McpAuthContext(
+        role=fila.role,
+        user=user,
+        user_id=user.id if user else fila.user_id,
+        token_id=fila.id,
+        actor_email=email,
+        is_env_master=False,
+    )
+
+
+def contexto_maestro(db: Session) -> McpAuthContext:
+    actor, email = resolver_actor(db)
+    return McpAuthContext(
+        role="super_admin",
+        user=actor,
+        user_id=actor.id if actor else None,
+        token_id=None,
+        actor_email=email or (actor.email if actor else None),
+        is_env_master=True,
+    )
+
+
+def autenticar_request(
+    request: Request, db: Session
+) -> Union[McpAuthContext, JSONResponse]:
+    """Devuelve el contexto MCP o la respuesta HTTP de rechazo."""
+    esperado = mcp_token_configurado()
+    recibido = extraer_bearer(request)
+    if esperado and token_valido(recibido, esperado):
+        return contexto_maestro(db)
+
+    if recibido:
+        ctx = autenticar_token_db(db, recibido)
+        if ctx:
+            return ctx
+
+    if not esperado and not hay_tokens_activos(db):
+        return respuesta_mcp_cerrado()
+    return respuesta_no_autorizado()
+
+
 def autorizar_request(request: Request) -> Optional[JSONResponse]:
-    """None si la request puede continuar; si no, la respuesta HTTP de rechazo."""
+    """Compatibilidad v1: solo valida el token maestro de entorno.
+
+    El endpoint `/mcp` usa `autenticar_request`, que también acepta tokens por rol.
+    """
     esperado = mcp_token_configurado()
     if not esperado:
         return respuesta_mcp_cerrado()
@@ -120,6 +240,14 @@ def exigir_super_admin_escritura(db: Session) -> User:
         "No hay ningún Super Admin activo. "
         "Las operaciones de escritura MCP están bloqueadas."
     )
+
+
+def exigir_actor_escritura(db: Session, ctx: Optional[McpAuthContext]) -> Optional[User]:
+    if ctx is None or ctx.role == "super_admin":
+        return exigir_super_admin_escritura(db)
+    if ctx.user and ctx.user.is_active:
+        return ctx.user
+    raise ValueError("El usuario vinculado a este MCP no está activo.")
 
 
 def client_ip(request: Request) -> Optional[str]:

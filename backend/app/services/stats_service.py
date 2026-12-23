@@ -366,6 +366,8 @@ def resolver_alcance_stats(user: User) -> Dict[str, Any]:
             "puede_filtrar_promotor": True,
             "puede_filtrar_empresa": True,
             "puede_alternar_area": True,
+            "areas_disponibles": ["recreacion", "empresarial"],
+            "area_default": "recreacion",
         }
     if es_jefe_mercadeo(user):
         return {
@@ -374,10 +376,12 @@ def resolver_alcance_stats(user: User) -> Dict[str, Any]:
             "alcance_label": "Área comercial",
             "alcance_badge": "Área comercial · Jefe de Mercadeo",
             "cargo_label": user.cargo or CARGO_JEFE_MERCADEO,
-            "puede_filtrar_recreador": True,
+            "puede_filtrar_recreador": False,
             "puede_filtrar_promotor": True,
             "puede_filtrar_empresa": True,
             "puede_alternar_area": False,
+            "areas_disponibles": ["empresarial"],
+            "area_default": "empresarial",
         }
     if es_gestor_comercial(user):
         return {
@@ -390,6 +394,8 @@ def resolver_alcance_stats(user: User) -> Dict[str, Any]:
             "puede_filtrar_promotor": True,
             "puede_filtrar_empresa": True,
             "puede_alternar_area": False,
+            "areas_disponibles": ["empresarial"],
+            "area_default": "empresarial",
         }
     if es_promotor_comercial(user):
         return {
@@ -402,6 +408,8 @@ def resolver_alcance_stats(user: User) -> Dict[str, Any]:
             "puede_filtrar_promotor": False,
             "puede_filtrar_empresa": True,
             "puede_alternar_area": False,
+            "areas_disponibles": ["empresarial"],
+            "area_default": "empresarial",
         }
     if user.is_recreador:
         return {
@@ -414,6 +422,8 @@ def resolver_alcance_stats(user: User) -> Dict[str, Any]:
             "puede_filtrar_promotor": True,
             "puede_filtrar_empresa": True,
             "puede_alternar_area": False,
+            "areas_disponibles": ["recreacion"],
+            "area_default": "recreacion",
         }
     if user.is_cotizador:
         return {
@@ -424,8 +434,10 @@ def resolver_alcance_stats(user: User) -> Dict[str, Any]:
             "cargo_label": user.cargo or CARGO_COTIZADOR,
             "puede_filtrar_recreador": False,
             "puede_filtrar_promotor": False,
-            "puede_filtrar_empresa": True,
+            "puede_filtrar_empresa": False,
             "puede_alternar_area": False,
+            "areas_disponibles": ["recreacion"],
+            "area_default": "recreacion",
         }
     return {
         "rol": "usuario",
@@ -435,16 +447,21 @@ def resolver_alcance_stats(user: User) -> Dict[str, Any]:
         "cargo_label": user.cargo or "Usuario",
         "puede_filtrar_recreador": False,
         "puede_filtrar_promotor": False,
-        "puede_filtrar_empresa": True,
+        "puede_filtrar_empresa": False,
         "puede_alternar_area": False,
+        "areas_disponibles": ["recreacion"],
+        "area_default": "recreacion",
     }
 
 
-def _query_alcance_stats(db: Session, user: User):
+def _query_alcance_stats(db: Session, user: User, area: str = "recreacion"):
     """Replica el alcance de los listados: admin, recreador, comercial y resto."""
     query = db.query(Solicitud).filter(Solicitud.estado != ESTADO_ELIMINADO)
     if user.is_admin or user.is_super_admin:
-        return query.filter(~Solicitud.estado.in_(list(ESTADOS_OCULTOS_RECREACION)))
+        # Recreación no opera el circuito comercial; Empresarial sí lo incluye.
+        if area != "empresarial":
+            return query.filter(~Solicitud.estado.in_(list(ESTADOS_OCULTOS_RECREACION)))
+        return query
     if es_jefe_mercadeo(user) or es_gestor_comercial(user) or es_promotor_comercial(user):
         return aplicar_alcance_comercial(query, db, user)
     if user.is_recreador:
@@ -457,139 +474,94 @@ def _query_alcance_stats(db: Session, user: User):
     return query.filter(Solicitud.user_id == user.id)
 
 
-def _nombre_empresa_norm(valor: Optional[str]) -> str:
+def _nombre_norm(valor: Optional[str]) -> str:
     return (valor or "").strip().lower()
 
 
-def _aplicar_filtro_empresa(query, db: Session, empresa_id: int):
-    """Cruza por FK y, en filas históricas sin FK, por nombre normalizado."""
-    empresa = db.query(Empresa).filter(Empresa.id == empresa_id).first()
-    if not empresa:
-        return query.filter(Solicitud.id == -1)
-    nombre = _nombre_empresa_norm(empresa.nombre)
-    return query.filter(
-        or_(
-            Solicitud.empresa_id == empresa.id,
+def _ids_promotores_comerciales(db: Session) -> List[int]:
+    return [u.id for u in db.query(User).all() if es_promotor_comercial(u)]
+
+
+def _catalogo_empresas(db: Session) -> Tuple[Dict[int, Empresa], Dict[str, Empresa]]:
+    empresas = db.query(Empresa).order_by(Empresa.nombre.asc()).all()
+    por_id = {e.id: e for e in empresas}
+    por_nombre = {_nombre_norm(e.nombre): e for e in empresas if e.nombre}
+    return por_id, por_nombre
+
+
+def _filtro_solicitudes_empresariales(db: Session):
+    """Solicitudes corporativas: FK de empresa, nombre registrado, promotor o gestor."""
+    _, por_nombre = _catalogo_empresas(db)
+    nombres = list(por_nombre.keys())
+    promotor_ids = _ids_promotores_comerciales(db)
+    condiciones = [
+        Solicitud.empresa_id.isnot(None),
+        Solicitud.gestor_id.isnot(None),
+        Solicitud.estado.in_([
+            ESTADO_VALIDACION,
+            ESTADO_DEVUELTA_RECREACION,
+            ESTADO_REPROG_COMERCIAL,
+        ]),
+    ]
+    if nombres:
+        condiciones.append(
             and_(
                 Solicitud.empresa_id.is_(None),
-                func.lower(func.trim(Solicitud.empresa)) == nombre,
-            ),
+                func.lower(func.trim(Solicitud.empresa)).in_(nombres),
+            )
         )
+    if promotor_ids:
+        condiciones.append(Solicitud.user_id.in_(promotor_ids))
+    return or_(*condiciones)
+
+
+def _filtro_empresa(empresa: Empresa):
+    nombre = _nombre_norm(empresa.nombre)
+    return or_(
+        Solicitud.empresa_id == empresa.id,
+        and_(
+            Solicitud.empresa_id.is_(None),
+            func.lower(func.trim(Solicitud.empresa)) == nombre,
+        ),
     )
 
 
-def _resolver_promotor_filtro(
-    db: Session,
-    user: User,
-    alcance: Dict[str, Any],
-    promotor_id: Optional[int],
-) -> Optional[int]:
-    if not promotor_id or not alcance.get("puede_filtrar_promotor"):
-        return None
-    if alcance["rol"] == "gestor":
-        if promotor_id not in ids_promotores_de_gestor(db, user.id):
-            return None
-    return promotor_id
+def _resolver_area(alcance: Dict[str, Any], area: Optional[str]) -> str:
+    pedido = (area or "").strip().lower()
+    disponibles = alcance.get("areas_disponibles") or [alcance.get("area_default") or "recreacion"]
+    default = alcance.get("area_default") or disponibles[0]
+    if pedido not in ("recreacion", "empresarial"):
+        return default
+    if pedido not in disponibles:
+        return default
+    return pedido
 
 
-def _opciones_empresas(db: Session, alcance: Dict[str, Any], base_q) -> List[Dict[str, Any]]:
-    if not alcance.get("puede_filtrar_empresa"):
-        return []
-    if alcance["rol"] == "admin":
-        return [
-            {"id": e.id, "nombre": e.nombre}
-            for e in db.query(Empresa).order_by(Empresa.nombre).all()
-        ]
-    catalogo = db.query(Empresa).all()
-    por_id = {e.id: e for e in catalogo}
-    por_nombre = {_nombre_empresa_norm(e.nombre): e for e in catalogo}
-    vistos: Dict[int, Dict[str, Any]] = {}
-    for empresa_id, nombre in base_q.with_entities(Solicitud.empresa_id, Solicitud.empresa).distinct().all():
-        empresa = por_id.get(empresa_id) if empresa_id else por_nombre.get(_nombre_empresa_norm(nombre))
-        if empresa:
-            vistos[empresa.id] = {"id": empresa.id, "nombre": empresa.nombre}
-    return sorted(vistos.values(), key=lambda item: item["nombre"].lower())
-
-
-def _opciones_promotores(db: Session, user: User, alcance: Dict[str, Any], base_q) -> List[Dict[str, Any]]:
+def _promotores_visibles(db: Session, user: User, alcance: Dict[str, Any]) -> List[Dict[str, Any]]:
     if not alcance.get("puede_filtrar_promotor"):
         return []
-    if alcance["rol"] in ("admin", "jefe_mercadeo"):
-        usuarios = db.query(User).filter(User.is_active == True).order_by(User.full_name).all()  # noqa: E712
-        return [
-            {"id": u.id, "nombre": u.full_name or u.username}
-            for u in usuarios if es_promotor_comercial(u)
-        ]
+    query = db.query(User).filter(User.is_active == True)  # noqa: E712
     if alcance["rol"] == "gestor":
         ids = ids_promotores_de_gestor(db, user.id)
         if not ids:
             return []
-        usuarios = db.query(User).filter(User.id.in_(ids)).order_by(User.full_name).all()
-        return [{"id": u.id, "nombre": u.full_name or u.username} for u in usuarios]
-    ids = {row[0] for row in base_q.with_entities(Solicitud.user_id).distinct().all() if row[0]}
-    if not ids:
-        return []
-    usuarios = db.query(User).filter(User.id.in_(ids)).order_by(User.full_name).all()
+        query = query.filter(User.id.in_(ids))
+    users = query.order_by(User.full_name).all()
     return [
         {"id": u.id, "nombre": u.full_name or u.username}
-        for u in usuarios if es_promotor_comercial(u)
+        for u in users
+        if es_promotor_comercial(u)
     ]
 
 
-def get_stats_panel(
-    db: Session,
-    current_user: User,
-    fecha_desde: Optional[str] = None,
-    fecha_hasta: Optional[str] = None,
-    tipo_servicio: Optional[str] = None,
-    recreador_id: Optional[int] = None,
-    empresa_id: Optional[int] = None,
-    promotor_id: Optional[int] = None,
-    area: Optional[str] = None,
-    incluir_administrativo: bool = False,
-) -> Dict[str, Any]:
-    alcance = resolver_alcance_stats(current_user)
-    area_norm = (area or "recreacion").strip().lower()
-    if area_norm not in ("recreacion", "empresarial"):
-        area_norm = "recreacion"
-    if not alcance["puede_alternar_area"]:
-        area_norm = "recreacion"
+def _promotor_en_alcance(db: Session, user: User, alcance: Dict[str, Any], promotor_id: int) -> bool:
+    if not alcance.get("puede_filtrar_promotor"):
+        return False
+    visibles = {p["id"] for p in _promotores_visibles(db, user, alcance)}
+    return promotor_id in visibles
 
-    if alcance["rol"] == "admin":
-        alcance["alcance_badge"] = (
-            "Consolidado · Empresarial" if area_norm == "empresarial" else "Consolidado · Recreación"
-        )
 
-    # Filtros que ampliarían el alcance se ignoran: nunca se confía en el query param.
-    recreador_filtro = recreador_id if alcance["puede_filtrar_recreador"] else None
-    empresa_filtro = empresa_id if alcance.get("puede_filtrar_empresa") else None
-    promotor_filtro = _resolver_promotor_filtro(db, current_user, alcance, promotor_id)
-
-    base_q = excluir_administrativas(_query_alcance_stats(db, current_user), incluir_administrativo)
-    if recreador_filtro:
-        base_q = base_q.filter(
-            or_(
-                Solicitud.recreador_id == recreador_filtro,
-                Solicitud.recreadores.any(User.id == recreador_filtro),
-            )
-        )
-
-    empresas = _opciones_empresas(db, alcance, base_q)
-    promotores = _opciones_promotores(db, current_user, alcance, base_q)
-
-    if empresa_filtro:
-        base_q = _aplicar_filtro_empresa(base_q, db, empresa_filtro)
-    if promotor_filtro:
-        base_q = base_q.filter(Solicitud.user_id == promotor_filtro)
-
-    tipos_q = _apply_filters(base_q, fecha_desde, fecha_hasta, None)
-    tipos_servicio = sorted({
-        row[0] for row in tipos_q.with_entities(Solicitud.tipo_servicio).all() if row[0]
-    })
-
-    filtered_q = _apply_filters(base_q, fecha_desde, fecha_hasta, tipo_servicio)
-    solicitudes = filtered_q.order_by(Solicitud.fecha_evento.asc()).all()
-
+def _metricas_comunes(solicitudes: List[Solicitud], fecha_desde: Optional[str], fecha_hasta: Optional[str]) -> Dict[str, Any]:
     total = len(solicitudes)
     finalizadas_list = [s for s in solicitudes if s.estado in ESTADOS_FINALIZADAS]
     programadas_list = [s for s in solicitudes if s.estado in ESTADOS_PROGRAMADAS]
@@ -605,6 +577,7 @@ def get_stats_panel(
     horas_finalizadas = sum(_calc_hours(s.hora_inicio, s.hora_fin) for s in finalizadas_list)
     tasa = round((finalizadas / total) * 100, 1) if total else 0.0
     promedio = round(horas_finalizadas / finalizadas, 1) if finalizadas else 0.0
+    asistentes = sum(int(s.cantidad_personas or 0) for s in solicitudes)
 
     por_mes: Dict[str, Dict[str, int]] = {}
     for s in solicitudes:
@@ -631,12 +604,249 @@ def get_stats_panel(
     for s in solicitudes:
         tipo_count[s.tipo_servicio] = tipo_count.get(s.tipo_servicio, 0) + 1
 
+    return {
+        "total": total,
+        "finalizadas": finalizadas,
+        "programadas": programadas,
+        "por_corregir": por_corregir,
+        "pendientes": pendientes,
+        "total_verificadas": total_verificadas,
+        "horas_finalizadas": round(horas_finalizadas, 1),
+        "tasa_cumplimiento": tasa,
+        "promedio_horas_actividad": promedio,
+        "asistentes": asistentes,
+        "tendencia_mensual": tendencia,
+        "tipo_count": tipo_count,
+        "finalizadas_list": finalizadas_list,
+    }
+
+
+def _ranking_recreadores(db: Session, solicitudes: List[Solicitud], recreador_id: Optional[int]) -> List[Dict[str, Any]]:
+    recreadores_map: Dict[int, Dict[str, Any]] = {}
+    for s in solicitudes:
+        ids_asignados = {r.id for r in s.recreadores}
+        if s.recreador_id:
+            ids_asignados.add(s.recreador_id)
+        for rid in ids_asignados:
+            if rid not in recreadores_map:
+                user = db.query(User).filter(User.id == rid).first()
+                recreadores_map[rid] = {
+                    "id": rid,
+                    "nombre": (user.full_name or user.username) if user else str(rid),
+                    "total": 0,
+                    "finalizadas": 0,
+                    "programadas": 0,
+                    "horas": 0.0,
+                }
+            recreadores_map[rid]["total"] += 1
+            if s.estado in ESTADOS_FINALIZADAS:
+                recreadores_map[rid]["finalizadas"] += 1
+                recreadores_map[rid]["horas"] += _calc_hours(s.hora_inicio, s.hora_fin)
+            elif s.estado in ESTADOS_PROGRAMADAS:
+                recreadores_map[rid]["programadas"] += 1
+
+    ranking = sorted(
+        list(recreadores_map.values()),
+        key=lambda item: (-item["finalizadas"], -item["total"], item["nombre"]),
+    )
+    for item in ranking:
+        item["horas"] = round(item["horas"], 1)
+        item["tasa_cumplimiento"] = round((item["finalizadas"] / item["total"]) * 100, 1) if item["total"] else 0.0
+    if recreador_id:
+        ranking = [r for r in ranking if r["id"] == recreador_id]
+    return ranking
+
+
+def _clave_empresa(sol: Solicitud, por_id: Dict[int, Empresa], por_nombre: Dict[str, Empresa]) -> Tuple[Optional[int], str]:
+    if sol.empresa_id and sol.empresa_id in por_id:
+        emp = por_id[sol.empresa_id]
+        return emp.id, emp.nombre
+    nombre = (sol.empresa or "").strip() or "Sin empresa"
+    emp = por_nombre.get(_nombre_norm(nombre))
+    if emp:
+        return emp.id, emp.nombre
+    return None, nombre
+
+
+def _ranking_empresas(
+    solicitudes: List[Solicitud],
+    por_id: Dict[int, Empresa],
+    por_nombre: Dict[str, Empresa],
+) -> List[Dict[str, Any]]:
+    empresas_map: Dict[str, Dict[str, Any]] = {}
+    for s in solicitudes:
+        emp_id, nombre = _clave_empresa(s, por_id, por_nombre)
+        clave = f"id:{emp_id}" if emp_id else f"nombre:{_nombre_norm(nombre)}"
+        if clave not in empresas_map:
+            empresas_map[clave] = {
+                "id": emp_id,
+                "nombre": nombre,
+                "total": 0,
+                "finalizadas": 0,
+                "programadas": 0,
+                "horas": 0.0,
+                "asistentes": 0,
+            }
+        empresas_map[clave]["total"] += 1
+        empresas_map[clave]["asistentes"] += int(s.cantidad_personas or 0)
+        if s.estado in ESTADOS_FINALIZADAS:
+            empresas_map[clave]["finalizadas"] += 1
+            empresas_map[clave]["horas"] += _calc_hours(s.hora_inicio, s.hora_fin)
+        elif s.estado in ESTADOS_PROGRAMADAS:
+            empresas_map[clave]["programadas"] += 1
+
+    ranking = sorted(
+        list(empresas_map.values()),
+        key=lambda item: (-item["total"], -item["horas"], item["nombre"]),
+    )
+    for item in ranking:
+        item["horas"] = round(item["horas"], 1)
+        item["tasa_cumplimiento"] = round((item["finalizadas"] / item["total"]) * 100, 1) if item["total"] else 0.0
+    return ranking
+
+
+def _ranking_promotores(db: Session, solicitudes: List[Solicitud]) -> List[Dict[str, Any]]:
+    creadores = {s.user_id for s in solicitudes if s.user_id}
+    users = {
+        u.id: u
+        for u in db.query(User).filter(User.id.in_(list(creadores) or [-1])).all()
+    }
+    ranking_map: Dict[int, Dict[str, Any]] = {}
+    for s in solicitudes:
+        creador = users.get(s.user_id)
+        if not creador or not es_promotor_comercial(creador):
+            continue
+        if creador.id not in ranking_map:
+            ranking_map[creador.id] = {
+                "id": creador.id,
+                "nombre": creador.full_name or creador.username,
+                "total": 0,
+                "finalizadas": 0,
+                "programadas": 0,
+                "horas": 0.0,
+            }
+        ranking_map[creador.id]["total"] += 1
+        if s.estado in ESTADOS_FINALIZADAS:
+            ranking_map[creador.id]["finalizadas"] += 1
+            ranking_map[creador.id]["horas"] += _calc_hours(s.hora_inicio, s.hora_fin)
+        elif s.estado in ESTADOS_PROGRAMADAS:
+            ranking_map[creador.id]["programadas"] += 1
+
+    ranking = sorted(
+        list(ranking_map.values()),
+        key=lambda item: (-item["total"], -item["finalizadas"], item["nombre"]),
+    )
+    for item in ranking:
+        item["horas"] = round(item["horas"], 1)
+        item["tasa_cumplimiento"] = round((item["finalizadas"] / item["total"]) * 100, 1) if item["total"] else 0.0
+    return ranking
+
+
+def get_stats_panel(
+    db: Session,
+    current_user: User,
+    fecha_desde: Optional[str] = None,
+    fecha_hasta: Optional[str] = None,
+    tipo_servicio: Optional[str] = None,
+    recreador_id: Optional[int] = None,
+    empresa_id: Optional[int] = None,
+    promotor_id: Optional[int] = None,
+    area: Optional[str] = None,
+    incluir_administrativo: bool = False,
+) -> Dict[str, Any]:
+    alcance = resolver_alcance_stats(current_user)
+    area_norm = _resolver_area(alcance, area)
+
+    if alcance["rol"] == "admin":
+        alcance["alcance_badge"] = (
+            "Consolidado · Empresarial" if area_norm == "empresarial" else "Consolidado · Recreación"
+        )
+        alcance["alcance_label"] = (
+            "Consolidado empresarial" if area_norm == "empresarial" else "Consolidado del área"
+        )
+
+    # Filtros que ampliarían el alcance se ignoran: nunca se confía en el query param.
+    recreador_filtro = recreador_id if (area_norm == "recreacion" and alcance["puede_filtrar_recreador"]) else None
+    empresa_filtro = empresa_id if alcance["puede_filtrar_empresa"] else None
+    promotor_filtro = None
+    if promotor_id and _promotor_en_alcance(db, current_user, alcance, promotor_id):
+        promotor_filtro = promotor_id
+
+    base_q = excluir_administrativas(
+        _query_alcance_stats(db, current_user, area_norm),
+        incluir_administrativo,
+    )
+    if area_norm == "empresarial":
+        base_q = base_q.filter(_filtro_solicitudes_empresariales(db))
+    if recreador_filtro:
+        base_q = base_q.filter(
+            or_(
+                Solicitud.recreador_id == recreador_filtro,
+                Solicitud.recreadores.any(User.id == recreador_filtro),
+            )
+        )
+    if empresa_filtro:
+        empresa = db.query(Empresa).filter(Empresa.id == empresa_filtro).first()
+        if empresa:
+            base_q = base_q.filter(_filtro_empresa(empresa))
+        else:
+            base_q = base_q.filter(Solicitud.id == -1)
+    if promotor_filtro:
+        base_q = base_q.filter(Solicitud.user_id == promotor_filtro)
+
+    tipos_q = _apply_filters(base_q, fecha_desde, fecha_hasta, None)
+    tipos_servicio = sorted({
+        row[0] for row in tipos_q.with_entities(Solicitud.tipo_servicio).all() if row[0]
+    })
+
+    filtered_q = _apply_filters(base_q, fecha_desde, fecha_hasta, tipo_servicio)
+    solicitudes = filtered_q.order_by(Solicitud.fecha_evento.asc()).all()
+    metricas = _metricas_comunes(solicitudes, fecha_desde, fecha_hasta)
+
     recreadores = []
-    if alcance["puede_filtrar_recreador"]:
-        recreadores = [
-            {"id": u.id, "nombre": u.full_name or u.username}
-            for u in db.query(User).filter(User.is_recreador == True, User.is_active == True).order_by(User.full_name).all()  # noqa: E712
-        ]
+    por_recreador: List[Dict[str, Any]] = []
+    empresas: List[Dict[str, Any]] = []
+    promotores: List[Dict[str, Any]] = []
+    por_empresa: List[Dict[str, Any]] = []
+    por_promotor: List[Dict[str, Any]] = []
+    empresas_atendidas = 0
+    empresas_registradas = 0
+    cobertura_empresas = 0.0
+    promedio_horas_empresa = 0.0
+
+    if alcance["puede_filtrar_empresa"]:
+        por_id_catalogo, _ = _catalogo_empresas(db)
+        empresas = [{"id": e.id, "nombre": e.nombre} for e in por_id_catalogo.values()]
+        empresas.sort(key=lambda item: item["nombre"])
+    if alcance["puede_filtrar_promotor"]:
+        promotores = _promotores_visibles(db, current_user, alcance)
+
+    if area_norm == "recreacion":
+        if alcance["puede_filtrar_recreador"]:
+            recreadores = [
+                {"id": u.id, "nombre": u.full_name or u.username}
+                for u in db.query(User).filter(User.is_recreador == True, User.is_active == True).order_by(User.full_name).all()  # noqa: E712
+            ]
+            por_recreador = _ranking_recreadores(db, solicitudes, recreador_filtro)
+    else:
+        por_id, por_nombre = _catalogo_empresas(db)
+        empresas_registradas = len(por_id)
+        por_empresa = _ranking_empresas(solicitudes, por_id, por_nombre)
+        empresas_atendidas = len(por_empresa)
+        cobertura_empresas = (
+            round((empresas_atendidas / empresas_registradas) * 100, 1) if empresas_registradas else 0.0
+        )
+        promedio_horas_empresa = (
+            round(metricas["horas_finalizadas"] / empresas_atendidas, 1) if empresas_atendidas else 0.0
+        )
+        if alcance["rol"] != "promotor":
+            por_promotor = _ranking_promotores(db, solicitudes)
+            if promotor_filtro:
+                por_promotor = [p for p in por_promotor if p["id"] == promotor_filtro]
+
+    puede_filtrar_recreador = bool(area_norm == "recreacion" and alcance["puede_filtrar_recreador"])
+    puede_filtrar_promotor = bool(alcance["puede_filtrar_promotor"])
+    puede_filtrar_empresa = bool(alcance["puede_filtrar_empresa"])
 
     return {
         "alcance_rol": alcance["alcance_rol"],
@@ -645,25 +855,34 @@ def get_stats_panel(
         "rol": alcance["rol"],
         "cargo_label": alcance["cargo_label"],
         "area": area_norm,
-        "puede_filtrar_recreador": alcance["puede_filtrar_recreador"],
-        "puede_filtrar_promotor": alcance["puede_filtrar_promotor"],
-        "puede_filtrar_empresa": alcance["puede_filtrar_empresa"],
+        "areas_disponibles": alcance["areas_disponibles"],
+        "puede_filtrar_recreador": puede_filtrar_recreador,
+        "puede_filtrar_promotor": puede_filtrar_promotor,
+        "puede_filtrar_empresa": puede_filtrar_empresa,
         "puede_alternar_area": alcance["puede_alternar_area"],
-        "total_solicitudes": total,
-        "finalizadas": finalizadas,
-        "programadas": programadas,
-        "por_corregir": por_corregir,
-        "pendientes": pendientes,
-        "total_verificadas": total_verificadas,
-        "tasa_cumplimiento": tasa,
-        "horas_finalizadas": round(horas_finalizadas, 1),
-        "promedio_horas_actividad": promedio,
-        "tendencia_mensual": tendencia,
-        "por_tipo_servicio": _agrupar_tipos(tipo_count),
+        "total_solicitudes": metricas["total"],
+        "finalizadas": metricas["finalizadas"],
+        "programadas": metricas["programadas"],
+        "por_corregir": metricas["por_corregir"],
+        "pendientes": metricas["pendientes"],
+        "total_verificadas": metricas["total_verificadas"],
+        "tasa_cumplimiento": metricas["tasa_cumplimiento"],
+        "horas_finalizadas": metricas["horas_finalizadas"],
+        "promedio_horas_actividad": metricas["promedio_horas_actividad"],
+        "asistentes": metricas["asistentes"],
+        "empresas_atendidas": empresas_atendidas,
+        "empresas_registradas": empresas_registradas,
+        "cobertura_empresas": cobertura_empresas,
+        "promedio_horas_empresa": promedio_horas_empresa,
+        "tendencia_mensual": metricas["tendencia_mensual"],
+        "por_tipo_servicio": _agrupar_tipos(metricas["tipo_count"]),
         "tipos_servicio": tipos_servicio,
         "recreadores": recreadores,
+        "por_recreador": por_recreador,
         "empresas": empresas,
         "promotores": promotores,
+        "por_empresa": por_empresa,
+        "por_promotor": por_promotor,
         "filtros_aplicados": {
             "fecha_desde": fecha_desde,
             "fecha_hasta": fecha_hasta,

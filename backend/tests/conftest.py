@@ -31,6 +31,8 @@ from app.core.migrations import aplicar_migraciones  # noqa: E402
 from app.core.security import get_password_hash  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.empresa import Empresa, EmpresaSucursal  # noqa: E402,F401
+from app.models.mcp_audit import McpAuditLog  # noqa: E402,F401
+from app.models.mcp_token import McpRoleConfig, McpToken  # noqa: E402,F401
 from app.models.solicitud import Solicitud, SolicitudIdempotencia, SolicitudReprogramacion  # noqa: E402,F401
 from app.models.user import User  # noqa: E402
 
@@ -41,6 +43,13 @@ def engine():
     Base.metadata.create_all(bind=eng)
     aplicar_migraciones(eng)
     aplicar_migraciones(eng)  # idempotente
+    from app.mcp.roles import asegurar_configs_roles
+    Session = sessionmaker(bind=eng)
+    sesion = Session()
+    try:
+        asegurar_configs_roles(sesion)
+    finally:
+        sesion.close()
     yield eng
     try:
         os.remove(_DB_PATH)
@@ -142,6 +151,8 @@ def mundo(db):
     db.add(Empresa(nombre="Banco Agrario", nit="860.003.020-1"))
     db.add(Empresa(nombre="Alpina S.A.", nit="860.025.900-2"))
     db.commit()
+    from app.mcp.roles import asegurar_configs_roles
+    asegurar_configs_roles(db)
     return {
         "admin": admin, "superadmin": superadmin, "jefe": jefe, "g1": g1, "g2": g2,
         "p1": p1, "p2": p2, "rec1": rec1, "rec2": rec2,

@@ -8,10 +8,11 @@ from app.core.database import Base, engine, SessionLocal
 from app.core.migrations import aplicar_migraciones
 from app.routes import (
     auth, solicitudes, stats, empresas, users, horas_extra, viaticos,
-    cotizaciones, asistente, comercial, mcp,
+    cotizaciones, asistente, comercial, mcp, mcp_admin,
 )
 from app.models.empresa import Empresa, EmpresaSucursal  # noqa: F401
 from app.models.mcp_audit import McpAuditLog  # noqa: F401
+from app.models.mcp_token import McpRoleConfig, McpToken  # noqa: F401
 from app.models.solicitud import (  # noqa: F401
     SolicitudEvento,
     SolicitudIdempotencia,
@@ -107,6 +108,15 @@ async def lifespan(app: FastAPI):
 
     _seed_users_if_empty()
     try:
+        from app.mcp.roles import asegurar_configs_roles
+        db_roles = SessionLocal()
+        try:
+            asegurar_configs_roles(db_roles)
+        finally:
+            db_roles.close()
+    except Exception as e:  # noqa: BLE001
+        logger.warning("No se pudieron asegurar las configs MCP por rol: %s", e)
+    try:
         from app.services.seed_comercial import asegurar_equipo_comercial
         asegurar_equipo_comercial()
     except Exception as e:  # noqa: BLE001
@@ -161,6 +171,7 @@ app.include_router(cotizaciones.catalogo_router)
 app.include_router(asistente.router)
 app.include_router(comercial.router)
 app.include_router(mcp.router)
+app.include_router(mcp_admin.router)
 
 
 @app.get("/")

@@ -8,6 +8,7 @@ import { SkeletonChart, SkeletonList } from '../components/ui/Skeleton'
 
 const CotizacionesView = lazy(() => import('../components/CotizacionesView'))
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
+const McpGuideView = lazy(() => import('../components/McpGuideView'))
 
 function rolDe(user) {
   if (user?.is_jefe_mercadeo || user?.cargo === 'Jefe de Mercadeo') return 'jefe'
@@ -49,13 +50,17 @@ export default function ComercialApp() {
         badgeCount={0}
       />
       <div className="flex-1 min-w-0 ml-0 pt-14 lg:ml-16 lg:pt-0">
-        <main className={`${mostrandoStats ? 'max-w-none px-0 py-0' : 'max-w-6xl 2xl:max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8'} space-y-4`}>
-          {!mostrandoStats && (
+        <main className={`${mostrandoStats || tab === 'mcp-guia' ? 'max-w-none px-0 py-0' : 'max-w-6xl 2xl:max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8'} space-y-4`}>
+          {tab === 'mcp-guia' ? (
+            <Suspense fallback={<div className="p-6"><SkeletonList rows={6} /></div>}>
+              <McpGuideView />
+            </Suspense>
+          ) : !mostrandoStats && (
             <p className="text-ink-400 text-sm">
               {greeting}, {user?.full_name?.split(' ')[0] || user?.username} · {user?.cargo}
             </p>
           )}
-          {mostrandoStats ? (
+          {tab === 'mcp-guia' ? null : mostrandoStats ? (
             <Suspense fallback={<div className="p-6"><SkeletonChart className="h-80" /></div>}>
               <StatsPanel />
             </Suspense>

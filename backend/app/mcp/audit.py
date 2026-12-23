@@ -64,6 +64,9 @@ def registrar_auditoria(
     result_summary: str,
     actor_email: Optional[str],
     client_ip: Optional[str],
+    token_id: Optional[int] = None,
+    role: Optional[str] = None,
+    user_id: Optional[int] = None,
 ) -> McpAuditLog:
     fila = McpAuditLog(
         tool_name=tool_name,
@@ -72,6 +75,9 @@ def registrar_auditoria(
         result_summary=result_summary,
         actor_email=actor_email,
         client_ip=client_ip,
+        token_id=token_id,
+        role=role,
+        user_id=user_id,
     )
     db.add(fila)
     db.commit()

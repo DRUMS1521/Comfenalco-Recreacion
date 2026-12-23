@@ -16,4 +16,7 @@ class McpAuditLog(Base):
     result_summary = Column(Text, nullable=True)
     actor_email = Column(String, nullable=True)
     client_ip = Column(String, nullable=True)
+    token_id = Column(Integer, nullable=True, index=True)
+    role = Column(String, nullable=True, index=True)
+    user_id = Column(Integer, nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
