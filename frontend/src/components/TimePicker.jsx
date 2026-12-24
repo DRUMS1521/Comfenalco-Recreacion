@@ -27,7 +27,7 @@ export default function TimePicker({ value, onChange, hasError, disabled = false
   const { h, m, ap } = parse(value)
 
   return (
-    <div className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 bg-white transition-colors
+    <div className={`time-picker flex w-full max-w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md border px-3 py-2 bg-white transition-colors
       ${disabled ? 'opacity-60 pointer-events-none' : ''}
       ${hasError ? 'border-red-500 ring-1 ring-red-300' : 'border-ink-300 focus-within:border-primary-700 focus-within:ring-1 focus-within:ring-primary-700'}`}
     >

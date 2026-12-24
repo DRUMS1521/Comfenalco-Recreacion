@@ -173,6 +173,18 @@ function EmpresaServicio({ sol }) {
   )
 }
 
+function claseTarjetaEstado(estado) {
+  if (estado === 'por corregir' || estado === 'devuelta por recreacion' || estado === 'eliminado') {
+    return 'solicitud-card solicitud-card--corregir'
+  }
+  if (estado === 'pendiente') return 'solicitud-card solicitud-card--pendiente'
+  if (estado === 'programado' || estado === 'reprogramacion por aprobar' || estado === 'en reprogramacion comercial') {
+    return 'solicitud-card solicitud-card--programada'
+  }
+  if (estado === 'finalizado') return 'solicitud-card solicitud-card--finalizada'
+  return 'solicitud-card'
+}
+
 function AccionesSolicitud({
   sol,
   onVerDetalle,
@@ -183,17 +195,20 @@ function AccionesSolicitud({
   compact = false,
 }) {
   const btn = compact
-    ? 'inline-flex items-center justify-center rounded-md border px-3 py-2 text-[11px] font-semibold min-h-[40px]'
+    ? 'inline-flex w-full items-center justify-center rounded-md border px-3 py-2 text-[11px] font-semibold min-h-[40px]'
     : 'inline-flex items-center justify-center rounded-md border px-2.5 py-1.5 text-[11px] font-semibold'
-  const ghost = `${btn} border-[#E5E7EB] bg-white text-[#334155] hover:border-[#1A6B3A] hover:text-[#1A6B3A]`
+  const ghost = `${btn} solicitud-card-btn-ghost border-[#E5E7EB] bg-white text-[#334155] hover:border-[#1A6B3A] hover:text-[#1A6B3A]`
   const primary = `${btn} border-[#1A6B3A] bg-[#1A6B3A] text-white hover:bg-[#14532D]`
   const danger = `${btn} border-[#FECACA] bg-white text-[#B91C1C] hover:bg-[#FEF2F2]`
   const cob = coberturaDe(sol)
   const bloqueada = rechazoReprogramacionPendiente(sol)
+  const layout = compact
+    ? 'solicitud-card-actions grid grid-cols-2 gap-2 [&>:only-child]:col-span-2'
+    : 'flex flex-wrap items-center gap-1.5'
 
   if (sol.estado === 'reprogramacion por aprobar') {
     return (
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className={layout}>
         <button type="button" className={ghost} onClick={() => onVerDetalle(sol)}>Ver detalle</button>
         {onRechazarReprog && (
           <button type="button" className={danger} onClick={() => onRechazarReprog(sol)}>Rechazar</button>
@@ -206,7 +221,7 @@ function AccionesSolicitud({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className={layout}>
       <button type="button" className={ghost} onClick={() => onVerDetalle(sol)}>Ver detalle</button>
       {!bloqueada && sol.estado === 'pendiente' && (
         <button type="button" className={primary} onClick={() => onCambiarEstado(sol)}>Aprobar</button>
@@ -246,7 +261,7 @@ function TarjetaMovil({
     )
   }
   return (
-    <article className="bg-white border border-[#E5E7EB] rounded-xl p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <article className={`${claseTarjetaEstado(sol.estado)} rounded-xl p-3.5`} data-testid="solicitud-card">
       <div className="flex items-start justify-between gap-2">
         <EmpresaServicio sol={sol} />
         <EstadoPill estado={sol.estado} />
@@ -262,9 +277,9 @@ function TarjetaMovil({
         <BarraCobertura sol={sol} />
       </div>
       {(sol.estado === 'por corregir' || sol.estado === 'devuelta por recreacion') && (sol.motivo_devolucion || sol.motivo_congelacion) && (
-        <p className="text-xs text-[#B91C1C] mt-2">Motivo: {sol.motivo_devolucion || sol.motivo_congelacion}</p>
+        <p className="solicitud-card-motivo mt-2">Motivo: {sol.motivo_devolucion || sol.motivo_congelacion}</p>
       )}
-      <div className="mt-3 pt-3 border-t border-[#F1F5F9]">
+      <div className="solicitud-card-footer mt-3 pt-3">
         <AccionesSolicitud
           sol={sol}
           compact

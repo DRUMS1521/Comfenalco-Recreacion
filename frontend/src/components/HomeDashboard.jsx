@@ -32,10 +32,41 @@ const PERIODOS = [
   { key: 'month', label: 'Mes' },
 ]
 
-const PRIORIDAD_CLS = {
-  Urgente: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-200 dark:border-rose-400/30',
-  Pendiente: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-400/30',
-  'Vence hoy': 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/40 dark:text-orange-200 dark:border-orange-400/30',
+function ymdLocal(d = new Date()) {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+
+function etiquetaFechaBandeja(item) {
+  const fecha = item.fecha_evento
+  if (!fecha) return item.fecha_legible || ''
+  const hoy = ymdLocal()
+  if (fecha === hoy) return 'Hoy'
+  const manana = new Date()
+  manana.setDate(manana.getDate() + 1)
+  if (fecha === ymdLocal(manana)) return 'Mañana'
+  const [y, m, d] = String(fecha).slice(0, 10).split('-').map(Number)
+  if (!y || !m || !d) return item.fecha_legible || fecha
+  return `${d} ${MESES_CORTOS[m - 1]}`
+}
+
+function detalleBandeja(item) {
+  const servicio = item.tipo_servicio || ''
+  const fecha = etiquetaFechaBandeja(item)
+  const hora = item.hora_inicio ? formatHora(item.hora_inicio) : ''
+  const cuando = [fecha, hora].filter(Boolean).join(' · ')
+  const partes = [servicio, cuando].filter(Boolean)
+  if (partes.length) return partes.join(' · ')
+  return item.detalle || ''
+}
+
+function barraPrioridad(prioridad) {
+  if (prioridad === 'Urgente' || prioridad === 'Vence hoy') return 'home-bandeja-bar-urgente'
+  return 'home-bandeja-bar-pendiente'
 }
 
 function saludoBogota() {
@@ -350,25 +381,23 @@ export default function HomeDashboard({ onNavigate }) {
               {!bandeja.items?.length ? (
                 <EmptyState title="Nada pendiente" hint="Cuando haya acciones por resolver aparecerán aquí." />
               ) : (
-                <ul className="space-y-2">
+                <ul className="home-bandeja-lista divide-y divide-[var(--cf-border)] overflow-hidden rounded-xl border border-[var(--cf-border)]" data-testid="home-bandeja-lista">
                   {bandeja.items.map((item) => (
-                    <li key={item.id} className="rounded-xl border border-[var(--cf-border)] bg-[var(--cf-elevated)] px-3 py-2.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
+                    <li key={item.id} className="home-bandeja-fila flex min-w-0 items-stretch">
+                      <span className={`home-bandeja-bar ${barraPrioridad(item.prioridad)}`} aria-hidden="true" />
+                      <div className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5">
+                        <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-[var(--cf-text)]">{item.titulo}</p>
-                          <p className="text-xs text-[var(--cf-muted)]">{item.detalle}</p>
+                          <p className="truncate text-xs text-[var(--cf-muted)]">{detalleBandeja(item)}</p>
                         </div>
-                        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${PRIORIDAD_CLS[item.prioridad] || PRIORIDAD_CLS.Pendiente}`}>
-                          {item.prioridad}
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => ir(item.destino)}
+                          className="home-bandeja-accion shrink-0"
+                        >
+                          {item.accion || 'Ver'} →
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => ir(item.destino)}
-                        className="mt-2 rounded-md bg-[#16A34A] px-2.5 py-1 text-[11px] font-semibold text-white"
-                      >
-                        {item.accion || 'Ver'}
-                      </button>
                     </li>
                   ))}
                 </ul>

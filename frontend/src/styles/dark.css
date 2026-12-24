@@ -34,7 +34,8 @@ html.dark #root {
 }
 
 html.dark .bg-white { background-color: #111827 !important; }
-html.dark .bg-white:has(img) {
+/* El logo necesita fondo claro; :has(img) pintaba de blanco cualquier modal con mapa. */
+html.dark img.bg-white {
   background-color: #F8FAFC !important;
 }
 html.dark .bg-white\/90 { background-color: rgba(17,24,39,0.92) !important; }
@@ -224,13 +225,57 @@ html.dark .placeholder-gray-300::placeholder { color: #64748B !important; }
 html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 html.dark select,
 html.dark textarea {
-  background-color: #0F172A;
+  background-color: #1E293B;
+  color: #F8FAFC;
+  border-color: #334155;
+  color-scheme: dark;
+}
+html.dark input[type="date"],
+html.dark input[type="time"],
+html.dark input[type="datetime-local"],
+html.dark input[type="month"],
+html.dark input[type="week"] {
+  color-scheme: dark;
+  background-color: #1E293B;
   color: #F8FAFC;
   border-color: #334155;
 }
 html.dark input::placeholder,
 html.dark textarea::placeholder { color: #64748B; }
 html.dark option { background-color: #111827; color: #F8FAFC; }
+
+/* Superficies de modales, drawers y formularios: nunca fondo blanco en oscuro. */
+html.dark .modal-overlay > div:not(.absolute),
+html.dark .modal-panel,
+html.dark .modal-panel-body,
+html.dark .modal-card,
+html.dark .modal-card-body,
+html.dark .modal-card-header,
+html.dark .modal-card-footer {
+  background-color: #111827 !important;
+  color: #F8FAFC;
+  border-color: #334155;
+}
+html.dark .modal-overlay .bg-white,
+html.dark .modal-overlay .bg-\[\#F8FAFC\],
+html.dark .modal-overlay .bg-slate-50,
+html.dark .modal-overlay .bg-ink-50 {
+  background-color: #111827 !important;
+}
+html.dark .modal-overlay .time-picker,
+html.dark .time-picker {
+  background-color: #1E293B !important;
+  border-color: #334155 !important;
+  color: #F8FAFC;
+}
+html.dark .modal-overlay label,
+html.dark .modal-overlay .field-label {
+  color: #CBD5E1;
+}
+html.dark .modal-overlay h2,
+html.dark .modal-overlay h3 {
+  color: #F8FAFC;
+}
 
 html.dark .island-toast {
   background: #111827;
@@ -294,4 +339,42 @@ html.dark .kpi-card .bg-white\/20 {
 html.dark .home-period-active {
   background-color: #059669 !important;
   color: #ffffff !important;
+}
+
+html.dark .home-bandeja-accion {
+  background-color: #16A34A;
+  color: #F8FAFC;
+  border-color: #22C55E;
+}
+html.dark .home-bandeja-lista {
+  background-color: #0F172A;
+  border-color: #334155;
+}
+html.dark .home-bandeja-fila {
+  background-color: #111827;
+}
+
+/* Tarjetas de solicitud: en oscuro se mantienen oscuras, con franja de estado. */
+html.dark .solicitud-card {
+  background-color: #111827 !important;
+  border-color: #334155 !important;
+  box-shadow: 0 10px 24px -18px rgba(0, 0, 0, 0.75);
+  color: #F8FAFC;
+}
+html.dark .solicitud-card--corregir { border-left-color: #E11D48 !important; }
+html.dark .solicitud-card--pendiente { border-left-color: #F59E0B !important; }
+html.dark .solicitud-card--programada { border-left-color: #2563EB !important; }
+html.dark .solicitud-card--finalizada { border-left-color: #16A34A !important; }
+html.dark .solicitud-card-motivo {
+  background-color: rgba(225, 29, 72, 0.14);
+  border-color: rgba(251, 113, 133, 0.35);
+  color: #FECDD3;
+}
+html.dark .solicitud-card-footer {
+  border-top-color: #334155;
+}
+html.dark .solicitud-card-btn-ghost {
+  background-color: #1E293B !important;
+  border-color: #334155 !important;
+  color: #E2E8F0 !important;
 }

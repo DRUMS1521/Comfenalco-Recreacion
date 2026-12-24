@@ -39,12 +39,22 @@
   input[type='time'],
   input[type='datetime-local'],
   input[type='month'],
-  input[type='week'] {
+  input[type='week'],
+  select {
     width: 100%;
     max-width: 100%;
     min-width: 0;
     box-sizing: border-box;
+  }
+
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'],
+  input[type='month'],
+  input[type='week'] {
     display: block;
+    -webkit-appearance: none;
+    appearance: none;
   }
 
   input[type='date']::-webkit-datetime-edit,
@@ -55,6 +65,13 @@
   input[type='datetime-local']::-webkit-date-and-time-value {
     min-width: 0;
     max-width: 100%;
+    overflow: hidden;
+  }
+
+  input[type='date']::-webkit-calendar-picker-indicator,
+  input[type='time']::-webkit-calendar-picker-indicator {
+    margin: 0;
+    padding: 0;
   }
 
   input[type='checkbox'],
@@ -247,12 +264,26 @@
     animation: modalIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
     max-width: 100%;
     min-width: 0;
+    overflow-x: hidden;
     max-height: min(90dvh, calc(100dvh - 1.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
   }
   .modal-overlay .grid > *,
   .modal-overlay label,
-  .modal-overlay .min-w-0 {
+  .modal-overlay .min-w-0,
+  .modal-overlay form,
+  .modal-overlay input,
+  .modal-overlay select,
+  .modal-overlay textarea {
     min-width: 0;
+    max-width: 100%;
+  }
+  .modal-panel,
+  .modal-panel-body,
+  .modal-card,
+  .modal-card-body {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
   }
   .modal-card {
     @apply w-full flex flex-col overflow-hidden;
@@ -675,3 +706,80 @@
   96%           { transform: scaleY(0.12); }
 }
 .tm-ojo { animation: tmOjo 5s ease-in-out infinite; transform-box: view-box; transform-origin: 64px 67px; }
+
+/* Bandeja de pendientes: lista compacta de fila única */
+.home-bandeja-lista {
+  background: var(--cf-card);
+}
+.home-bandeja-fila {
+  background: var(--cf-card);
+}
+.home-bandeja-bar {
+  width: 3px;
+  flex-shrink: 0;
+  border-radius: 0;
+}
+.home-bandeja-bar-urgente { background: #E11D48; }
+.home-bandeja-bar-pendiente { background: #F59E0B; }
+.home-bandeja-accion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid #16A34A;
+  background: #16A34A;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.home-bandeja-accion:hover {
+  background: #15803D;
+  border-color: #15803D;
+}
+
+/* Tarjetas de solicitud — Estilo 2 en modo claro */
+.solicitud-card {
+  border: 1px solid #E5E7EB;
+  border-left-width: 4px;
+  background: #ffffff;
+  box-shadow: 0 10px 24px -16px rgba(15, 23, 42, 0.28);
+}
+.solicitud-card--corregir {
+  background: #FFF1F2;
+  border-color: #FECDD3;
+  border-left-color: #E11D48;
+}
+.solicitud-card--pendiente {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  border-left-color: #F59E0B;
+}
+.solicitud-card--programada {
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+  border-left-color: #2563EB;
+}
+.solicitud-card--finalizada {
+  background: #F0FDF4;
+  border-color: #BBF7D0;
+  border-left-color: #16A34A;
+}
+.solicitud-card-motivo {
+  border: 1px solid #FECDD3;
+  background: rgba(255, 255, 255, 0.72);
+  color: #9F1239;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+.solicitud-card-footer {
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+}
+.solicitud-card-actions > :last-child:nth-child(odd):not(:only-child) {
+  grid-column: span 2;
+}
