@@ -82,15 +82,16 @@ export default function PromotorDashboard() {
       </div>
 
       {/* Botones de estado filtrables */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
         {FILTER_BTNS.map(({ estado, label, dot, activeCls }) => {
           const count = stats[estado] ?? 0
           const activo = filtro === estado
           return (
             <button
               key={estado}
+              type="button"
               onClick={() => handleFiltro(estado)}
-              className={`flex items-center gap-3 p-3.5 rounded-md border transition-colors text-left ${
+              className={`flex w-full min-h-[44px] items-center gap-3 p-3.5 rounded-md border transition-colors text-left ${
                 activo
                   ? activeCls
                   : 'bg-white border-ink-200 text-ink-600 hover:border-ink-400'

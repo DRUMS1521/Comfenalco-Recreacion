@@ -5,6 +5,7 @@ import { getErrorMessage } from '../utils/apiError'
 import useAuth from '../hooks/useAuth'
 import { loginRequest } from '../services/auth'
 import FieldMessage from '../components/ui/FieldMessage'
+import AlertBanner from '../components/ui/AlertBanner'
 import logo from '../assets/logo-comfenalco.svg'
 
 const STYLES = `
@@ -226,7 +227,7 @@ export default function LoginPage() {
           {/* Versión */}
           <div className="absolute bottom-6 left-0 right-0 flex justify-center">
             <span className="text-gray-700 text-xs tracking-widest uppercase font-mono">
-              v2.0 — 2026
+              V2.0 — 2026
             </span>
           </div>
         </div>
@@ -271,6 +272,14 @@ export default function LoginPage() {
                 <span className="cursor ml-0.5" />
               </p>
             </div>
+
+            {errors.form && (
+              <div className="mb-5">
+                <AlertBanner tone="error" title="No se pudo iniciar sesión">
+                  {errors.form}
+                </AlertBanner>
+              </div>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-5" noValidate>
 
@@ -333,8 +342,10 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPass(!showPass)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400
-                      hover:text-gray-600 transition-colors"
+                    aria-label="Mostrar u ocultar contraseña"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400
+                      hover:text-gray-600 transition-colors inline-flex items-center justify-center
+                      min-w-[36px] min-h-[36px] rounded-md"
                   >
                     {showPass ? (
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -391,14 +402,22 @@ export default function LoginPage() {
             </form>
 
             {/* Footer */}
-            <div className="a-footer mt-8 pt-6 border-t border-gray-100 flex items-center justify-between">
-              <p className="text-gray-400 text-[11px]">
-                © {new Date().getFullYear()} Comfenalco Tolima
+            <div className="a-footer mt-8 pt-6 border-t border-gray-100 space-y-2">
+              <p className="text-gray-400 text-[11px] text-center">
+                Comfenalco Tolima · Unidad de Recreación y Turismo
               </p>
-              <div className="flex items-center gap-1.5">
-                <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                <span className="text-[11px] text-gray-400">Sistema en línea</span>
+              <div className="flex items-center justify-between">
+                <p className="text-gray-400 text-[11px]">
+                  © {new Date().getFullYear()} Comfenalco Tolima
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+                  <span className="text-[11px] text-gray-400">Sistema en línea</span>
+                </div>
               </div>
+              <p className="lg:hidden text-center text-gray-400 text-[11px] tracking-widest uppercase font-mono">
+                V2.0 — 2026
+              </p>
             </div>
           </div>
         </div>

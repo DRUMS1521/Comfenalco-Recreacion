@@ -70,9 +70,9 @@ function greeting() {
 const FILTRO_LABEL = 'block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5'
 const FILTRO_CAMPO = 'h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-sm text-slate-800 transition-colors focus:bg-white focus:border-[#1A6B3A] focus:outline-none focus:ring-1 focus:ring-[#1A6B3A]'
 
-function CampoFiltro({ label, children, className = '' }) {
+function CampoFiltro({ label, children, className = '', htmlFor }) {
   return (
-    <label className={`flex min-w-0 flex-col ${className}`}>
+    <label className={`flex min-w-0 flex-col ${className}`} htmlFor={htmlFor}>
       <span className={FILTRO_LABEL}>{label}</span>
       {children}
     </label>
@@ -479,7 +479,7 @@ export default function StatsPanel() {
         </div>
       </header>
 
-      <div className="max-w-6xl 2xl:max-w-7xl mx-auto px-3 sm:px-6 -mt-8 sm:-mt-12 pb-20 sm:pb-10 space-y-3 sm:space-y-5">
+      <div className="max-w-6xl 2xl:max-w-7xl mx-auto px-3 sm:px-6 -mt-8 sm:-mt-12 pb-28 space-y-3 sm:space-y-5">
         {error && (
           <AlertBanner tone="error" title="No se pudieron cargar las estadísticas" onRetry={() => fetchStats()}>
             {error}
@@ -604,8 +604,8 @@ export default function StatsPanel() {
             <CampoFiltro label="Hasta">
               <input type="date" value={fechaHasta} onChange={(e) => { setFechaHasta(e.target.value); setPeriodo('') }} className={FILTRO_CAMPO} />
             </CampoFiltro>
-            <CampoFiltro label="Actividad" className={!puedeEmpresa && !puedePromotor && !mostrarRecreador ? 'col-span-2' : ''}>
-              <select value={tipoServicio} onChange={(e) => setTipoServicio(e.target.value)} className={FILTRO_CAMPO} data-testid="filtro-actividad">
+            <CampoFiltro label="Actividad" htmlFor="stats-filtro-actividad" className={!puedeEmpresa && !puedePromotor && !mostrarRecreador ? 'col-span-2' : ''}>
+              <select id="stats-filtro-actividad" aria-label="Actividad" value={tipoServicio} onChange={(e) => setTipoServicio(e.target.value)} className={FILTRO_CAMPO} data-testid="filtro-actividad">
                 <option value="">Todas</option>
                 {(data?.tipos_servicio ?? []).map((t) => (
                   <option key={t} value={t}>{t}</option>
@@ -613,8 +613,8 @@ export default function StatsPanel() {
               </select>
             </CampoFiltro>
             {puedeEmpresa && (
-              <CampoFiltro label="Empresa">
-                <select value={empresaId} onChange={(e) => setEmpresaId(e.target.value)} className={FILTRO_CAMPO} data-testid="filtro-empresa">
+              <CampoFiltro label="Empresa" htmlFor="stats-filtro-empresa">
+                <select id="stats-filtro-empresa" aria-label="Empresa" value={empresaId} onChange={(e) => setEmpresaId(e.target.value)} className={FILTRO_CAMPO} data-testid="filtro-empresa">
                   <option value="">Todas</option>
                   {(data?.empresas ?? []).map((e) => (
                     <option key={e.id} value={e.id}>{e.nombre}</option>
@@ -623,8 +623,8 @@ export default function StatsPanel() {
               </CampoFiltro>
             )}
             {puedePromotor && (
-              <CampoFiltro label="Promotor" className={!mostrarRecreador ? 'col-span-2' : ''}>
-                <select value={promotorId} onChange={(e) => setPromotorId(e.target.value)} className={FILTRO_CAMPO} data-testid="filtro-promotor">
+              <CampoFiltro label="Promotor" htmlFor="stats-filtro-promotor" className={!mostrarRecreador ? 'col-span-2' : ''}>
+                <select id="stats-filtro-promotor" aria-label="Promotor" value={promotorId} onChange={(e) => setPromotorId(e.target.value)} className={FILTRO_CAMPO} data-testid="filtro-promotor">
                   <option value="">Todos</option>
                   {(data?.promotores ?? []).map((p) => (
                     <option key={p.id} value={p.id}>{p.nombre}</option>
@@ -633,8 +633,8 @@ export default function StatsPanel() {
               </CampoFiltro>
             )}
             {mostrarRecreador && (
-              <CampoFiltro label="Recreador" className={!puedePromotor ? 'col-span-2' : ''}>
-                <select value={recreadorId} onChange={(e) => setRecreadorId(e.target.value)} className={FILTRO_CAMPO} data-testid="filtro-recreador">
+              <CampoFiltro label="Recreador" htmlFor="stats-filtro-recreador" className={!puedePromotor ? 'col-span-2' : ''}>
+                <select id="stats-filtro-recreador" aria-label="Recreador" value={recreadorId} onChange={(e) => setRecreadorId(e.target.value)} className={FILTRO_CAMPO} data-testid="filtro-recreador">
                   <option value="">Todos</option>
                   {(data?.recreadores ?? []).map((r) => (
                     <option key={r.id} value={r.id}>{r.nombre}</option>
@@ -656,16 +656,16 @@ export default function StatsPanel() {
                 <CampoFiltro label="Hasta">
                   <input type="date" value={fechaHasta} onChange={(e) => { setFechaHasta(e.target.value); setPeriodo('') }} className={FILTRO_CAMPO} />
                 </CampoFiltro>
-                <CampoFiltro label="Actividad">
-                  <select value={tipoServicio} onChange={(e) => setTipoServicio(e.target.value)} className={FILTRO_CAMPO}>
+                <CampoFiltro label="Actividad" htmlFor="stats-filtro-actividad-desk">
+                  <select id="stats-filtro-actividad-desk" aria-label="Actividad" value={tipoServicio} onChange={(e) => setTipoServicio(e.target.value)} className={FILTRO_CAMPO}>
                     <option value="">Todas</option>
                     {(data?.tipos_servicio ?? []).map((t) => (
                       <option key={t} value={t}>{t}</option>
                     ))}
                   </select>
                 </CampoFiltro>
-                <CampoFiltro label="Recreador">
-                  <select value={recreadorId} onChange={(e) => setRecreadorId(e.target.value)} className={FILTRO_CAMPO}>
+                <CampoFiltro label="Recreador" htmlFor="stats-filtro-recreador-desk">
+                  <select id="stats-filtro-recreador-desk" aria-label="Recreador" value={recreadorId} onChange={(e) => setRecreadorId(e.target.value)} className={FILTRO_CAMPO}>
                     <option value="">Todos</option>
                     {(data?.recreadores ?? []).map((r) => (
                       <option key={r.id} value={r.id}>{r.nombre}</option>
@@ -675,8 +675,8 @@ export default function StatsPanel() {
               </div>
               <div className={`grid items-end gap-3 ${puedeEmpresa && puedePromotor ? 'grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]'}`}>
                 {puedeEmpresa && (
-                  <CampoFiltro label="Empresa">
-                    <select value={empresaId} onChange={(e) => setEmpresaId(e.target.value)} className={FILTRO_CAMPO}>
+                  <CampoFiltro label="Empresa" htmlFor="stats-filtro-empresa-desk">
+                    <select id="stats-filtro-empresa-desk" aria-label="Empresa" value={empresaId} onChange={(e) => setEmpresaId(e.target.value)} className={FILTRO_CAMPO}>
                       <option value="">Todas</option>
                       {(data?.empresas ?? []).map((e) => (
                         <option key={e.id} value={e.id}>{e.nombre}</option>
@@ -685,8 +685,8 @@ export default function StatsPanel() {
                   </CampoFiltro>
                 )}
                 {puedePromotor && (
-                  <CampoFiltro label="Promotor">
-                    <select value={promotorId} onChange={(e) => setPromotorId(e.target.value)} className={FILTRO_CAMPO}>
+                  <CampoFiltro label="Promotor" htmlFor="stats-filtro-promotor-desk">
+                    <select id="stats-filtro-promotor-desk" aria-label="Promotor" value={promotorId} onChange={(e) => setPromotorId(e.target.value)} className={FILTRO_CAMPO}>
                       <option value="">Todos</option>
                       {(data?.promotores ?? []).map((p) => (
                         <option key={p.id} value={p.id}>{p.nombre}</option>
@@ -723,8 +723,8 @@ export default function StatsPanel() {
               <CampoFiltro label="Hasta">
                 <input type="date" value={fechaHasta} onChange={(e) => { setFechaHasta(e.target.value); setPeriodo('') }} className={FILTRO_CAMPO} />
               </CampoFiltro>
-              <CampoFiltro label="Actividad">
-                <select value={tipoServicio} onChange={(e) => setTipoServicio(e.target.value)} className={FILTRO_CAMPO}>
+              <CampoFiltro label="Actividad" htmlFor="stats-filtro-actividad-lg">
+                <select id="stats-filtro-actividad-lg" aria-label="Actividad" value={tipoServicio} onChange={(e) => setTipoServicio(e.target.value)} className={FILTRO_CAMPO}>
                   <option value="">Todas</option>
                   {(data?.tipos_servicio ?? []).map((t) => (
                     <option key={t} value={t}>{t}</option>
@@ -732,8 +732,8 @@ export default function StatsPanel() {
                 </select>
               </CampoFiltro>
               {puedeEmpresa && (
-                <CampoFiltro label="Empresa">
-                  <select value={empresaId} onChange={(e) => setEmpresaId(e.target.value)} className={FILTRO_CAMPO}>
+                <CampoFiltro label="Empresa" htmlFor="stats-filtro-empresa-lg">
+                  <select id="stats-filtro-empresa-lg" aria-label="Empresa" value={empresaId} onChange={(e) => setEmpresaId(e.target.value)} className={FILTRO_CAMPO}>
                     <option value="">Todas</option>
                     {(data?.empresas ?? []).map((e) => (
                       <option key={e.id} value={e.id}>{e.nombre}</option>
@@ -742,8 +742,8 @@ export default function StatsPanel() {
                 </CampoFiltro>
               )}
               {puedePromotor && (
-                <CampoFiltro label="Promotor">
-                  <select value={promotorId} onChange={(e) => setPromotorId(e.target.value)} className={FILTRO_CAMPO}>
+                <CampoFiltro label="Promotor" htmlFor="stats-filtro-promotor-lg">
+                  <select id="stats-filtro-promotor-lg" aria-label="Promotor" value={promotorId} onChange={(e) => setPromotorId(e.target.value)} className={FILTRO_CAMPO}>
                     <option value="">Todos</option>
                     {(data?.promotores ?? []).map((p) => (
                       <option key={p.id} value={p.id}>{p.nombre}</option>
@@ -770,7 +770,7 @@ export default function StatsPanel() {
             </p>
             <TendenciaChart serie={data?.tendencia_mensual ?? []} />
           </section>
-          <section className="bg-white border border-[#E5E7EB] rounded-xl p-3 pr-14 sm:p-5">
+          <section className="bg-white border border-[#E5E7EB] rounded-xl p-3 pr-20 sm:p-5 sm:pr-24">
             <h2 className="font-bold text-[#111827] text-sm">
               {esEmpresarial ? 'Resumen por estado empresarial' : 'Resumen por estado'}
             </h2>

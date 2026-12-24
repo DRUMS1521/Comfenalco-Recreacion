@@ -546,8 +546,9 @@ export default function SolicitudesAdminView({
                     type="button"
                     role="switch"
                     aria-checked={incluirAdmin}
+                    aria-label="Incluir administrativas"
                     onClick={() => setIncluirAdmin(!incluirAdmin)}
-                    className={`relative h-5 w-9 rounded-full transition-colors ${incluirAdmin ? 'bg-[#16A34A]' : 'bg-[#CBD5E1]'}`}
+                    className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${incluirAdmin ? 'bg-[#16A34A]' : 'bg-[#CBD5E1]'}`}
                   >
                     <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${incluirAdmin ? 'left-4' : 'left-0.5'}`} />
                   </button>

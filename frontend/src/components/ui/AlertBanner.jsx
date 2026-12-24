@@ -1,47 +1,22 @@
+import StatusIcon from './StatusIcon'
+
 const TONES = {
   error: {
     wrap: 'border-red-200 bg-red-50 text-red-900',
-    icon: 'text-red-600',
     title: 'text-red-900',
   },
   warning: {
     wrap: 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]',
-    icon: 'text-[#B45309]',
     title: 'text-[#B45309]',
   },
   info: {
     wrap: 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]',
-    icon: 'text-[#1D4ED8]',
     title: 'text-[#1D4ED8]',
   },
   success: {
     wrap: 'border-[#BBF7D0] bg-[#ECFDF5] text-[#166534]',
-    icon: 'text-[#166534]',
     title: 'text-[#166534]',
   },
-}
-
-function Icon({ tone }) {
-  if (tone === 'success') {
-    return (
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-      </svg>
-    )
-  }
-  if (tone === 'info') {
-    return (
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-      </svg>
-    )
-  }
-  return (
-    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-    </svg>
-  )
 }
 
 export default function AlertBanner({
@@ -55,8 +30,8 @@ export default function AlertBanner({
   const t = TONES[tone] || TONES.warning
   return (
     <div className={`rounded-md border px-3.5 py-3 flex items-start gap-3 ${t.wrap} ${className}`} role="alert">
-      <span className={`shrink-0 mt-0.5 ${t.icon}`} aria-hidden="true">
-        <Icon tone={tone} />
+      <span className="shrink-0 mt-0.5">
+        <StatusIcon tone={tone} />
       </span>
       <div className="min-w-0 flex-1">
         {title && <p className={`text-sm font-semibold ${t.title}`}>{title}</p>}
