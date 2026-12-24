@@ -4,6 +4,7 @@ import { notify } from '../utils/notify'
 import TimePicker from './TimePicker'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
+import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
 function formDesdeRegistro(registro) {
   return {
@@ -196,7 +197,7 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
             </button>
             <button type="submit" disabled={saving} className="btn-primary flex-1">
               {saving ? (
-                <><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />Guardando...</>
+                <><ComfenalcoLoader size="sm" tone="onPrimary" />Guardando...</>
               ) : isEdit ? 'Guardar cambios' : 'Crear registro'}
             </button>
           </div>

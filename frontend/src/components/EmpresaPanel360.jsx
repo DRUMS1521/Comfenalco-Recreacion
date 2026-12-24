@@ -5,6 +5,7 @@ import { getErrorMessage } from '../utils/apiError'
 import { formatCelular } from '../utils/celular'
 import { formatHora } from '../utils/timeFormat'
 import { ESTADOS } from '../comercial/constants'
+import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
 const PAGE_SIZE = 15
 
@@ -426,7 +427,7 @@ export default function EmpresaPanel360({
 
           {cargandoActs ? (
             <div className="flex items-center justify-center py-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#1A6B3A]" />
+              <ComfenalcoLoader size="md" />
             </div>
           ) : actividades.items.length === 0 ? (
             <div className="px-4 py-10 text-center">
@@ -500,7 +501,7 @@ export default function EmpresaPanel360({
           </div>
           {cargandoResumen ? (
             <div className="flex items-center justify-center py-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#1A6B3A]" />
+              <ComfenalcoLoader size="md" />
             </div>
           ) : promotores.length === 0 ? (
             <div className="px-4 py-10 text-center">

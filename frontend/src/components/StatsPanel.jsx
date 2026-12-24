@@ -3,6 +3,8 @@ import api from '../services/api'
 import useAuth from '../hooks/useAuth'
 import AlertBanner from './ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
+import HexagonPattern from './ui/HexagonPattern'
+import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
 const PERIODOS = [
   { key: '7d', label: '7 d' },
@@ -402,8 +404,9 @@ export default function StatsPanel() {
 
   return (
     <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]" data-testid="stats-panel">
-      <header className="bg-[#0F172A] text-white px-3 sm:px-6 pt-4 pb-12 sm:pt-6 sm:pb-20">
-        <div className="max-w-6xl 2xl:max-w-7xl mx-auto">
+      <header className="relative overflow-hidden bg-[#0F172A] text-white px-3 sm:px-6 pt-4 pb-12 sm:pt-6 sm:pb-20">
+        <HexagonPattern />
+        <div className="relative z-10 max-w-6xl 2xl:max-w-7xl mx-auto">
           <div className="flex flex-col gap-2.5 sm:gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0">
               <p className="text-xs sm:text-sm text-slate-300">{greeting()}, {nombre}</p>
@@ -898,7 +901,7 @@ export default function StatsPanel() {
 
         {loading && (
           <div className="fixed bottom-6 right-6 bg-white border border-[#E5E7EB] rounded-md shadow-lg px-4 py-2.5 flex items-center gap-2 text-sm text-[#4B5563]">
-            <div className="w-4 h-4 border-2 border-[#BBF7D0] border-t-[#1A6B3A] rounded-full animate-spin" />
+            <ComfenalcoLoader size="sm" />
             Actualizando...
           </div>
         )}

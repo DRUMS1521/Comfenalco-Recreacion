@@ -4,6 +4,7 @@ import useAuth from '../hooks/useAuth'
 import { notify } from '../utils/notify'
 import ModalOverlay from './ui/ModalOverlay'
 import { SkeletonTable } from './ui/Skeleton'
+import HexagonPattern from './ui/HexagonPattern'
 
 const money = (n) => (n == null || n === '' ? '—' : `$ ${Number(n).toLocaleString('es-CO', { maximumFractionDigits: 0 })}`)
 const moneyExact = (n) => (n == null ? '—' : `$ ${Number(n).toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`)
@@ -275,8 +276,9 @@ export default function CotizacionesView() {
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-[#F8FAFC] text-[#0F172A] pb-28">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+      <div className="page-banner page-banner-cotizaciones relative overflow-hidden mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <HexagonPattern />
+        <div className="relative z-10">
           <h1 className="text-2xl font-bold tracking-tight">Cotizaciones</h1>
           <p className="text-sm text-slate-500">
             {lista.total} cotizaciones
@@ -284,7 +286,7 @@ export default function CotizacionesView() {
             {interno && lista.en_vobo ? ` · ${lista.en_vobo} esperan tu VoBo` : ''}
           </p>
         </div>
-        <button onClick={() => setModalNueva(true)} className="rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532D]">
+        <button onClick={() => setModalNueva(true)} className="relative z-10 rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532D]">
           + Nueva cotización
         </button>
       </div>

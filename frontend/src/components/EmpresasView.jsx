@@ -7,6 +7,8 @@ import { getErrorMessage } from '../utils/apiError'
 import { notify } from '../utils/notify'
 import EmpresaPanel360 from './EmpresaPanel360'
 import useAuth from '../hooks/useAuth'
+import HexagonPattern from './ui/HexagonPattern'
+import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
 function greeting() {
   const h = new Date().getHours()
@@ -267,7 +269,7 @@ export default function EmpresasView({ soloCrear = false }) {
       <div className="flex-1 min-h-0 overflow-y-auto scroll-area">
         {loading ? (
           <div className="flex items-center justify-center py-16">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#1A6B3A]" />
+            <ComfenalcoLoader size="md" label="Cargando empresas…" />
           </div>
         ) : filtradas.length === 0 ? (
           <div className="text-center py-12 px-4">
@@ -409,10 +411,11 @@ export default function EmpresasView({ soloCrear = false }) {
   return (
     <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]" data-testid="empresas-panel">
       <header
-        className="overflow-hidden text-white px-3 sm:px-6 pt-4 pb-12 sm:pt-6 sm:pb-16"
+        className="relative overflow-hidden text-white px-3 sm:px-6 pt-4 pb-12 sm:pt-6 sm:pb-16"
         style={{ backgroundColor: '#0B1220' }}
       >
-        <div className="max-w-[1600px] mx-auto">
+        <HexagonPattern />
+        <div className="relative z-10 max-w-[1600px] mx-auto">
           <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0">
               <p className="text-xs sm:text-sm text-slate-300">{greeting()}, {nombre}</p>

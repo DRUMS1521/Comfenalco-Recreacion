@@ -6,6 +6,7 @@ import AlertBanner from './ui/AlertBanner'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
 import { formatFechaCorta, formatFechaLarga, formatSemanaRango } from '../comercial/fechas'
+import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    color: 'bg-[#B45309]', text: 'text-[#B45309]', bg: 'bg-[#FFFBEB] border-[#FDE68A]' },
@@ -378,7 +379,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                   </p>
                   {loadingRec ? (
                     <div className="flex items-center gap-2 text-xs text-blue-500 py-1">
-                      <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-blue-400" />
+                      <ComfenalcoLoader size="sm" />
                       Cargando recreadores...
                     </div>
                   ) : recreadores.length === 0 ? (
@@ -702,7 +703,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                 </button>
                 <button onClick={handleConfirm} disabled={loading} className="btn-primary flex-1">
                   {loading
-                    ? <><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />Guardando...</>
+                    ? <><ComfenalcoLoader size="sm" tone="onPrimary" />Guardando...</>
                     : 'Sí, confirmar'}
                 </button>
               </div>

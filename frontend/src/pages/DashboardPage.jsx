@@ -4,7 +4,7 @@ import Sidebar from '../components/Sidebar'
 import EstadoModal from '../components/EstadoModal'
 import SolicitudDetailModal from '../components/SolicitudDetailModal'
 import FinalizarModal from '../components/FinalizarModal'
-import { SkeletonChart, SkeletonList, SkeletonWeekGrid } from '../components/ui/Skeleton'
+import { SkeletonList } from '../components/ui/Skeleton'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import { formatHora } from '../utils/timeFormat'
@@ -12,6 +12,7 @@ import { puedeReprogramarSolicitud, rechazoReprogramacionPendiente } from '../co
 import { MotivoModal } from '../comercial/ui'
 import AlertBanner from '../components/ui/AlertBanner'
 import LazyFallback from '../components/ui/LazyFallback'
+import ThemeToggler from '../components/ui/ThemeToggler'
 import { getErrorMessage } from '../utils/apiError'
 
 // Diferidas: no hacen falta en /login ni en el primer paint del panel.
@@ -453,7 +454,7 @@ export default function DashboardPage() {
     || tab === 'cotizaciones' || tab === 'empresas'
 
   return (
-    <div className="flex min-h-screen bg-ink-50">
+    <div className="flex min-h-screen bg-[var(--cf-bg)]">
       <Sidebar
         tab={tab}
         setTab={setTab}
@@ -469,6 +470,9 @@ export default function DashboardPage() {
       {/* min-w-0: sin esto el contenido no puede encogerse y la página
           desbordaba a lo ancho en móvil (969-1216 px en una pantalla de 390) */}
       <div className="flex-1 min-w-0 ml-0 pt-14 lg:ml-[72px] lg:pt-0">
+        <div className="app-topbar">
+          <ThemeToggler />
+        </div>
         <main className={`${tab === 'empresas' ? 'max-w-[1600px]' : vistaFullBleed ? 'max-w-none' : 'max-w-6xl 2xl:max-w-7xl'} mx-auto ${vistaFullBleed && tab !== 'cotizaciones' ? 'px-0 py-0' : 'px-4 sm:px-6 py-6 sm:py-8'} ${vistaSolicitudesAdmin ? '' : 'space-y-5'} pb-24`}>
 
           {/* Header de página */}
@@ -521,18 +525,18 @@ export default function DashboardPage() {
             </div>
           ) : tab === 'mcp-admin' && isSuperAdmin ? (
             <div className="view-enter">
-              <Suspense fallback={<div className="p-6"><SkeletonList rows={6} /></div>}>
+              <Suspense fallback={<LazyFallback label="Cargando MCP…" />}>
                 <McpAdminView />
               </Suspense>
             </div>
           ) : tab === 'mcp-guia' ? (
             <div className="view-enter">
-              <Suspense fallback={<div className="p-6"><SkeletonList rows={6} /></div>}>
+              <Suspense fallback={<LazyFallback label="Cargando guía MCP…" />}>
                 <McpGuideView />
               </Suspense>
             </div>
           ) : vistaSolicitudesAdmin ? (
-            <Suspense fallback={<div className="p-6"><SkeletonList rows={8} /></div>}>
+            <Suspense fallback={<LazyFallback label="Cargando solicitudes…" />}>
             <SolicitudesAdminView
               user={user}
               greeting={greeting()}
@@ -584,7 +588,7 @@ export default function DashboardPage() {
               <>
                 {isPromotor ? (
                   <div className="p-4 sm:p-6">
-                    <Suspense fallback={<SkeletonList rows={6} />}>
+                    <Suspense fallback={<LazyFallback label="Cargando solicitudes…" />}>
                       <PromotorDashboard />
                     </Suspense>
                   </div>
@@ -716,7 +720,7 @@ export default function DashboardPage() {
             {/* Tab: Usuarios (super admin) */}
             {tab === 'usuarios' && isSuperAdmin && (
               <div className="view-enter">
-                <Suspense fallback={<div className="p-6"><SkeletonList rows={6} /></div>}>
+                <Suspense fallback={<LazyFallback label="Cargando usuarios…" />}>
                   <UsersView />
                 </Suspense>
               </div>
@@ -725,7 +729,7 @@ export default function DashboardPage() {
             {/* Tab: Cotizaciones (admin, promotor y persona de cotizaciones) */}
             {tab === 'cotizaciones' && (isAdmin || isPromotor || isCotizador) && (
               <div className="view-enter">
-                <Suspense fallback={<SkeletonList rows={6} />}>
+                <Suspense fallback={<LazyFallback label="Cargando cotizaciones…" />}>
                   <CotizacionesView />
                 </Suspense>
               </div>
@@ -733,7 +737,7 @@ export default function DashboardPage() {
 
             {/* Tab: Viáticos (super admin) */}
             {tab === 'viaticos' && isSuperAdmin && (
-              <Suspense fallback={<div className="p-4 sm:p-6"><SkeletonList rows={6} /></div>}>
+              <Suspense fallback={<LazyFallback label="Cargando viáticos…" />}>
                 <ViaticosView />
               </Suspense>
             )}
@@ -741,7 +745,7 @@ export default function DashboardPage() {
             {/* Tab: Estadísticas */}
             {tab === 'estadisticas' && (
               <div className="view-enter">
-                <Suspense fallback={<SkeletonChart className="h-80" />}>
+                <Suspense fallback={<LazyFallback label="Cargando estadísticas…" />}>
                   <StatsPanel />
                 </Suspense>
               </div>
@@ -750,7 +754,7 @@ export default function DashboardPage() {
             {/* Tab: Horas Extras y Recargos */}
             {tab === 'horas-extra' && (
               <div className="p-4 sm:p-6 view-enter">
-                <Suspense fallback={<SkeletonList rows={6} />}>
+                <Suspense fallback={<LazyFallback label="Cargando horas extra…" />}>
                   {isAdmin
                     ? <HorasExtraAdminView />
                     : <HorasExtraRecreadorView />
@@ -784,7 +788,7 @@ export default function DashboardPage() {
                 )}
                 <div className="p-4 sm:p-6">
                   {/* Cada calendario pide su propio rango de fechas al servidor */}
-                  <Suspense fallback={<SkeletonWeekGrid />}>
+                  <Suspense fallback={<LazyFallback label="Cargando calendario…" />}>
                     {isAdmin
                       ? calView === 'semana'
                         ? <CalendarAdminView onVerDetalle={setDetailTarget} />

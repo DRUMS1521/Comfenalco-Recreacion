@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import useAuth from '../hooks/useAuth'
+import ThemeToggler from './ui/ThemeToggler'
 import logo from '../assets/logo-comfenalco.svg'
 import {
   buildSidebarGroups,
@@ -322,6 +323,7 @@ export default function Sidebar({
         <img src={logo} alt="" className="w-7 h-7 bg-white rounded p-0.5 shrink-0" />
         <p className="font-bold text-sm truncate">Comfenalco</p>
       </div>
+      <ThemeToggler className="shrink-0" />
       <div className="w-9 h-9 rounded-full bg-[#1A6B3A] flex items-center justify-center shrink-0
         text-white font-bold text-xs ring-1 ring-[#16A34A]/40">
         {getInitials(user?.full_name || user?.username)}

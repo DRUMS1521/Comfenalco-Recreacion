@@ -4,6 +4,7 @@ import { puedeReprogramarSolicitud, rechazoReprogramacionPendiente } from '../co
 import ReprogramacionPendienteCard from '../comercial/ReprogramacionPendienteCard'
 import { SkeletonList } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
+import HexagonPattern from './ui/HexagonPattern'
 
 const PAGE_SIZES = [20, 50, 100]
 
@@ -378,10 +379,11 @@ export default function SolicitudesAdminView({
   return (
     <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)] overflow-x-hidden" data-testid="solicitudes-panel">
       <header
-        className="overflow-hidden text-white px-3 sm:px-6 pt-3 pb-12 sm:pt-6 sm:pb-20"
+        className="relative overflow-hidden text-white px-3 sm:px-6 pt-3 pb-12 sm:pt-6 sm:pb-20"
         style={{ backgroundColor: '#0B1220' }}
       >
-        <div className="max-w-6xl 2xl:max-w-7xl mx-auto">
+        <HexagonPattern />
+        <div className="relative z-10 max-w-6xl 2xl:max-w-7xl mx-auto">
           <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0">
               <p className="text-xs sm:text-sm text-slate-300">{greeting}, {nombre}</p>

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
 import { parseCargo } from '../utils/userDirectory'
+import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
 const CARGOS = [
   'Jefe de Recreación',
@@ -238,7 +239,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
             <button type="submit" disabled={saving} className="btn-primary">
               {saving ? (
                 <>
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <ComfenalcoLoader size="sm" tone="onPrimary" />
                   Guardando...
                 </>
               ) : (

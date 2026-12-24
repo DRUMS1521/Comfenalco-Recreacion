@@ -6,6 +6,7 @@ import EmpresaAutocomplete from './EmpresaAutocomplete'
 import MapPicker from './MapPickerLazy'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
+import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
 const TIPOS_PUBLICO = ['Infantil', 'Adultos', 'Adulto Mayor', 'Mixto', 'Juvenil', 'Empresarial']
 const TIPOS_SERVICIO = [
@@ -477,7 +478,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
             </button>
             <button type="submit" disabled={loading} className="btn-primary flex-1">
               {loading ? (
-                <><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />Enviando...</>
+                <><ComfenalcoLoader size="sm" tone="onPrimary" />Enviando...</>
               ) : modo === 'corregir' ? 'Reenviar al Gestor' : modo === 'solucionar' ? 'Reenviar a Recreación' : 'Enviar Solicitud'}
             </button>
           </div>

@@ -5,6 +5,7 @@ import { calcHours, getMondayOfDate as getMondayOf, toYMD } from '../utils/hours
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
+import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const DIAS_FULL   = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
@@ -153,7 +154,7 @@ export default function CalendarAdminView({ onVerDetalle }) {
       {/* Tabla del cronograma */}
       {loadingRec ? (
         <div className="flex items-center justify-center py-12">
-          <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-primary-600" />
+          <ComfenalcoLoader size="md" />
         </div>
       ) : recreadores.length === 0 ? (
         <div className="text-center py-10 text-ink-400">

@@ -1,8 +1,8 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import Sidebar from '../components/Sidebar'
 import useAuth from '../hooks/useAuth'
-import { SkeletonChart, SkeletonList } from '../components/ui/Skeleton'
 import LazyFallback from '../components/ui/LazyFallback'
+import ThemeToggler from '../components/ui/ThemeToggler'
 
 const CotizacionesView = lazy(() => import('../components/CotizacionesView'))
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
@@ -37,7 +37,7 @@ export default function ComercialApp() {
   )
 
   return (
-    <div className="flex min-h-screen bg-ink-50">
+    <div className="flex min-h-screen bg-[var(--cf-bg)]">
       <Sidebar
         tab={tab}
         setTab={setTab}
@@ -51,9 +51,12 @@ export default function ComercialApp() {
         badgeCount={0}
       />
       <div className="flex-1 min-w-0 ml-0 pt-14 lg:ml-[72px] lg:pt-0">
+        <div className="app-topbar">
+          <ThemeToggler />
+        </div>
         <main className={`${mostrandoStats || tab === 'mcp-guia' || tab === 'cotizaciones' ? 'max-w-none px-4 sm:px-6 py-6' : 'max-w-6xl 2xl:max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8'} space-y-4 pb-24`}>
           {tab === 'mcp-guia' ? (
-            <Suspense fallback={<div className="p-6"><SkeletonList rows={6} /></div>}>
+            <Suspense fallback={<LazyFallback label="Cargando guía MCP…" />}>
               <McpGuideView />
             </Suspense>
           ) : !mostrandoStats && (
@@ -62,12 +65,12 @@ export default function ComercialApp() {
             </p>
           )}
           {tab === 'mcp-guia' ? null : mostrandoStats ? (
-            <Suspense fallback={<div className="p-6"><SkeletonChart className="h-80" /></div>}>
+            <Suspense fallback={<LazyFallback label="Cargando estadísticas…" />}>
               <StatsPanel />
             </Suspense>
           ) : tab === 'cotizaciones' && (rol === 'promotor' || rol === 'gestor') ? (
             <div className="view-enter">
-              <Suspense fallback={<SkeletonList rows={6} />}>
+              <Suspense fallback={<LazyFallback label="Cargando cotizaciones…" />}>
                 <CotizacionesView />
               </Suspense>
             </div>

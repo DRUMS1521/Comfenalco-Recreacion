@@ -3,6 +3,7 @@ import api from '../services/api'
 import SolicitudDetailModal from './SolicitudDetailModal'
 import { formatHora } from '../utils/timeFormat'
 import LazyFallback from './ui/LazyFallback'
+import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
 const SolicitudModal = lazy(() => import('./SolicitudModal'))
 
@@ -127,7 +128,7 @@ export default function PromotorDashboard() {
       <div className="card-corp overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center py-16">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-700" />
+            <ComfenalcoLoader size="md" label="Cargando…" />
           </div>
         ) : paginated.length === 0 ? (
           <div className="text-center py-16 px-4 text-ink-400">
