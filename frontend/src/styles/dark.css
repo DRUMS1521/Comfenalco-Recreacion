@@ -257,3 +257,31 @@ html.dark .text-white\/90 { color: rgba(255,255,255,0.9) !important; }
 html.dark .text-white\/80 { color: rgba(255,255,255,0.8) !important; }
 html.dark .text-white\/70 { color: rgba(255,255,255,0.7) !important; }
 html.dark .text-white\/55 { color: rgba(255,255,255,0.55) !important; }
+html.dark .text-white\/95 { color: rgba(255,255,255,0.95) !important; }
+
+/* KPIs de Solicitudes: fondo opaco y chips blancos, sin el remapeo de .bg-white. */
+.kpi-card {
+  background-clip: padding-box;
+  isolation: isolate;
+}
+.kpi-filtro,
+.kpi-alerta-count {
+  background-color: #ffffff;
+}
+.kpi-alerta-count {
+  color: #be123c;
+}
+html.dark .kpi-filtro {
+  background-color: #ffffff !important;
+}
+html.dark .kpi-filtro.text-amber-800 { color: #92400e !important; }
+html.dark .kpi-filtro.text-blue-800 { color: #1e40af !important; }
+html.dark .kpi-filtro.text-rose-800 { color: #9f1239 !important; }
+html.dark .kpi-filtro.text-emerald-800 { color: #065f46 !important; }
+html.dark .kpi-alerta-count {
+  background-color: #ffffff !important;
+  color: #be123c !important;
+}
+html.dark .kpi-card .bg-white\/20 {
+  background-color: rgba(255, 255, 255, 0.2) !important;
+}

@@ -341,11 +341,8 @@ export default function SolicitudesAdminView({
       estado: 'pendiente',
       label: 'Pendientes',
       value: pendientes,
-      cardCls: 'bg-gradient-to-br from-amber-50 via-amber-50/70 to-amber-100/40 border-amber-300/80 dark:from-amber-950/55 dark:via-amber-950/30 dark:to-slate-900 dark:border-amber-500/35',
-      activoCls: 'ring-2 ring-amber-400 border-amber-400 dark:ring-amber-400/60 dark:border-amber-400/70',
-      valueCls: 'text-amber-900 dark:text-amber-200',
-      iconCls: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200',
-      filtroCls: 'bg-amber-100 border-amber-300 text-amber-900 dark:bg-amber-500/20 dark:border-amber-400/40 dark:text-amber-100',
+      cardCls: 'bg-gradient-to-br from-amber-500 via-amber-500 to-orange-600 shadow-lg shadow-amber-500/20 dark:from-amber-600 dark:via-amber-700 dark:to-orange-800 dark:border-amber-400/35',
+      filtroCls: 'kpi-filtro text-amber-800',
       icon: (
         <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -356,11 +353,8 @@ export default function SolicitudesAdminView({
       estado: 'programado',
       label: 'Programadas',
       value: programadas,
-      cardCls: 'bg-gradient-to-br from-blue-50 via-blue-50/70 to-sky-100/40 border-blue-300/80 dark:from-blue-950/55 dark:via-blue-950/30 dark:to-slate-900 dark:border-blue-500/35',
-      activoCls: 'ring-2 ring-blue-400 border-blue-400 dark:ring-blue-400/60 dark:border-blue-400/70',
-      valueCls: 'text-blue-900 dark:text-blue-200',
-      iconCls: 'bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-200',
-      filtroCls: 'bg-blue-100 border-blue-300 text-blue-900 dark:bg-blue-500/20 dark:border-blue-400/40 dark:text-blue-100',
+      cardCls: 'bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 shadow-lg shadow-blue-600/20 dark:from-blue-700 dark:via-blue-800 dark:to-indigo-900 dark:border-blue-400/35',
+      filtroCls: 'kpi-filtro text-blue-800',
       icon: (
         <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -371,11 +365,8 @@ export default function SolicitudesAdminView({
       estado: 'por corregir',
       label: 'Por Corregir',
       value: porCorregir,
-      cardCls: 'bg-gradient-to-br from-rose-50 via-red-50/70 to-rose-100/40 border-rose-300/80 dark:from-rose-950/55 dark:via-rose-950/30 dark:to-slate-900 dark:border-rose-500/35',
-      activoCls: 'ring-2 ring-rose-400 border-rose-400 dark:ring-rose-400/60 dark:border-rose-400/70',
-      valueCls: 'text-rose-900 dark:text-rose-200',
-      iconCls: 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200',
-      filtroCls: 'bg-rose-100 border-rose-300 text-rose-900 dark:bg-rose-500/20 dark:border-rose-400/40 dark:text-rose-100',
+      cardCls: 'bg-gradient-to-br from-rose-600 via-rose-600 to-red-700 shadow-lg shadow-rose-600/20 dark:from-rose-700 dark:via-rose-800 dark:to-red-900 dark:border-rose-400/35',
+      filtroCls: 'kpi-filtro text-rose-800',
       alerta: porCorregir > 0,
       icon: (
         <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -389,11 +380,8 @@ export default function SolicitudesAdminView({
       labelCorto: 'Finalizadas',
       value: finalizadasSemana,
       total: finalizadasTotal,
-      cardCls: 'bg-gradient-to-br from-emerald-50 via-emerald-50/70 to-green-100/40 border-emerald-300/80 dark:from-emerald-950/55 dark:via-emerald-950/30 dark:to-slate-900 dark:border-emerald-500/35',
-      activoCls: 'ring-2 ring-emerald-400 border-emerald-400 dark:ring-emerald-400/60 dark:border-emerald-400/70',
-      valueCls: 'text-emerald-900 dark:text-emerald-200',
-      iconCls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200',
-      filtroCls: 'bg-emerald-100 border-emerald-300 text-emerald-900 dark:bg-emerald-500/20 dark:border-emerald-400/40 dark:text-emerald-100',
+      cardCls: 'bg-gradient-to-br from-emerald-600 via-green-600 to-emerald-700 shadow-lg shadow-emerald-600/20 dark:from-emerald-700 dark:via-green-800 dark:to-emerald-900 dark:border-emerald-400/35',
+      filtroCls: 'kpi-filtro text-emerald-800',
       icon: (
         <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -457,30 +445,30 @@ export default function SolicitudesAdminView({
                 type="button"
                 onClick={() => aplicarEstado(kpi.estado)}
                 data-testid={`kpi-${kpi.estado.replace(' ', '-')}`}
-                className={`relative text-left border rounded-xl p-2.5 sm:p-4 shadow-[0_8px_24px_rgba(15,23,42,0.08)] transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(15,23,42,0.12)] ${kpi.cardCls} ${
-                  activo ? kpi.activoCls : ''
+                className={`kpi-card relative text-left border border-white/20 rounded-xl p-2.5 sm:p-4 transition-transform duration-150 hover:-translate-y-0.5 ${kpi.cardCls} ${
+                  activo ? 'ring-2 ring-white/90 dark:ring-white/80 ring-offset-2 ring-offset-slate-900/10 dark:ring-offset-slate-950 scale-[1.01]' : ''
                 }`}
               >
                 {!kpi.alerta && (
-                  <span className={`absolute top-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full ${kpi.iconCls}`}>
+                  <span className="absolute top-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-sm">
                     {kpi.icon}
                   </span>
                 )}
-                <p className={`pr-7 text-2xl sm:text-3xl font-bold leading-none ${kpi.valueCls}`}>{kpi.value}</p>
-                <p className="text-[11px] sm:text-xs font-medium text-[#6B7280] mt-1 leading-tight">
+                <p className="pr-7 text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-none">{kpi.value}</p>
+                <p className="text-[11px] sm:text-xs font-semibold text-white/95 mt-1 leading-tight">
                   <span className="sm:hidden">{kpi.labelCorto || kpi.label}</span>
                   <span className="hidden sm:inline">{kpi.label}</span>
                 </p>
                 {kpi.total !== undefined && (
-                  <p className="text-[10px] text-[#94A3B8] mt-0.5">{kpi.total} en total</p>
+                  <p className="text-[10px] text-white/80 mt-0.5">{kpi.total} en total</p>
                 )}
                 {activo && (
-                  <span className={`inline-flex mt-1.5 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${kpi.filtroCls}`}>
+                  <span className={`inline-flex mt-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold shadow-sm ${kpi.filtroCls}`}>
                     Filtro activo
                   </span>
                 )}
                 {kpi.alerta && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 bg-[#DC2626] text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                  <span className="kpi-alerta-count absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 text-[10px] font-bold rounded-full flex items-center justify-center shadow-md">
                     {kpi.value}
                   </span>
                 )}
