@@ -207,8 +207,6 @@ export default function DashboardPage() {
     try {
       const params = {
         page, page_size: pageSize, sort_dir: sortDir,
-        orden: sortDir === 'desc' ? 'fecha_desc' : 'fecha_asc',
-        incluir_administrativo: incluirAdmin,
         incluir_administrativas: incluirAdmin,
         tipo_solicitud: tipoSolicitud,
       }
@@ -258,7 +256,7 @@ export default function DashboardPage() {
     if (!force && solicitudes.length) return
     try {
       const { data } = await api.get('/solicitudes/', {
-        params: { incluir_administrativo: incluirAdmin },
+        params: { incluir_administrativo: incluirAdmin, limit: 2000 },
       })
       setSolicitudes(data)
       setErrorCarga(null)
@@ -284,7 +282,7 @@ export default function DashboardPage() {
       const { data } = await api.get('/solicitudes/', {
         params: {
           fecha_desde: hoy, fecha_hasta: hoy, estado: 'programado',
-          incluir_administrativo: incluirAdmin,
+          incluir_administrativo: incluirAdmin, limit: 2000,
         },
       })
       setEventosHoy(data)

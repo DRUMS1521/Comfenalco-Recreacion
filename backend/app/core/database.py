@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 from app.core.config import settings
@@ -10,6 +10,29 @@ if settings.DATABASE_URL.startswith("sqlite"):
 engine = create_engine(settings.DATABASE_URL, connect_args=connect_args)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
+
+
+def sqlite_foreign_keys_activas() -> bool:
+    """PRAGMA foreign_keys: apagado por defecto; se activa con SQLITE_FOREIGN_KEYS=true."""
+    return bool(settings.SQLITE_FOREIGN_KEYS)
+
+
+@event.listens_for(engine, "connect")
+def _configurar_sqlite(dbapi_connection, _connection_record):
+    """WAL + espera ante bloqueos + FK: necesario con varios workers de uvicorn."""
+    if not settings.DATABASE_URL.startswith("sqlite"):
+        return
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute("PRAGMA journal_mode=WAL;")
+        cursor.execute("PRAGMA synchronous=NORMAL;")
+        cursor.execute("PRAGMA busy_timeout=15000;")
+        if sqlite_foreign_keys_activas():
+            cursor.execute("PRAGMA foreign_keys=ON;")
+        else:
+            cursor.execute("PRAGMA foreign_keys=OFF;")
+    finally:
+        cursor.close()
 
 
 def get_db():

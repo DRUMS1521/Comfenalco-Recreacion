@@ -1,5 +1,5 @@
 from sqlalchemy import (
-    Column, Integer, String, Text, DateTime, ForeignKey, Table, Boolean, false, UniqueConstraint, Float,
+    Column, Integer, String, Text, DateTime, ForeignKey, Table, Boolean, false, UniqueConstraint, Float, Index,
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -17,6 +17,12 @@ solicitud_recreadores = Table(
 
 class Solicitud(Base):
     __tablename__ = "solicitudes"
+    __table_args__ = (
+        Index("idx_solicitudes_user_id", "user_id"),
+        Index("idx_solicitudes_recreador_id", "recreador_id"),
+        Index("idx_solicitudes_cat_estado_fecha", "categoria_origen", "estado", "fecha_evento"),
+        Index("idx_solicitudes_created_at", "created_at"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     empresa = Column(String, nullable=False)

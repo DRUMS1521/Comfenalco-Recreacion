@@ -79,7 +79,12 @@ def _incluir_admin(
     return ADMIN_POR_DEFECTO
 
 
-def _sort_dir(sort_dir: str, orden: Optional[str]) -> str:
+def _sort_dir(sort_dir: Optional[str], orden: Optional[str]) -> str:
+    if sort_dir:
+        valor = sort_dir.strip().lower()
+        if valor in ("asc", "desc"):
+            return valor
+        raise HTTPException(status_code=400, detail="sort_dir debe ser asc o desc")
     if orden:
         valor = orden.strip().lower()
         if valor in ("fecha_desc", "desc"):
@@ -87,7 +92,7 @@ def _sort_dir(sort_dir: str, orden: Optional[str]) -> str:
         if valor in ("fecha_asc", "asc"):
             return "asc"
         raise HTTPException(status_code=400, detail="orden debe ser fecha_asc o fecha_desc")
-    return sort_dir
+    return "asc"
 
 
 @router.post("/", response_model=SolicitudResponse, status_code=status.HTTP_201_CREATED)
@@ -117,7 +122,7 @@ def listar_solicitudes_paginadas(
     q: Optional[str] = None,
     fecha_desde: Optional[str] = None,
     fecha_hasta: Optional[str] = None,
-    sort_dir: str = Query("asc", pattern="^(asc|desc)$"),
+    sort_dir: Optional[str] = Query(None, pattern="^(asc|desc)$"),
     orden: Optional[str] = None,
     incluir_administrativo: Optional[bool] = Query(None),
     incluir_administrativas: Optional[bool] = Query(None),
@@ -196,6 +201,8 @@ def listar_solicitudes(
     sort_dir: str = Query("asc", pattern="^(asc|desc)$"),
     incluir_administrativo: Optional[bool] = Query(None),
     incluir_administrativas: Optional[bool] = Query(None),
+    limit: int = Query(500, ge=1, le=2000),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -211,6 +218,8 @@ def listar_solicitudes(
             sort_dir=sort_dir,
             incluir_administrativo=_incluir_admin(incluir_administrativo, incluir_administrativas),
             current_user=current_user,
+            limit=limit,
+            offset=offset,
             **_alcance(current_user),
         )
     except ValueError as e:

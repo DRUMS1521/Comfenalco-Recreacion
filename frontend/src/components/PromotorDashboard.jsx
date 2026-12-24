@@ -31,7 +31,7 @@ export default function PromotorDashboard() {
   const fetchSolicitudes = async () => {
     setLoading(true)
     try {
-      const { data } = await api.get('/solicitudes/')
+      const { data } = await api.get('/solicitudes/', { params: { limit: 2000 } })
       setSolicitudes(data)
     } catch {
       //

@@ -23,7 +23,7 @@ export default function useSolicitudesRango(desde, hasta) {
     let cancelado = false
     setCargando(true)
     setError(null)
-    api.get('/solicitudes/', { params: { fecha_desde: desde, fecha_hasta: hasta } })
+    api.get('/solicitudes/', { params: { fecha_desde: desde, fecha_hasta: hasta, limit: 2000 } })
       .then(({ data }) => { if (!cancelado) setSolicitudes(data) })
       .catch((e) => {
         if (!cancelado) {

@@ -429,12 +429,19 @@ def get_solicitudes(
     incluir_administrativo: bool = False,
     current_user: Optional[User] = None,
     tipo_solicitud: Optional[str] = None,
+    limit: Optional[int] = None,
+    offset: int = 0,
 ) -> List[SolicitudResponse]:
     query = _scope_query(db, user_id, recreador_id, current_user)
     query = _apply_filters(
         query, estado, search, fecha_desde, fecha_hasta, incluir_administrativo, tipo_solicitud
     )
-    solicitudes = _ordenar(query, sort_dir).all()
+    query = _ordenar(query, sort_dir)
+    if offset:
+        query = query.offset(max(0, int(offset)))
+    if limit is not None:
+        query = query.limit(max(1, int(limit)))
+    solicitudes = query.all()
     return _enrich_many(solicitudes, db)
 
 

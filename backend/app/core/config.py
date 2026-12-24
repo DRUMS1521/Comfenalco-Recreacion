@@ -35,9 +35,14 @@ class Settings(BaseSettings):
     CORS_EXTRA_ORIGINS: str = ""
 
     # Permitir orígenes de la red local (192.168.x.x, 10.x.x.x, 172.16-31.x.x y
-    # localhost). Es lo que permite usar la aplicación desde el celular o una
-    # tablet en la misma red durante el desarrollo.
-    CORS_PERMITIR_RED_LOCAL: bool = True
+    # localhost). Apagado por defecto en producción; en desarrollo local se
+    # activa con CORS_PERMITIR_RED_LOCAL=true.
+    CORS_PERMITIR_RED_LOCAL: bool = False
+
+    # SQLite: PRAGMA foreign_keys. Apagado por defecto porque producción tiene
+    # filas huérfanas en solicitud_recreadores. Activar con
+    # SQLITE_FOREIGN_KEYS=true cuando esos huérfanos estén limpios.
+    SQLITE_FOREIGN_KEYS: bool = False
 
     # Excluir por defecto de calendarios, listados y estadísticas las solicitudes
     # clasificadas como administrativas (ruido de la migración del cronograma).

@@ -3,9 +3,11 @@ import secrets
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import IntegrityError
 from app.core.config import settings
 from app.core.database import Base, engine, SessionLocal
 from app.core.migrations import aplicar_migraciones
+from app.core.startup_lock import lock_arranque
 from app.routes import (
     auth, solicitudes, stats, empresas, users, horas_extra, viaticos,
     cotizaciones, asistente, comercial, mcp, mcp_admin, cotizaciones_eventos,
@@ -40,6 +42,15 @@ def _password_de_sembrado() -> str:
     if settings.SEED_PASSWORD_DEFAULT:
         return settings.SEED_PASSWORD_DEFAULT
     return secrets.token_urlsafe(12)
+
+
+def _usuario_existente(db, username: str, email: str):
+    from app.models.user import User
+
+    user = db.query(User).filter(User.username == username).first()
+    if user:
+        return user
+    return db.query(User).filter(User.email == email).first()
 
 
 def _seed_users_if_empty():
@@ -85,6 +96,8 @@ def _seed_users_if_empty():
                 len(USUARIOS), password_comun,
             )
         for u in USUARIOS:
+            if _usuario_existente(db, u["username"], u["email"]):
+                continue
             db.add(User(
                 username=u["username"], email=u["email"],
                 hashed_password=get_password_hash(password_comun),
@@ -94,12 +107,23 @@ def _seed_users_if_empty():
                 is_promotor=u["is_promotor"], is_super_admin=u["is_super_admin"],
             ))
         db.commit()
+    except IntegrityError:
+        db.rollback()
+        logger.info("Seed de usuarios: se omitieron duplicados ya existentes")
     finally:
         db.close()
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
+def _ejecutar_seed(nombre: str, funcion) -> None:
+    try:
+        funcion()
+    except IntegrityError:
+        logger.info("Seed %s: se omitieron duplicados ya existentes", nombre)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("No se pudo completar el seed %s: %s", nombre, e)
+
+
+def _arranque_esquema_y_seeds() -> None:
     try:
         Base.metadata.create_all(bind=engine)
     except Exception as e:  # noqa: BLE001
@@ -114,30 +138,38 @@ async def lifespan(app: FastAPI):
         logger.error("Migraciones con error: %s", "; ".join(resumen["errores"]))
 
     _seed_users_if_empty()
-    try:
+
+    def _roles():
         from app.mcp.roles import asegurar_configs_roles
         db_roles = SessionLocal()
         try:
             asegurar_configs_roles(db_roles)
         finally:
             db_roles.close()
-    except Exception as e:  # noqa: BLE001
-        logger.warning("No se pudieron asegurar las configs MCP por rol: %s", e)
-    try:
+
+    def _comercial():
         from app.services.seed_comercial import asegurar_equipo_comercial
         asegurar_equipo_comercial()
-    except Exception as e:  # noqa: BLE001
-        logger.warning("No se pudo asegurar el equipo comercial: %s", e)
-    try:
+
+    def _directorio():
         from app.services.seed_directorio import asegurar_directorio_usuarios
         asegurar_directorio_usuarios()
-    except Exception as e:  # noqa: BLE001
-        logger.warning("No se pudo asegurar el directorio de usuarios: %s", e)
-    try:
+
+    def _cotizaciones():
         from app.services.seed_cotizaciones_eventos import asegurar_cotizaciones_eventos
         asegurar_cotizaciones_eventos()
-    except Exception as e:  # noqa: BLE001
-        logger.warning("No se pudo sembrar cotizaciones de eventos: %s", e)
+
+    _ejecutar_seed("configs MCP por rol", _roles)
+    _ejecutar_seed("equipo comercial", _comercial)
+    _ejecutar_seed("directorio de usuarios", _directorio)
+    _ejecutar_seed("cotizaciones de eventos", _cotizaciones)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Un solo worker migra y siembra; el resto espera y encuentra el esquema listo.
+    with lock_arranque(settings.DATABASE_URL):
+        _arranque_esquema_y_seeds()
 
     yield
 
@@ -149,17 +181,16 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Orígenes permitidos: los de siempre + los que se configuren por entorno
+# Orígenes permitidos: FRONTEND_URL, desarrollo local y extras por entorno.
 _origenes = [
     settings.FRONTEND_URL,
     "http://localhost:5173",
     "http://localhost:5174",
     "http://localhost:3000",
-    "https://comfenalco-frontend-production.up.railway.app",
 ]
 _origenes += [o.strip() for o in (settings.CORS_EXTRA_ORIGINS or "").split(",") if o.strip()]
 
-# Red local (celular/tablet en la misma wifi) — útil sobre todo en desarrollo.
+# Red local (celular/tablet en la misma wifi) — solo si se activa por entorno.
 _regex_red_local = (
     r"^http://(localhost|127\.0\.0\.1|\[::1\]|"
     r"192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|"
