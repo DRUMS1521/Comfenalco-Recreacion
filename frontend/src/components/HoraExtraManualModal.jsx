@@ -93,9 +93,9 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
   return (
     <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={saving}>
       {({ requestClose }) => (
-      <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden">
+      <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md max-h-[90dvh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4">
+        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 shrink-0">
           <h2 className="text-white font-bold text-base">
             {isEdit ? 'Editar horas extra' : 'Nuevo registro de horas extra'}
           </h2>
@@ -105,7 +105,7 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-4" noValidate>
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-5 space-y-4" noValidate>
           {!isEdit && (
             <div>
               <label className="field-label">Recreador *</label>

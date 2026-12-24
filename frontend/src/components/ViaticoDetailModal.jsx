@@ -27,7 +27,7 @@ export default function ViaticoDetailModal({ viatico, onClose }) {
   return (
     <ModalOverlay onClose={onClose}>
       {({ requestClose }) => (
-      <div className="bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden max-h-[90vh] flex flex-col">
+      <div className="bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden max-h-[90dvh] flex flex-col">
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-center justify-between shrink-0">
           <div>
             <h3 className="text-white font-bold text-base">Detalle del viático</h3>
@@ -40,7 +40,7 @@ export default function ViaticoDetailModal({ viatico, onClose }) {
           </button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto">
+        <div className="flex-1 min-h-0 p-5 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain">
           <div className="flex items-center justify-between">
             <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold border ${estadoClase(viatico.estado)}`}>
               {viatico.estado}

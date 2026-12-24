@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import useAuth from '../hooks/useAuth'
 import ThemeToggler from './ui/ThemeToggler'
 import logo from '../assets/logo-comfenalco.svg'
+import { etiquetaCargoUsuario } from '../utils/userDirectory'
 import {
   buildSidebarGroups,
   findGroupIdForTab,
@@ -301,17 +302,22 @@ export default function Sidebar({
   }, [puedeNuevaSolicitud, onNuevaSolicitud])
 
   const railColapsadoEscritorio = esEscritorio && !railExpandido
+  const nombreUsuario = user?.full_name || user?.username || ''
+  const cargoUsuario = etiquetaCargoUsuario(user)
 
   return (
     <>
-    <header className="lg:hidden fixed top-0 inset-x-0 z-40 h-14 bg-[#0B1220] text-white
-      flex items-center gap-2 px-2 border-b border-white/[0.08]">
+    <header
+      data-testid="app-header-mobile"
+      className="lg:hidden fixed top-0 inset-x-0 z-40 h-14 bg-[#0B1220] text-white
+      flex items-center gap-1.5 px-2 border-b border-white/[0.08]"
+    >
       <button
         type="button"
         onClick={() => setAbierto(true)}
         aria-label="Abrir menú de navegación"
         aria-expanded={abierto}
-        className="w-11 h-11 flex items-center justify-center rounded-md text-slate-300
+        className="w-11 h-11 shrink-0 flex items-center justify-center rounded-md text-slate-300
           hover:bg-white/10 hover:text-white transition-colors
           focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]"
       >
@@ -320,13 +326,32 @@ export default function Sidebar({
         </svg>
       </button>
       <div className="flex items-center gap-2 min-w-0 flex-1">
-        <img src={logo} alt="" className="w-7 h-7 bg-white rounded p-0.5 shrink-0" />
-        <p className="font-bold text-sm truncate">Comfenalco</p>
+        <img src={logo} alt="Comfenalco Tolima" className="w-7 h-7 bg-white rounded p-0.5 shrink-0 object-contain" />
+        <div className="min-w-0 flex-1">
+          <p
+            className="truncate text-sm font-semibold leading-tight text-white"
+            data-testid="header-user-name"
+            title={nombreUsuario}
+          >
+            {nombreUsuario}
+          </p>
+          <p
+            className="truncate text-[11px] leading-tight text-slate-300"
+            data-testid="header-user-cargo"
+            title={cargoUsuario}
+          >
+            {cargoUsuario}
+          </p>
+        </div>
       </div>
       <ThemeToggler className="shrink-0" />
-      <div className="w-9 h-9 rounded-full bg-[#1A6B3A] flex items-center justify-center shrink-0
-        text-white font-bold text-xs ring-1 ring-[#16A34A]/40">
-        {getInitials(user?.full_name || user?.username)}
+      <div
+        className="w-9 h-9 rounded-full bg-[#1A6B3A] flex items-center justify-center shrink-0
+        text-white font-bold text-xs ring-1 ring-[#16A34A]/40"
+        title={nombreUsuario}
+        aria-label={nombreUsuario}
+      >
+        {getInitials(nombreUsuario)}
       </div>
     </header>
 
@@ -371,8 +396,11 @@ export default function Sidebar({
           {getInitials(user?.full_name || user?.username)}
         </div>
         <div className="opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75 whitespace-nowrap overflow-hidden min-w-0">
-          <p className="text-white font-semibold text-sm truncate leading-tight">
-            {user?.full_name || user?.username}
+          <p className="text-white font-semibold text-sm truncate leading-tight" title={nombreUsuario}>
+            {nombreUsuario}
+          </p>
+          <p className="text-slate-300 text-[11px] truncate leading-tight mt-0.5" title={cargoUsuario}>
+            {cargoUsuario}
           </p>
           <SidebarClock />
         </div>

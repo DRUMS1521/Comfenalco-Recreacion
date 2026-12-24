@@ -341,23 +341,38 @@ export default function SolicitudesAdminView({
       estado: 'pendiente',
       label: 'Pendientes',
       value: pendientes,
-      borde: 'border-t-[#D97706]',
-      activoCls: 'ring-2 ring-[#FDE68A] bg-[#FFFBEB]',
+      cardCls: 'bg-gradient-to-br from-amber-500 via-amber-500 to-orange-600 shadow-lg shadow-amber-500/20 dark:from-amber-600 dark:via-amber-700 dark:to-orange-800 dark:border-amber-400/35',
+      filtroCls: 'kpi-filtro text-amber-800',
+      icon: (
+        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      ),
     },
     {
       estado: 'programado',
       label: 'Programadas',
       value: programadas,
-      borde: 'border-t-[#2563EB]',
-      activoCls: 'ring-2 ring-[#BFDBFE] bg-[#EFF6FF]',
+      cardCls: 'bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 shadow-lg shadow-blue-600/20 dark:from-blue-700 dark:via-blue-800 dark:to-indigo-900 dark:border-blue-400/35',
+      filtroCls: 'kpi-filtro text-blue-800',
+      icon: (
+        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+      ),
     },
     {
       estado: 'por corregir',
       label: 'Por Corregir',
       value: porCorregir,
-      borde: 'border-t-[#DC2626]',
-      activoCls: 'ring-2 ring-[#FECACA] bg-[#FEF2F2]',
+      cardCls: 'bg-gradient-to-br from-rose-600 via-rose-600 to-red-700 shadow-lg shadow-rose-600/20 dark:from-rose-700 dark:via-rose-800 dark:to-red-900 dark:border-rose-400/35',
+      filtroCls: 'kpi-filtro text-rose-800',
       alerta: porCorregir > 0,
+      icon: (
+        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+        </svg>
+      ),
     },
     {
       estado: 'finalizado',
@@ -365,8 +380,13 @@ export default function SolicitudesAdminView({
       labelCorto: 'Finalizadas',
       value: finalizadasSemana,
       total: finalizadasTotal,
-      borde: 'border-t-[#16A34A]',
-      activoCls: 'ring-2 ring-[#BBF7D0] bg-[#ECFDF5]',
+      cardCls: 'bg-gradient-to-br from-emerald-600 via-green-600 to-emerald-700 shadow-lg shadow-emerald-600/20 dark:from-emerald-700 dark:via-green-800 dark:to-emerald-900 dark:border-emerald-400/35',
+      filtroCls: 'kpi-filtro text-emerald-800',
+      icon: (
+        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+        </svg>
+      ),
     },
   ]
 
@@ -425,25 +445,30 @@ export default function SolicitudesAdminView({
                 type="button"
                 onClick={() => aplicarEstado(kpi.estado)}
                 data-testid={`kpi-${kpi.estado.replace(' ', '-')}`}
-                className={`relative text-left bg-white border border-[#E5E7EB] border-t-[3px] ${kpi.borde} rounded-xl p-2.5 sm:p-4 shadow-[0_8px_24px_rgba(15,23,42,0.08)] transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(15,23,42,0.12)] ${
-                  activo ? kpi.activoCls : ''
+                className={`kpi-card relative text-left border border-white/20 rounded-xl p-2.5 sm:p-4 transition-transform duration-150 hover:-translate-y-0.5 ${kpi.cardCls} ${
+                  activo ? 'ring-2 ring-white/90 dark:ring-white/80 ring-offset-2 ring-offset-slate-900/10 dark:ring-offset-slate-950 scale-[1.01]' : ''
                 }`}
               >
-                <p className="text-2xl sm:text-3xl font-bold text-[#111827] leading-none">{kpi.value}</p>
-                <p className="text-[11px] sm:text-xs font-medium text-[#6B7280] mt-1 leading-tight">
+                {!kpi.alerta && (
+                  <span className="absolute top-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-sm">
+                    {kpi.icon}
+                  </span>
+                )}
+                <p className="pr-7 text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-none">{kpi.value}</p>
+                <p className="text-[11px] sm:text-xs font-semibold text-white/95 mt-1 leading-tight">
                   <span className="sm:hidden">{kpi.labelCorto || kpi.label}</span>
                   <span className="hidden sm:inline">{kpi.label}</span>
                 </p>
                 {kpi.total !== undefined && (
-                  <p className="text-[10px] text-[#94A3B8] mt-0.5">{kpi.total} en total</p>
+                  <p className="text-[10px] text-white/80 mt-0.5">{kpi.total} en total</p>
                 )}
                 {activo && (
-                  <span className="inline-flex mt-1.5 rounded-full bg-white/80 border border-[#E5E7EB] px-1.5 py-0.5 text-[10px] font-semibold text-[#334155]">
+                  <span className={`inline-flex mt-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold shadow-sm ${kpi.filtroCls}`}>
                     Filtro activo
                   </span>
                 )}
                 {kpi.alerta && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 bg-[#DC2626] text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                  <span className="kpi-alerta-count absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 text-[10px] font-bold rounded-full flex items-center justify-center shadow-md">
                     {kpi.value}
                   </span>
                 )}

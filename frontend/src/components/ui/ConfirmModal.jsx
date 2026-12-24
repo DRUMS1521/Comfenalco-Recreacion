@@ -27,11 +27,11 @@ export default function ConfirmModal({
       data-modal-overlay=""
       {...overlayProps}
     >
-      <div className="relative bg-white rounded-md border border-[#E5E7EB] w-full max-w-md overflow-hidden">
-        <div className="bg-[#111827] border-b-2 border-[#1A6B3A] px-5 py-4">
+      <div className="relative bg-white rounded-md border border-[#E5E7EB] w-full max-w-md max-h-[90dvh] overflow-hidden flex flex-col">
+        <div className="bg-[#111827] border-b-2 border-[#1A6B3A] px-5 py-4 shrink-0">
           <h2 id="confirm-modal-title" className="text-white font-bold">{title}</h2>
         </div>
-        <div className="p-5 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-5 space-y-4">
           <p className="text-sm text-[#111827] leading-relaxed">{message}</p>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={requestClose} disabled={loading} className="btn-secondary">

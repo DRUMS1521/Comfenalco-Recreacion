@@ -86,7 +86,7 @@ export default function SucursalModal({ empresa, sucursal = null, onClose, onSuc
       className="items-end sm:items-center p-0 sm:p-4"
     >
       {({ requestClose }) => (
-      <div className="bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full sm:max-w-xl max-h-[95vh] overflow-hidden flex flex-col">
+      <div className="bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full sm:max-w-xl max-h-[95dvh] overflow-hidden flex flex-col">
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-center justify-between shrink-0">
           <div className="min-w-0">
             <h2 className="text-white font-bold text-base leading-tight">
@@ -101,7 +101,7 @@ export default function SucursalModal({ empresa, sucursal = null, onClose, onSuc
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="px-5 py-5 space-y-4 overflow-y-auto" noValidate>
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 px-5 py-5 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain" noValidate>
           <div>
             <label className="field-label">Dirección <span className="text-red-700">*</span></label>
             <input

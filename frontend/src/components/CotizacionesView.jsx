@@ -75,14 +75,29 @@ function Stepper({ pasos, motivo }) {
 
 function Campo({ label, children }) {
   return (
-    <label className="block text-sm">
+    <label className="block min-w-0 text-sm">
       <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</span>
       {children}
     </label>
   )
 }
 
-const inputCls = 'w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#0F172A] outline-none focus:border-[#1A6B3A]'
+const inputCls = 'box-border w-full min-w-0 max-w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#0F172A] outline-none focus:border-[#1A6B3A]'
+
+function CerrarModalBtn({ onClick, label = 'Cerrar' }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="shrink-0 rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+    >
+      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    </button>
+  )
+}
 
 export default function CotizacionesView() {
   const { user } = useAuth()
@@ -616,80 +631,112 @@ export default function CotizacionesView() {
 
       {modalNueva && (
         <ModalOverlay onClose={() => setModalNueva(false)} labelledBy="nueva-cotizacion">
-          <form onSubmit={crear} className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
-            <h3 id="nueva-cotizacion" className="mb-4 text-lg font-bold">Nueva solicitud de cotización</h3>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Campo label="Empresa"><input required className={inputCls} value={form.empresa} onChange={(e) => setForm({ ...form, empresa: e.target.value })} /></Campo>
-              <Campo label="Línea">
-                <select className={inputCls} value={form.linea} onChange={(e) => setForm({ ...form, linea: e.target.value })}>
-                  <option value="eventos">Eventos & Servicios</option>
-                  <option value="turismo">Turismo & Pasadías</option>
-                </select>
-              </Campo>
-              <Campo label="Tipo de evento / destino"><input className={inputCls} value={form.tipo_evento} onChange={(e) => setForm({ ...form, tipo_evento: e.target.value })} /></Campo>
-              <Campo label="Fecha tentativa"><input type="date" className={inputCls} value={form.fecha_tentativa} onChange={(e) => setForm({ ...form, fecha_tentativa: e.target.value })} /></Campo>
-              <Campo label="Lugar"><input className={inputCls} value={form.lugar} onChange={(e) => setForm({ ...form, lugar: e.target.value })} /></Campo>
-              <Campo label="Ciudad"><input className={inputCls} value={form.ciudad} onChange={(e) => setForm({ ...form, ciudad: e.target.value })} /></Campo>
-              <Campo label="PAX"><input type="number" min="1" className={inputCls} value={form.pax} onChange={(e) => setForm({ ...form, pax: e.target.value })} /></Campo>
+          {({ requestClose }) => (
+          <form
+            onSubmit={crear}
+            data-testid="modal-nueva-cotizacion"
+            className="modal-card max-w-lg rounded-2xl bg-white shadow-xl"
+          >
+            <div className="modal-card-header flex items-start justify-between gap-3 border-b border-[#E5E7EB] px-4 py-3 sm:px-6 sm:py-4">
+              <h3 id="nueva-cotizacion" className="min-w-0 text-lg font-bold leading-snug">Nueva solicitud de cotización</h3>
+              <CerrarModalBtn onClick={requestClose} />
             </div>
-            <div className="mt-3">
-              <Campo label="Requerimientos"><textarea className={inputCls} rows={3} value={form.requerimientos} onChange={(e) => setForm({ ...form, requerimientos: e.target.value })} /></Campo>
+            <div className="modal-card-body py-4">
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                <Campo label="Empresa"><input required className={inputCls} value={form.empresa} onChange={(e) => setForm({ ...form, empresa: e.target.value })} /></Campo>
+                <Campo label="Línea">
+                  <select className={inputCls} value={form.linea} onChange={(e) => setForm({ ...form, linea: e.target.value })}>
+                    <option value="eventos">Eventos & Servicios</option>
+                    <option value="turismo">Turismo & Pasadías</option>
+                  </select>
+                </Campo>
+                <Campo label="Tipo de evento / destino"><input className={inputCls} value={form.tipo_evento} onChange={(e) => setForm({ ...form, tipo_evento: e.target.value })} /></Campo>
+                <Campo label="Fecha tentativa"><input type="date" data-testid="fecha-tentativa" className={inputCls} value={form.fecha_tentativa} onChange={(e) => setForm({ ...form, fecha_tentativa: e.target.value })} /></Campo>
+                <Campo label="Lugar"><input className={inputCls} value={form.lugar} onChange={(e) => setForm({ ...form, lugar: e.target.value })} /></Campo>
+                <Campo label="Ciudad"><input className={inputCls} value={form.ciudad} onChange={(e) => setForm({ ...form, ciudad: e.target.value })} /></Campo>
+                <Campo label="PAX"><input type="number" min="1" className={inputCls} value={form.pax} onChange={(e) => setForm({ ...form, pax: e.target.value })} /></Campo>
+              </div>
+              <div className="mt-3 min-w-0">
+                <Campo label="Requerimientos"><textarea className={inputCls} rows={3} value={form.requerimientos} onChange={(e) => setForm({ ...form, requerimientos: e.target.value })} /></Campo>
+              </div>
             </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setModalNueva(false)} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
+            <div className="modal-card-footer flex justify-end gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:px-6">
+              <button type="button" onClick={requestClose} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
               <button type="submit" className="rounded-lg bg-[#1A6B3A] px-3 py-2 text-sm font-semibold text-white">Radicar</button>
             </div>
           </form>
+          )}
         </ModalOverlay>
       )}
 
       {modalCorregir && (
         <ModalOverlay onClose={() => setModalCorregir(false)} labelledBy="corregir-cotizacion">
-          <form onSubmit={corregir} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
-            <h3 id="corregir-cotizacion" className="mb-3 text-lg font-bold">Enviar a corregir</h3>
-            <Campo label="Motivo obligatorio">
-              <textarea required className={inputCls} rows={4} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
-            </Campo>
-            <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setModalCorregir(false)} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
+          {({ requestClose }) => (
+          <form onSubmit={corregir} className="modal-card max-w-md rounded-2xl bg-white shadow-xl">
+            <div className="modal-card-header flex items-start justify-between gap-3 border-b border-[#E5E7EB] px-4 py-3 sm:px-6 sm:py-4">
+              <h3 id="corregir-cotizacion" className="min-w-0 text-lg font-bold leading-snug">Enviar a corregir</h3>
+              <CerrarModalBtn onClick={requestClose} />
+            </div>
+            <div className="modal-card-body py-4">
+              <Campo label="Motivo obligatorio">
+                <textarea required className={inputCls} rows={4} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+              </Campo>
+            </div>
+            <div className="modal-card-footer flex justify-end gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:px-6">
+              <button type="button" onClick={requestClose} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
               <button type="submit" className="rounded-lg bg-orange-600 px-3 py-2 text-sm font-semibold text-white">Devolver</button>
             </div>
           </form>
+          )}
         </ModalOverlay>
       )}
 
       {modalCatalogo && (
         <ModalOverlay onClose={() => setModalCatalogo(false)} labelledBy="catalogo-rubros">
-          <div className="max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
-            <h3 id="catalogo-rubros" className="mb-3 text-lg font-bold">Catálogo maestro</h3>
-            <div className="divide-y">
-              {catalogo.map((r) => (
-                <button key={r.id} onClick={() => agregarRubro(r)} className="flex w-full items-center justify-between py-2 text-left text-sm hover:bg-slate-50">
-                  <span><b>{r.nombre}</b><span className="block text-xs text-slate-500">{r.categoria} · {r.proveedor_sugerido}</span></span>
-                  <span>{money(r.valor_unitario)}</span>
-                </button>
-              ))}
+          {({ requestClose }) => (
+          <div className="modal-card max-w-lg rounded-2xl bg-white shadow-xl">
+            <div className="modal-card-header flex items-start justify-between gap-3 border-b border-[#E5E7EB] px-4 py-3 sm:px-6 sm:py-4">
+              <h3 id="catalogo-rubros" className="min-w-0 text-lg font-bold leading-snug">Catálogo maestro</h3>
+              <CerrarModalBtn onClick={requestClose} />
+            </div>
+            <div className="modal-card-body py-2">
+              <div className="divide-y">
+                {catalogo.map((r) => (
+                  <button key={r.id} onClick={() => agregarRubro(r)} className="flex w-full min-w-0 items-center justify-between gap-3 py-2 text-left text-sm hover:bg-slate-50">
+                    <span className="min-w-0"><b>{r.nombre}</b><span className="block text-xs text-slate-500">{r.categoria} · {r.proveedor_sugerido}</span></span>
+                    <span className="shrink-0">{money(r.valor_unitario)}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
+          )}
         </ModalOverlay>
       )}
 
       {modalStaff && (
         <ModalOverlay onClose={() => setModalStaff(false)} labelledBy="staff-recreadores">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
-            <h3 id="staff-recreadores" className="mb-3 text-lg font-bold">Apoyo logístico / recreadores</h3>
-            <div className="grid grid-cols-2 gap-2">
-              {Object.entries(staff).map(([k, v]) => (
-                <Campo key={k} label={k.replaceAll('_', ' ')}>
-                  <input type="number" className={inputCls} value={v} onChange={(e) => setStaff({ ...staff, [k]: Number(e.target.value) })} />
-                </Campo>
-              ))}
+          {({ requestClose }) => (
+          <div className="modal-card max-w-md rounded-2xl bg-white shadow-xl">
+            <div className="modal-card-header flex items-start justify-between gap-3 border-b border-[#E5E7EB] px-4 py-3 sm:px-6 sm:py-4">
+              <h3 id="staff-recreadores" className="min-w-0 text-lg font-bold leading-snug">Apoyo logístico / recreadores</h3>
+              <CerrarModalBtn onClick={requestClose} />
             </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <button onClick={() => setModalStaff(false)} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
-              <button onClick={calcularStaff} className="rounded-lg bg-[#1A6B3A] px-3 py-2 text-sm font-semibold text-white">Inyectar jornada</button>
+            <div className="modal-card-body py-4">
+              <div className="grid min-w-0 grid-cols-2 gap-2">
+                {Object.entries(staff).map(([k, v]) => (
+                  <Campo key={k} label={k.replaceAll('_', ' ')}>
+                    <input type="number" className={inputCls} value={v} onChange={(e) => setStaff({ ...staff, [k]: Number(e.target.value) })} />
+                  </Campo>
+                ))}
+              </div>
+            </div>
+            <div className="modal-card-footer flex justify-end gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:px-6">
+              <button type="button" onClick={requestClose} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
+              <button type="button" onClick={calcularStaff} className="rounded-lg bg-[#1A6B3A] px-3 py-2 text-sm font-semibold text-white">Inyectar jornada</button>
             </div>
           </div>
+          )}
         </ModalOverlay>
       )}
     </div>

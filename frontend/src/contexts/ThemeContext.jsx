@@ -9,17 +9,36 @@ const ThemeContext = createContext({
   setTheme: () => {},
 })
 
-function leerTemaInicial() {
-  if (typeof document === 'undefined') return 'light'
-  return document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+function leerTemaGuardado() {
+  try {
+    const stored = localStorage.getItem(THEME_KEY)
+    if (stored === 'dark' || stored === 'light') return stored
+  } catch {
+    /* almacenamiento bloqueado */
+  }
+  return null
 }
 
-function aplicarTema(theme) {
+function leerTemaInicial() {
+  if (typeof document === 'undefined') return 'light'
+  const stored = leerTemaGuardado()
+  const theme = stored
+    || (document.documentElement.classList.contains('dark') ? 'dark' : 'light')
+  aplicarTemaEnDom(theme)
+  return theme
+}
+
+function aplicarTemaEnDom(theme) {
+  if (typeof document === 'undefined') return
   const root = document.documentElement
   const dark = theme === 'dark'
   root.classList.toggle('dark', dark)
   root.style.colorScheme = dark ? 'dark' : 'light'
   root.style.backgroundColor = dark ? '#0B1120' : '#F8FAFC'
+}
+
+function aplicarTema(theme) {
+  aplicarTemaEnDom(theme)
   try {
     localStorage.setItem(THEME_KEY, theme)
   } catch {

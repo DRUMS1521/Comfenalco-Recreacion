@@ -129,8 +129,8 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
       className="items-end sm:items-center p-0 sm:p-4"
     >
       {({ requestClose }) => (
-      <div className="bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full sm:max-w-xl max-h-[95vh] flex flex-col">
-        <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4 flex items-start justify-between gap-3">
+      <div className="bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full sm:max-w-xl max-h-[95dvh] flex flex-col overflow-hidden">
+        <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4 flex items-start justify-between gap-3 shrink-0">
           <div>
             <h2 className="text-white font-bold">Reprogramar solicitud</h2>
             <p className="text-ink-300 text-xs mt-0.5">
@@ -139,7 +139,7 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
           </div>
           <button onClick={requestClose} className="text-ink-300 hover:text-white p-2">✕</button>
         </div>
-        <form onSubmit={submit} className="p-5 space-y-4 overflow-y-auto" noValidate>
+        <form onSubmit={submit} className="flex-1 min-h-0 p-5 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain" noValidate>
           {recreacion ? (
             <AlertBanner tone="success" title="Sin bloqueo de jornada laboral">
               <p>
@@ -175,7 +175,7 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="field-label">Nueva fecha *</label>
               <input

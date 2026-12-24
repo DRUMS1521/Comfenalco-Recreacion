@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useState } from 'react'
 import Sidebar from '../components/Sidebar'
 import useAuth from '../hooks/useAuth'
 import LazyFallback from '../components/ui/LazyFallback'
-import ThemeToggler from '../components/ui/ThemeToggler'
+import AppTopbar from '../components/AppTopbar'
 
 const CotizacionesView = lazy(() => import('../components/CotizacionesView'))
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
@@ -51,9 +51,7 @@ export default function ComercialApp() {
         badgeCount={0}
       />
       <div className="flex-1 min-w-0 ml-0 pt-14 lg:ml-[72px] lg:pt-0">
-        <div className="app-topbar">
-          <ThemeToggler />
-        </div>
+        <AppTopbar />
         <main className={`${mostrandoStats || tab === 'mcp-guia' || tab === 'cotizaciones' ? 'max-w-none px-4 sm:px-6 py-6' : 'max-w-6xl 2xl:max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8'} space-y-4 pb-24`}>
           {tab === 'mcp-guia' ? (
             <Suspense fallback={<LazyFallback label="Cargando guía MCP…" />}>

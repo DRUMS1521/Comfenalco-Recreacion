@@ -16,11 +16,53 @@
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
     background-color: var(--cf-bg, #F8FAFC);
+    max-width: 100%;
   }
 
   body {
     background-color: var(--cf-bg, #F8FAFC);
     color: var(--cf-text, #111827);
+    max-width: 100%;
+  }
+
+  /* iOS Safari impone un min-width intrínseco a date/time y desborda grids/flex. */
+  input,
+  select,
+  textarea {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'],
+  input[type='month'],
+  input[type='week'] {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    display: block;
+  }
+
+  input[type='date']::-webkit-datetime-edit,
+  input[type='time']::-webkit-datetime-edit,
+  input[type='datetime-local']::-webkit-datetime-edit,
+  input[type='date']::-webkit-date-and-time-value,
+  input[type='time']::-webkit-date-and-time-value,
+  input[type='datetime-local']::-webkit-date-and-time-value {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='range'],
+  input[type='file'] {
+    width: auto;
+    max-width: none;
   }
 
   /* En pantallas táctiles ningún control queda por debajo del mínimo cómodo
@@ -109,9 +151,10 @@
     @apply block text-[11px] font-semibold uppercase tracking-wider text-ink-500 mb-1.5;
   }
   .field-input {
-    @apply w-full px-3 py-2.5 text-sm border border-ink-300 rounded-md bg-white text-ink-800
+    @apply w-full min-w-0 max-w-full px-3 py-2.5 text-sm border border-ink-300 rounded-md bg-white text-ink-800
            placeholder-ink-400
            focus:outline-none focus:border-primary-700 focus:ring-2 focus:ring-primary-700/20;
+    box-sizing: border-box;
     transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
   }
   .field-select {
@@ -188,7 +231,11 @@
        se desplaza DENTRO del panel (antes el modal se salía de la ventana). */
     /* z-[60]: por encima del rail del sidebar (z-50) y de la barra móvil (z-40),
        para que la atenuación cubra toda la pantalla, no solo el contenido. */
-    @apply fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 overflow-hidden;
+    @apply fixed inset-0 z-[60] flex items-center justify-center overflow-hidden;
+    padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
     background: rgba(15, 23, 42, 0.42);
     animation: modalBackdropIn 0.38s ease-out both;
   }
@@ -198,9 +245,31 @@
   /* El panel es el hijo que no es la capa de clic (algunos modales la incluyen). */
   .modal-overlay > div:not(.absolute) {
     animation: modalIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+    max-width: 100%;
+    min-width: 0;
+    max-height: min(90dvh, calc(100dvh - 1.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  }
+  .modal-overlay .grid > *,
+  .modal-overlay label,
+  .modal-overlay .min-w-0 {
+    min-width: 0;
+  }
+  .modal-card {
+    @apply w-full flex flex-col overflow-hidden;
+    max-height: min(90dvh, calc(100dvh - 1.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  }
+  .modal-card-header {
+    @apply shrink-0;
+  }
+  .modal-card-body {
+    @apply flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 sm:px-6;
+  }
+  .modal-card-footer {
+    @apply shrink-0;
   }
   @media (min-width: 640px) {
     .modal-overlay {
+      padding: 1rem;
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
     }

@@ -20,9 +20,9 @@ export default function FinalizarModal({ solicitud, onClose, onConfirm }) {
   return (
     <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={loading}>
       {({ requestClose }) => (
-      <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden">
+      <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md max-h-[90dvh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-6 py-5 text-white">
+        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-6 py-5 text-white shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-white/10 rounded-md flex items-center justify-center shrink-0">
               <svg className="w-5 h-5 text-[#16A34A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -37,6 +37,7 @@ export default function FinalizarModal({ solicitud, onClose, onConfirm }) {
           </div>
         </div>
 
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain">
         {/* Info del evento */}
         <div className="px-6 pt-5 pb-3">
           <div className="border border-ink-200 rounded-md px-4 py-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-ink-600">
@@ -79,8 +80,10 @@ export default function FinalizarModal({ solicitud, onClose, onConfirm }) {
           />
         </div>
 
+        </div>
+
         {/* Acciones */}
-        <div className="px-6 pb-6 flex gap-3">
+        <div className="px-6 pb-6 pt-3 flex gap-3 shrink-0">
           <button onClick={requestClose} className="btn-secondary flex-1">
             Cancelar
           </button>
