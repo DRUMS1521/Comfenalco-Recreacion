@@ -19,6 +19,7 @@ describe('permisos del sidebar por rol', () => {
   it('super admin ve operación, control, sistema, viáticos y el CTA de nueva solicitud', () => {
     const flags = { isAdmin: true, isSuperAdmin: true }
     assert.deepEqual(keysFor(flags, 817), [
+      'home',
       'lista',
       'calendario',
       'empresas',
@@ -41,6 +42,7 @@ describe('permisos del sidebar por rol', () => {
   it('admin de recreación no ve usuarios, MCP admin ni viáticos', () => {
     const flags = { isAdmin: true }
     assert.deepEqual(keysFor(flags), [
+      'home',
       'lista',
       'calendario',
       'empresas',
@@ -58,13 +60,14 @@ describe('permisos del sidebar por rol', () => {
   it('recreador ve asignaciones, horas extras propias y no crea solicitudes', () => {
     const flags = { isRecreador: true }
     assert.deepEqual(keysFor(flags), [
+      'home',
       'lista',
       'calendario',
       'estadisticas',
       'horas-extra',
       'mcp-guia',
     ])
-    const lista = buildSidebarGroups(flags)[0].items[0]
+    const lista = buildSidebarGroups(flags)[0].items[1]
     assert.equal(lista.label, 'Mis Asignaciones')
     const horas = buildSidebarGroups(flags)
       .flatMap((g) => g.items)
@@ -78,6 +81,7 @@ describe('permisos del sidebar por rol', () => {
   it('promotor conserva mi gestión, calendario, cotizaciones y estadísticas', () => {
     const flags = { isPromotor: true }
     assert.deepEqual(keysFor(flags), [
+      'home',
       'inicio',
       'calendario',
       'cotizaciones',
@@ -90,6 +94,7 @@ describe('permisos del sidebar por rol', () => {
   it('gestor conserva validación, calendario, cotizaciones y estadísticas de equipo', () => {
     const flags = { isGestor: true }
     assert.deepEqual(keysFor(flags), [
+      'home',
       'validacion',
       'calendario',
       'cotizaciones',
@@ -102,25 +107,28 @@ describe('permisos del sidebar por rol', () => {
   it('jefe de mercadeo ve calendario, empresas y estadísticas; sin grupo vacío extra', () => {
     const flags = { isJefeMercadeo: true }
     assert.deepEqual(keysFor(flags), [
+      'home',
       'calendario',
       'empresas',
+      'cotizaciones',
       'resumen',
       'mcp-guia',
     ])
-    assert.deepEqual(groupIds(flags), ['operacion', 'control', 'sistema'])
+    assert.deepEqual(groupIds(flags), ['operacion', 'comercial', 'control', 'sistema'])
     assert.equal(resolveSidebarAccess(flags).puedeNuevaSolicitud, false)
   })
 
-  it('cotizador exclusivo solo ve cotizaciones y conectar IA; omite CONTROL Y EQUIPO', () => {
+  it('cotizador exclusivo ve Inicio, cotizaciones y conectar IA; omite CONTROL Y EQUIPO', () => {
     const flags = { isCotizador: true }
-    assert.deepEqual(keysFor(flags), ['cotizaciones', 'mcp-guia'])
-    assert.deepEqual(groupIds(flags), ['comercial', 'sistema'])
+    assert.deepEqual(keysFor(flags), ['home', 'cotizaciones', 'mcp-guia'])
+    assert.deepEqual(groupIds(flags), ['operacion', 'sistema'])
     assert.equal(resolveSidebarAccess(flags).puedeNuevaSolicitud, false)
     assert.equal(resolveSidebarAccess(flags).soloCotizaciones, true)
   })
 
   it('ubica cada pestaña en el grupo que le corresponde', () => {
     const groups = buildSidebarGroups({ isAdmin: true, isSuperAdmin: true })
+    assert.equal(findGroupIdForTab(groups, 'home'), 'operacion')
     assert.equal(findGroupIdForTab(groups, 'lista'), 'operacion')
     assert.equal(findGroupIdForTab(groups, 'cotizaciones'), 'comercial')
     assert.equal(findGroupIdForTab(groups, 'viaticos'), 'control')

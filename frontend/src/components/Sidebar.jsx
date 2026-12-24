@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import useAuth from '../hooks/useAuth'
 import ThemeToggler from './ui/ThemeToggler'
 import logo from '../assets/logo-comfenalco.svg'
+import { Home } from 'lucide-react'
 import { etiquetaCargoUsuario } from '../utils/userDirectory'
 import {
   buildSidebarGroups,
@@ -44,6 +45,7 @@ function esMac() {
 }
 
 const NAV_ICONS = {
+  home: <Home className="w-5 h-5" aria-hidden="true" />,
   empresas: (
     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
@@ -254,6 +256,12 @@ export default function Sidebar({
     sync()
     mq.addEventListener('change', sync)
     return () => mq.removeEventListener('change', sync)
+  }, [])
+
+  useEffect(() => {
+    const abrir = () => setAbierto(true)
+    window.addEventListener('sidebar:open', abrir)
+    return () => window.removeEventListener('sidebar:open', abrir)
   }, [])
 
   useEffect(() => {

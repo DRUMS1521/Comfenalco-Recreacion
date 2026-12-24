@@ -13,6 +13,7 @@ import { MotivoModal } from '../comercial/ui'
 import AlertBanner from '../components/ui/AlertBanner'
 import LazyFallback from '../components/ui/LazyFallback'
 import AppTopbar from '../components/AppTopbar'
+import MobileBottomNav from '../components/MobileBottomNav'
 import { getErrorMessage } from '../utils/apiError'
 
 // Diferidas: no hacen falta en /login ni en el primer paint del panel.
@@ -36,6 +37,7 @@ const PromotorDashboard = lazy(() => import('../components/PromotorDashboard'))
 const WelcomeModal = lazy(() => import('../components/WelcomeModal'))
 const ReprogramarModal = lazy(() => import('../comercial/ReprogramarModal'))
 const ReprogramacionReviewModal = lazy(() => import('../comercial/ReprogramacionReviewModal'))
+const HomeDashboard = lazy(() => import('../components/HomeDashboard'))
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    cls: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]' },
@@ -143,12 +145,8 @@ export default function DashboardPage() {
   const [eventosHoy, setEventosHoy] = useState([])
   const [loading, setLoading] = useState(true)
   const [errorCarga, setErrorCarga] = useState(null)
-  // Un usuario solo de cotizaciones entra directo a su módulo
-  const [tab, setTab] = useState(() =>
-    (user?.is_cotizador && !user?.is_admin && !user?.is_promotor && !user?.is_recreador)
-      ? 'cotizaciones'
-      : 'lista'
-  )
+  // Inicio es la ventana de entrada para todos los roles.
+  const [tab, setTab] = useState('home')
   const [calView, setCalView] = useState('semana')
   const [estadoTarget, setEstadoTarget] = useState(null)
   const [detailTarget, setDetailTarget] = useState(null)
@@ -424,7 +422,18 @@ export default function DashboardPage() {
     { label: 'Próximas',  value: solicitudes.filter((s) => s.fecha_evento >= hoy).length, dot: 'bg-green-400' },
   ]
 
+  const irDesdeInicio = (destino = {}) => {
+    if (destino.action === 'nueva_solicitud') {
+      setShowSolicitudModal(true)
+      return
+    }
+    if (destino.calView) setCalView(destino.calView)
+    if (destino.tab) setTab(destino.tab)
+    if (destino.estado) aplicarEstado(destino.estado)
+  }
+
   const PAGE_TITLES = {
+    home:         'Inicio',
     lista:        isRecreador ? 'Mis Asignaciones' : isPromotor ? 'Mis Solicitudes' : 'Solicitudes',
     calendario:   'Calendario',
     estadisticas: 'Estadísticas',
@@ -449,7 +458,8 @@ export default function DashboardPage() {
   }
 
   const vistaSolicitudesAdmin = tab === 'lista' && isAdmin
-  const vistaFullBleed = vistaSolicitudesAdmin
+  const vistaHome = tab === 'home'
+  const vistaFullBleed = vistaSolicitudesAdmin || vistaHome
     || tab === 'estadisticas' || tab === 'mcp-admin' || tab === 'mcp-guia' || tab === 'usuarios'
     || tab === 'cotizaciones' || tab === 'empresas'
 
@@ -474,7 +484,7 @@ export default function DashboardPage() {
         <main className={`${tab === 'empresas' ? 'max-w-[1600px]' : vistaFullBleed ? 'max-w-none' : 'max-w-6xl 2xl:max-w-7xl'} mx-auto ${vistaFullBleed && tab !== 'cotizaciones' ? 'px-0 py-0' : 'px-4 sm:px-6 py-6 sm:py-8'} ${vistaSolicitudesAdmin ? '' : 'space-y-5'} pb-24`}>
 
           {/* Header de página */}
-          {tab !== 'empresas' && tab !== 'estadisticas' && tab !== 'mcp-admin' && tab !== 'mcp-guia' && tab !== 'usuarios' && tab !== 'cotizaciones' && !vistaSolicitudesAdmin && (
+          {tab !== 'empresas' && tab !== 'estadisticas' && tab !== 'mcp-admin' && tab !== 'mcp-guia' && tab !== 'usuarios' && tab !== 'cotizaciones' && !vistaSolicitudesAdmin && !vistaHome && (
           <div className="flex items-center justify-between">
             <div>
               <p className="text-ink-400 text-sm">{greeting()}, {user?.full_name?.split(' ')[0] || user?.username}</p>
@@ -508,14 +518,20 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {errorCarga && !vistaSolicitudesAdmin && (
+          {errorCarga && !vistaSolicitudesAdmin && !vistaHome && (
             <AlertBanner tone="error" title="No se pudieron cargar las solicitudes" onRetry={refrescar}>
               {errorCarga}
             </AlertBanner>
           )}
 
           {/* Contenido principal */}
-          {tab === 'empresas' && isAdmin ? (
+          {vistaHome ? (
+            <div className="view-enter">
+              <Suspense fallback={<LazyFallback label="Cargando inicio…" />}>
+                <HomeDashboard onNavigate={irDesdeInicio} />
+              </Suspense>
+            </div>
+          ) : tab === 'empresas' && isAdmin ? (
             <div className="view-enter">
               <Suspense fallback={<LazyFallback label="Cargando empresas…" />}>
                 <EmpresasView />
@@ -865,6 +881,15 @@ export default function DashboardPage() {
           onConfirm={handleFinalizar}
         />
       )}
+
+      <MobileBottomNav
+        tab={tab}
+        setTab={setTab}
+        isAdmin={isAdmin}
+        isRecreador={isRecreador}
+        isPromotor={isPromotor}
+        isCotizador={isCotizador}
+      />
 
       {/* Asistente flotante: disponible en todo el panel, saluda por su nombre */}
       <Suspense fallback={null}>

@@ -285,3 +285,13 @@ html.dark .kpi-alerta-count {
 html.dark .kpi-card .bg-white\/20 {
   background-color: rgba(255, 255, 255, 0.2) !important;
 }
+
+/* Selector Hoy|Semana|Mes: en oscuro el activo usa verde Comfenalco y texto blanco. */
+.home-period-active {
+  background-color: #0B1220;
+  color: #ffffff;
+}
+html.dark .home-period-active {
+  background-color: #059669 !important;
+  color: #ffffff !important;
+}
