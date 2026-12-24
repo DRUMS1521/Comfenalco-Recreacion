@@ -51,18 +51,23 @@ export function buildSidebarGroups(flags = {}, badgeCount = 0) {
   let control = []
   let sistema = []
 
+  const inicio = item('home', 'Inicio')
+
   if (soloCotizaciones) {
-    comercial = [item('cotizaciones', 'Cotizaciones')]
+    operacion = [inicio, item('cotizaciones', 'Cotizaciones')]
     sistema = [item('mcp-guia', 'Conectar mi IA')]
   } else if (isJefeMercadeo) {
     operacion = [
+      inicio,
       item('calendario', 'Calendario completo'),
       item('empresas', 'Empresas'),
     ]
+    comercial = [item('cotizaciones', 'Cotizaciones')]
     control = [item('resumen', 'Estadísticas')]
     sistema = [item('mcp-guia', 'Conectar mi IA')]
   } else if (isGestor) {
     operacion = [
+      inicio,
       item('validacion', 'Validación de mi equipo'),
       item('calendario', 'Calendario completo'),
     ]
@@ -71,6 +76,7 @@ export function buildSidebarGroups(flags = {}, badgeCount = 0) {
     sistema = [item('mcp-guia', 'Conectar mi IA')]
   } else if (isPromotor) {
     operacion = [
+      inicio,
       item('inicio', 'Mi gestión'),
       item('calendario', 'Mi calendario'),
     ]
@@ -79,6 +85,7 @@ export function buildSidebarGroups(flags = {}, badgeCount = 0) {
     sistema = [item('mcp-guia', 'Conectar mi IA')]
   } else {
     operacion = [
+      inicio,
       item('lista', isRecreador ? 'Mis Asignaciones' : 'Solicitudes'),
       item('calendario', 'Calendario', { badge: calendarioBadge }),
       ...(isAdmin ? [item('empresas', 'Empresas')] : []),

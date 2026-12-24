@@ -1,8 +1,9 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import Sidebar from '../components/Sidebar'
 import useAuth from '../hooks/useAuth'
 import LazyFallback from '../components/ui/LazyFallback'
 import AppTopbar from '../components/AppTopbar'
+import MobileBottomNav from '../components/MobileBottomNav'
 
 const CotizacionesView = lazy(() => import('../components/CotizacionesView'))
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
@@ -10,6 +11,8 @@ const McpGuideView = lazy(() => import('../components/McpGuideView'))
 const JefeMercadeoView = lazy(() => import('./JefeMercadeoView'))
 const GestorComercialView = lazy(() => import('./GestorComercialView'))
 const PromotorComercialView = lazy(() => import('./PromotorComercialView'))
+const HomeDashboard = lazy(() => import('../components/HomeDashboard'))
+const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
 
 function rolDe(user) {
   if (user?.is_jefe_mercadeo || user?.cargo === 'Jefe de Mercadeo') return 'jefe'
@@ -20,21 +23,23 @@ function rolDe(user) {
 export default function ComercialApp() {
   const { user } = useAuth()
   const rol = rolDe(user)
-  const inicial = rol === 'jefe' ? 'resumen' : rol === 'gestor' ? 'validacion' : 'inicio'
-  const [tab, setTab] = useState(inicial)
-
-  const greeting = useMemo(() => {
-    const h = new Date().getHours()
-    if (h < 12) return 'Buenos días'
-    if (h < 18) return 'Buenas tardes'
-    return 'Buenas noches'
-  }, [])
+  const [tab, setTab] = useState('home')
+  const [showNueva, setShowNueva] = useState(false)
 
   const mostrandoStats = (
     (rol === 'promotor' && tab === 'estadisticas')
     || (rol === 'gestor' && tab === 'estadisticas')
     || (rol === 'jefe' && (tab === 'resumen' || tab === 'estadisticas'))
   )
+  const vistaHome = tab === 'home'
+
+  const irDesdeInicio = (destino = {}) => {
+    if (destino.action === 'nueva_solicitud') {
+      setShowNueva(true)
+      return
+    }
+    if (destino.tab) setTab(destino.tab)
+  }
 
   return (
     <div className="flex min-h-screen bg-[var(--cf-bg)]">
@@ -49,24 +54,24 @@ export default function ComercialApp() {
         isSuperAdmin={false}
         isCotizador={false}
         badgeCount={0}
+        onNuevaSolicitud={rol === 'promotor' ? () => setShowNueva(true) : undefined}
       />
       <div className="flex-1 min-w-0 ml-0 pt-14 lg:ml-[72px] lg:pt-0">
         <AppTopbar />
-        <main className={`${mostrandoStats || tab === 'mcp-guia' || tab === 'cotizaciones' ? 'max-w-none px-4 sm:px-6 py-6' : 'max-w-6xl 2xl:max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8'} space-y-4 pb-24`}>
-          {tab === 'mcp-guia' ? (
+        <main className={`${vistaHome ? 'max-w-none px-0 py-0' : mostrandoStats || tab === 'mcp-guia' || tab === 'cotizaciones' ? 'max-w-none px-4 sm:px-6 py-6' : 'max-w-6xl 2xl:max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8'} space-y-4 pb-24`}>
+          {vistaHome ? (
+            <Suspense fallback={<LazyFallback label="Cargando inicio…" />}>
+              <HomeDashboard onNavigate={irDesdeInicio} />
+            </Suspense>
+          ) : tab === 'mcp-guia' ? (
             <Suspense fallback={<LazyFallback label="Cargando guía MCP…" />}>
               <McpGuideView />
             </Suspense>
-          ) : !mostrandoStats && (
-            <p className="text-ink-400 text-sm">
-              {greeting}, {user?.full_name?.split(' ')[0] || user?.username} · {user?.cargo}
-            </p>
-          )}
-          {tab === 'mcp-guia' ? null : mostrandoStats ? (
+          ) : mostrandoStats ? (
             <Suspense fallback={<LazyFallback label="Cargando estadísticas…" />}>
               <StatsPanel />
             </Suspense>
-          ) : tab === 'cotizaciones' && (rol === 'promotor' || rol === 'gestor') ? (
+          ) : tab === 'cotizaciones' && (rol === 'promotor' || rol === 'gestor' || rol === 'jefe') ? (
             <div className="view-enter">
               <Suspense fallback={<LazyFallback label="Cargando cotizaciones…" />}>
                 <CotizacionesView />
@@ -85,6 +90,18 @@ export default function ComercialApp() {
           )}
         </main>
       </div>
+      <MobileBottomNav
+        tab={tab}
+        setTab={setTab}
+        isPromotor={rol === 'promotor'}
+        isGestor={rol === 'gestor'}
+        isJefeMercadeo={rol === 'jefe'}
+      />
+      {showNueva && (
+        <Suspense fallback={<LazyFallback fullScreen label="Cargando formulario…" />}>
+          <SolicitudModal onClose={() => setShowNueva(false)} onSuccess={() => setShowNueva(false)} />
+        </Suspense>
+      )}
     </div>
   )
 }
