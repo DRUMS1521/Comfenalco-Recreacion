@@ -256,7 +256,7 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
                 role="tab"
                 aria-selected={vista === key}
                 onClick={() => setVista(key)}
-                className={`px-3 py-1.5 text-xs font-semibold ${
+                className={`min-h-[40px] px-3 py-1.5 text-xs font-semibold ${
                   vista === key ? 'bg-[#1A6B3A] text-white' : 'bg-white text-ink-600 hover:bg-ink-50'
                 }`}
               >

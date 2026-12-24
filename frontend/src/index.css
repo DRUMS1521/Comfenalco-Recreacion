@@ -23,16 +23,23 @@
   /* En pantallas táctiles ningún control queda por debajo del mínimo cómodo
      (había paginación de 28 px, cierres de 24 px y campos de 34 px). */
   @media (max-width: 639px), (pointer: coarse) {
-    button,
+    button:not([role='switch']),
     [role='button'],
     a.btn,
     .btn {
       min-height: 40px;
     }
     /* botones de solo icono: también anchura mínima (eran 36x36) */
-    button:empty,
-    button:has(> svg:only-child) {
+    button:empty:not([role='switch']),
+    button:has(> svg:only-child):not([role='switch']) {
       min-width: 40px;
+    }
+    /* El switch "Incluir administrativas" debe conservar su píldora h-5 w-9. */
+    [role='switch'] {
+      min-height: 0;
+      min-width: 0;
+      height: 1.25rem;
+      width: 2.25rem;
     }
     input:not([type='checkbox']):not([type='radio']),
     select,
@@ -190,13 +197,155 @@
   }
 }
 
-@keyframes toastIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: translateY(0);    }
+/* ── Playful Dynamic Island: toasts e iconos de estado ─────────────────── */
+.island-toaster {
+  pointer-events: none;
 }
-@keyframes toastOut {
-  from { opacity: 1; transform: translateY(0);    }
-  to   { opacity: 0; transform: translateY(8px); }
+.island-toaster > div,
+.island-toaster > div > div {
+  overflow: visible !important;
+  justify-content: center;
+}
+.island-toast {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: max-content;
+  min-width: min(100vw - 1.5rem, 18.5rem);
+  max-width: min(100vw - 1.5rem, 28rem);
+  padding: 0.7rem 0.85rem 0.7rem 0.75rem;
+  border-radius: 1.35rem;
+  background: #0F172A;
+  color: #fff;
+  box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.55);
+  overflow: visible;
+  position: relative;
+}
+.island-success {
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+.island-error {
+  border: 1px solid #DC2626;
+  animation: islandErrorPulse 1.6s ease-in-out infinite;
+}
+.island-warning {
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+.island-info {
+  border: 1px solid rgba(59, 130, 246, 0.4);
+}
+.island-in {
+  animation: islandIn 0.52s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.island-error.island-in {
+  animation:
+    islandErrorIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both,
+    islandErrorPulse 1.6s ease-in-out 0.42s infinite;
+}
+.island-out {
+  animation: islandOut 0.22s ease forwards;
+}
+.island-close {
+  min-width: 28px;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+}
+.status-icon-success.status-icon-motion {
+  animation: statusPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.status-icon-error.status-icon-motion {
+  animation: statusWobble 0.7s ease-in-out both;
+}
+.status-check-draw {
+  animation: statusDraw 0.42s ease-out 0.12s forwards;
+}
+.status-x-draw {
+  animation: statusDraw 0.28s ease-out 0.08s forwards;
+}
+.island-confetti {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.island-confetti i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  opacity: 0;
+  animation: confettiBurst 0.65s ease-out forwards;
+}
+.island-confetti .c1 { background: #1A6B3A; --dx: -28px; --dy: -34px; animation-delay: 0.02s; }
+.island-confetti .c2 { background: #84CC16; --dx: 26px; --dy: -36px; width: 6px; height: 10px; animation-delay: 0.04s; }
+.island-confetti .c3 { background: #F59E0B; --dx: -38px; --dy: -14px; border-radius: 999px; animation-delay: 0.01s; }
+.island-confetti .c4 { background: #1A6B3A; --dx: 36px; --dy: -12px; animation-delay: 0.05s; }
+.island-confetti .c5 { background: #84CC16; --dx: -18px; --dy: -42px; width: 6px; height: 9px; animation-delay: 0.06s; }
+.island-confetti .c6 { background: #F59E0B; --dx: 16px; --dy: -40px; border-radius: 999px; animation-delay: 0.03s; }
+.island-confetti .c7 { background: #1A6B3A; --dx: -42px; --dy: -24px; animation-delay: 0.04s; }
+.island-confetti .c8 { background: #84CC16; --dx: 40px; --dy: -26px; width: 7px; height: 7px; animation-delay: 0.05s; }
+
+@keyframes islandIn {
+  from { opacity: 0; transform: translateY(-10px) scale(0.62); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes islandErrorIn {
+  from { opacity: 0; transform: translateY(-18px) scale(0.92); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes islandOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to   { opacity: 0; transform: translateY(-8px) scale(0.92); }
+}
+@keyframes islandErrorPulse {
+  0%, 100% { box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.55), 0 0 0 0 rgba(220, 38, 38, 0.0); }
+  50%      { box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.55), 0 0 0 6px rgba(220, 38, 38, 0.28); }
+}
+@keyframes statusPop {
+  0%   { transform: scale(0.4); }
+  62%  { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+@keyframes statusWobble {
+  0%   { transform: rotate(0deg) scale(0.7); }
+  25%  { transform: rotate(-14deg) scale(1.08); }
+  50%  { transform: rotate(12deg) scale(1); }
+  75%  { transform: rotate(-7deg); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+@keyframes statusDraw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes confettiBurst {
+  0%   { opacity: 0; transform: translate(0, 0) scale(0.4) rotate(0deg); }
+  18%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1) rotate(140deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .island-in,
+  .island-error.island-in,
+  .island-out,
+  .island-error,
+  .status-icon-motion,
+  .status-check-draw,
+  .status-x-draw,
+  .island-confetti i {
+    animation: none !important;
+  }
+  .status-check-draw,
+  .status-x-draw {
+    stroke-dashoffset: 0 !important;
+  }
+  .island-confetti {
+    display: none;
+  }
 }
 @keyframes welcomeIn {
   from { opacity: 0; transform: scale(0.92) translateY(16px); }

@@ -7,6 +7,14 @@ import ConfirmModal from './ui/ConfirmModal'
 import { getErrorMessage } from '../utils/apiError'
 import { notify } from '../utils/notify'
 import EmpresaPanel360 from './EmpresaPanel360'
+import useAuth from '../hooks/useAuth'
+
+function greeting() {
+  const h = new Date().getHours()
+  if (h < 12) return 'Buenos días'
+  if (h < 18) return 'Buenas tardes'
+  return 'Buenas noches'
+}
 
 function iniciales(nombre) {
   if (!nombre) return '?'
@@ -82,6 +90,8 @@ function BadgePerfil({ completo, oscuro = false }) {
 }
 
 export default function EmpresasView({ soloCrear = false }) {
+  const { user } = useAuth()
+  const nombre = user?.full_name?.split(' ')[0] || user?.username || ''
   const [empresas, setEmpresas] = useState([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
@@ -206,8 +216,8 @@ export default function EmpresasView({ soloCrear = false }) {
       <div className="px-4 pt-4 pb-3 border-b border-[#E5E7EB] shrink-0">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Recreación</p>
-            <h2 className="text-xl font-bold text-[#111827] mt-0.5">Empresas</h2>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Directorio</p>
+            <h2 className="text-xl font-bold text-[#111827] mt-0.5">Empresas registradas</h2>
           </div>
           <button type="button" onClick={abrirCrear} className="btn-primary btn-sm shrink-0">
             + Registrar
@@ -395,7 +405,32 @@ export default function EmpresasView({ soloCrear = false }) {
   )
 
   return (
-    <>
+    <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]" data-testid="empresas-panel">
+      <header
+        className="overflow-hidden text-white px-3 sm:px-6 pt-4 pb-12 sm:pt-6 sm:pb-16"
+        style={{ backgroundColor: '#0B1220' }}
+      >
+        <div className="max-w-[1600px] mx-auto">
+          <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm text-slate-300">{greeting()}, {nombre}</p>
+              <h1 className="text-xl sm:text-3xl font-bold tracking-tight mt-0.5 sm:mt-1">Empresas</h1>
+              <p className="text-[11px] sm:text-xs text-slate-400 mt-1 sm:mt-2 max-w-xl">
+                Consulta el directorio, sucursales y el perfil 360 de cada empresa afiliada.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={abrirCrear}
+              className="inline-flex items-center gap-1.5 self-start rounded-md bg-[#16A34A] hover:bg-[#1A6B3A] px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white"
+            >
+              + Registrar
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="relative z-10 max-w-[1600px] mx-auto px-3 sm:px-6 -mt-8 sm:-mt-10 pb-24">
       {error && (
         <div className="mb-4">
           <AlertBanner tone="error" title="No se pudieron cargar las empresas" onRetry={() => fetchEmpresas()}>
@@ -404,13 +439,14 @@ export default function EmpresasView({ soloCrear = false }) {
         </div>
       )}
 
-      <div className="flex flex-col lg:flex-row gap-4 min-h-[calc(100dvh-8.5rem)] lg:min-h-[calc(100dvh-6.5rem)]">
-        <div className={`${detalleMovil ? 'hidden lg:flex' : 'flex'} flex-col min-h-0 h-[calc(100dvh-8.5rem)] lg:h-[calc(100dvh-6.5rem)]`}>
+      <div className="flex flex-col lg:flex-row gap-4 min-h-[calc(100dvh-12rem)] lg:min-h-[calc(100dvh-10rem)]">
+        <div className={`${detalleMovil ? 'hidden lg:flex' : 'flex'} flex-col min-h-0 h-[calc(100dvh-12rem)] lg:h-[calc(100dvh-10rem)]`}>
           {lista}
         </div>
-        <div className={`${detalleMovil ? 'flex' : 'hidden lg:flex'} flex-col min-h-0 flex-1 h-[calc(100dvh-8.5rem)] lg:h-[calc(100dvh-6.5rem)]`}>
+        <div className={`${detalleMovil ? 'flex' : 'hidden lg:flex'} flex-col min-h-0 flex-1 h-[calc(100dvh-12rem)] lg:h-[calc(100dvh-10rem)]`}>
           {ficha}
         </div>
+      </div>
       </div>
 
       {showModal && (
@@ -445,6 +481,6 @@ export default function EmpresasView({ soloCrear = false }) {
           onConfirm={confirmarEstado}
         />
       )}
-    </>
+    </div>
   )
 }

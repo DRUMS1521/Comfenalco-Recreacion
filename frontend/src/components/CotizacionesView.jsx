@@ -274,7 +274,7 @@ export default function CotizacionesView() {
   const final = detalle?.cotizacion_final
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-[#F8FAFC] text-[#0F172A]">
+    <div className="min-h-[calc(100vh-4rem)] bg-[#F8FAFC] text-[#0F172A] pb-28">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Cotizaciones</h1>
@@ -323,44 +323,73 @@ export default function CotizacionesView() {
 
       <div className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white">
         {cargando ? <div className="p-4"><SkeletonTable rows={6} /></div> : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Radicado</th>
-                  <th className="px-4 py-3">Empresa / evento</th>
-                  <th className="px-4 py-3">Línea</th>
-                  <th className="hidden px-4 py-3 md:table-cell">Promotor</th>
-                  <th className="px-4 py-3">PAX</th>
-                  <th className="px-4 py-3">Total</th>
-                  <th className="px-4 py-3">Estado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lista.items.map((row) => (
-                  <tr
-                    key={row.id}
-                    onClick={() => setSelId(row.id)}
-                    className={`cursor-pointer border-t border-[#E5E7EB] ${selId === row.id ? 'bg-emerald-50/70' : 'hover:bg-slate-50'}`}
-                  >
-                    <td className="whitespace-nowrap px-4 py-3 font-semibold">{row.radicado}</td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold">{row.empresa}</p>
-                      <p className="text-xs text-slate-500">{row.tipo_evento}</p>
-                    </td>
-                    <td className="px-4 py-3 capitalize">{row.linea}</td>
-                    <td className="hidden px-4 py-3 md:table-cell">{row.promotor_nombre}</td>
-                    <td className="px-4 py-3">{row.pax}</td>
-                    <td className="px-4 py-3 font-semibold">{money(row.total)}</td>
-                    <td className="px-4 py-3"><Badge estado={row.estado} /></td>
+          <>
+            <div className="hidden md:block overflow-x-auto" data-testid="cotizaciones-table">
+              <table className="min-w-full text-left text-sm">
+                <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3">Radicado</th>
+                    <th className="px-4 py-3">Empresa / evento</th>
+                    <th className="px-4 py-3">Línea</th>
+                    <th className="px-4 py-3">Promotor</th>
+                    <th className="px-4 py-3">PAX</th>
+                    <th className="px-4 py-3">Total</th>
+                    <th className="px-4 py-3">Estado</th>
                   </tr>
-                ))}
-                {!lista.items.length && (
-                  <tr><td colSpan={7} className="px-4 py-10 text-center text-slate-400">No hay cotizaciones con este filtro</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {lista.items.map((row) => (
+                    <tr
+                      key={row.id}
+                      onClick={() => setSelId(row.id)}
+                      className={`cursor-pointer border-t border-[#E5E7EB] ${selId === row.id ? 'bg-emerald-50/70' : 'hover:bg-slate-50'}`}
+                    >
+                      <td className="whitespace-nowrap px-4 py-3 font-semibold">{row.radicado}</td>
+                      <td className="px-4 py-3">
+                        <p className="font-semibold">{row.empresa}</p>
+                        <p className="text-xs text-slate-500">{row.tipo_evento}</p>
+                      </td>
+                      <td className="px-4 py-3 capitalize">{row.linea}</td>
+                      <td className="px-4 py-3">{row.promotor_nombre}</td>
+                      <td className="px-4 py-3">{row.pax}</td>
+                      <td className="px-4 py-3 font-semibold">{money(row.total)}</td>
+                      <td className="px-4 py-3"><Badge estado={row.estado} /></td>
+                    </tr>
+                  ))}
+                  {!lista.items.length && (
+                    <tr><td colSpan={7} className="px-4 py-10 text-center text-slate-400">No hay cotizaciones con este filtro</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="md:hidden p-3 space-y-2.5 bg-[#F8FAFC]" data-testid="cotizaciones-cards">
+              {lista.items.map((row) => (
+                <button
+                  key={row.id}
+                  type="button"
+                  onClick={() => setSelId(row.id)}
+                  className={`w-full text-left rounded-xl border bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
+                    selId === row.id ? 'border-[#1A6B3A] ring-1 ring-[#1A6B3A]/20' : 'border-[#E5E7EB]'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-semibold text-[#1A6B3A]">{row.radicado}</p>
+                    <Badge estado={row.estado} />
+                  </div>
+                  <p className="mt-1 text-sm font-semibold text-[#0F172A] break-words">{row.empresa}</p>
+                  <p className="text-xs text-slate-500 break-words">{row.tipo_evento}</p>
+                  <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+                    <span className="capitalize text-slate-600">{row.linea}</span>
+                    <span className="font-semibold text-[#0F172A]">{money(row.total)}</span>
+                  </div>
+                </button>
+              ))}
+              {!lista.items.length && (
+                <p className="px-2 py-10 text-center text-sm text-slate-400">No hay cotizaciones con este filtro</p>
+              )}
+            </div>
+          </>
         )}
       </div>
 
@@ -375,7 +404,7 @@ export default function CotizacionesView() {
                 <h2 className="text-lg font-bold">{detalle.empresa} · {detalle.tipo_evento} · {detalle.pax} PAX</h2>
               </div>
               {interno && (
-                <div className="flex rounded-full border border-[#E5E7EB] bg-slate-50 p-1 text-xs font-semibold">
+                <div className="flex flex-wrap rounded-full border border-[#E5E7EB] bg-slate-50 p-1 text-xs font-semibold sm:mr-24">
                   <button onClick={() => setVista('pyg')} className={`rounded-full px-3 py-1.5 ${vista === 'pyg' ? 'bg-white text-[#1A6B3A] shadow-sm' : 'text-slate-500'}`}>
                     P&G Interno
                   </button>

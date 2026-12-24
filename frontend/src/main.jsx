@@ -10,10 +10,27 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <App />
       <Toaster
-        position="top-right"
+        position="top-center"
         gutter={10}
-        containerStyle={{ top: 16, right: 16, left: 16, bottom: 16 }}
-        toastOptions={{ duration: 3500 }}
+        containerClassName="island-toaster"
+        containerStyle={{
+          top: 16,
+          left: '50%',
+          right: 'auto',
+          bottom: 'auto',
+          transform: 'translateX(-50%)',
+          zIndex: 80,
+          pointerEvents: 'none',
+        }}
+        toastOptions={{
+          duration: 3500,
+          style: {
+            background: 'transparent',
+            boxShadow: 'none',
+            padding: 0,
+            maxWidth: '28rem',
+          },
+        }}
       />
     </BrowserRouter>
   </React.StrictMode>
