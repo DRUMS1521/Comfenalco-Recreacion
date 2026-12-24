@@ -254,7 +254,7 @@ export default function HomeDashboard({ onNavigate }) {
                   onClick={() => setPeriod(p.key)}
                   className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
                     period === p.key
-                      ? 'bg-[#0B1220] text-white dark:bg-white dark:text-[#0B1220]'
+                      ? 'home-period-active bg-[#0B1220] text-white'
                       : 'text-[var(--cf-muted)]'
                   }`}
                 >
@@ -308,7 +308,7 @@ export default function HomeDashboard({ onNavigate }) {
               <button
                 type="button"
                 onClick={() => ir({ tab: 'calendario', vista: data?.rol === 'jefe_mercadeo' ? 'dia' : undefined })}
-                className="text-xs font-semibold text-[#16A34A]"
+                className="shrink-0 whitespace-nowrap text-xs font-semibold text-[#16A34A]"
               >
                 Ver calendario →
               </button>
