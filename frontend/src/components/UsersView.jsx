@@ -2,8 +2,10 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import useAuth from '../hooks/useAuth'
+import HexagonPattern from './ui/HexagonPattern'
 import UserModal from './UserModal'
 import PasswordModal from './PasswordModal'
+import ComfenalcoLoader from './ui/ComfenalcoLoader'
 import {
   enriquecerUsuario,
   esPromotor,
@@ -239,7 +241,7 @@ export default function UsersView() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20 bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#1A6B3A]" />
+        <ComfenalcoLoader size="md" label="Cargando usuarios…" />
       </div>
     )
   }
@@ -247,7 +249,7 @@ export default function UsersView() {
   return (
     <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]" data-testid="users-panel">
       <header
-        className="overflow-hidden text-white px-3 sm:px-6 pt-4 pb-16 sm:pt-6 sm:pb-20"
+        className="relative overflow-hidden text-white px-3 sm:px-6 pt-4 pb-16 sm:pt-6 sm:pb-20"
         style={{
           backgroundColor: '#0B1526',
           backgroundImage: `
@@ -256,7 +258,8 @@ export default function UsersView() {
           `,
         }}
       >
-        <div className="max-w-6xl 2xl:max-w-7xl mx-auto">
+        <HexagonPattern />
+        <div className="relative z-10 max-w-6xl 2xl:max-w-7xl mx-auto">
           <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0">
               <p className="text-xs sm:text-sm text-slate-300">{greeting()}, {nombre}</p>

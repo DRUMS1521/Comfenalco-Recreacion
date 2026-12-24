@@ -4,6 +4,7 @@ import { getMondayOfDate, toYMD } from '../utils/hours'
 import HoraExtraDetailModal from './HoraExtraDetailModal'
 import AlertBanner from './ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
+import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
 const MESES_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
@@ -142,7 +143,7 @@ export default function HorasExtraRecreadorView() {
 
         {loading ? (
           <div className="flex items-center justify-center py-16">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-700" />
+            <ComfenalcoLoader size="md" label="Cargando…" />
           </div>
         ) : dias.length === 0 ? (
           <div className="text-center py-14 text-ink-400">

@@ -10,6 +10,7 @@ import MunicipioSelect from './MunicipioSelect'
 import MapPicker from './MapPickerLazy'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
+import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
 const VACIA = {
   nombre: '',
@@ -397,7 +398,7 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
             </button>
             <button type="submit" disabled={loading} className="btn-primary flex-1">
               {loading ? (
-                <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/30 border-t-white" />
+                <ComfenalcoLoader size="sm" tone="onPrimary" />
               ) : (
                 editando ? 'Guardar cambios' : 'Registrar'
               )}

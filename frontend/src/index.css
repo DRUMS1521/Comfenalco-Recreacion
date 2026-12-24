@@ -1,3 +1,6 @@
+@import './styles/dark.css';
+@import './styles/executive.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -12,12 +15,12 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
-    background-color: #F8FAFC;
+    background-color: var(--cf-bg, #F8FAFC);
   }
 
   body {
-    background-color: #F8FAFC;
-    color: #111827;
+    background-color: var(--cf-bg, #F8FAFC);
+    color: var(--cf-text, #111827);
   }
 
   /* En pantallas táctiles ningún control queda por debajo del mínimo cómodo
@@ -77,7 +80,8 @@
   .btn-secondary {
     @apply btn bg-white text-ink-700 border border-ink-200 normal-case font-medium tracking-normal
            hover:border-[#1A6B3A] hover:text-[#1A6B3A]
-           focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#1A6B3A];
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#1A6B3A]
+           transition-all duration-200;
   }
   .btn-outline {
     @apply btn bg-transparent text-[#1A6B3A] border border-[#1A6B3A]
@@ -106,8 +110,9 @@
   }
   .field-input {
     @apply w-full px-3 py-2.5 text-sm border border-ink-300 rounded-md bg-white text-ink-800
-           placeholder-ink-400 transition-colors duration-150
-           focus:outline-none focus:border-primary-700 focus:ring-1 focus:ring-primary-700;
+           placeholder-ink-400
+           focus:outline-none focus:border-primary-700 focus:ring-2 focus:ring-primary-700/20;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
   }
   .field-select {
     @apply field-input pr-8 appearance-none bg-no-repeat;
@@ -183,16 +188,21 @@
        se desplaza DENTRO del panel (antes el modal se salía de la ventana). */
     /* z-[60]: por encima del rail del sidebar (z-50) y de la barra móvil (z-40),
        para que la atenuación cubra toda la pantalla, no solo el contenido. */
-    @apply fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 bg-ink-900/55 overflow-hidden;
-    animation: fadeIn 0.16s ease-out both;
+    @apply fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 overflow-hidden;
+    background: rgba(15, 23, 42, 0.42);
+    animation: modalBackdropIn 0.38s ease-out both;
+  }
+  html.dark .modal-overlay {
+    background: rgba(2, 6, 23, 0.62);
   }
   /* El panel es el hijo que no es la capa de clic (algunos modales la incluyen). */
   .modal-overlay > div:not(.absolute) {
-    animation: modalIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: modalIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   @media (min-width: 640px) {
     .modal-overlay {
-      backdrop-filter: blur(4px);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
     }
   }
 }
@@ -359,9 +369,13 @@
   from { opacity: 0; }
   to   { opacity: 1; }
 }
+@keyframes modalBackdropIn {
+  from { opacity: 0; backdrop-filter: blur(0); -webkit-backdrop-filter: blur(0); }
+  to   { opacity: 1; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+}
 @keyframes modalIn {
-  from { opacity: 0; transform: translateY(8px) scale(0.98); }
-  to   { opacity: 1; transform: translateY(0)   scale(1);    }
+  from { opacity: 0; transform: translateY(16px) scale(0.94); }
+  to   { opacity: 1; transform: translateY(0)    scale(1);    }
 }
 @keyframes shimmer {
   100% { transform: translateX(100%); }
@@ -439,7 +453,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #F8FAFC;
+  background: var(--cf-bg, #F8FAFC);
   height: 100dvh;
   max-height: 100dvh;
   padding-top: env(safe-area-inset-top, 0px);
@@ -452,7 +466,7 @@
     height: 620px;
     max-height: calc(100dvh - 3rem);
     border-radius: 0.55rem;
-    border: 1px solid #E5E7EB;
+    border: 1px solid var(--cf-border, #E5E7EB);
     box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.45);
     padding: 0;
   }

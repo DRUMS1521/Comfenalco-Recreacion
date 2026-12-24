@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatHora } from '../utils/timeFormat'
 import ModalOverlay from './ui/ModalOverlay'
+import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
 export default function FinalizarModal({ solicitud, onClose, onConfirm }) {
   const [observacion, setObservacion] = useState('')
@@ -85,7 +86,7 @@ export default function FinalizarModal({ solicitud, onClose, onConfirm }) {
           </button>
           <button onClick={handleSubmit} disabled={loading} className="btn-primary flex-1">
             {loading ? (
-              <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+              <ComfenalcoLoader size="sm" tone="onPrimary" />
             ) : (
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
