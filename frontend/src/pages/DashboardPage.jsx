@@ -1,39 +1,40 @@
 import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react'
 import useAuth from '../hooks/useAuth'
 import Sidebar from '../components/Sidebar'
-import SolicitudModal from '../components/SolicitudModal'
-import CalendarView from '../components/CalendarView'
-import CalendarAdminView from '../components/CalendarAdminView'
-import CalendarRecreadorView from '../components/CalendarRecreadorView'
 import EstadoModal from '../components/EstadoModal'
 import SolicitudDetailModal from '../components/SolicitudDetailModal'
 import FinalizarModal from '../components/FinalizarModal'
-import { SkeletonChart, SkeletonList } from '../components/ui/Skeleton'
-import EmpresasView from '../components/EmpresasView'
-import PromotorDashboard from '../components/PromotorDashboard'
-import UsersView from '../components/UsersView'
-import HorasExtraRecreadorView from '../components/HorasExtraRecreadorView'
-import HorasExtraAdminView from '../components/HorasExtraAdminView'
+import { SkeletonChart, SkeletonList, SkeletonWeekGrid } from '../components/ui/Skeleton'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import { formatHora } from '../utils/timeFormat'
-import WelcomeModal from '../components/WelcomeModal'
-import AsistenteChat from '../components/AsistenteChat'
-import ComercialApp from '../comercial/ComercialApp'
-import ReprogramarModal from '../comercial/ReprogramarModal'
-import ReprogramacionReviewModal from '../comercial/ReprogramacionReviewModal'
 import { puedeReprogramarSolicitud, rechazoReprogramacionPendiente } from '../comercial/constants'
 import { MotivoModal } from '../comercial/ui'
 import AlertBanner from '../components/ui/AlertBanner'
+import LazyFallback from '../components/ui/LazyFallback'
 import { getErrorMessage } from '../utils/apiError'
-import SolicitudesAdminView from '../components/SolicitudesAdminView'
 
-// Diferidas: el panel de estadísticas y Viáticos no hacen falta en el primer paint.
+// Diferidas: no hacen falta en /login ni en el primer paint del panel.
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
 const ViaticosView = lazy(() => import('../components/ViaticosView'))
 const CotizacionesView = lazy(() => import('../components/CotizacionesView'))
 const McpAdminView = lazy(() => import('../components/McpAdminView'))
 const McpGuideView = lazy(() => import('../components/McpGuideView'))
+const ComercialApp = lazy(() => import('../comercial/ComercialApp'))
+const EmpresasView = lazy(() => import('../components/EmpresasView'))
+const UsersView = lazy(() => import('../components/UsersView'))
+const AsistenteChat = lazy(() => import('../components/AsistenteChat'))
+const CalendarView = lazy(() => import('../components/CalendarView'))
+const CalendarAdminView = lazy(() => import('../components/CalendarAdminView'))
+const CalendarRecreadorView = lazy(() => import('../components/CalendarRecreadorView'))
+const HorasExtraAdminView = lazy(() => import('../components/HorasExtraAdminView'))
+const HorasExtraRecreadorView = lazy(() => import('../components/HorasExtraRecreadorView'))
+const SolicitudesAdminView = lazy(() => import('../components/SolicitudesAdminView'))
+const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
+const PromotorDashboard = lazy(() => import('../components/PromotorDashboard'))
+const WelcomeModal = lazy(() => import('../components/WelcomeModal'))
+const ReprogramarModal = lazy(() => import('../comercial/ReprogramarModal'))
+const ReprogramacionReviewModal = lazy(() => import('../comercial/ReprogramacionReviewModal'))
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    cls: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]' },
@@ -311,7 +312,9 @@ export default function DashboardPage() {
       fetchPagina()
     } else {
       // El resto de roles usan su lista completa: al terminar se apaga el spinner
-      fetchListaCompleta().then(() => setLoading(false))
+      fetchListaCompleta()
+        .catch(() => {})
+        .finally(() => setLoading(false))
     }
   }, [isAdmin, fetchPagina, fetchListaCompleta])
 
@@ -436,7 +439,13 @@ export default function DashboardPage() {
   const esComercial = user?.is_jefe_mercadeo || user?.is_gestor
     || user?.cargo === 'Jefe de Mercadeo' || user?.cargo === 'Gestor Comercial'
     || (user?.is_promotor && user?.cargo !== 'Gestor Comercial')
-  if (esComercial) return <ComercialApp />
+  if (esComercial) {
+    return (
+      <Suspense fallback={<LazyFallback fullScreen label="Cargando módulo comercial…" />}>
+        <ComercialApp />
+      </Suspense>
+    )
+  }
 
   const vistaSolicitudesAdmin = tab === 'lista' && isAdmin
   const vistaFullBleed = vistaSolicitudesAdmin
@@ -505,7 +514,11 @@ export default function DashboardPage() {
 
           {/* Contenido principal */}
           {tab === 'empresas' && isAdmin ? (
-            <div className="view-enter"><EmpresasView /></div>
+            <div className="view-enter">
+              <Suspense fallback={<LazyFallback label="Cargando empresas…" />}>
+                <EmpresasView />
+              </Suspense>
+            </div>
           ) : tab === 'mcp-admin' && isSuperAdmin ? (
             <div className="view-enter">
               <Suspense fallback={<div className="p-6"><SkeletonList rows={6} /></div>}>
@@ -519,6 +532,7 @@ export default function DashboardPage() {
               </Suspense>
             </div>
           ) : vistaSolicitudesAdmin ? (
+            <Suspense fallback={<div className="p-6"><SkeletonList rows={8} /></div>}>
             <SolicitudesAdminView
               user={user}
               greeting={greeting()}
@@ -561,6 +575,7 @@ export default function DashboardPage() {
               onRechazarReprog={setRechazoReprog}
               listaRef={listaRef}
             />
+            </Suspense>
           ) : (
           <div ref={listaRef} className="card-corp overflow-hidden bg-white border-[#E5E7EB]">
 
@@ -569,7 +584,9 @@ export default function DashboardPage() {
               <>
                 {isPromotor ? (
                   <div className="p-4 sm:p-6">
-                    <PromotorDashboard />
+                    <Suspense fallback={<SkeletonList rows={6} />}>
+                      <PromotorDashboard />
+                    </Suspense>
                   </div>
                 ) : loading ? (
                   <SkeletonList rows={6} />
@@ -697,7 +714,13 @@ export default function DashboardPage() {
             )}
 
             {/* Tab: Usuarios (super admin) */}
-            {tab === 'usuarios' && isSuperAdmin && <div className="view-enter"><UsersView /></div>}
+            {tab === 'usuarios' && isSuperAdmin && (
+              <div className="view-enter">
+                <Suspense fallback={<div className="p-6"><SkeletonList rows={6} /></div>}>
+                  <UsersView />
+                </Suspense>
+              </div>
+            )}
 
             {/* Tab: Cotizaciones (admin, promotor y persona de cotizaciones) */}
             {tab === 'cotizaciones' && (isAdmin || isPromotor || isCotizador) && (
@@ -727,10 +750,12 @@ export default function DashboardPage() {
             {/* Tab: Horas Extras y Recargos */}
             {tab === 'horas-extra' && (
               <div className="p-4 sm:p-6 view-enter">
-                {isAdmin
-                  ? <HorasExtraAdminView />
-                  : <HorasExtraRecreadorView />
-                }
+                <Suspense fallback={<SkeletonList rows={6} />}>
+                  {isAdmin
+                    ? <HorasExtraAdminView />
+                    : <HorasExtraRecreadorView />
+                  }
+                </Suspense>
               </div>
             )}
 
@@ -759,14 +784,16 @@ export default function DashboardPage() {
                 )}
                 <div className="p-4 sm:p-6">
                   {/* Cada calendario pide su propio rango de fechas al servidor */}
-                  {isAdmin
-                    ? calView === 'semana'
-                      ? <CalendarAdminView onVerDetalle={setDetailTarget} />
-                      : <CalendarView isAdmin={true} onVerDetalle={setDetailTarget} />
-                    : isRecreador
-                      ? <CalendarRecreadorView userId={user?.id} onVerDetalle={setDetailTarget} onFinalizar={setFinalizarTarget} />
-                      : <CalendarView isAdmin={false} onVerDetalle={setDetailTarget} />
-                  }
+                  <Suspense fallback={<SkeletonWeekGrid />}>
+                    {isAdmin
+                      ? calView === 'semana'
+                        ? <CalendarAdminView onVerDetalle={setDetailTarget} />
+                        : <CalendarView isAdmin={true} onVerDetalle={setDetailTarget} />
+                      : isRecreador
+                        ? <CalendarRecreadorView userId={user?.id} onVerDetalle={setDetailTarget} onFinalizar={setFinalizarTarget} />
+                        : <CalendarView isAdmin={false} onVerDetalle={setDetailTarget} />
+                    }
+                  </Suspense>
                 </div>
               </div>
             )}
@@ -777,7 +804,9 @@ export default function DashboardPage() {
 
       {/* Modales */}
       {showSolicitudModal && (
-        <SolicitudModal onClose={() => setShowSolicitudModal(false)} onSuccess={refrescar} />
+        <Suspense fallback={<LazyFallback fullScreen label="Cargando formulario…" />}>
+          <SolicitudModal onClose={() => setShowSolicitudModal(false)} onSuccess={refrescar} />
+        </Suspense>
       )}
 
       {estadoTarget && (
@@ -802,25 +831,29 @@ export default function DashboardPage() {
       )}
 
       {revisionReprog && (
-        <ReprogramacionReviewModal
-          solicitud={revisionReprog}
-          onClose={() => setRevisionReprog(null)}
-          onVerDetalle={(sol) => { setRevisionReprog(null); setDetailTarget(sol) }}
-          onRechazar={(sol) => { setRevisionReprog(null); setRechazoReprog(sol) }}
-          onAprobar={(sol) => { setRevisionReprog(null); setEstadoTarget(sol) }}
-        />
+        <Suspense fallback={null}>
+          <ReprogramacionReviewModal
+            solicitud={revisionReprog}
+            onClose={() => setRevisionReprog(null)}
+            onVerDetalle={(sol) => { setRevisionReprog(null); setDetailTarget(sol) }}
+            onRechazar={(sol) => { setRevisionReprog(null); setRechazoReprog(sol) }}
+            onAprobar={(sol) => { setRevisionReprog(null); setEstadoTarget(sol) }}
+          />
+        </Suspense>
       )}
 
       {reprogramarTarget && (
-        <ReprogramarModal
-          solicitud={reprogramarTarget}
-          onClose={() => setReprogramarTarget(null)}
-          onSuccess={async (actualizada) => {
-            setReprogramarTarget(null)
-            await refrescar()
-            if (actualizada) setEstadoTarget(actualizada)
-          }}
-        />
+        <Suspense fallback={null}>
+          <ReprogramarModal
+            solicitud={reprogramarTarget}
+            onClose={() => setReprogramarTarget(null)}
+            onSuccess={async (actualizada) => {
+              setReprogramarTarget(null)
+              await refrescar()
+              if (actualizada) setEstadoTarget(actualizada)
+            }}
+          />
+        </Suspense>
       )}
 
       {finalizarTarget && (
@@ -832,7 +865,9 @@ export default function DashboardPage() {
       )}
 
       {/* Asistente flotante: disponible en todo el panel, saluda por su nombre */}
-      <AsistenteChat onNavegar={setTab} />
+      <Suspense fallback={null}>
+        <AsistenteChat onNavegar={setTab} />
+      </Suspense>
 
       {rechazoReprog && (
         <MotivoModal
@@ -854,29 +889,31 @@ export default function DashboardPage() {
       )}
 
       {showWelcome && (
-        <WelcomeModal
-          user={user}
-          solicitudes={solicitudes}
-          resumen={resumen}
-          onClose={() => setShowWelcome(false)}
-          onNavigate={(destino, extra) => {
-            setShowWelcome(false)
-            setTab('lista')
-            if (isAdmin) {
-              if (destino === 'pendiente' || destino === 'por corregir' || destino === 'programado') {
-                aplicarEstado(destino)
+        <Suspense fallback={null}>
+          <WelcomeModal
+            user={user}
+            solicitudes={solicitudes}
+            resumen={resumen}
+            onClose={() => setShowWelcome(false)}
+            onNavigate={(destino, extra) => {
+              setShowWelcome(false)
+              setTab('lista')
+              if (isAdmin) {
+                if (destino === 'pendiente' || destino === 'por corregir' || destino === 'programado') {
+                  aplicarEstado(destino)
+                }
+                return
               }
-              return
-            }
-            if (isRecreador) {
-              if (destino === 'hoy' || destino === 'programado') {
-                setDiaSeleccionado(hoy)
-              } else if (destino === 'finalizar' && extra?.fecha_evento) {
-                setDiaSeleccionado(extra.fecha_evento)
+              if (isRecreador) {
+                if (destino === 'hoy' || destino === 'programado') {
+                  setDiaSeleccionado(hoy)
+                } else if (destino === 'finalizar' && extra?.fecha_evento) {
+                  setDiaSeleccionado(extra.fecha_evento)
+                }
               }
-            }
-          }}
-        />
+            }}
+          />
+        </Suspense>
       )}
     </div>
   )

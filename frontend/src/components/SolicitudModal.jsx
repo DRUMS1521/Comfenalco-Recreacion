@@ -3,7 +3,7 @@ import api from '../services/api'
 import { notify } from '../utils/notify'
 import TimePicker from './TimePicker'
 import EmpresaAutocomplete from './EmpresaAutocomplete'
-import MapPicker from './MapPicker'
+import MapPicker from './MapPickerLazy'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
 

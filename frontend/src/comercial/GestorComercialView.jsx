@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import api from '../services/api'
-import SolicitudModal from '../components/SolicitudModal'
 import { notify } from '../utils/notify'
 import { formatHora } from '../utils/timeFormat'
 import Filtros, { filtrosVacios, paramsDeFiltros } from './Filtros'
-import CalendarioComercial from './CalendarioComercial'
+import { SkeletonWeekGrid } from '../components/ui/Skeleton'
+import LazyFallback from '../components/ui/LazyFallback'
 import { rangoPeriodo, pct, iniciales } from './constants'
 import { Card, EstadoBadge, Kpi, MixBarras, MotivoModal } from './ui'
 import AlertBanner from '../components/ui/AlertBanner'
@@ -12,6 +12,9 @@ import { getErrorMessage } from '../utils/apiError'
 import HistorialReprogramacion from './HistorialReprogramacion'
 import ReprogramarModal from './ReprogramarModal'
 import { puedeReprogramarSolicitud } from './constants'
+
+const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
+const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
 
 export default function GestorComercialView({ tab }) {
   const [filtros, setFiltros] = useState(filtrosVacios)
@@ -110,7 +113,14 @@ export default function GestorComercialView({ tab }) {
   )
 
   if (tab === 'calendario') {
-    return <div className="space-y-5">{banner}<CalendarioComercial rol="gestor" titulo="Calendario completo" /></div>
+    return (
+      <div className="space-y-5">
+        {banner}
+        <Suspense fallback={<SkeletonWeekGrid />}>
+          <CalendarioComercial rol="gestor" titulo="Calendario completo" />
+        </Suspense>
+      </div>
+    )
   }
 
   return (
@@ -209,7 +219,9 @@ export default function GestorComercialView({ tab }) {
                   </>
                 )}
               </Card>
-              <CalendarioComercial rol="gestor" titulo="Calendario completo" />
+              <Suspense fallback={<SkeletonWeekGrid />}>
+                <CalendarioComercial rol="gestor" titulo="Calendario completo" />
+              </Suspense>
             </div>
           )}
 
@@ -278,12 +290,14 @@ export default function GestorComercialView({ tab }) {
         />
       )}
       {solucionar && (
-        <SolicitudModal
-          solicitud={solucionar}
-          modo="solucionar"
-          onClose={() => setSolucionar(null)}
-          onSuccess={() => { setSolucionar(null); cargar() }}
-        />
+        <Suspense fallback={<LazyFallback fullScreen label="Cargando formulario…" />}>
+          <SolicitudModal
+            solicitud={solucionar}
+            modo="solucionar"
+            onClose={() => setSolucionar(null)}
+            onSuccess={() => { setSolucionar(null); cargar() }}
+          />
+        </Suspense>
       )}
       {reprogramar && (
         <ReprogramarModal

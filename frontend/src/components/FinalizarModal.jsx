@@ -9,8 +9,11 @@ export default function FinalizarModal({ solicitud, onClose, onConfirm }) {
 
   const handleSubmit = async () => {
     setLoading(true)
-    await onConfirm(solicitud.id, observacion)
-    setLoading(false)
+    try {
+      await onConfirm(solicitud.id, observacion)
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (

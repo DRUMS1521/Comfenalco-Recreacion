@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import api from '../services/api'
-import EmpresaModal from '../components/EmpresaModal'
-import EmpresasView from '../components/EmpresasView'
 import { notify } from '../utils/notify'
 import Filtros, { filtrosVacios, paramsDeFiltros } from './Filtros'
-import CalendarioComercial from './CalendarioComercial'
+import LazyFallback from '../components/ui/LazyFallback'
+import { SkeletonWeekGrid } from '../components/ui/Skeleton'
 import { mostrarPestanasJefeMercadeo } from './calendarioVista'
 import { rangoPeriodo, pct, iniciales } from './constants'
 import { Card, EstadoBadge, Kpi, MixDona, RankingEmpresas, Tendencia } from './ui'
@@ -14,6 +13,10 @@ import { puedeReprogramarSolicitud } from './constants'
 import SolicitudDetailModal from '../components/SolicitudDetailModal'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
+
+const EmpresasView = lazy(() => import('../components/EmpresasView'))
+const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
+const EmpresaModal = lazy(() => import('../components/EmpresaModal'))
 
 export default function JefeMercadeoView({ tab, setTab }) {
   const [filtros, setFiltros] = useState(filtrosVacios)
@@ -90,10 +93,16 @@ export default function JefeMercadeoView({ tab, setTab }) {
       )}
 
       {tab === 'empresas' && (
-        <EmpresasView soloCrear />
+        <Suspense fallback={<LazyFallback label="Cargando empresas…" />}>
+          <EmpresasView soloCrear />
+        </Suspense>
       )}
 
-      {tab === 'calendario' && <CalendarioComercial rol="jefe" titulo="Calendario de mercadeo" />}
+      {tab === 'calendario' && (
+        <Suspense fallback={<SkeletonWeekGrid />}>
+          <CalendarioComercial rol="jefe" titulo="Calendario de mercadeo" />
+        </Suspense>
+      )}
 
       {tab === 'resumen' && (
         <>
@@ -251,7 +260,9 @@ export default function JefeMercadeoView({ tab, setTab }) {
       )}
 
       {showEmpresa && (
-        <EmpresaModal onClose={() => setShowEmpresa(false)} onSuccess={cargar} />
+        <Suspense fallback={<LazyFallback fullScreen label="Cargando formulario…" />}>
+          <EmpresaModal onClose={() => setShowEmpresa(false)} onSuccess={cargar} />
+        </Suspense>
       )}
       {detalle && (
         <SolicitudDetailModal

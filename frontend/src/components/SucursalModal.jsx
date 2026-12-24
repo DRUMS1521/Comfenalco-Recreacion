@@ -5,7 +5,7 @@ import { validarCelular } from '../utils/celular'
 import { esMunicipioTolima } from '../data/municipiosTolima'
 import FieldMessage, { fieldErrorCls } from './ui/FieldMessage'
 import MunicipioSelect from './MunicipioSelect'
-import MapPicker from './MapPicker'
+import MapPicker from './MapPickerLazy'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
 

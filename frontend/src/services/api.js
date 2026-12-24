@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { clearAuthStorage, readAccessToken } from './authStorage'
 
 // En desarrollo se usa el proxy de Vite ('/api' -> http://localhost:8000): así la
 // aplicación funciona igual desde localhost o desde la IP de la red (celular,
@@ -7,16 +8,14 @@ const API_URL = import.meta.env.VITE_API_URL || '/api'
 
 const api = axios.create({
   baseURL: API_URL,
+  timeout: 20000,
   headers: { 'Content-Type': 'application/json' },
 })
 
 api.interceptors.request.use((config) => {
-  const stored = localStorage.getItem('auth') || sessionStorage.getItem('auth')
-  if (stored) {
-    const { access_token } = JSON.parse(stored)
-    if (access_token) {
-      config.headers.Authorization = `Bearer ${access_token}`
-    }
+  const access_token = readAccessToken()
+  if (access_token) {
+    config.headers.Authorization = `Bearer ${access_token}`
   }
   return config
 })
@@ -25,10 +24,12 @@ api.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401) {
-      localStorage.removeItem('auth')
-      sessionStorage.removeItem('auth')
+      clearAuthStorage()
       window.dispatchEvent(new Event('auth:logout'))
     }
+    // Timeout (ECONNABORTED) y errores de red se rechazan tal cual:
+    // getErrorMessage / notify.apiError ya los traducen, y cada vista
+    // apaga su spinner en finally para no dejar la UI colgada.
     return Promise.reject(err)
   }
 )
