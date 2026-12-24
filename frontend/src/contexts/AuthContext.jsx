@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect } from 'react'
+import { clearAuthStorage, readAuth, writeAuth } from '../services/authStorage'
 
 const AuthContext = createContext(null)
 
@@ -7,15 +8,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const stored = localStorage.getItem('auth') || sessionStorage.getItem('auth')
-    if (stored) {
-      try {
-        setUser(JSON.parse(stored))
-      } catch {
-        localStorage.removeItem('auth')
-        sessionStorage.removeItem('auth')
-      }
-    }
+    setUser(readAuth())
     setLoading(false)
 
     const handleLogout = () => setUser(null)
@@ -25,15 +18,12 @@ export function AuthProvider({ children }) {
 
   const login = (userData) => {
     setUser(userData)
-    const serialized = JSON.stringify(userData)
-    try { localStorage.setItem('auth', serialized) } catch {}
-    try { sessionStorage.setItem('auth', serialized) } catch {}
+    writeAuth(userData)
   }
 
   const logout = () => {
     setUser(null)
-    localStorage.removeItem('auth')
-    sessionStorage.removeItem('auth')
+    clearAuthStorage()
     // El historial del asistente vive en la sesión: al cerrar sesión se borra.
     // (Cerrar o minimizar el chat NO lo pierde.)
     ;['asistente_chat', 'asistente_ctx', 'asistente_modo', 'asistente_visto',

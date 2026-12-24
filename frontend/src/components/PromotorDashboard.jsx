@@ -1,8 +1,10 @@
-import { useState, useEffect, useMemo } from 'react'
+import { lazy, Suspense, useState, useEffect, useMemo } from 'react'
 import api from '../services/api'
-import SolicitudModal from './SolicitudModal'
 import SolicitudDetailModal from './SolicitudDetailModal'
 import { formatHora } from '../utils/timeFormat'
+import LazyFallback from './ui/LazyFallback'
+
+const SolicitudModal = lazy(() => import('./SolicitudModal'))
 
 const ESTADO_CONFIG = {
   pendiente:      { label: 'Pendiente',    cls: 'border-yellow-500 text-yellow-800' },
@@ -260,10 +262,12 @@ export default function PromotorDashboard() {
 
       {/* Modal nueva solicitud */}
       {showNueva && (
-        <SolicitudModal
-          onClose={() => setShowNueva(false)}
-          onSuccess={() => { setFiltro('pendiente'); fetchSolicitudes() }}
-        />
+        <Suspense fallback={<LazyFallback fullScreen label="Cargando formulario…" />}>
+          <SolicitudModal
+            onClose={() => setShowNueva(false)}
+            onSuccess={() => { setFiltro('pendiente'); fetchSolicitudes() }}
+          />
+        </Suspense>
       )}
     </div>
   )

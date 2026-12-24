@@ -1,9 +1,12 @@
+import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
 import PrivateRoute from './components/PrivateRoute'
 import LoginPage from './pages/LoginPage'
-import DashboardPage from './pages/DashboardPage'
 import Footer from './components/Footer'
+import LazyFallback from './components/ui/LazyFallback'
+
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 
 export default function App() {
   return (
@@ -16,7 +19,9 @@ export default function App() {
               path="/dashboard"
               element={
                 <PrivateRoute>
-                  <DashboardPage />
+                  <Suspense fallback={<LazyFallback fullScreen label="Cargando panel…" />}>
+                    <DashboardPage />
+                  </Suspense>
                 </PrivateRoute>
               }
             />

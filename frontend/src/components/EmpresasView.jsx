@@ -1,12 +1,14 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { lazy, Suspense, useState, useEffect, useCallback, useMemo } from 'react'
 import api from '../services/api'
-import EmpresaModal from './EmpresaModal'
-import SucursalModal from './SucursalModal'
+import LazyFallback from './ui/LazyFallback'
 import AlertBanner from './ui/AlertBanner'
 import ConfirmModal from './ui/ConfirmModal'
 import { getErrorMessage } from '../utils/apiError'
 import { notify } from '../utils/notify'
 import EmpresaPanel360 from './EmpresaPanel360'
+
+const EmpresaModal = lazy(() => import('./EmpresaModal'))
+const SucursalModal = lazy(() => import('./SucursalModal'))
 
 function iniciales(nombre) {
   if (!nombre) return '?'
@@ -414,20 +416,24 @@ export default function EmpresasView({ soloCrear = false }) {
       </div>
 
       {showModal && (
-        <EmpresaModal
-          empresa={editando}
-          onClose={() => { setShowModal(false); setEditando(null) }}
-          onSuccess={() => fetchEmpresas(editando?.id)}
-        />
+        <Suspense fallback={<LazyFallback fullScreen label="Cargando formulario…" />}>
+          <EmpresaModal
+            empresa={editando}
+            onClose={() => { setShowModal(false); setEditando(null) }}
+            onSuccess={() => fetchEmpresas(editando?.id)}
+          />
+        </Suspense>
       )}
 
       {sucursalModal && (
-        <SucursalModal
-          empresa={sucursalModal.empresa}
-          sucursal={sucursalModal.sucursal}
-          onClose={() => setSucursalModal(null)}
-          onSuccess={() => fetchEmpresas(sucursalModal.empresa.id)}
-        />
+        <Suspense fallback={<LazyFallback fullScreen label="Cargando formulario…" />}>
+          <SucursalModal
+            empresa={sucursalModal.empresa}
+            sucursal={sucursalModal.sucursal}
+            onClose={() => setSucursalModal(null)}
+            onSuccess={() => fetchEmpresas(sucursalModal.empresa.id)}
+          />
+        </Suspense>
       )}
 
       {cambioEstado && (

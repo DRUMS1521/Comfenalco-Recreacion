@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import api from '../services/api'
-import SolicitudModal from '../components/SolicitudModal'
 import { notify } from '../utils/notify'
 import { formatHora } from '../utils/timeFormat'
 import Filtros, { filtrosVacios, paramsDeFiltros } from './Filtros'
-import CalendarioComercial from './CalendarioComercial'
 import { rangoPeriodo, pct, puedeReprogramarSolicitud } from './constants'
 import { Card, EstadoBadge, Kpi, MixDona } from './ui'
 import ReprogramarModal from './ReprogramarModal'
@@ -12,6 +10,11 @@ import HistorialReprogramacion from './HistorialReprogramacion'
 import SolicitudDetailModal from '../components/SolicitudDetailModal'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
+import { SkeletonWeekGrid } from '../components/ui/Skeleton'
+import LazyFallback from '../components/ui/LazyFallback'
+
+const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
+const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
 
 export default function PromotorComercialView({ tab }) {
   const [filtros, setFiltros] = useState(filtrosVacios)
@@ -55,7 +58,11 @@ export default function PromotorComercialView({ tab }) {
   const gestor = catalogos?.mi_gestor?.nombre || 'tu Gestor'
 
   if (tab === 'calendario') {
-    return <CalendarioComercial rol="promotor" titulo="Mi calendario" />
+    return (
+      <Suspense fallback={<SkeletonWeekGrid />}>
+        <CalendarioComercial rol="promotor" titulo="Mi calendario" />
+      </Suspense>
+    )
   }
 
   return (
@@ -167,12 +174,18 @@ export default function PromotorComercialView({ tab }) {
                 )}
               </Card>
             </div>
-            <CalendarioComercial rol="promotor" titulo="Mi calendario" />
+            <Suspense fallback={<SkeletonWeekGrid />}>
+              <CalendarioComercial rol="promotor" titulo="Mi calendario" />
+            </Suspense>
           </div>
         </>
       )}
 
-      {nueva && <SolicitudModal onClose={() => setNueva(false)} onSuccess={cargar} />}
+      {nueva && (
+        <Suspense fallback={<LazyFallback fullScreen label="Cargando formulario…" />}>
+          <SolicitudModal onClose={() => setNueva(false)} onSuccess={cargar} />
+        </Suspense>
+      )}
       {reprogramar && (
         <ReprogramarModal
           solicitud={reprogramar}
@@ -188,12 +201,14 @@ export default function PromotorComercialView({ tab }) {
         />
       )}
       {corregir && (
-        <SolicitudModal
-          solicitud={corregir}
-          modo="corregir"
-          onClose={() => setCorregir(null)}
-          onSuccess={() => { setCorregir(null); cargar() }}
-        />
+        <Suspense fallback={<LazyFallback fullScreen label="Cargando formulario…" />}>
+          <SolicitudModal
+            solicitud={corregir}
+            modo="corregir"
+            onClose={() => setCorregir(null)}
+            onSuccess={() => { setCorregir(null); cargar() }}
+          />
+        </Suspense>
       )}
     </div>
   )

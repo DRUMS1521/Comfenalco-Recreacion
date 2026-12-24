@@ -1,14 +1,15 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import Sidebar from '../components/Sidebar'
 import useAuth from '../hooks/useAuth'
-import JefeMercadeoView from './JefeMercadeoView'
-import GestorComercialView from './GestorComercialView'
-import PromotorComercialView from './PromotorComercialView'
 import { SkeletonChart, SkeletonList } from '../components/ui/Skeleton'
+import LazyFallback from '../components/ui/LazyFallback'
 
 const CotizacionesView = lazy(() => import('../components/CotizacionesView'))
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
 const McpGuideView = lazy(() => import('../components/McpGuideView'))
+const JefeMercadeoView = lazy(() => import('./JefeMercadeoView'))
+const GestorComercialView = lazy(() => import('./GestorComercialView'))
+const PromotorComercialView = lazy(() => import('./PromotorComercialView'))
 
 function rolDe(user) {
   if (user?.is_jefe_mercadeo || user?.cargo === 'Jefe de Mercadeo') return 'jefe'
@@ -70,12 +71,16 @@ export default function ComercialApp() {
                 <CotizacionesView />
               </Suspense>
             </div>
-          ) : rol === 'jefe' ? (
-            <JefeMercadeoView tab={tab === 'empresas' || tab === 'calendario' ? tab : 'resumen'} setTab={setTab} />
-          ) : rol === 'gestor' ? (
-            <GestorComercialView tab={tab === 'calendario' || tab === 'estadisticas' ? tab : 'validacion'} />
           ) : (
-            <PromotorComercialView tab={tab === 'calendario' ? 'calendario' : 'inicio'} />
+            <Suspense fallback={<LazyFallback label="Cargando vista comercial…" />}>
+              {rol === 'jefe' ? (
+                <JefeMercadeoView tab={tab === 'empresas' || tab === 'calendario' ? tab : 'resumen'} setTab={setTab} />
+              ) : rol === 'gestor' ? (
+                <GestorComercialView tab={tab === 'calendario' || tab === 'estadisticas' ? tab : 'validacion'} />
+              ) : (
+                <PromotorComercialView tab={tab === 'calendario' ? 'calendario' : 'inicio'} />
+              )}
+            </Suspense>
           )}
         </main>
       </div>
