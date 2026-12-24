@@ -289,7 +289,7 @@ function CrearMcpModal({ usuarios, roles, onClose, onCreated, guardando }) {
 
   return (
     <ModalOverlay onClose={onClose} isSubmitting={guardando} labelledBy="crear-mcp-title">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-lg p-5" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-lg max-h-[90dvh] overflow-y-auto overflow-x-hidden p-5" onClick={(e) => e.stopPropagation()}>
         <h2 id="crear-mcp-title" className="text-lg font-bold text-ink-900">Crear MCP</h2>
         <p className="text-xs text-ink-500 mt-1">El token se mostrará una sola vez después de crearlo.</p>
         <label className="block text-xs font-semibold text-ink-600 mt-4">Nombre</label>
@@ -341,7 +341,7 @@ function TokenSecretoModal({ data, onClose }) {
 
   return (
     <ModalOverlay onClose={onClose} labelledBy="token-secreto-title">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-lg p-5" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-lg max-h-[90dvh] overflow-y-auto overflow-x-hidden p-5" onClick={(e) => e.stopPropagation()}>
         <h2 id="token-secreto-title" className="text-lg font-bold text-ink-900">Token creado</h2>
         <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 mt-3">
           Copia este token ahora. No se volverá a mostrar.

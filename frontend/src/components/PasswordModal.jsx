@@ -31,8 +31,8 @@ export default function PasswordModal({ user, onClose, onSave, saving }) {
   return (
     <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={saving} labelledBy="password-modal-title">
       {({ requestClose }) => (
-        <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden">
-          <div className="bg-[#0B1526] border-b-2 border-[#1A6B3A] px-6 py-4">
+        <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md max-h-[90dvh] overflow-hidden flex flex-col">
+          <div className="bg-[#0B1526] border-b-2 border-[#1A6B3A] px-6 py-4 shrink-0">
             <div className="flex items-center justify-between">
               <div>
                 <h2 id="password-modal-title" className="text-white font-bold text-lg">Cambiar clave</h2>
@@ -53,7 +53,7 @@ export default function PasswordModal({ user, onClose, onSave, saving }) {
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="p-6 space-y-4" noValidate>
+          <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-6 space-y-4" noValidate>
             <div>
               <label className="field-label">Nueva contraseña *</label>
               <input

@@ -147,9 +147,13 @@ html.dark .text-primary-900 { color: #86EFAC !important; }
 html.dark .text-primary-800 { color: #4ADE80 !important; }
 html.dark .text-primary-700 { color: #34D399 !important; }
 html.dark .text-primary-600 { color: #22C55E !important; }
+html.dark .text-emerald-900 { color: #A7F3D0 !important; }
 html.dark .text-emerald-800 { color: #6EE7B7 !important; }
 html.dark .text-emerald-700 { color: #34D399 !important; }
 html.dark .text-emerald-600 { color: #34D399 !important; }
+html.dark .text-rose-900 { color: #FECDD3 !important; }
+html.dark .text-rose-800 { color: #FDA4AF !important; }
+html.dark .text-rose-200 { color: #FECDD3 !important; }
 html.dark .text-blue-900 { color: #BFDBFE !important; }
 html.dark .text-blue-800 { color: #93C5FD !important; }
 html.dark .text-blue-700 { color: #93C5FD !important; }

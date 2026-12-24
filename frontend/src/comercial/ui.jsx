@@ -176,12 +176,12 @@ export function MotivoModal({ title, info, onClose, onConfirm, confirmLabel = 'D
   return (
     <ModalOverlay onClose={onClose} isDirty={isDirty}>
       {({ requestClose }) => (
-      <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-lg overflow-hidden">
-        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4">
+      <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-lg max-h-[90dvh] overflow-hidden flex flex-col">
+        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 shrink-0">
           <h2 className="text-white font-bold">{title}</h2>
         </div>
         <form
-          className="p-5 space-y-4"
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-5 space-y-4"
           noValidate
           onSubmit={(e) => {
             e.preventDefault()

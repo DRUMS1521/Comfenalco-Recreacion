@@ -136,8 +136,8 @@ export default function ReprogramacionReviewModal({
   return (
     <ModalOverlay onClose={onClose} className="items-end sm:items-center p-0 sm:p-4">
       {({ requestClose }) => (
-      <div className="bg-white rounded-t-md sm:rounded-md w-full sm:max-w-3xl max-h-[95vh] flex flex-col overflow-hidden shadow-xl">
-        <div className="bg-[#111827] px-5 py-4 flex items-start justify-between gap-3">
+      <div className="bg-white rounded-t-md sm:rounded-md w-full sm:max-w-3xl max-h-[95dvh] flex flex-col overflow-hidden shadow-xl">
+        <div className="bg-[#111827] px-5 py-4 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#27a060] text-white">
               Reprogramación por aprobar
@@ -155,7 +155,7 @@ export default function ReprogramacionReviewModal({
           </button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto bg-white">
+        <div className="flex-1 min-h-0 p-5 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain bg-white">
           {motivo && (
             <div className="flex items-start gap-2 rounded-md bg-blue-50 border border-blue-200 text-blue-900 px-3 py-2.5">
               <svg className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

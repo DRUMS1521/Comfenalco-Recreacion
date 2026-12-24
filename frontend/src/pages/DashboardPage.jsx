@@ -12,7 +12,7 @@ import { puedeReprogramarSolicitud, rechazoReprogramacionPendiente } from '../co
 import { MotivoModal } from '../comercial/ui'
 import AlertBanner from '../components/ui/AlertBanner'
 import LazyFallback from '../components/ui/LazyFallback'
-import ThemeToggler from '../components/ui/ThemeToggler'
+import AppTopbar from '../components/AppTopbar'
 import { getErrorMessage } from '../utils/apiError'
 
 // Diferidas: no hacen falta en /login ni en el primer paint del panel.
@@ -470,9 +470,7 @@ export default function DashboardPage() {
       {/* min-w-0: sin esto el contenido no puede encogerse y la página
           desbordaba a lo ancho en móvil (969-1216 px en una pantalla de 390) */}
       <div className="flex-1 min-w-0 ml-0 pt-14 lg:ml-[72px] lg:pt-0">
-        <div className="app-topbar">
-          <ThemeToggler />
-        </div>
+        <AppTopbar />
         <main className={`${tab === 'empresas' ? 'max-w-[1600px]' : vistaFullBleed ? 'max-w-none' : 'max-w-6xl 2xl:max-w-7xl'} mx-auto ${vistaFullBleed && tab !== 'cotizaciones' ? 'px-0 py-0' : 'px-4 sm:px-6 py-6 sm:py-8'} ${vistaSolicitudesAdmin ? '' : 'space-y-5'} pb-24`}>
 
           {/* Header de página */}

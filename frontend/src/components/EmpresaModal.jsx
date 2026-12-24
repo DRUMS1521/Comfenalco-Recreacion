@@ -165,7 +165,7 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
       className="items-end sm:items-center p-0 sm:p-4"
     >
       {({ requestClose }) => (
-      <div className="bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full sm:max-w-2xl max-h-[95vh] sm:max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full sm:max-w-2xl max-h-[95dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden">
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 bg-white/10 rounded-md flex items-center justify-center shrink-0">
@@ -188,8 +188,8 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="px-5 py-5 space-y-4 overflow-y-auto" noValidate>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 px-5 py-5 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain" noValidate>
+          <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label className="field-label">
                 Nombre de la empresa <span className="text-red-700">*</span>

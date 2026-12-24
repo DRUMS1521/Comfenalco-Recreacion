@@ -80,7 +80,7 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
   return (
     <ModalOverlay onClose={onClose}>
       {({ requestClose }) => (
-      <div className="bg-white rounded-md border border-ink-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-md border border-ink-200 w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
@@ -101,7 +101,7 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
         </div>
 
         {/* Body */}
-        <div className="overflow-y-auto flex-1 p-5 space-y-5">
+        <div className="overflow-y-auto overflow-x-hidden overscroll-contain flex-1 min-h-0 p-5 space-y-5">
 
           <Section title="Información del Evento">
             <Row label="Fecha del evento" value={sol.fecha_evento} />

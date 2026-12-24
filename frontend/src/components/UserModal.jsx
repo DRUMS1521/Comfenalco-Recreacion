@@ -103,9 +103,9 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
   return (
     <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={saving}>
       {({ requestClose }) => (
-      <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-lg animate-in fade-in zoom-in duration-200 overflow-hidden">
+      <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-lg max-h-[90dvh] animate-in fade-in zoom-in duration-200 overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-6 py-4">
+        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-6 py-4 shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 bg-white/10 rounded-md flex items-center justify-center">
@@ -133,7 +133,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4" noValidate>
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-6 space-y-4" noValidate>
           {/* Nombre completo */}
           <div>
             <label className="field-label">Nombre completo *</label>

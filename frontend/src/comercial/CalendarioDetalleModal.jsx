@@ -50,7 +50,7 @@ export default function CalendarioDetalleModal({ evento, onClose }) {
   return (
     <ModalOverlay onClose={onClose} labelledBy="calendario-detalle-titulo">
       {({ requestClose }) => (
-        <div className="bg-white rounded-md border border-[#E5E7EB] w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="bg-white rounded-md border border-[#E5E7EB] w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden">
           <div className="bg-[#0F172A] border-b-2 border-[#16A34A] px-4 sm:px-5 py-4 flex items-start justify-between gap-3 shrink-0">
             <div className="min-w-0">
               <p className="text-[10px] uppercase tracking-wider text-[#86EFAC] font-semibold">Solicitud programada</p>
@@ -73,7 +73,7 @@ export default function CalendarioDetalleModal({ evento, onClose }) {
             </button>
           </div>
 
-          <div className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-4">
+          <div className="overflow-y-auto overflow-x-hidden overscroll-contain flex-1 min-h-0 p-4 sm:p-5 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <DatoClave label="Recreador programado" value={recreador || 'Sin recreador asignado'} />
               <DatoClave label="Dirección" value={evento.direccion} />

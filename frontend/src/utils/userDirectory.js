@@ -153,6 +153,20 @@ export function getInitials(name) {
   return name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
 }
 
+/** Cargo visible en el header: prioriza `user.cargo` y, si falta, el rol. */
+export function etiquetaCargoUsuario(user) {
+  const cargo = String(user?.cargo || '').trim()
+  if (cargo) return cargo
+  if (user?.is_super_admin) return 'Super Admin'
+  if (user?.is_jefe_mercadeo) return 'Jefe de Mercadeo'
+  if (user?.is_admin) return 'Jefe de Recreación'
+  if (user?.is_cotizador) return 'Cotizador'
+  if (user?.is_gestor) return 'Gestor'
+  if (user?.is_promotor) return 'Promotor Comercial'
+  if (user?.is_recreador) return 'Recreador'
+  return 'Usuario'
+}
+
 export function esPromotor(user, parsed = parseCargo(user?.cargo)) {
   if (!user) return false
   if (user.is_gestor || user.is_jefe_mercadeo) return false
