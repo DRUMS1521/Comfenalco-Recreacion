@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Set
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.roles import (
@@ -196,7 +197,10 @@ def asegurar_configs_roles(db: Session) -> None:
         ))
         creado = True
     if creado:
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
 
 
 def config_de_rol(db: Session, role: str) -> Optional[McpRoleConfig]:

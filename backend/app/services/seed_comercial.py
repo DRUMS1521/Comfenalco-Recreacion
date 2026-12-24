@@ -29,6 +29,8 @@ from app.core.estados import (
     ESTADO_REPROG_RECREACION,
     ESTADO_VALIDACION,
 )
+from sqlalchemy.exc import IntegrityError
+
 from app.core.security import get_password_hash
 from app.models.empresa import Empresa
 from app.models.solicitud import Solicitud, SolicitudEvento, SolicitudReprogramacion
@@ -128,8 +130,15 @@ def _password() -> str:
     return settings.SEED_PASSWORD_DEFAULT or PASSWORD_FALLBACK
 
 
+def _buscar_usuario(db, username: str, email: str):
+    user = db.query(User).filter(User.username == username).first()
+    if user:
+        return user
+    return db.query(User).filter(User.email == email).first()
+
+
 def _upsert_user(db, data, password_hash) -> User:
-    user = db.query(User).filter(User.username == data["username"]).first()
+    user = _buscar_usuario(db, data["username"], data["email"])
     if not user:
         user = User(
             username=data["username"],
@@ -146,10 +155,17 @@ def _upsert_user(db, data, password_hash) -> User:
             is_jefe_mercadeo=data["is_jefe_mercadeo"],
             is_super_admin=False,
         )
-        db.add(user)
-        db.flush()
-        logger.info("Usuario comercial creado: %s", data["username"])
-    else:
+        try:
+            with db.begin_nested():
+                db.add(user)
+                db.flush()
+            logger.info("Usuario comercial creado: %s", data["username"])
+        except IntegrityError:
+            user = _buscar_usuario(db, data["username"], data["email"])
+            if not user:
+                raise
+            logger.info("Usuario comercial ya existía: %s", data["username"])
+    if user:
         user.cargo = data["cargo"]
         user.full_name = user.full_name or data["full_name"]
         user.is_promotor = data["is_promotor"]
@@ -428,6 +444,9 @@ def asegurar_equipo_comercial() -> None:
         _sembrar_demo(db, users_by_name)
         _asegurar_demo_reprogramacion(db, users_by_name)
         db.commit()
+    except IntegrityError:
+        db.rollback()
+        logger.info("Seed comercial: se omitieron duplicados ya existentes")
     except Exception:
         db.rollback()
         raise

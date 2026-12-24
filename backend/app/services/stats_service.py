@@ -1,8 +1,8 @@
 from datetime import date, datetime
 from sqlalchemy.orm import Session
-from sqlalchemy import and_, func, or_
+from sqlalchemy import and_, case, exists, func, or_, union
 from typing import Optional, List, Dict, Any, Tuple
-from app.models.solicitud import Solicitud
+from app.models.solicitud import Solicitud, solicitud_recreadores
 from app.models.user import User
 from app.models.empresa import Empresa
 # Cálculo de horas centralizado (antes duplicado en este módulo y en horas_extra_service).
@@ -45,6 +45,76 @@ def _apply_filters(query, fecha_desde: Optional[str], fecha_hasta: Optional[str]
     return query
 
 
+def _agregable(query):
+    """Consulta lista para COUNT/GROUP BY: sin ORDER BY ni joined loads."""
+    return query.order_by(None).enable_eagerloads(False)
+
+
+def _conteo_total(query) -> int:
+    return int(_agregable(query).with_entities(func.count(Solicitud.id)).scalar() or 0)
+
+
+def _conteos_por(query, columna) -> Dict[Any, int]:
+    filas = (
+        _agregable(query)
+        .with_entities(columna, func.count(Solicitud.id))
+        .group_by(columna)
+        .all()
+    )
+    return {clave: int(n) for clave, n in filas}
+
+
+def _suma_estados(conteos: Dict[str, int], estados) -> int:
+    return sum(int(conteos.get(estado, 0)) for estado in estados)
+
+
+def _horas_de_query(query, estados=None) -> float:
+    q = _agregable(query)
+    if estados is not None:
+        q = q.filter(Solicitud.estado.in_(list(estados)))
+    filas = q.with_entities(Solicitud.hora_inicio, Solicitud.hora_fin).all()
+    return sum(_calc_hours(hi, hf) for hi, hf in filas)
+
+
+def _minmax_fechas(query) -> List[str]:
+    fila = _agregable(query).with_entities(
+        func.min(Solicitud.fecha_evento),
+        func.max(Solicitud.fecha_evento),
+    ).first()
+    if not fila:
+        return []
+    return [f for f in fila if f]
+
+
+def _asignaciones_recreador_subq(query):
+    """Pares (solicitud, recreador) sin duplicar primario + M2M."""
+    ids = _agregable(query).with_entities(Solicitud.id).subquery()
+    m2m = (
+        query.session.query(
+            solicitud_recreadores.c.solicitud_id.label("solicitud_id"),
+            solicitud_recreadores.c.recreador_id.label("recreador_id"),
+        )
+        .filter(solicitud_recreadores.c.solicitud_id.in_(ids))
+    )
+    primario = (
+        _agregable(query)
+        .with_entities(
+            Solicitud.id.label("solicitud_id"),
+            Solicitud.recreador_id.label("recreador_id"),
+        )
+        .filter(Solicitud.recreador_id.isnot(None))
+        .filter(
+            ~exists().where(
+                and_(
+                    solicitud_recreadores.c.solicitud_id == Solicitud.id,
+                    solicitud_recreadores.c.recreador_id == Solicitud.recreador_id,
+                )
+            )
+        )
+    )
+    return union(m2m.statement, primario.statement).subquery()
+
+
 def get_stats_recreador(
     db: Session,
     recreador_id: int,
@@ -62,26 +132,25 @@ def get_stats_recreador(
     base_q = excluir_administrativas(base_q, incluir_administrativo)
 
     filtered_q = _apply_filters(base_q, fecha_desde, fecha_hasta, tipo_servicio)
-    solicitudes = filtered_q.order_by(Solicitud.fecha_evento.desc()).all()
-
-    finalizadas = [s for s in solicitudes if s.estado == "finalizado"]
-    programadas = [s for s in solicitudes if s.estado == "programado"]
-
-    horas_finalizadas = sum(_calc_hours(s.hora_inicio, s.hora_fin) for s in finalizadas)
-
-    tipo_count: Dict[str, int] = {}
-    for s in solicitudes:
-        tipo_count[s.tipo_servicio] = tipo_count.get(s.tipo_servicio, 0) + 1
+    conteos = _conteos_por(filtered_q, Solicitud.estado)
+    tipo_count = _conteos_por(filtered_q, Solicitud.tipo_servicio)
+    horas_finalizadas = _horas_de_query(filtered_q, {"finalizado"})
 
     por_tipo = sorted(
         [{"tipo": k, "count": v} for k, v in tipo_count.items()],
         key=lambda x: x["count"], reverse=True
     )
 
+    finalizadas = (
+        filtered_q.filter(Solicitud.estado == "finalizado")
+        .order_by(Solicitud.fecha_evento.desc())
+        .all()
+    )
+
     return {
-        "total": len(solicitudes),
-        "finalizadas": len(finalizadas),
-        "programadas": len(programadas),
+        "total": _conteo_total(filtered_q),
+        "finalizadas": int(conteos.get("finalizado", 0)),
+        "programadas": int(conteos.get("programado", 0)),
         "horas_finalizadas": round(horas_finalizadas, 1),
         "por_tipo_servicio": por_tipo,
         "solicitudes_finalizadas": [
@@ -122,59 +191,20 @@ def get_stats_admin(
         )
 
     filtered_q = _apply_filters(base_q, fecha_desde, fecha_hasta, tipo_servicio)
-    solicitudes = filtered_q.order_by(Solicitud.fecha_evento.desc()).all()
-
-    por_estado: Dict[str, int] = {}
-    for s in solicitudes:
-        por_estado[s.estado] = por_estado.get(s.estado, 0) + 1
-
-    tipo_count: Dict[str, int] = {}
-    for s in solicitudes:
-        tipo_count[s.tipo_servicio] = tipo_count.get(s.tipo_servicio, 0) + 1
+    por_estado = {k: v for k, v in _conteos_por(filtered_q, Solicitud.estado).items() if k}
+    tipo_count = _conteos_por(filtered_q, Solicitud.tipo_servicio)
 
     por_tipo = sorted(
         [{"tipo": k, "count": v} for k, v in tipo_count.items()],
         key=lambda x: x["count"], reverse=True
     )
 
-    # Estadísticas por recreador
-    recreadores_map: Dict[int, Dict] = {}
-    for s in solicitudes:
-        ids_asignados = {r.id for r in s.recreadores}
-        if s.recreador_id:
-            ids_asignados.add(s.recreador_id)
-        for rid in ids_asignados:
-            if rid not in recreadores_map:
-                user = db.query(User).filter(User.id == rid).first()
-                recreadores_map[rid] = {
-                    "id": rid,
-                    "nombre": user.full_name if user else str(rid),
-                    "finalizadas": 0,
-                    "programadas": 0,
-                    "horas": 0.0,
-                }
-            if s.estado == "finalizado":
-                recreadores_map[rid]["finalizadas"] += 1
-                recreadores_map[rid]["horas"] += _calc_hours(s.hora_inicio, s.hora_fin)
-            elif s.estado == "programado":
-                recreadores_map[rid]["programadas"] += 1
-
-    por_recreador = sorted(
-        list(recreadores_map.values()),
-        key=lambda x: x["finalizadas"], reverse=True
-    )
-    for r in por_recreador:
-        r["horas"] = round(r["horas"], 1)
-
-    # Si hay filtro por recreador, mostrar solo ese en la tabla
-    if recreador_id:
-        por_recreador = [r for r in por_recreador if r["id"] == recreador_id]
-
-    finalizadas_list = [s for s in solicitudes if s.estado == "finalizado"]
-    horas_totales = sum(_calc_hours(s.hora_inicio, s.hora_fin) for s in finalizadas_list)
+    por_recreador = _ranking_recreadores_admin(db, filtered_q, recreador_id)
+    horas_totales = _horas_de_query(filtered_q, {"finalizado"})
+    solicitudes = filtered_q.order_by(Solicitud.fecha_evento.desc()).all()
 
     return {
-        "total": len(solicitudes),
+        "total": _conteo_total(filtered_q),
         "por_estado": por_estado,
         "horas_totales": round(horas_totales, 1),
         "por_tipo_servicio": por_tipo,
@@ -216,52 +246,20 @@ def get_stats_empresarial(
         base_q = base_q.filter(Solicitud.empresa == empresa_nombre)
 
     filtered_q = _apply_filters(base_q, fecha_desde, fecha_hasta, tipo_servicio)
-    solicitudes = filtered_q.order_by(Solicitud.fecha_evento.desc()).all()
-
-    por_estado: Dict[str, int] = {}
-    for s in solicitudes:
-        por_estado[s.estado] = por_estado.get(s.estado, 0) + 1
-
-    tipo_count: Dict[str, int] = {}
-    for s in solicitudes:
-        tipo_count[s.tipo_servicio] = tipo_count.get(s.tipo_servicio, 0) + 1
+    por_estado = {k: v for k, v in _conteos_por(filtered_q, Solicitud.estado).items() if k}
+    tipo_count = _conteos_por(filtered_q, Solicitud.tipo_servicio)
 
     por_tipo = sorted(
         [{"tipo": k, "count": v} for k, v in tipo_count.items()],
         key=lambda x: x["count"], reverse=True
     )
 
-    # Estadísticas agrupadas por empresa
-    empresas_map: Dict[str, Dict] = {}
-    for s in solicitudes:
-        nombre = s.empresa or "Sin empresa"
-        if nombre not in empresas_map:
-            empresas_map[nombre] = {
-                "nombre": nombre,
-                "total": 0,
-                "finalizadas": 0,
-                "programadas": 0,
-                "horas": 0.0,
-            }
-        empresas_map[nombre]["total"] += 1
-        if s.estado == "finalizado":
-            empresas_map[nombre]["finalizadas"] += 1
-            empresas_map[nombre]["horas"] += _calc_hours(s.hora_inicio, s.hora_fin)
-        elif s.estado == "programado":
-            empresas_map[nombre]["programadas"] += 1
-
-    por_empresa = sorted(
-        list(empresas_map.values()),
-        key=lambda x: x["total"], reverse=True
-    )
-    for e in por_empresa:
-        e["horas"] = round(e["horas"], 1)
-
-    finalizadas_list = [s for s in solicitudes if s.estado == "finalizado"]
-    horas_totales = sum(_calc_hours(s.hora_inicio, s.hora_fin) for s in finalizadas_list)
+    por_empresa = _ranking_empresas_legacy(filtered_q)
+    horas_totales = _horas_de_query(filtered_q, {"finalizado"})
+    solicitudes = filtered_q.order_by(Solicitud.fecha_evento.desc()).all()
 
     return {
-        "total": len(solicitudes),
+        "total": _conteo_total(filtered_q),
         "por_estado": por_estado,
         "horas_totales": round(horas_totales, 1),
         "por_tipo_servicio": por_tipo,
@@ -479,7 +477,13 @@ def _nombre_norm(valor: Optional[str]) -> str:
 
 
 def _ids_promotores_comerciales(db: Session) -> List[int]:
-    return [u.id for u in db.query(User).all() if es_promotor_comercial(u)]
+    return [
+        u.id
+        for u in db.query(User).filter(
+            or_(User.is_promotor == True, User.cargo == CARGO_PROMOTOR)  # noqa: E712
+        ).all()
+        if es_promotor_comercial(u)
+    ]
 
 
 def _catalogo_empresas(db: Session) -> Tuple[Dict[int, Empresa], Dict[str, Empresa]]:
@@ -561,36 +565,41 @@ def _promotor_en_alcance(db: Session, user: User, alcance: Dict[str, Any], promo
     return promotor_id in visibles
 
 
-def _metricas_comunes(solicitudes: List[Solicitud], fecha_desde: Optional[str], fecha_hasta: Optional[str]) -> Dict[str, Any]:
-    total = len(solicitudes)
-    finalizadas_list = [s for s in solicitudes if s.estado in ESTADOS_FINALIZADAS]
-    programadas_list = [s for s in solicitudes if s.estado in ESTADOS_PROGRAMADAS]
-    por_corregir_list = [s for s in solicitudes if s.estado in ESTADOS_POR_CORREGIR]
-    pendientes_list = [s for s in solicitudes if s.estado in ESTADOS_PENDIENTES]
-
-    finalizadas = len(finalizadas_list)
-    programadas = len(programadas_list)
-    por_corregir = len(por_corregir_list)
-    pendientes = len(pendientes_list)
+def _metricas_desde_query(query, fecha_desde: Optional[str], fecha_hasta: Optional[str]) -> Dict[str, Any]:
+    conteos = {k: v for k, v in _conteos_por(query, Solicitud.estado).items() if k}
+    total = _conteo_total(query)
+    finalizadas = _suma_estados(conteos, ESTADOS_FINALIZADAS)
+    programadas = _suma_estados(conteos, ESTADOS_PROGRAMADAS)
+    por_corregir = _suma_estados(conteos, ESTADOS_POR_CORREGIR)
+    pendientes = _suma_estados(conteos, ESTADOS_PENDIENTES)
     total_verificadas = finalizadas + programadas + por_corregir + pendientes
 
-    horas_finalizadas = sum(_calc_hours(s.hora_inicio, s.hora_fin) for s in finalizadas_list)
+    horas_finalizadas = _horas_de_query(query, ESTADOS_FINALIZADAS)
     tasa = round((finalizadas / total) * 100, 1) if total else 0.0
     promedio = round(horas_finalizadas / finalizadas, 1) if finalizadas else 0.0
-    asistentes = sum(int(s.cantidad_personas or 0) for s in solicitudes)
+    asistentes = int(
+        _agregable(query).with_entities(func.coalesce(func.sum(Solicitud.cantidad_personas), 0)).scalar() or 0
+    )
 
+    mes_col = func.substr(Solicitud.fecha_evento, 1, 7)
+    filas_mes = (
+        _agregable(query)
+        .with_entities(
+            mes_col,
+            func.count(Solicitud.id),
+            func.sum(case((Solicitud.estado.in_(list(ESTADOS_FINALIZADAS)), 1), else_=0)),
+        )
+        .group_by(mes_col)
+        .all()
+    )
     por_mes: Dict[str, Dict[str, int]] = {}
-    for s in solicitudes:
-        clave = (s.fecha_evento or "")[:7]
-        if len(clave) != 7:
+    for clave, total_mes, fin_mes in filas_mes:
+        if not clave or len(str(clave)) != 7:
             continue
-        bucket = por_mes.setdefault(clave, {"total": 0, "finalizadas": 0})
-        bucket["total"] += 1
-        if s.estado in ESTADOS_FINALIZADAS:
-            bucket["finalizadas"] += 1
+        por_mes[str(clave)] = {"total": int(total_mes or 0), "finalizadas": int(fin_mes or 0)}
 
     tendencia = []
-    for anio, mes in _rango_meses(fecha_desde, fecha_hasta, [s.fecha_evento for s in solicitudes]):
+    for anio, mes in _rango_meses(fecha_desde, fecha_hasta, _minmax_fechas(query)):
         clave = f"{anio:04d}-{mes:02d}"
         datos = por_mes.get(clave, {"total": 0, "finalizadas": 0})
         tendencia.append({
@@ -600,9 +609,7 @@ def _metricas_comunes(solicitudes: List[Solicitud], fecha_desde: Optional[str], 
             "finalizadas": datos["finalizadas"],
         })
 
-    tipo_count: Dict[str, int] = {}
-    for s in solicitudes:
-        tipo_count[s.tipo_servicio] = tipo_count.get(s.tipo_servicio, 0) + 1
+    tipo_count = {k: v for k, v in _conteos_por(query, Solicitud.tipo_servicio).items()}
 
     return {
         "total": total,
@@ -617,33 +624,113 @@ def _metricas_comunes(solicitudes: List[Solicitud], fecha_desde: Optional[str], 
         "asistentes": asistentes,
         "tendencia_mensual": tendencia,
         "tipo_count": tipo_count,
-        "finalizadas_list": finalizadas_list,
     }
 
 
-def _ranking_recreadores(db: Session, solicitudes: List[Solicitud], recreador_id: Optional[int]) -> List[Dict[str, Any]]:
+def _filas_asignacion(db: Session, query):
+    asig = _asignaciones_recreador_subq(query)
+    return (
+        db.query(
+            asig.c.recreador_id,
+            Solicitud.estado,
+            Solicitud.hora_inicio,
+            Solicitud.hora_fin,
+        )
+        .join(Solicitud, Solicitud.id == asig.c.solicitud_id)
+        .all()
+    )
+
+
+def _ranking_recreadores_admin(db: Session, query, recreador_id: Optional[int]) -> List[Dict[str, Any]]:
+    recreadores_map: Dict[int, Dict] = {}
+    for rid, estado, hora_inicio, hora_fin in _filas_asignacion(db, query):
+        if not rid:
+            continue
+        if rid not in recreadores_map:
+            user = db.query(User).filter(User.id == rid).first()
+            recreadores_map[rid] = {
+                "id": rid,
+                "nombre": user.full_name if user else str(rid),
+                "finalizadas": 0,
+                "programadas": 0,
+                "horas": 0.0,
+            }
+        if estado == "finalizado":
+            recreadores_map[rid]["finalizadas"] += 1
+            recreadores_map[rid]["horas"] += _calc_hours(hora_inicio, hora_fin)
+        elif estado == "programado":
+            recreadores_map[rid]["programadas"] += 1
+
+    por_recreador = sorted(
+        list(recreadores_map.values()),
+        key=lambda x: x["finalizadas"], reverse=True
+    )
+    for r in por_recreador:
+        r["horas"] = round(r["horas"], 1)
+    if recreador_id:
+        por_recreador = [r for r in por_recreador if r["id"] == recreador_id]
+    return por_recreador
+
+
+def _ranking_empresas_legacy(query) -> List[Dict[str, Any]]:
+    filas = (
+        _agregable(query)
+        .with_entities(
+            Solicitud.empresa,
+            Solicitud.estado,
+            Solicitud.hora_inicio,
+            Solicitud.hora_fin,
+        )
+        .all()
+    )
+    empresas_map: Dict[str, Dict] = {}
+    for empresa, estado, hora_inicio, hora_fin in filas:
+        nombre = empresa or "Sin empresa"
+        if nombre not in empresas_map:
+            empresas_map[nombre] = {
+                "nombre": nombre,
+                "total": 0,
+                "finalizadas": 0,
+                "programadas": 0,
+                "horas": 0.0,
+            }
+        empresas_map[nombre]["total"] += 1
+        if estado == "finalizado":
+            empresas_map[nombre]["finalizadas"] += 1
+            empresas_map[nombre]["horas"] += _calc_hours(hora_inicio, hora_fin)
+        elif estado == "programado":
+            empresas_map[nombre]["programadas"] += 1
+
+    por_empresa = sorted(
+        list(empresas_map.values()),
+        key=lambda x: x["total"], reverse=True
+    )
+    for e in por_empresa:
+        e["horas"] = round(e["horas"], 1)
+    return por_empresa
+
+
+def _ranking_recreadores(db: Session, query, recreador_id: Optional[int]) -> List[Dict[str, Any]]:
     recreadores_map: Dict[int, Dict[str, Any]] = {}
-    for s in solicitudes:
-        ids_asignados = {r.id for r in s.recreadores}
-        if s.recreador_id:
-            ids_asignados.add(s.recreador_id)
-        for rid in ids_asignados:
-            if rid not in recreadores_map:
-                user = db.query(User).filter(User.id == rid).first()
-                recreadores_map[rid] = {
-                    "id": rid,
-                    "nombre": (user.full_name or user.username) if user else str(rid),
-                    "total": 0,
-                    "finalizadas": 0,
-                    "programadas": 0,
-                    "horas": 0.0,
-                }
-            recreadores_map[rid]["total"] += 1
-            if s.estado in ESTADOS_FINALIZADAS:
-                recreadores_map[rid]["finalizadas"] += 1
-                recreadores_map[rid]["horas"] += _calc_hours(s.hora_inicio, s.hora_fin)
-            elif s.estado in ESTADOS_PROGRAMADAS:
-                recreadores_map[rid]["programadas"] += 1
+    for rid, estado, hora_inicio, hora_fin in _filas_asignacion(db, query):
+        if not rid:
+            continue
+        if rid not in recreadores_map:
+            user = db.query(User).filter(User.id == rid).first()
+            recreadores_map[rid] = {
+                "id": rid,
+                "nombre": (user.full_name or user.username) if user else str(rid),
+                "total": 0,
+                "finalizadas": 0,
+                "programadas": 0,
+                "horas": 0.0,
+            }
+        recreadores_map[rid]["total"] += 1
+        if estado in ESTADOS_FINALIZADAS:
+            recreadores_map[rid]["finalizadas"] += 1
+            recreadores_map[rid]["horas"] += _calc_hours(hora_inicio, hora_fin)
+        elif estado in ESTADOS_PROGRAMADAS:
+            recreadores_map[rid]["programadas"] += 1
 
     ranking = sorted(
         list(recreadores_map.values()),
@@ -657,11 +744,16 @@ def _ranking_recreadores(db: Session, solicitudes: List[Solicitud], recreador_id
     return ranking
 
 
-def _clave_empresa(sol: Solicitud, por_id: Dict[int, Empresa], por_nombre: Dict[str, Empresa]) -> Tuple[Optional[int], str]:
-    if sol.empresa_id and sol.empresa_id in por_id:
-        emp = por_id[sol.empresa_id]
+def _clave_empresa_vals(
+    empresa_id: Optional[int],
+    empresa: Optional[str],
+    por_id: Dict[int, Empresa],
+    por_nombre: Dict[str, Empresa],
+) -> Tuple[Optional[int], str]:
+    if empresa_id and empresa_id in por_id:
+        emp = por_id[empresa_id]
         return emp.id, emp.nombre
-    nombre = (sol.empresa or "").strip() or "Sin empresa"
+    nombre = (empresa or "").strip() or "Sin empresa"
     emp = por_nombre.get(_nombre_norm(nombre))
     if emp:
         return emp.id, emp.nombre
@@ -669,13 +761,25 @@ def _clave_empresa(sol: Solicitud, por_id: Dict[int, Empresa], por_nombre: Dict[
 
 
 def _ranking_empresas(
-    solicitudes: List[Solicitud],
+    query,
     por_id: Dict[int, Empresa],
     por_nombre: Dict[str, Empresa],
 ) -> List[Dict[str, Any]]:
+    filas = (
+        _agregable(query)
+        .with_entities(
+            Solicitud.empresa_id,
+            Solicitud.empresa,
+            Solicitud.estado,
+            Solicitud.hora_inicio,
+            Solicitud.hora_fin,
+            Solicitud.cantidad_personas,
+        )
+        .all()
+    )
     empresas_map: Dict[str, Dict[str, Any]] = {}
-    for s in solicitudes:
-        emp_id, nombre = _clave_empresa(s, por_id, por_nombre)
+    for empresa_id, empresa, estado, hora_inicio, hora_fin, personas in filas:
+        emp_id, nombre = _clave_empresa_vals(empresa_id, empresa, por_id, por_nombre)
         clave = f"id:{emp_id}" if emp_id else f"nombre:{_nombre_norm(nombre)}"
         if clave not in empresas_map:
             empresas_map[clave] = {
@@ -688,11 +792,11 @@ def _ranking_empresas(
                 "asistentes": 0,
             }
         empresas_map[clave]["total"] += 1
-        empresas_map[clave]["asistentes"] += int(s.cantidad_personas or 0)
-        if s.estado in ESTADOS_FINALIZADAS:
+        empresas_map[clave]["asistentes"] += int(personas or 0)
+        if estado in ESTADOS_FINALIZADAS:
             empresas_map[clave]["finalizadas"] += 1
-            empresas_map[clave]["horas"] += _calc_hours(s.hora_inicio, s.hora_fin)
-        elif s.estado in ESTADOS_PROGRAMADAS:
+            empresas_map[clave]["horas"] += _calc_hours(hora_inicio, hora_fin)
+        elif estado in ESTADOS_PROGRAMADAS:
             empresas_map[clave]["programadas"] += 1
 
     ranking = sorted(
@@ -705,15 +809,25 @@ def _ranking_empresas(
     return ranking
 
 
-def _ranking_promotores(db: Session, solicitudes: List[Solicitud]) -> List[Dict[str, Any]]:
-    creadores = {s.user_id for s in solicitudes if s.user_id}
+def _ranking_promotores(db: Session, query) -> List[Dict[str, Any]]:
+    filas = (
+        _agregable(query)
+        .with_entities(
+            Solicitud.user_id,
+            Solicitud.estado,
+            Solicitud.hora_inicio,
+            Solicitud.hora_fin,
+        )
+        .all()
+    )
+    creadores = {uid for uid, *_ in filas if uid}
     users = {
         u.id: u
         for u in db.query(User).filter(User.id.in_(list(creadores) or [-1])).all()
     }
     ranking_map: Dict[int, Dict[str, Any]] = {}
-    for s in solicitudes:
-        creador = users.get(s.user_id)
+    for user_id, estado, hora_inicio, hora_fin in filas:
+        creador = users.get(user_id)
         if not creador or not es_promotor_comercial(creador):
             continue
         if creador.id not in ranking_map:
@@ -726,10 +840,10 @@ def _ranking_promotores(db: Session, solicitudes: List[Solicitud]) -> List[Dict[
                 "horas": 0.0,
             }
         ranking_map[creador.id]["total"] += 1
-        if s.estado in ESTADOS_FINALIZADAS:
+        if estado in ESTADOS_FINALIZADAS:
             ranking_map[creador.id]["finalizadas"] += 1
-            ranking_map[creador.id]["horas"] += _calc_hours(s.hora_inicio, s.hora_fin)
-        elif s.estado in ESTADOS_PROGRAMADAS:
+            ranking_map[creador.id]["horas"] += _calc_hours(hora_inicio, hora_fin)
+        elif estado in ESTADOS_PROGRAMADAS:
             ranking_map[creador.id]["programadas"] += 1
 
     ranking = sorted(
@@ -800,8 +914,7 @@ def get_stats_panel(
     })
 
     filtered_q = _apply_filters(base_q, fecha_desde, fecha_hasta, tipo_servicio)
-    solicitudes = filtered_q.order_by(Solicitud.fecha_evento.asc()).all()
-    metricas = _metricas_comunes(solicitudes, fecha_desde, fecha_hasta)
+    metricas = _metricas_desde_query(filtered_q, fecha_desde, fecha_hasta)
 
     recreadores = []
     por_recreador: List[Dict[str, Any]] = []
@@ -827,11 +940,11 @@ def get_stats_panel(
                 {"id": u.id, "nombre": u.full_name or u.username}
                 for u in db.query(User).filter(User.is_recreador == True, User.is_active == True).order_by(User.full_name).all()  # noqa: E712
             ]
-            por_recreador = _ranking_recreadores(db, solicitudes, recreador_filtro)
+            por_recreador = _ranking_recreadores(db, filtered_q, recreador_filtro)
     else:
         por_id, por_nombre = _catalogo_empresas(db)
         empresas_registradas = len(por_id)
-        por_empresa = _ranking_empresas(solicitudes, por_id, por_nombre)
+        por_empresa = _ranking_empresas(filtered_q, por_id, por_nombre)
         empresas_atendidas = len(por_empresa)
         cobertura_empresas = (
             round((empresas_atendidas / empresas_registradas) * 100, 1) if empresas_registradas else 0.0
@@ -840,7 +953,7 @@ def get_stats_panel(
             round(metricas["horas_finalizadas"] / empresas_atendidas, 1) if empresas_atendidas else 0.0
         )
         if alcance["rol"] != "promotor":
-            por_promotor = _ranking_promotores(db, solicitudes)
+            por_promotor = _ranking_promotores(db, filtered_q)
             if promotor_filtro:
                 por_promotor = [p for p in por_promotor if p["id"] == promotor_filtro]
 

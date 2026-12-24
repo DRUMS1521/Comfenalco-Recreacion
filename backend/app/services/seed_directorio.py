@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import logging
 
+from sqlalchemy.exc import IntegrityError
+
 from app.core.database import SessionLocal
 from app.core.security import get_password_hash
 from app.models.user import User
@@ -61,11 +63,14 @@ def asegurar_directorio_usuarios() -> None:
         creados = 0
 
         for username, full_name, cargo, gestor_username, activo in PROMOTORES:
+            email = f"{username}@comfenalcotolima.com"
             user = db.query(User).filter(User.username == username).first()
+            if not user:
+                user = db.query(User).filter(User.email == email).first()
             if not user:
                 user = User(
                     username=username,
-                    email=f"{username}@comfenalcotolima.com",
+                    email=email,
                     hashed_password=password_hash,
                     full_name=full_name,
                     empresa="Comfenalco Tolima",
@@ -94,6 +99,8 @@ def asegurar_directorio_usuarios() -> None:
         for data in INACTIVOS_EXTRA:
             user = db.query(User).filter(User.username == data["username"]).first()
             if not user:
+                user = db.query(User).filter(User.email == data["email"]).first()
+            if not user:
                 db.add(User(
                     username=data["username"],
                     email=data["email"],
@@ -115,6 +122,9 @@ def asegurar_directorio_usuarios() -> None:
         db.commit()
         if creados:
             logger.info("Directorio de usuarios: %d cuentas nuevas", creados)
+    except IntegrityError:
+        db.rollback()
+        logger.info("Directorio de usuarios: se omitieron duplicados ya existentes")
     except Exception:
         db.rollback()
         raise

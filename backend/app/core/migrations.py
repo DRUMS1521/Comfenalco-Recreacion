@@ -62,6 +62,14 @@ _INDICES = [
     ("ix_solicitudes_empresa_id", "solicitudes", "empresa_id"),
     ("ix_solicitudes_sucursal_id", "solicitudes", "sucursal_id"),
     ("ix_empresa_sucursales_empresa_id", "empresa_sucursales", "empresa_id"),
+    ("idx_solicitudes_user_id", "solicitudes", "user_id"),
+    ("idx_solicitudes_recreador_id", "solicitudes", "recreador_id"),
+    ("idx_solicitudes_created_at", "solicitudes", "created_at"),
+]
+
+# Índices compuestos: (nombre, tabla, columnas SQL)
+_INDICES_COMPUESTOS = [
+    ("idx_solicitudes_cat_estado_fecha", "solicitudes", "categoria_origen, estado, fecha_evento"),
 ]
 
 
@@ -527,6 +535,9 @@ def aplicar_migraciones(engine) -> dict:
                 resumen["errores"].append(f"{tabla}.{columna}: {e}")
                 logger.error("No se pudo crear %s.%s: %s", tabla, columna, e)
 
+        inspector = inspect(engine)
+        tablas = set(inspector.get_table_names())
+
         for nombre, tabla, columna in _INDICES:
             if tabla not in tablas:
                 continue
@@ -536,7 +547,27 @@ def aplicar_migraciones(engine) -> dict:
                 resumen["omitidas"].append(f"{nombre} (ya existe)")
                 continue
             try:
-                conn.execute(text(f"CREATE INDEX {nombre} ON {tabla} ({columna})"))
+                conn.execute(text(f"CREATE INDEX IF NOT EXISTS {nombre} ON {tabla} ({columna})"))
+                conn.commit()
+                resumen["aplicadas"].append(nombre)
+                logger.info("Índice creado: %s", nombre)
+            except Exception as e:
+                resumen["errores"].append(f"{nombre}: {e}")
+                logger.error("No se pudo crear el índice %s: %s", nombre, e)
+
+        for nombre, tabla, columnas in _INDICES_COMPUESTOS:
+            if tabla not in tablas:
+                continue
+            cols_tabla = columnas_de(tabla)
+            if any(c.strip() not in cols_tabla for c in columnas.split(",")):
+                continue
+            if nombre in indices_de(tabla):
+                resumen["omitidas"].append(f"{nombre} (ya existe)")
+                continue
+            try:
+                conn.execute(text(
+                    f"CREATE INDEX IF NOT EXISTS {nombre} ON {tabla} ({columnas})"
+                ))
                 conn.commit()
                 resumen["aplicadas"].append(nombre)
                 logger.info("Índice creado: %s", nombre)

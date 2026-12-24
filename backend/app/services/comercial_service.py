@@ -1,12 +1,11 @@
 """Flujo de validación comercial, alcance por rol y estadísticas reales."""
 from __future__ import annotations
 
-from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Dict, Iterable, List, Optional
 
-from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, case, func, or_
+from sqlalchemy.orm import Session, noload, selectinload
 
 from app.core.estados import (
     ACCION_CONFIRMADA,
@@ -322,7 +321,7 @@ def _periodo(fecha_desde: Optional[str], fecha_hasta: Optional[str]):
     return fecha_desde, fecha_hasta
 
 
-def _filtrar_solicitudes(
+def _query_solicitudes_comerciales(
     db: Session,
     user: User,
     *,
@@ -334,7 +333,7 @@ def _filtrar_solicitudes(
     tipo: Optional[str] = None,
     estado: Optional[str] = None,
     incluir_administrativo: bool = False,
-) -> List[Solicitud]:
+):
     query = db.query(Solicitud).filter(Solicitud.estado != "eliminado")
     query = aplicar_alcance_comercial(query, db, user)
     query = excluir_administrativas(query, incluir_administrativo)
@@ -351,14 +350,63 @@ def _filtrar_solicitudes(
     if promotor_id:
         if es_gestor_comercial(user):
             if promotor_id not in ids_promotores_de_gestor(db, user.id):
-                return []
+                return query.filter(Solicitud.id == -1)
         query = query.filter(Solicitud.user_id == promotor_id)
     if gestor_id and (user.is_admin or es_jefe_mercadeo(user)):
         ids = ids_promotores_de_gestor(db, gestor_id)
         if not ids:
-            return []
+            return query.filter(Solicitud.id == -1)
         query = query.filter(Solicitud.user_id.in_(ids))
-    return query.all()
+    return query
+
+
+def _filtrar_solicitudes(
+    db: Session,
+    user: User,
+    *,
+    fecha_desde: Optional[str] = None,
+    fecha_hasta: Optional[str] = None,
+    gestor_id: Optional[int] = None,
+    promotor_id: Optional[int] = None,
+    empresa: Optional[str] = None,
+    tipo: Optional[str] = None,
+    estado: Optional[str] = None,
+    incluir_administrativo: bool = False,
+) -> List[Solicitud]:
+    return _query_solicitudes_comerciales(
+        db, user,
+        fecha_desde=fecha_desde,
+        fecha_hasta=fecha_hasta,
+        gestor_id=gestor_id,
+        promotor_id=promotor_id,
+        empresa=empresa,
+        tipo=tipo,
+        estado=estado,
+        incluir_administrativo=incluir_administrativo,
+    ).all()
+
+
+def _agregable(query):
+    return query.order_by(None).enable_eagerloads(False)
+
+
+def _conteo(query) -> int:
+    return int(_agregable(query).with_entities(func.count(Solicitud.id)).scalar() or 0)
+
+
+def _clause_validada():
+    return or_(
+        Solicitud.estado.in_(list(ESTADOS_VALIDADOS_COMERCIALMENTE)),
+        Solicitud.fecha_validacion_comercial.isnot(None),
+    )
+
+
+def _clause_revisada():
+    return or_(
+        Solicitud.aprobada_primer_intento.isnot(None),
+        Solicitud.veces_devuelta > 0,
+        _clause_validada(),
+    )
 
 
 def _pct(num: int, den: int) -> Optional[float]:
@@ -490,36 +538,61 @@ def catalogos_comerciales(db: Session, user: User) -> Dict[str, Any]:
     }
 
 
+def _sols_para_horas(query) -> List[Solicitud]:
+    return (
+        query.options(
+            noload(Solicitud.recreadores),
+            noload(Solicitud.horas_extra_clasificadas),
+            noload(Solicitud.reprogramaciones),
+            selectinload(Solicitud.eventos),
+        )
+        .all()
+    )
+
+
+def _tiempo_promedio(sols: List[Solicitud]) -> Optional[float]:
+    horas = [h for h in (_horas_validacion(s) for s in sols) if h is not None]
+    return round(sum(horas) / len(horas), 1) if horas else None
+
+
 def dashboard_comercial(
     db: Session,
     user: User,
     **filtros,
 ) -> Dict[str, Any]:
-    sols = _filtrar_solicitudes(db, user, **filtros)
-    radicadas = len(sols)
-    validadas = sum(1 for s in sols if _fue_validada(s))
-    finalizadas = sum(1 for s in sols if s.estado == ESTADO_FINALIZADO)
-    revisadas = [s for s in sols if _revisada(s)]
-    primer = sum(1 for s in revisadas if s.aprobada_primer_intento is True)
-    con_dev = sum(1 for s in sols if (s.veces_devuelta or 0) > 0)
-    horas = [h for h in (_horas_validacion(s) for s in sols) if h is not None]
-    tiempo_prom = round(sum(horas) / len(horas), 1) if horas else None
+    query = _query_solicitudes_comerciales(db, user, **filtros)
+    radicadas = _conteo(query)
+    validadas = _conteo(query.filter(_clause_validada()))
+    finalizadas = _conteo(query.filter(Solicitud.estado == ESTADO_FINALIZADO))
+    revisadas_n = _conteo(query.filter(_clause_revisada()))
+    primer = _conteo(query.filter(_clause_revisada(), Solicitud.aprobada_primer_intento.is_(True)))
+    con_dev = _conteo(query.filter(Solicitud.veces_devuelta > 0))
 
-    creadores = _users_by_id(db, [s.user_id for s in sols])
+    sols_horas = _sols_para_horas(query)
+    tiempo_prom = _tiempo_promedio(sols_horas)
+    horas_por_id = {s.id: _horas_validacion(s) for s in sols_horas}
+
+    creador_ids = [
+        r[0] for r in _agregable(query).with_entities(Solicitud.user_id).distinct().all() if r[0]
+    ]
+    creadores = _users_by_id(db, creador_ids)
     gestores_ids = {u.gestor_id for u in creadores.values() if u.gestor_id}
-    gestores_ids |= {s.gestor_id for s in sols if s.gestor_id}
+    gestores_ids |= {
+        r[0] for r in _agregable(query).with_entities(Solicitud.gestor_id).distinct().all() if r[0]
+    }
     gestores = _users_by_id(db, gestores_ids)
 
-    por_promotor: Dict[int, List[Solicitud]] = defaultdict(list)
-    for s in sols:
-        por_promotor[s.user_id].append(s)
-
     ranking = []
-    for pid, items in por_promotor.items():
-        creador = creadores.get(pid)
-        if not creador or not es_promotor_comercial(creador):
+    for pid, creador in creadores.items():
+        if not es_promotor_comercial(creador):
             continue
-        rev = [s for s in items if _revisada(s)]
+        q_p = query.filter(Solicitud.user_id == pid)
+        rad = _conteo(q_p)
+        if not rad:
+            continue
+        rev = _conteo(q_p.filter(_clause_revisada()))
+        aprob = _conteo(q_p.filter(_clause_revisada(), Solicitud.aprobada_primer_intento.is_(True)))
+        devs = _conteo(q_p.filter(Solicitud.veces_devuelta > 0))
         ranking.append({
             "promotor_id": pid,
             "promotor": creador.full_name or creador.username,
@@ -528,17 +601,15 @@ def dashboard_comercial(
                 (gestores.get(creador.gestor_id).full_name or gestores.get(creador.gestor_id).username)
                 if creador.gestor_id and gestores.get(creador.gestor_id) else None
             ),
-            "radicadas": len(items),
-            "validadas": sum(1 for s in items if _fue_validada(s)),
-            "finalizadas": sum(1 for s in items if s.estado == ESTADO_FINALIZADO),
-            "devoluciones": sum(1 for s in items if (s.veces_devuelta or 0) > 0),
-            "pct_devoluciones": _pct(sum(1 for s in items if (s.veces_devuelta or 0) > 0), len(items)),
-            "revisadas": len(rev),
-            "aprobadas_primer_intento": sum(1 for s in rev if s.aprobada_primer_intento is True),
-            "pct_aprobacion_primer_intento": _pct(
-                sum(1 for s in rev if s.aprobada_primer_intento is True), len(rev)
-            ),
-            "por_validar": sum(1 for s in items if s.estado == ESTADO_VALIDACION),
+            "radicadas": rad,
+            "validadas": _conteo(q_p.filter(_clause_validada())),
+            "finalizadas": _conteo(q_p.filter(Solicitud.estado == ESTADO_FINALIZADO)),
+            "devoluciones": devs,
+            "pct_devoluciones": _pct(devs, rad),
+            "revisadas": rev,
+            "aprobadas_primer_intento": aprob,
+            "pct_aprobacion_primer_intento": _pct(aprob, rev),
+            "por_validar": _conteo(q_p.filter(Solicitud.estado == ESTADO_VALIDACION)),
         })
     ranking.sort(key=lambda r: (-r["radicadas"], r["promotor"] or ""))
 
@@ -554,8 +625,12 @@ def dashboard_comercial(
             gestores_lista = [g for g in gestores_lista if g.id == filtros["gestor_id"]]
         for i, g in enumerate(gestores_lista, start=1):
             ids = set(ids_promotores_de_gestor(db, g.id))
-            items = [s for s in sols if s.user_id in ids]
-            hs = [h for h in (_horas_validacion(s) for s in items) if h is not None]
+            q_eq = query.filter(Solicitud.user_id.in_(list(ids) or [-1]))
+            rad_eq = _conteo(q_eq)
+            val_eq = _conteo(q_eq.filter(_clause_validada()))
+            fin_eq = _conteo(q_eq.filter(Solicitud.estado == ESTADO_FINALIZADO))
+            ids_eq = [r[0] for r in _agregable(q_eq).with_entities(Solicitud.id).all()]
+            hs = [horas_por_id[sid] for sid in ids_eq if horas_por_id.get(sid) is not None]
             promos = [
                 u.full_name or u.username
                 for u in db.query(User).filter(User.id.in_(ids)).all()
@@ -565,43 +640,79 @@ def dashboard_comercial(
                 "equipo": f"Equipo {i}",
                 "gestor": g.full_name or g.username,
                 "promotores": promos,
-                "radicadas": len(items),
-                "validadas": sum(1 for s in items if _fue_validada(s)),
-                "finalizadas": sum(1 for s in items if s.estado == ESTADO_FINALIZADO),
-                "pct_cumplimiento": _pct(
-                    sum(1 for s in items if s.estado == ESTADO_FINALIZADO),
-                    sum(1 for s in items if _fue_validada(s)),
-                ),
-                "pct_devoluciones": _pct(
-                    sum(1 for s in items if (s.veces_devuelta or 0) > 0), len(items)
-                ),
+                "radicadas": rad_eq,
+                "validadas": val_eq,
+                "finalizadas": fin_eq,
+                "pct_cumplimiento": _pct(fin_eq, val_eq),
+                "pct_devoluciones": _pct(_conteo(q_eq.filter(Solicitud.veces_devuelta > 0)), rad_eq),
                 "tiempo_promedio_horas": round(sum(hs) / len(hs), 1) if hs else None,
             })
 
-    mix: Dict[str, int] = defaultdict(int)
-    por_empresa: Dict[str, int] = defaultdict(int)
-    tendencia: Dict[str, Dict[str, int]] = defaultdict(lambda: {"radicadas": 0, "validadas": 0, "finalizadas": 0})
-    for s in sols:
-        mix[s.tipo_servicio or "Otro"] += 1
-        por_empresa[s.empresa] += 1
-        mes = (s.fecha_evento or "")[:7]
-        if mes:
-            tendencia[mes]["radicadas"] += 1
-            if _fue_validada(s):
-                tendencia[mes]["validadas"] += 1
-            if s.estado == ESTADO_FINALIZADO:
-                tendencia[mes]["finalizadas"] += 1
+    mix_filas = (
+        _agregable(query)
+        .with_entities(Solicitud.tipo_servicio, func.count(Solicitud.id))
+        .group_by(Solicitud.tipo_servicio)
+        .all()
+    )
+    mix = {(t or "Otro"): int(n) for t, n in mix_filas}
 
-    cobertura = _cobertura_empresas(db, sols, filtros.get("fecha_desde"), filtros.get("fecha_hasta"))
+    emp_filas = (
+        _agregable(query)
+        .with_entities(Solicitud.empresa, func.count(Solicitud.id))
+        .group_by(Solicitud.empresa)
+        .all()
+    )
+    por_empresa = {e: int(n) for e, n in emp_filas}
 
-    empresas_mes = set()
+    mes_col = func.substr(Solicitud.fecha_evento, 1, 7)
+    ten_filas = (
+        _agregable(query)
+        .with_entities(
+            mes_col,
+            func.count(Solicitud.id),
+            func.sum(case((_clause_validada(), 1), else_=0)),
+            func.sum(case((Solicitud.estado == ESTADO_FINALIZADO, 1), else_=0)),
+        )
+        .group_by(mes_col)
+        .all()
+    )
+    tendencia = {}
+    for mes, rad, val, fin in ten_filas:
+        if not mes:
+            continue
+        tendencia[str(mes)] = {
+            "radicadas": int(rad or 0),
+            "validadas": int(val or 0),
+            "finalizadas": int(fin or 0),
+        }
+
+    cobertura = _cobertura_empresas(db, query, filtros.get("fecha_desde"), filtros.get("fecha_hasta"))
+
     hoy = date.today()
     mes_actual = f"{hoy.year:04d}-{hoy.month:02d}"
-    for s in sols:
-        if (s.fecha_evento or "").startswith(mes_actual) or (
-            s.created_at and str(s.created_at)[:7] == mes_actual
-        ):
-            empresas_mes.add(s.empresa)
+    inicio_mes = date(hoy.year, hoy.month, 1)
+    if hoy.month == 12:
+        fin_mes = date(hoy.year + 1, 1, 1)
+    else:
+        fin_mes = date(hoy.year, hoy.month + 1, 1)
+    empresas_mes = {
+        r[0]
+        for r in _agregable(query)
+        .filter(
+            or_(
+                Solicitud.fecha_evento.like(f"{mes_actual}%"),
+                and_(
+                    Solicitud.created_at.isnot(None),
+                    Solicitud.created_at >= inicio_mes.isoformat(),
+                    Solicitud.created_at < fin_mes.isoformat(),
+                ),
+            )
+        )
+        .with_entities(Solicitud.empresa)
+        .distinct()
+        .all()
+        if r[0]
+    }
 
     return {
         "kpis": {
@@ -611,14 +722,14 @@ def dashboard_comercial(
             "pct_cumplimiento": _pct(finalizadas, validadas),
             "pct_validadas": _pct(validadas, radicadas),
             "pct_finalizadas": _pct(finalizadas, radicadas),
-            "por_validar": sum(1 for s in sols if s.estado == ESTADO_VALIDACION),
-            "devueltas_recreacion": sum(1 for s in sols if s.estado == ESTADO_DEVUELTA_RECREACION),
-            "en_correccion": sum(1 for s in sols if s.estado == ESTADO_POR_CORREGIR),
-            "reprogramaciones_por_validar": sum(1 for s in sols if s.estado == ESTADO_REPROG_COMERCIAL),
-            "reprogramaciones_recreacion": sum(1 for s in sols if s.estado == ESTADO_REPROG_RECREACION),
+            "por_validar": _conteo(query.filter(Solicitud.estado == ESTADO_VALIDACION)),
+            "devueltas_recreacion": _conteo(query.filter(Solicitud.estado == ESTADO_DEVUELTA_RECREACION)),
+            "en_correccion": _conteo(query.filter(Solicitud.estado == ESTADO_POR_CORREGIR)),
+            "reprogramaciones_por_validar": _conteo(query.filter(Solicitud.estado == ESTADO_REPROG_COMERCIAL)),
+            "reprogramaciones_recreacion": _conteo(query.filter(Solicitud.estado == ESTADO_REPROG_RECREACION)),
             "tiempo_promedio_horas": tiempo_prom,
-            "pct_aprobacion_primer_intento": _pct(primer, len(revisadas)),
-            "revisadas": len(revisadas),
+            "pct_aprobacion_primer_intento": _pct(primer, revisadas_n),
+            "revisadas": revisadas_n,
             "pct_devoluciones": _pct(con_dev, radicadas),
             "empresas_atendidas_mes": len(empresas_mes) if es_promotor_comercial(user) else cobertura["empresas_con_solicitud"],
         },
@@ -642,24 +753,25 @@ def dashboard_comercial(
 
 def _cobertura_empresas(
     db: Session,
-    sols: Sequence[Solicitud],
+    query,
     fecha_desde: Optional[str],
     fecha_hasta: Optional[str],
 ) -> Dict[str, Any]:
     hoy = date.today()
     empresas = db.query(Empresa).all()
     # Última actividad real: cualquier solicitud no eliminada, sin recortar al periodo.
-    todas = (
-        db.query(Solicitud)
+    filas_ultima = (
+        db.query(
+            func.lower(func.trim(Solicitud.empresa)),
+            func.max(Solicitud.fecha_evento),
+        )
         .filter(Solicitud.estado != "eliminado")
+        .group_by(func.lower(func.trim(Solicitud.empresa)))
         .all()
     )
-    ultima: Dict[str, str] = {}
-    for s in todas:
-        clave = (s.empresa or "").strip().lower()
-        fecha = s.fecha_evento or ""
-        if clave and fecha and fecha > ultima.get(clave, ""):
-            ultima[clave] = fecha
+    ultima: Dict[str, str] = {
+        clave: fecha for clave, fecha in filas_ultima if clave and fecha
+    }
 
     mes_ref = (fecha_hasta or fecha_desde or hoy.isoformat())[:7]
     nuevas = []
@@ -707,14 +819,13 @@ def _cobertura_empresas(
                     "dias": dias,
                 })
     dormidas.sort(key=lambda e: -(e["dias"] or 0))
-    top = sorted(
-        [{"empresa": e, "cantidad": n} for e, n in
-         defaultdict(int, {s.empresa: 0 for s in sols}).items()],
-        key=lambda x: -x["cantidad"],
+    conteo_filas = (
+        _agregable(query)
+        .with_entities(Solicitud.empresa, func.count(Solicitud.id))
+        .group_by(Solicitud.empresa)
+        .all()
     )
-    conteo: Dict[str, int] = defaultdict(int)
-    for s in sols:
-        conteo[s.empresa] += 1
+    conteo: Dict[str, int] = {e: int(n) for e, n in conteo_filas}
     top = [
         {"empresa": e, "cantidad": n}
         for e, n in sorted(conteo.items(), key=lambda kv: -kv[1])

@@ -29,6 +29,10 @@ os.environ["SECRET_KEY"] = "test-secret"
 from app.core.database import Base, get_db  # noqa: E402
 from app.core.migrations import aplicar_migraciones  # noqa: E402
 from app.core.security import get_password_hash  # noqa: E402
+
+# Un solo hash por proceso: bcrypt es deliberadamente lento y el fixture
+# `mundo` recrea los mismos usuarios en cada prueba.
+_TEST_PASSWORD_HASH = get_password_hash("test1234")
 from app.main import app  # noqa: E402
 from app.models.empresa import Empresa, EmpresaSucursal  # noqa: E402,F401
 from app.models.mcp_audit import McpAuditLog  # noqa: E402,F401
@@ -93,7 +97,7 @@ def client(engine, db):
 
 def _user(db, **kwargs) -> User:
     defaults = dict(
-        hashed_password=get_password_hash("test1234"),
+        hashed_password=_TEST_PASSWORD_HASH,
         empresa="Comfenalco Tolima",
         is_active=True,
         is_admin=False,

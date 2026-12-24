@@ -4,6 +4,8 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy.exc import IntegrityError
+
 from app.core.database import SessionLocal
 from app.core.security import get_password_hash
 from app.models.cotizacion_evento import (
@@ -56,14 +58,17 @@ CATALOGO = [
 ]
 
 
-def _asegurar_usuario(db, username, full_name, cargo, **flags):
+def _asegurar_usuario(db, username, full_name, cargo, password_hash=None, **flags):
+    email = f"{username}@comfenalcotolima.com"
     user = db.query(User).filter(User.username == username).first()
+    if not user:
+        user = db.query(User).filter(User.email == email).first()
     if user:
         return user
     user = User(
         username=username,
-        email=f"{username}@comfenalcotolima.com",
-        hashed_password=get_password_hash(_password()),
+        email=email,
+        hashed_password=password_hash or get_password_hash(_password()),
         full_name=full_name,
         empresa="Comfenalco Tolima",
         cargo=cargo,
@@ -76,8 +81,16 @@ def _asegurar_usuario(db, username, full_name, cargo, **flags):
         is_gestor=False,
         is_jefe_mercadeo=False,
     )
-    db.add(user)
-    db.flush()
+    try:
+        with db.begin_nested():
+            db.add(user)
+            db.flush()
+    except IntegrityError:
+        user = db.query(User).filter(User.username == username).first()
+        if not user:
+            user = db.query(User).filter(User.email == email).first()
+        if not user:
+            raise
     return user
 
 
@@ -134,26 +147,39 @@ def asegurar_cotizaciones_eventos() -> None:
     try:
         for clave, nombre, valor, unidad in PARAMETROS_2026:
             if not db.query(ParametroLaboralEvento).filter(ParametroLaboralEvento.clave == clave).first():
-                db.add(ParametroLaboralEvento(
-                    clave=clave, nombre=nombre, valor=valor, unidad=unidad, vigencia_anio=2026,
-                ))
+                try:
+                    with db.begin_nested():
+                        db.add(ParametroLaboralEvento(
+                            clave=clave, nombre=nombre, valor=valor, unidad=unidad, vigencia_anio=2026,
+                        ))
+                        db.flush()
+                except IntegrityError:
+                    pass
         for codigo, nombre, categoria, linea, unidad, proveedor, valor, regimen, politica in CATALOGO:
             if not db.query(CatalogoRubroEvento).filter(CatalogoRubroEvento.codigo == codigo).first():
-                db.add(CatalogoRubroEvento(
-                    codigo=codigo, nombre=nombre, categoria=categoria, linea=linea, unidad=unidad,
-                    proveedor_sugerido=proveedor, valor_unitario=valor, regimen_iva=regimen,
-                    politica_pct=politica, activo=True,
-                ))
+                try:
+                    with db.begin_nested():
+                        db.add(CatalogoRubroEvento(
+                            codigo=codigo, nombre=nombre, categoria=categoria, linea=linea, unidad=unidad,
+                            proveedor_sugerido=proveedor, valor_unitario=valor, regimen_iva=regimen,
+                            politica_pct=politica, activo=True,
+                        ))
+                        db.flush()
+                except IntegrityError:
+                    pass
         db.commit()
 
         jefe = db.query(User).filter(User.is_super_admin == True).first()  # noqa: E712
         if not jefe:
             jefe = db.query(User).filter(User.is_admin == True).first()  # noqa: E712
+        password_hash = get_password_hash(_password())
         cotizador = _asegurar_usuario(
-            db, "andrea.armero", "Andrea Armero", "Persona de Cotizaciones", is_cotizador=True,
+            db, "andrea.armero", "Andrea Armero", "Persona de Cotizaciones",
+            password_hash=password_hash, is_cotizador=True,
         )
         promotor = _asegurar_usuario(
-            db, "jessica.barrios", "Jessica Barrios", "Promotor Comercial", is_promotor=True,
+            db, "jessica.barrios", "Jessica Barrios", "Promotor Comercial",
+            password_hash=password_hash, is_promotor=True,
         )
         db.commit()
 
@@ -249,6 +275,9 @@ def asegurar_cotizaciones_eventos() -> None:
             db.add(cot)
         db.commit()
         logger.info("Sembrado el módulo de cotizaciones Eventos/Turismo")
+    except IntegrityError:
+        db.rollback()
+        logger.info("Seed de cotizaciones de eventos: se omitieron duplicados ya existentes")
     except Exception:
         db.rollback()
         logger.exception("No se pudo sembrar cotizaciones de eventos")
