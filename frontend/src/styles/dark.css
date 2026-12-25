@@ -485,3 +485,81 @@ html.dark .daily-hours-bar { background-color: #334155; }
 html.dark .daily-hours-bar-fill--ok { background-color: #22C55E; }
 html.dark .daily-hours-bar-fill--long { background-color: #FBBF24; }
 html.dark .daily-hours-bar-fill--overload { background-color: #FB7185; }
+
+/* Cronograma semanal: corte visible entre recreadores, zebra opaca y columna sticky. */
+.cronograma-semanal {
+  --cronograma-row-even: #FFFFFF;
+  --cronograma-row-odd: #F1F5F9;
+  --cronograma-hoy-even: #F3FBF6;
+  --cronograma-hoy-odd: #E7F3EC;
+  --cronograma-head: #F8FAFC;
+  --cronograma-head-hoy: #F0FDF4;
+  --cronograma-border: #CBD5E1;
+  --cronograma-grid: #E2E8F0;
+  --cronograma-accent-busy: #86EFAC;
+  --cronograma-accent-idle: #CBD5E1;
+  border: 1px solid var(--cronograma-border);
+  background-color: var(--cronograma-row-even);
+}
+.cronograma-semanal-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.cronograma-head-cell,
+.cronograma-recreador-cell,
+.cronograma-day-cell {
+  border-bottom: 2px solid var(--cronograma-border);
+  border-right: 1px solid var(--cronograma-grid);
+  background-clip: padding-box;
+}
+.cronograma-head-cell:last-child,
+.cronograma-day-cell:last-child {
+  border-right: 0;
+}
+.cronograma-head-cell {
+  background-color: var(--cronograma-head);
+}
+.cronograma-head-cell.is-hoy {
+  background-color: var(--cronograma-head-hoy);
+}
+.cronograma-recreador-row.is-even .cronograma-recreador-cell,
+.cronograma-recreador-row.is-even .cronograma-day-cell {
+  background-color: var(--cronograma-row-even);
+}
+.cronograma-recreador-row.is-odd .cronograma-recreador-cell,
+.cronograma-recreador-row.is-odd .cronograma-day-cell {
+  background-color: var(--cronograma-row-odd);
+}
+.cronograma-recreador-row.is-even .cronograma-day-cell.is-hoy {
+  background-color: var(--cronograma-hoy-even);
+}
+.cronograma-recreador-row.is-odd .cronograma-day-cell.is-hoy {
+  background-color: var(--cronograma-hoy-odd);
+}
+.cronograma-recreador-cell {
+  border-right: 1px solid var(--cronograma-border);
+  background-clip: padding-box;
+}
+.cronograma-recreador-row.has-tareas .cronograma-recreador-cell {
+  box-shadow: inset 3px 0 0 var(--cronograma-accent-busy);
+}
+.cronograma-recreador-row.no-tareas .cronograma-recreador-cell {
+  box-shadow: inset 3px 0 0 var(--cronograma-accent-idle);
+}
+.cronograma-recreador-row:last-child .cronograma-recreador-cell,
+.cronograma-recreador-row:last-child .cronograma-day-cell {
+  border-bottom-width: 0;
+}
+
+html.dark .cronograma-semanal {
+  --cronograma-row-even: #0F172A;
+  --cronograma-row-odd: #172235;
+  --cronograma-hoy-even: #12241C;
+  --cronograma-hoy-odd: #1A2C28;
+  --cronograma-head: #0B1120;
+  --cronograma-head-hoy: #12241C;
+  --cronograma-border: #334155;
+  --cronograma-grid: #1E293B;
+  --cronograma-accent-busy: #34D399;
+  --cronograma-accent-idle: #475569;
+}
