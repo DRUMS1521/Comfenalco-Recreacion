@@ -246,8 +246,8 @@ def obtener_solicitud(
 def validar_asignacion_solicitud(
     solicitud_id: int,
     recreador_ids: str = Query("", description="Ids de recreador separados por coma, ej: 3,7"),
-    hora_inicio: Optional[str] = Query(None, description="Hora de inicio propuesta (HH:MM) para recalcular conflictos"),
-    hora_fin: Optional[str] = Query(None, description="Hora de fin propuesta (HH:MM) para recalcular conflictos"),
+    hora_inicio_recreador: Optional[str] = Query(None, description="Hora de inicio operativa propuesta (HH:MM)"),
+    hora_fin_recreador: Optional[str] = Query(None, description="Hora de fin operativa propuesta (HH:MM)"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -272,9 +272,13 @@ def validar_asignacion_solicitud(
         ids.append(int(token))
 
     try:
-        if hora_inicio or hora_fin:
-            resolver_horario_asignacion(sol, hora_inicio, hora_fin)
-        return validar_asignacion(db, sol, ids, hora_inicio=hora_inicio, hora_fin=hora_fin)
+        if hora_inicio_recreador or hora_fin_recreador:
+            resolver_horario_asignacion(sol, hora_inicio_recreador, hora_fin_recreador)
+        return validar_asignacion(
+            db, sol, ids,
+            hora_inicio_recreador=hora_inicio_recreador,
+            hora_fin_recreador=hora_fin_recreador,
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -311,6 +315,9 @@ def cambiar_estado(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if data.hora_inicio_recreador or data.hora_fin_recreador:
+        if not current_user.is_admin:
+            raise HTTPException(status_code=403, detail="No autorizado")
     if not current_user.is_admin:
         raise HTTPException(status_code=403, detail="No autorizado")
     actual = get_solicitud_orm(db, solicitud_id)
@@ -336,8 +343,8 @@ def cambiar_estado(
                     recreador_ids=data.recreador_ids or [],
                     tipo_hora_extra=data.tipo_hora_extra,
                     horas_extra=data.horas_extra,
-                    hora_inicio=data.hora_inicio,
-                    hora_fin=data.hora_fin,
+                    hora_inicio_recreador=data.hora_inicio_recreador,
+                    hora_fin_recreador=data.hora_fin_recreador,
                     motivo_cambio_horario=data.motivo_cambio_horario,
                 ),
             )
@@ -368,8 +375,8 @@ def cambiar_estado(
             data.tipo_hora_extra,
             data.horas_extra,
             creado_por_id=current_user.id,
-            hora_inicio=data.hora_inicio,
-            hora_fin=data.hora_fin,
+            hora_inicio_recreador=data.hora_inicio_recreador,
+            hora_fin_recreador=data.hora_fin_recreador,
             motivo_cambio_horario=data.motivo_cambio_horario,
             actor=current_user,
         )

@@ -423,8 +423,8 @@ def aprobar_reprogramacion_recreacion(
         data.tipo_hora_extra,
         data.horas_extra,
         creado_por_id=admin.id,
-        hora_inicio=data.hora_inicio,
-        hora_fin=data.hora_fin,
+        hora_inicio_recreador=data.hora_inicio_recreador,
+        hora_fin_recreador=data.hora_fin_recreador,
         motivo_cambio_horario=data.motivo_cambio_horario,
         actor=admin,
     )

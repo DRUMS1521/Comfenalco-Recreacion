@@ -1,5 +1,5 @@
 import { formatHora } from '../utils/timeFormat'
-import { etiquetaHorarioAjustado } from '../utils/horarioAjustado'
+import { horarioRecreador, textoJornadaOperativa } from '../utils/horarioAjustado'
 import {
   DIAS_CORTOS,
   addDays,
@@ -102,12 +102,16 @@ function TarjetaTimeline({
   onAsignar,
   onVerDetalle,
   onFinalizar,
+  mostrarJornadaRecreador = false,
 }) {
   const estado = estadoVisualEvento(evento, ahora)
   const enCurso = estado === 'en_curso'
   const sinRec = estado === 'sin_recreadores'
-  const duracion = formatDuracion(evento.hora_inicio, evento.hora_fin)
-  const horaCorta = formatHora(evento.hora_inicio)
+  const jornada = mostrarJornadaRecreador
+    ? horarioRecreador(evento)
+    : { inicio: evento.hora_inicio, fin: evento.hora_fin }
+  const duracion = formatDuracion(jornada.inicio, jornada.fin)
+  const horaCorta = formatHora(jornada.inicio)
   const [hora, ampm] = horaCorta.split(' ')
 
   const puedeFinalizarse = Boolean(
@@ -156,9 +160,9 @@ function TarjetaTimeline({
                   ? ` · ${formatHora(evento.hora_inicio)} – ${formatHora(evento.hora_fin)}`
                   : ''}
               </p>
-              {etiquetaHorarioAjustado(evento) && (
+              {mostrarJornadaRecreador && textoJornadaOperativa(evento) && (
                 <p className={`mt-0.5 text-[10px] break-words ${enCurso ? 'text-emerald-100' : 'text-ink-400'}`}>
-                  {etiquetaHorarioAjustado(evento)}
+                  {textoJornadaOperativa(evento)}
                 </p>
               )}
               {(evento.ciudad || evento.direccion) && (
@@ -264,6 +268,7 @@ export default function CalendarDayView({
   onFinalizar,
   onCrearSolicitud,
   ahora = ahoraBogota(),
+  mostrarJornadaRecreador = false,
 }) {
   const fechaDate = parseYMD(fecha)
   const hoy = ymdBogota()
@@ -395,6 +400,7 @@ export default function CalendarDayView({
             onAsignar={onAsignar}
             onVerDetalle={onVerDetalle}
             onFinalizar={onFinalizar}
+            mostrarJornadaRecreador={mostrarJornadaRecreador}
           />
           <Franja
             titulo="Tarde"
@@ -407,6 +413,7 @@ export default function CalendarDayView({
             onAsignar={onAsignar}
             onVerDetalle={onVerDetalle}
             onFinalizar={onFinalizar}
+            mostrarJornadaRecreador={mostrarJornadaRecreador}
           />
         </>
       )}

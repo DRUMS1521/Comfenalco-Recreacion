@@ -1,6 +1,6 @@
 from sqlalchemy import create_engine, inspect, text
 
-from app.core.estados import ACCION_HORARIO_AJUSTADO_ASIGNACION
+from app.core.estados import ACCION_HORARIO_RECREADOR_AJUSTADO
 from app.core.migrations import aplicar_migraciones
 from app.models.solicitud import Solicitud, SolicitudEvento
 from tests.conftest import SOLICITUD, login
@@ -14,7 +14,7 @@ def _crear_pendiente(client, headers, **overrides):
     return r.json()
 
 
-def test_migracion_agrega_horas_originales_sin_perder_datos():
+def test_migracion_agrega_horario_recreador_sin_perder_datos():
     engine = create_engine("sqlite:///:memory:")
     with engine.connect() as conn:
         conn.execute(text(
@@ -38,16 +38,16 @@ def test_migracion_agrega_horas_originales_sin_perder_datos():
     segundo = aplicar_migraciones(engine)
     assert primero["errores"] == []
     assert segundo["errores"] == []
-    assert "solicitudes.hora_inicio_original" in primero["aplicadas"]
-    assert "solicitudes.hora_fin_original" in primero["aplicadas"]
-    assert "solicitudes.hora_inicio_original" not in segundo["aplicadas"]
+    assert "solicitudes.hora_inicio_recreador" in primero["aplicadas"]
+    assert "solicitudes.hora_fin_recreador" in primero["aplicadas"]
+    assert "solicitudes.hora_inicio_recreador" not in segundo["aplicadas"]
 
     cols = {c["name"] for c in inspect(engine).get_columns("solicitudes")}
-    assert "hora_inicio_original" in cols
-    assert "hora_fin_original" in cols
+    assert "hora_inicio_recreador" in cols
+    assert "hora_fin_recreador" in cols
     with engine.connect() as conn:
         fila = conn.execute(text(
-            "SELECT hora_inicio, hora_fin, hora_inicio_original, hora_fin_original "
+            "SELECT hora_inicio, hora_fin, hora_inicio_recreador, hora_fin_recreador "
             "FROM solicitudes WHERE id = 1"
         )).one()
     assert fila[0] == "09:00"
@@ -56,7 +56,7 @@ def test_migracion_agrega_horas_originales_sin_perder_datos():
     assert fila[3] is None
 
 
-def test_asignar_ampliando_horas_guarda_original_e_historial(client, mundo, db):
+def test_asignar_ampliando_jornada_no_cambia_horario_del_evento(client, mundo, db):
     ha = login(client, "admin")
     sol = _crear_pendiente(client, ha)
     r = client.patch(
@@ -64,8 +64,8 @@ def test_asignar_ampliando_horas_guarda_original_e_historial(client, mundo, db):
         json={
             "estado": "programado",
             "recreador_ids": [mundo["rec1"].id],
-            "hora_inicio": "09:00",
-            "hora_fin": "12:30",
+            "hora_inicio_recreador": "09:00",
+            "hora_fin_recreador": "12:30",
             "motivo_cambio_horario": "Montaje",
         },
         headers=ha,
@@ -73,15 +73,15 @@ def test_asignar_ampliando_horas_guarda_original_e_historial(client, mundo, db):
     assert r.status_code == 200, r.text
     data = r.json()
     assert data["hora_inicio"] == "09:00"
-    assert data["hora_fin"] == "12:30"
-    assert data["hora_inicio_original"] == "09:00"
-    assert data["hora_fin_original"] == "11:00"
+    assert data["hora_fin"] == "11:00"
+    assert data["hora_inicio_recreador"] == "09:00"
+    assert data["hora_fin_recreador"] == "12:30"
 
     evento = (
         db.query(SolicitudEvento)
         .filter(
             SolicitudEvento.solicitud_id == sol["id"],
-            SolicitudEvento.accion == ACCION_HORARIO_AJUSTADO_ASIGNACION,
+            SolicitudEvento.accion == ACCION_HORARIO_RECREADOR_AJUSTADO,
         )
         .first()
     )
@@ -90,12 +90,8 @@ def test_asignar_ampliando_horas_guarda_original_e_historial(client, mundo, db):
     assert "09:00–11:00 → 09:00–12:30" in (evento.motivo or "")
     assert "Montaje" in (evento.motivo or "")
 
-    detalle = client.get(f"/solicitudes/{sol['id']}", headers=ha).json()
-    assert detalle["hora_inicio_original"] == "09:00"
-    assert detalle["hora_fin_original"] == "11:00"
 
-
-def test_asignar_reduciendo_horas_y_segundo_ajuste_no_pisa_original(client, mundo, db):
+def test_reducir_y_restaurar_limpia_horario_recreador(client, mundo, db):
     ha = login(client, "admin")
     sol = _crear_pendiente(client, ha, hora_inicio="08:00", hora_fin="12:00")
     primera = client.patch(
@@ -103,37 +99,38 @@ def test_asignar_reduciendo_horas_y_segundo_ajuste_no_pisa_original(client, mund
         json={
             "estado": "programado",
             "recreador_ids": [mundo["rec1"].id],
-            "hora_inicio": "09:00",
-            "hora_fin": "11:00",
+            "hora_inicio_recreador": "09:00",
+            "hora_fin_recreador": "11:00",
         },
         headers=ha,
     )
     assert primera.status_code == 200, primera.text
-    assert primera.json()["hora_inicio_original"] == "08:00"
-    assert primera.json()["hora_fin_original"] == "12:00"
+    assert primera.json()["hora_inicio"] == "08:00"
+    assert primera.json()["hora_fin"] == "12:00"
+    assert primera.json()["hora_fin_recreador"] == "11:00"
 
-    segunda = client.patch(
+    restaurar = client.patch(
         f"/solicitudes/{sol['id']}/estado",
         json={
             "estado": "programado",
             "recreador_ids": [mundo["rec1"].id],
-            "hora_inicio": "09:30",
-            "hora_fin": "11:30",
+            "hora_inicio_recreador": "08:00",
+            "hora_fin_recreador": "12:00",
         },
         headers=ha,
     )
-    assert segunda.status_code == 200, segunda.text
-    data = segunda.json()
-    assert data["hora_inicio"] == "09:30"
-    assert data["hora_fin"] == "11:30"
-    assert data["hora_inicio_original"] == "08:00"
-    assert data["hora_fin_original"] == "12:00"
+    assert restaurar.status_code == 200, restaurar.text
+    data = restaurar.json()
+    assert data["hora_inicio"] == "08:00"
+    assert data["hora_fin"] == "12:00"
+    assert data["hora_inicio_recreador"] is None
+    assert data["hora_fin_recreador"] is None
 
     eventos = (
         db.query(SolicitudEvento)
         .filter(
             SolicitudEvento.solicitud_id == sol["id"],
-            SolicitudEvento.accion == ACCION_HORARIO_AJUSTADO_ASIGNACION,
+            SolicitudEvento.accion == ACCION_HORARIO_RECREADOR_AJUSTADO,
         )
         .all()
     )
@@ -149,8 +146,8 @@ def test_rechazo_hora_fin_menor_o_igual(client, mundo):
             json={
                 "estado": "programado",
                 "recreador_ids": [mundo["rec1"].id],
-                "hora_inicio": inicio,
-                "hora_fin": fin,
+                "hora_inicio_recreador": inicio,
+                "hora_fin_recreador": fin,
             },
             headers=ha,
         )
@@ -160,20 +157,27 @@ def test_rechazo_hora_fin_menor_o_igual(client, mundo):
     assert actual["estado"] == "pendiente"
     assert actual["hora_inicio"] == "09:00"
     assert actual["hora_fin"] == "11:00"
-    assert actual["hora_inicio_original"] is None
+    assert actual["hora_inicio_recreador"] is None
 
 
-def test_conflicto_usa_horario_ampliado(client, mundo):
+def test_conflicto_y_horas_usan_jornada_recreador(client, mundo):
     ha = login(client, "admin")
     ocupada = _crear_pendiente(
         client, ha, empresa="Alpina S.A.", hora_inicio="11:00", hora_fin="13:00",
     )
     asignar = client.patch(
         f"/solicitudes/{ocupada['id']}/estado",
-        json={"estado": "programado", "recreador_ids": [mundo["rec1"].id]},
+        json={
+            "estado": "programado",
+            "recreador_ids": [mundo["rec1"].id],
+            "hora_inicio_recreador": "11:00",
+            "hora_fin_recreador": "13:00",
+        },
         headers=ha,
     )
     assert asignar.status_code == 200, asignar.text
+    # Enviar igual al evento deja NULL y hereda 11:00-13:00
+    assert asignar.json()["hora_inicio_recreador"] is None
 
     libre = _crear_pendiente(client, ha, hora_inicio="09:00", hora_fin="11:00")
     original = client.get(
@@ -183,13 +187,14 @@ def test_conflicto_usa_horario_ampliado(client, mundo):
     )
     assert original.status_code == 200, original.text
     assert original.json()["hay_conflicto"] is False
+    assert original.json()["recreadores"][0]["horas_semana"] == 2.0
 
     ampliado = client.get(
         f"/solicitudes/{libre['id']}/validacion",
         params={
             "recreador_ids": str(mundo["rec1"].id),
-            "hora_inicio": "09:00",
-            "hora_fin": "12:00",
+            "hora_inicio_recreador": "09:00",
+            "hora_fin_recreador": "12:00",
         },
         headers=ha,
     )
@@ -200,12 +205,36 @@ def test_conflicto_usa_horario_ampliado(client, mundo):
     assert any(c["solicitud_id"] == ocupada["id"] for c in conflictos)
     assert data["recreadores"][0]["horas_nuevas"] == 3.0
 
+    # La otra solicitud también puede tener jornada ampliada que choque
+    # aunque el horario del evento no se cruce.
+    otra = _crear_pendiente(
+        client, ha, empresa="Alpina S.A.", hora_inicio="14:00", hora_fin="15:00",
+    )
+    client.patch(
+        f"/solicitudes/{otra['id']}/estado",
+        json={
+            "estado": "programado",
+            "recreador_ids": [mundo["rec2"].id],
+            "hora_inicio_recreador": "10:30",
+            "hora_fin_recreador": "15:00",
+        },
+        headers=ha,
+    )
+    cruce = client.get(
+        f"/solicitudes/{libre['id']}/validacion",
+        params={"recreador_ids": str(mundo["rec2"].id)},
+        headers=ha,
+    )
+    assert cruce.status_code == 200, cruce.text
+    assert cruce.json()["hay_conflicto"] is True
+    assert cruce.json()["recreadores"][0]["horas_semana"] == 4.5
+
     invalido = client.get(
         f"/solicitudes/{libre['id']}/validacion",
         params={
             "recreador_ids": str(mundo["rec1"].id),
-            "hora_inicio": "12:00",
-            "hora_fin": "11:00",
+            "hora_inicio_recreador": "12:00",
+            "hora_fin_recreador": "11:00",
         },
         headers=ha,
     )
@@ -224,13 +253,14 @@ def test_roles_autorizados_pueden_ajustar_y_otros_no(client, mundo):
         json={
             "estado": "programado",
             "recreador_ids": [mundo["rec1"].id],
-            "hora_inicio": "08:30",
-            "hora_fin": "11:00",
+            "hora_inicio_recreador": "08:30",
+            "hora_fin_recreador": "11:00",
         },
         headers=ha,
     )
     assert r_sec.status_code == 200, r_sec.text
-    assert r_sec.json()["hora_fin_original"] == "11:00"
+    assert r_sec.json()["hora_inicio"] == "09:00"
+    assert r_sec.json()["hora_inicio_recreador"] == "08:30"
 
     sol_jefe = _crear_pendiente(client, ha, hora_inicio="14:00", hora_fin="16:00")
     r_jefe = client.patch(
@@ -238,14 +268,14 @@ def test_roles_autorizados_pueden_ajustar_y_otros_no(client, mundo):
         json={
             "estado": "programado",
             "recreador_ids": [mundo["rec2"].id],
-            "hora_inicio": "14:00",
-            "hora_fin": "17:00",
+            "hora_inicio_recreador": "14:00",
+            "hora_fin_recreador": "17:00",
         },
         headers=hs,
     )
     assert r_jefe.status_code == 200, r_jefe.text
-    assert r_jefe.json()["hora_inicio_original"] == "14:00"
-    assert r_jefe.json()["hora_fin"] == "17:00"
+    assert r_jefe.json()["hora_fin"] == "16:00"
+    assert r_jefe.json()["hora_fin_recreador"] == "17:00"
 
     sol_bloq = _crear_pendiente(client, ha, hora_inicio="18:00", hora_fin="19:00")
     for headers in (hr, hp):
@@ -254,19 +284,15 @@ def test_roles_autorizados_pueden_ajustar_y_otros_no(client, mundo):
             json={
                 "estado": "programado",
                 "recreador_ids": [mundo["rec1"].id],
-                "hora_inicio": "18:00",
-                "hora_fin": "20:00",
+                "hora_inicio_recreador": "18:00",
+                "hora_fin_recreador": "20:00",
             },
             headers=headers,
         )
         assert prohibido.status_code == 403
 
-    db_sol = mundo  # keep fixture used
-    assert db_sol["admin"].cargo == "Secretaria de Recreación"
-    assert db_sol["superadmin"].cargo == "Jefe de Recreación"
 
-
-def test_asignar_sin_cambiar_hora_no_llena_original(client, mundo, db):
+def test_asignar_sin_cambiar_jornada_deja_null(client, mundo, db):
     ha = login(client, "admin")
     sol = _crear_pendiente(client, ha)
     r = client.patch(
@@ -275,13 +301,15 @@ def test_asignar_sin_cambiar_hora_no_llena_original(client, mundo, db):
         headers=ha,
     )
     assert r.status_code == 200, r.text
-    assert r.json()["hora_inicio_original"] is None
-    assert r.json()["hora_fin_original"] is None
+    assert r.json()["hora_inicio"] == "09:00"
+    assert r.json()["hora_fin"] == "11:00"
+    assert r.json()["hora_inicio_recreador"] is None
+    assert r.json()["hora_fin_recreador"] is None
     eventos = (
         db.query(SolicitudEvento)
         .filter(
             SolicitudEvento.solicitud_id == sol["id"],
-            SolicitudEvento.accion == ACCION_HORARIO_AJUSTADO_ASIGNACION,
+            SolicitudEvento.accion == ACCION_HORARIO_RECREADOR_AJUSTADO,
         )
         .all()
     )
@@ -289,3 +317,4 @@ def test_asignar_sin_cambiar_hora_no_llena_original(client, mundo, db):
     orm = db.query(Solicitud).filter(Solicitud.id == sol["id"]).first()
     db.refresh(orm)
     assert orm.hora_inicio == "09:00"
+    assert orm.hora_fin == "11:00"

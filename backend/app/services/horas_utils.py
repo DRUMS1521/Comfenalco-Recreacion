@@ -22,6 +22,40 @@ def to_minutes(hhmm: str) -> int:
     return h * 60 + m
 
 
+def horario_efectivo_recreador(
+    hora_inicio: str,
+    hora_fin: str,
+    hora_inicio_recreador: Optional[str] = None,
+    hora_fin_recreador: Optional[str] = None,
+) -> tuple:
+    """Horario operativo del recreador. Si no hay ajuste, hereda el del evento."""
+    inicio = (hora_inicio_recreador or "").strip() or hora_inicio
+    fin = (hora_fin_recreador or "").strip() or hora_fin
+    return inicio, fin
+
+
+def horario_efectivo_de(sol) -> tuple:
+    """Atajo sobre una solicitud ORM o un dict con los mismos campos."""
+    if isinstance(sol, dict):
+        return horario_efectivo_recreador(
+            sol.get("hora_inicio"),
+            sol.get("hora_fin"),
+            sol.get("hora_inicio_recreador"),
+            sol.get("hora_fin_recreador"),
+        )
+    return horario_efectivo_recreador(
+        sol.hora_inicio,
+        sol.hora_fin,
+        getattr(sol, "hora_inicio_recreador", None),
+        getattr(sol, "hora_fin_recreador", None),
+    )
+
+
+def calc_hours_recreador(sol) -> float:
+    inicio, fin = horario_efectivo_de(sol)
+    return calc_hours(inicio, fin)
+
+
 def calc_hours(hora_inicio: str, hora_fin: str) -> float:
     """Horas de un turno, con mínimo de 1 hora si el rango es positivo."""
     try:

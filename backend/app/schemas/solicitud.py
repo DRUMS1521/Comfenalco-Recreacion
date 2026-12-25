@@ -260,8 +260,8 @@ class ReprogramacionAprobarRecreacion(BaseModel):
     recreador_ids: List[int]
     tipo_hora_extra: Optional[str] = None
     horas_extra: Optional[List[HoraExtraClasificadaIn]] = None
-    hora_inicio: Optional[str] = None
-    hora_fin: Optional[str] = None
+    hora_inicio_recreador: Optional[str] = None
+    hora_fin_recreador: Optional[str] = None
     motivo_cambio_horario: Optional[str] = None
 
     @validator("recreador_ids")
@@ -270,7 +270,7 @@ class ReprogramacionAprobarRecreacion(BaseModel):
             raise ValueError("Debes asignar al menos un recreador")
         return v
 
-    @validator("hora_inicio", "hora_fin")
+    @validator("hora_inicio_recreador", "hora_fin_recreador")
     def hora_opcional_valida(cls, v):
         return _hora_opcional(v)
 
@@ -283,8 +283,8 @@ class ReprogramacionAprobarRecreacion(BaseModel):
 
     @root_validator(skip_on_failure=True)
     def horario_asignacion_coherente(cls, values):
-        inicio = values.get("hora_inicio")
-        fin = values.get("hora_fin")
+        inicio = values.get("hora_inicio_recreador")
+        fin = values.get("hora_fin_recreador")
         if (inicio and not fin) or (fin and not inicio):
             raise ValueError("Indica hora de inicio y hora de fin para ajustar el horario")
         if inicio and fin and fin <= inicio:
@@ -307,8 +307,8 @@ class SolicitudResponse(BaseModel):
     fecha_evento: str
     hora_inicio: str
     hora_fin: str
-    hora_inicio_original: Optional[str] = None
-    hora_fin_original: Optional[str] = None
+    hora_inicio_recreador: Optional[str] = None
+    hora_fin_recreador: Optional[str] = None
     ciudad: str
     direccion: str
     cantidad_recreadores: int
@@ -439,8 +439,8 @@ class SolicitudUpdate(BaseModel):
     # Clasificación del exceso por recreador: [{recreador_id, tipo, horas}]
     horas_extra: Optional[List[HoraExtraClasificadaIn]] = None
     motivo: Optional[str] = None
-    hora_inicio: Optional[str] = None
-    hora_fin: Optional[str] = None
+    hora_inicio_recreador: Optional[str] = None
+    hora_fin_recreador: Optional[str] = None
     motivo_cambio_horario: Optional[str] = None
 
     @validator("estado")
@@ -449,8 +449,8 @@ class SolicitudUpdate(BaseModel):
             raise ValueError(f"Estado inválido. Opciones: {ESTADOS_VALIDOS}")
         return v
 
-    @validator("hora_inicio", "hora_fin")
-    def hora_opcional_valida(cls, v):
+    @validator("hora_inicio_recreador", "hora_fin_recreador")
+    def hora_recreador_opcional_valida(cls, v):
         return _hora_opcional(v)
 
     @validator("motivo_cambio_horario")
@@ -462,8 +462,8 @@ class SolicitudUpdate(BaseModel):
 
     @root_validator(skip_on_failure=True)
     def horario_asignacion_coherente(cls, values):
-        inicio = values.get("hora_inicio")
-        fin = values.get("hora_fin")
+        inicio = values.get("hora_inicio_recreador")
+        fin = values.get("hora_fin_recreador")
         if (inicio and not fin) or (fin and not inicio):
             raise ValueError("Indica hora de inicio y hora de fin para ajustar el horario")
         if inicio and fin and fin <= inicio:

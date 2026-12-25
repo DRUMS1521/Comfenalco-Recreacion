@@ -1,5 +1,4 @@
 import { formatHora } from '../utils/timeFormat'
-import { etiquetaHorarioAjustado } from '../utils/horarioAjustado'
 import { etiquetaEstado } from './constants'
 import { formatFechaLarga } from './fechas'
 import ModalOverlay from '../components/ui/ModalOverlay'
@@ -87,9 +86,6 @@ export default function CalendarioDetalleModal({ evento, onClose }) {
               <Dato label="Estado" value={evento.interno ? 'Interno' : etiquetaEstado(evento.estado, evento.estado_visible)} />
               <Dato label="Fecha" value={formatFechaLarga(evento.fecha_evento)} />
               <Dato label="Horario" value={horario} />
-              {etiquetaHorarioAjustado(evento) && (
-                <Dato label="Trazabilidad" value={etiquetaHorarioAjustado(evento)} full />
-              )}
               <Dato label="Asistentes / PAX" value={evento.cantidad_personas != null ? `${evento.cantidad_personas}` : null} />
               <Dato label="Ciudad / sede" value={evento.ciudad} />
               <Dato label="Tipo de público" value={evento.tipo_publico} />

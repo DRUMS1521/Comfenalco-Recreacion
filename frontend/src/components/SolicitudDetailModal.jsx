@@ -1,5 +1,5 @@
 import { formatHora } from '../utils/timeFormat'
-import { etiquetaHorarioAjustado } from '../utils/horarioAjustado'
+import { textoJornadaOperativa } from '../utils/horarioAjustado'
 import HistorialReprogramacion from '../comercial/HistorialReprogramacion'
 import AbrirEnGoogleMaps from './AbrirEnGoogleMaps'
 import ModalOverlay from './ui/ModalOverlay'
@@ -67,7 +67,7 @@ function calcDuration(inicio, fin) {
   return h > 0 ? (m > 0 ? `${h}h ${m}min` : `${h}h`) : `${m}min`
 }
 
-export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambiarEstado, onReprogramar }) {
+export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambiarEstado, onReprogramar, mostrarJornadaRecreador = false }) {
   const estado = ESTADO_CONFIG[sol.estado] || { label: sol.estado, cls: 'bg-ink-100 text-ink-600 border-ink-200' }
 
   const formatDate = (dt) => {
@@ -109,8 +109,8 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
             <Row label="Horario" value={sol.hora_inicio && sol.hora_fin
               ? `${formatHora(sol.hora_inicio)} – ${formatHora(sol.hora_fin)}${calcDuration(sol.hora_inicio, sol.hora_fin) ? ` (${calcDuration(sol.hora_inicio, sol.hora_fin)})` : ''}`
               : formatHora(sol.hora_inicio) || '—'} />
-            {etiquetaHorarioAjustado(sol) && (
-              <p className="col-span-2 text-xs text-ink-500">{etiquetaHorarioAjustado(sol)}</p>
+            {mostrarJornadaRecreador && textoJornadaOperativa(sol) && (
+              <p className="col-span-2 text-xs text-ink-500">{textoJornadaOperativa(sol)}</p>
             )}
             <Row label="Ciudad" value={sol.ciudad} />
             <Row label="Dirección" value={sol.direccion} full />

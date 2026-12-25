@@ -385,9 +385,9 @@ export default function DashboardPage() {
       // Clasificación del exceso por recreador: [{recreador_id, tipo, horas}]
       if (horasExtra?.length) body.horas_extra = horasExtra
       if (motivo) body.motivo = motivo
-      if (horario?.hora_inicio && horario?.hora_fin) {
-        body.hora_inicio = horario.hora_inicio
-        body.hora_fin = horario.hora_fin
+      if (horario?.hora_inicio_recreador && horario?.hora_fin_recreador) {
+        body.hora_inicio_recreador = horario.hora_inicio_recreador
+        body.hora_fin_recreador = horario.hora_fin_recreador
         if (horario.motivo_cambio_horario) body.motivo_cambio_horario = horario.motivo_cambio_horario
       }
       await api.patch(`/solicitudes/${id}/estado`, body)
@@ -827,6 +827,7 @@ export default function DashboardPage() {
       {detailTarget && (
         <SolicitudDetailModal
           solicitud={detailTarget}
+          mostrarJornadaRecreador={isAdmin || isRecreador}
           onClose={() => setDetailTarget(null)}
           onCambiarEstado={isAdmin && !rechazoReprogramacionPendiente(detailTarget)
             ? (sol) => { setDetailTarget(null); setEstadoTarget(sol) }
