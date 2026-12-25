@@ -6,7 +6,7 @@ import AppTopbar from '../components/AppTopbar'
 import MobileBottomNav from '../components/MobileBottomNav'
 import { useVistaPanel } from '../contexts/VistaPanelContext'
 
-const CotizacionesView = lazy(() => import('../components/CotizacionesView'))
+const CotizacionesHub = lazy(() => import('../components/CotizacionesHub'))
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
 const McpGuideView = lazy(() => import('../components/McpGuideView'))
 const JefeMercadeoView = lazy(() => import('./JefeMercadeoView'))
@@ -75,7 +75,7 @@ export default function ComercialApp() {
           ) : tab === 'cotizaciones' && (rol === 'promotor' || rol === 'gestor' || rol === 'jefe') ? (
             <div className="view-enter">
               <Suspense fallback={<LazyFallback label="Cargando cotizaciones…" />}>
-                <CotizacionesView />
+                <CotizacionesHub />
               </Suspense>
             </div>
           ) : (

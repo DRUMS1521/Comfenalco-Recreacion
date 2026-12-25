@@ -16,7 +16,7 @@ from app.core.startup_lock import lock_arranque
 from app.routes import (
     auth, solicitudes, stats, empresas, users, horas_extra, viaticos,
     cotizaciones, asistente, comercial, mcp, mcp_admin, cotizaciones_eventos,
-    dashboard, historial, notificaciones,
+    cotizaciones_turismo, dashboard, historial, notificaciones,
 )
 from app.models.empresa import Empresa, EmpresaSucursal  # noqa: F401
 from app.models.mcp_audit import McpAuditLog  # noqa: F401
@@ -35,6 +35,7 @@ from app.models.cotizacion_evento import (  # noqa: F401
     CotizacionEventoItem,
     ParametroLaboralEvento,
 )
+from app.models.cotizacion_turismo import CotizacionTurismo, DestinoTuristico  # noqa: F401
 
 logger = logging.getLogger("comfenalco")
 
@@ -167,7 +168,12 @@ def _arranque_esquema_y_seeds() -> None:
         from app.services.seed_cotizaciones_eventos import asegurar_cotizaciones_eventos
         asegurar_cotizaciones_eventos()
 
+    def _destinos_turismo():
+        from app.services.seed_destinos_turisticos import asegurar_destinos_turisticos
+        asegurar_destinos_turisticos()
+
     _ejecutar_seed("configs MCP por rol", _roles)
+    _ejecutar_seed("destinos turísticos", _destinos_turismo)
     if debe_ejecutar_seeds_arranque():
         _ejecutar_seed("equipo comercial", _comercial)
         _ejecutar_seed("directorio de usuarios", _directorio)
@@ -255,6 +261,7 @@ def _configurar_app(app: FastAPI) -> None:
     app.include_router(cotizaciones.router)
     app.include_router(cotizaciones.catalogo_router)
     app.include_router(cotizaciones_eventos.router)
+    app.include_router(cotizaciones_turismo.router)
     app.include_router(asistente.router)
     app.include_router(comercial.router)
     app.include_router(mcp.router)

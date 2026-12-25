@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/components/sidebarNav.test.js src/comercial/calendarioVista.test.js src/services/authStorage.test.js src/components/calendar/calendarioDia.test.js src/utils/hours.test.js src/utils/horarioAjustado.test.js src/utils/empresa.test.js src/utils/cronogramaLayout.test.js src/navigation/vistaUrl.test.js src/components/solicitudesFiltros.test.js src/components/historial/rangoFechas.test.js src/utils/notificaciones.test.js src/components/estadoModalUi.test.js && vitest run"
+    "test": "node --test src/components/sidebarNav.test.js src/comercial/calendarioVista.test.js src/services/authStorage.test.js src/components/calendar/calendarioDia.test.js src/utils/hours.test.js src/utils/horarioAjustado.test.js src/utils/empresa.test.js src/utils/cronogramaLayout.test.js src/navigation/vistaUrl.test.js src/components/solicitudesFiltros.test.js src/components/historial/rangoFechas.test.js src/utils/notificaciones.test.js src/components/estadoModalUi.test.js src/utils/cotizadorTurismo.test.js && vitest run"
   },
   "dependencies": {
     "axios": "^1.23.0",
