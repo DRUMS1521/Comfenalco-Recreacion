@@ -579,7 +579,7 @@ export default function SolicitudesAdminView({
 
         <section ref={listaRef} className="bg-white border border-[#E5E7EB] rounded-xl overflow-hidden" data-testid="solicitudes-lista">
           <div className="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-[#E5E7EB] space-y-2.5" data-testid="solicitudes-filtros">
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-1.5 flex-wrap" role="tablist" aria-label="Colas de solicitudes">
                 {tabs.map((tab) => {
                   const activo = tipoSolicitud === tab.key
@@ -601,7 +601,7 @@ export default function SolicitudesAdminView({
                   )
                 })}
               </div>
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
                 <button
                   type="button"
                   data-testid="btn-filtros-busqueda"
