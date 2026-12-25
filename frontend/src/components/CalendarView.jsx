@@ -225,6 +225,9 @@ export default function CalendarView({ isAdmin = false, onVerDetalle }) {
                               d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                           </svg>
                           {formatHora(s.hora_inicio)}{s.hora_fin ? ` – ${formatHora(s.hora_fin)}` : ''}
+                          {s.hora_inicio_original && (s.hora_inicio_original !== s.hora_inicio || s.hora_fin_original !== s.hora_fin)
+                            ? ' · ajustado'
+                            : ''}
                         </span>
                         <span className="text-xs text-ink-500 flex items-center gap-1">
                           <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">

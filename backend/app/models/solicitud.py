@@ -29,6 +29,11 @@ class Solicitud(Base):
     fecha_evento = Column(String, nullable=False)
     hora_inicio = Column(String, nullable=False)
     hora_fin = Column(String, nullable=False)
+    # Horario pedido originalmente por el comercial. Se llena solo la primera
+    # vez que Recreación ajusta inicio/fin al asignar; ajustes posteriores no
+    # pisan estos valores.
+    hora_inicio_original = Column(String, nullable=True)
+    hora_fin_original = Column(String, nullable=True)
     tipo_hora_extra = Column(String, nullable=True)
     ciudad = Column(String, nullable=False)
     direccion = Column(String, nullable=False)

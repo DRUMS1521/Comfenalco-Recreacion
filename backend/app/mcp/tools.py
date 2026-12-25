@@ -342,6 +342,8 @@ def list_solicitudes(
             "fecha_evento": sol.fecha_evento,
             "hora_inicio": sol.hora_inicio,
             "hora_fin": sol.hora_fin,
+            "hora_inicio_original": getattr(sol, "hora_inicio_original", None),
+            "hora_fin_original": getattr(sol, "hora_fin_original", None),
             "ciudad": sol.ciudad,
             "tipo_servicio": sol.tipo_servicio,
             "estado": sol.estado,

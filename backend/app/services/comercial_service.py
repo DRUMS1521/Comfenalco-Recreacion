@@ -955,6 +955,8 @@ def calendario_comercial(
             "fecha_evento": s.fecha_evento,
             "hora_inicio": s.hora_inicio,
             "hora_fin": s.hora_fin,
+            "hora_inicio_original": s.hora_inicio_original,
+            "hora_fin_original": s.hora_fin_original,
             "tipo_servicio": s.tipo_servicio,
             "estado": s.estado,
             "interno": interno,

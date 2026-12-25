@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import api from '../services/api'
 import { calcHours, LIMITE_HORAS } from '../utils/hours'
 import { formatHora } from '../utils/timeFormat'
+import { formatDuracionHoras, textoHorarioOriginal } from '../utils/horarioAjustado'
+import TimePicker from './TimePicker'
 import AlertBanner from './ui/AlertBanner'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
@@ -86,18 +88,37 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
   })
   const [loading, setLoading]           = useState(false)
   const [motivo, setMotivo]             = useState('')
+  const [horaInicio, setHoraInicio]     = useState(solicitud.hora_inicio || '')
+  const [horaFin, setHoraFin]           = useState(solicitud.hora_fin || '')
+  const [motivoHorario, setMotivoHorario] = useState('')
   const [initialSnapshot] = useState(() => ({
     selected: solicitud.estado === 'reprogramacion por aprobar' ? 'programado' : solicitud.estado,
     selectedIds: solicitud.recreadores_asignados?.map((r) => r.id) ||
       (solicitud.recreador_id ? [solicitud.recreador_id] : []),
     motivo: '',
+    horaInicio: solicitud.hora_inicio || '',
+    horaFin: solicitud.hora_fin || '',
+    motivoHorario: '',
   }))
   const [clasifTouched, setClasifTouched] = useState(false)
 
   const needsRecreador = selected === 'programado'
 
+  const horarioValido = Boolean(horaInicio && horaFin && horaFin > horaInicio)
+  const horarioCambiado = needsRecreador && (
+    horaInicio !== (solicitud.hora_inicio || '') || horaFin !== (solicitud.hora_fin || '')
+  )
+  const horasOriginales = calcHours(solicitud.hora_inicio, solicitud.hora_fin)
   const horasNuevasServidor = validaciones[selectedIds[0]]?.horas_nuevas
-  const horasNuevas = horasNuevasServidor ?? calcHours(solicitud.hora_inicio, solicitud.hora_fin)
+  const horasNuevas = horarioValido
+    ? (horasNuevasServidor ?? calcHours(horaInicio, horaFin))
+    : 0
+  const originalPedido = solicitud.hora_inicio_original && solicitud.hora_fin_original
+    ? { hora_inicio_original: solicitud.hora_inicio_original, hora_fin_original: solicitud.hora_fin_original, hora_inicio: horaInicio, hora_fin: horaFin }
+    : { hora_inicio_original: solicitud.hora_inicio, hora_fin_original: solicitud.hora_fin, hora_inicio: horaInicio, hora_fin: horaFin }
+  const textoOriginalModal = (horaInicio !== originalPedido.hora_inicio_original || horaFin !== originalPedido.hora_fin_original)
+    ? `Original: ${formatHora(originalPedido.hora_inicio_original)} – ${formatHora(originalPedido.hora_fin_original)}`
+    : textoHorarioOriginal(solicitud)
 
   useEffect(() => {
     if (selected !== 'programado') return
@@ -111,10 +132,17 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
       })
       .then((lista) => {
         if (cancelado || !lista?.length) return
-        // Una sola petición con todos los candidatos: el servidor devuelve sus
-        // horas de la semana y los conflictos de horario.
+        if (!horaInicio || !horaFin || horaFin <= horaInicio) {
+          setValidaciones({})
+          return
+        }
+        // Recalcula horas y conflictos contra el horario que se está editando.
         return api.get(`/solicitudes/${solicitud.id}/validacion`, {
-          params: { recreador_ids: lista.map((r) => r.id).join(',') },
+          params: {
+            recreador_ids: lista.map((r) => r.id).join(','),
+            hora_inicio: horaInicio,
+            hora_fin: horaFin,
+          },
         }).then(({ data }) => {
           if (cancelado) return
           const mapa = {}
@@ -128,7 +156,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
       .catch(() => {})
       .finally(() => { if (!cancelado) setLoadingRec(false) })
     return () => { cancelado = true }
-  }, [selected, solicitud.id])
+  }, [selected, solicitud.id, horaInicio, horaFin])
 
   const toggleRecreador = (id) => {
     setSelectedIds((prev) =>
@@ -220,14 +248,21 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
     JSON.stringify([...selectedIds].sort()) !== JSON.stringify(
       (solicitud.recreadores_asignados?.map((r) => r.id) || []).sort()
     )
-  const changed = selected !== solicitud.estado || cambioAsignacion || clasificacionCambiada
-  const canContinue = changed && (!needsRecreador || selectedIds.length > 0)
+  const changed = selected !== solicitud.estado || cambioAsignacion || clasificacionCambiada || horarioCambiado
+  const canContinue = changed && (!needsRecreador || selectedIds.length > 0) && (!needsRecreador || horarioValido)
   const necesitaMotivo = selected === 'por corregir'
   const canProceed  = canContinue && (!hayExceso || clasificacionCompleta) && (!necesitaMotivo || motivo.trim())
 
   const isDirty = isFormDirty(
-    { selected, selectedIds: [...selectedIds].sort(), motivo },
-    { selected: initialSnapshot.selected, selectedIds: [...initialSnapshot.selectedIds].sort(), motivo: initialSnapshot.motivo },
+    { selected, selectedIds: [...selectedIds].sort(), motivo, horaInicio, horaFin, motivoHorario },
+    {
+      selected: initialSnapshot.selected,
+      selectedIds: [...initialSnapshot.selectedIds].sort(),
+      motivo: initialSnapshot.motivo,
+      horaInicio: initialSnapshot.horaInicio,
+      horaFin: initialSnapshot.horaFin,
+      motivoHorario: initialSnapshot.motivoHorario,
+    },
   ) || clasifTouched || confirming || showCountWarning
 
   const selectedRecreadores = recreadores.filter((r) => selectedIds.includes(r.id))
@@ -265,6 +300,13 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
         tiposUsados.length === 1 ? tiposUsados[0] : null,
         horasExtra,
         necesitaMotivo ? motivo.trim() : null,
+        needsRecreador
+          ? {
+              hora_inicio: horaInicio,
+              hora_fin: horaFin,
+              motivo_cambio_horario: horarioCambiado ? motivoHorario.trim() : '',
+            }
+          : null,
       )
       onClose()
     } finally {
@@ -346,8 +388,8 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                 <>
                 <div className="rounded-md border border-primary-200 bg-[#F0FDF4] px-3 py-2.5 space-y-1">
                   <p className="text-sm font-semibold text-ink-900">
-                    {formatFechaLarga(solicitud.fecha_evento)} · {formatHora(solicitud.hora_inicio)}
-                    {solicitud.hora_fin ? ` – ${formatHora(solicitud.hora_fin)}` : ''}
+                    {formatFechaLarga(solicitud.fecha_evento)} · {formatHora(horaInicio)}
+                    {horaFin ? ` – ${formatHora(horaFin)}` : ''}
                   </p>
                   <p className="text-xs text-primary-800">
                     Horas de la semana: {semanaDesde && semanaHasta
@@ -363,6 +405,56 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                       </p>
                     )
                   })()}
+                </div>
+                <div
+                  data-testid="horario-evento"
+                  className="rounded-md border border-ink-200 bg-white px-3 py-3 space-y-2.5 min-w-0 overflow-x-hidden"
+                >
+                  <div className="flex items-start justify-between gap-2 flex-wrap">
+                    <p className="text-xs font-semibold text-ink-700">Horario del evento</p>
+                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                      <span className="inline-flex items-center rounded-full bg-[#F0FDF4] border border-primary-200 px-2 py-0.5 text-[11px] font-semibold text-primary-800">
+                        {horarioCambiado && horarioValido
+                          ? `${formatDuracionHoras(horasOriginales)} → ${formatDuracionHoras(calcHours(horaInicio, horaFin))}`
+                          : formatDuracionHoras(horarioValido ? calcHours(horaInicio, horaFin) : horasOriginales)}
+                      </span>
+                      {textoOriginalModal && (
+                        <span className="inline-flex items-center rounded-full bg-ink-50 border border-ink-200 px-2 py-0.5 text-[10px] font-medium text-ink-500">
+                          {textoOriginalModal}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+                    <div className="min-w-0">
+                      <label className="field-label">Hora de inicio</label>
+                      <div data-testid="hora-inicio-asignacion" className="min-w-0 max-w-full">
+                        <TimePicker value={horaInicio} onChange={setHoraInicio} hasError={!horarioValido && Boolean(horaInicio && horaFin)} />
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <label className="field-label">Hora de fin</label>
+                      <div data-testid="hora-fin-asignacion" className="min-w-0 max-w-full">
+                        <TimePicker value={horaFin} onChange={setHoraFin} hasError={!horarioValido && Boolean(horaInicio && horaFin)} />
+                      </div>
+                    </div>
+                  </div>
+                  {!horarioValido && (
+                    <p className="text-xs text-red-700">La hora de fin debe ser mayor a la de inicio.</p>
+                  )}
+                  {horarioCambiado && horarioValido && (
+                    <div>
+                      <label className="field-label">Motivo del ajuste (opcional)</label>
+                      <input
+                        data-testid="motivo-cambio-horario"
+                        type="text"
+                        value={motivoHorario}
+                        onChange={(e) => setMotivoHorario(e.target.value)}
+                        placeholder="Montaje, desplazamiento…"
+                        className="field-input text-sm"
+                      />
+                    </div>
+                  )}
                 </div>
                 <div className="border border-blue-100 bg-blue-50 rounded-md p-3 space-y-2">
                   <p className="text-xs font-semibold text-blue-700 flex items-center gap-1.5">
@@ -610,7 +702,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                         label="Fecha y horario"
                         value={[
                           formatFechaLarga(solicitud.fecha_evento),
-                          `${formatHora(solicitud.hora_inicio)}${solicitud.hora_fin ? ` – ${formatHora(solicitud.hora_fin)}` : ''}`,
+                          `${formatHora(horaInicio)}${horaFin ? ` – ${formatHora(horaFin)}` : ''}`,
                           horasNuevas ? `${fmt(horasNuevas)}h` : '',
                           semana ? `Semana ${semana}` : '',
                         ].filter(Boolean).join(' · ')}

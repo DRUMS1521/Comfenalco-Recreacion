@@ -22,6 +22,7 @@ from app.core.estados import (
     ACCION_REPROGRAMACION_RECHAZADA_GESTOR,
     ACCION_REPROGRAMACION_APROBADA_RECREACION,
     ACCION_REPROGRAMACION_RECHAZADA_RECREACION,
+    ACCION_HORARIO_AJUSTADO_ASIGNACION,
 )
 from app.services.email_service import send_solicitud_email
 from app.services.horas_utils import (
@@ -655,17 +656,108 @@ def finalizar_solicitud(
     return _enrich(sol, db=db)
 
 
-def validar_asignacion(db: Session, sol: Solicitud, recreador_ids: List[int]) -> Dict[str, Any]:
+def normalizar_hora(valor: str) -> str:
+    """Acepta HH:MM o HH:MM:SS y devuelve HH:MM."""
+    texto = "" if valor is None else str(valor).strip()
+    parsed = None
+    for fmt in ("%H:%M", "%H:%M:%S"):
+        try:
+            parsed = datetime.strptime(texto, fmt)
+            break
+        except ValueError:
+            continue
+    if parsed is None:
+        raise ValueError("La hora debe tener formato HH:MM")
+    return parsed.strftime("%H:%M")
+
+
+def resolver_horario_asignacion(
+    sol: Solicitud,
+    hora_inicio: Optional[str] = None,
+    hora_fin: Optional[str] = None,
+) -> tuple:
+    """Horario efectivo al asignar: el enviado o el vigente de la solicitud."""
+    if hora_inicio is None and hora_fin is None:
+        return sol.hora_inicio, sol.hora_fin
+    if not hora_inicio or not hora_fin:
+        raise ValueError("Indica hora de inicio y hora de fin para ajustar el horario")
+    inicio = normalizar_hora(hora_inicio)
+    fin = normalizar_hora(hora_fin)
+    if fin <= inicio:
+        raise ValueError("La hora de fin debe ser mayor a la de inicio")
+    return inicio, fin
+
+
+def aplicar_ajuste_horario(
+    db: Session,
+    sol: Solicitud,
+    hora_inicio: Optional[str],
+    hora_fin: Optional[str],
+    actor: Optional[User] = None,
+    motivo_cambio_horario: Optional[str] = None,
+    estado_anterior: Optional[str] = None,
+) -> bool:
+    """Actualiza el horario al asignar y deja trazabilidad del pedido original.
+
+    Devuelve True si el horario cambió. `hora_inicio_original` /
+    `hora_fin_original` se escriben solo la primera vez.
+    """
+    from app.services.comercial_service import registrar_evento
+
+    if hora_inicio is None and hora_fin is None:
+        return False
+
+    nuevo_inicio, nuevo_fin = resolver_horario_asignacion(sol, hora_inicio, hora_fin)
+    anterior_inicio = sol.hora_inicio
+    anterior_fin = sol.hora_fin
+    if nuevo_inicio == anterior_inicio and nuevo_fin == anterior_fin:
+        return False
+
+    if not sol.hora_inicio_original:
+        sol.hora_inicio_original = anterior_inicio
+    if not sol.hora_fin_original:
+        sol.hora_fin_original = anterior_fin
+
+    sol.hora_inicio = nuevo_inicio
+    sol.hora_fin = nuevo_fin
+
+    motivo = (motivo_cambio_horario or "").strip()
+    detalle = f"Horario {anterior_inicio}–{anterior_fin} → {nuevo_inicio}–{nuevo_fin}"
+    if motivo:
+        detalle = f"{detalle}. Motivo: {motivo}"
+    registrar_evento(
+        db,
+        sol,
+        actor,
+        ACCION_HORARIO_AJUSTADO_ASIGNACION,
+        estado_anterior if estado_anterior is not None else sol.estado,
+        sol.estado,
+        detalle,
+    )
+    return True
+
+
+def validar_asignacion(
+    db: Session,
+    sol: Solicitud,
+    recreador_ids: List[int],
+    hora_inicio: Optional[str] = None,
+    hora_fin: Optional[str] = None,
+) -> Dict[str, Any]:
     """Horas semanales ya asignadas y conflictos de horario de cada candidato.
 
     Es la fuente de verdad que antes vivía solo en el navegador
     (`EstadoModal.jsx`), donde el frontend necesitaba la lista COMPLETA de
     solicitudes para poder calcularla. Aquí se resuelve con una sola consulta
     acotada a la semana del evento.
+
+    `hora_inicio` / `hora_fin` opcionales permiten recalcular contra un horario
+    que Recreación está ajustando en el modal, sin persistirlo todavía.
     """
     ids = list(dict.fromkeys(recreador_ids or []))
     desde, hasta = rango_semana(sol.fecha_evento)
-    horas_nuevas = calc_hours(sol.hora_inicio, sol.hora_fin)
+    inicio_efectivo, fin_efectivo = resolver_horario_asignacion(sol, hora_inicio, hora_fin)
+    horas_nuevas = calc_hours(inicio_efectivo, fin_efectivo)
 
     usuarios = {u.id: u for u in db.query(User).filter(User.id.in_(ids)).all()} if ids else {}
 
@@ -704,7 +796,7 @@ def validar_asignacion(db: Session, sol: Solicitud, recreador_ids: List[int]) ->
             }
             for s in asignadas
             if s.fecha_evento == sol.fecha_evento
-            and turnos_se_solapan(sol.hora_inicio, sol.hora_fin, s.hora_inicio, s.hora_fin)
+            and turnos_se_solapan(inicio_efectivo, fin_efectivo, s.hora_inicio, s.hora_fin)
         ]
         resultado.append({
             "id": rid,
@@ -738,14 +830,31 @@ def update_solicitud_estado(
     tipo_hora_extra: Optional[str] = None,
     horas_extra: Optional[List] = None,
     creado_por_id: Optional[int] = None,
+    hora_inicio: Optional[str] = None,
+    hora_fin: Optional[str] = None,
+    motivo_cambio_horario: Optional[str] = None,
+    actor: Optional[User] = None,
 ) -> Optional[SolicitudResponse]:
     sol = db.query(Solicitud).filter(Solicitud.id == solicitud_id).first()
     if not sol:
         return None
 
+    if (hora_inicio or hora_fin) and estado != "programado":
+        raise ValueError("El horario solo se puede ajustar al asignar recreadores")
+
+    estado_anterior = sol.estado
     sol.estado = estado
 
     if estado == "programado":
+        aplicar_ajuste_horario(
+            db,
+            sol,
+            hora_inicio,
+            hora_fin,
+            actor=actor,
+            motivo_cambio_horario=motivo_cambio_horario,
+            estado_anterior=estado_anterior,
+        )
         # Validación estricta: antes se aceptaba cualquier id y la solicitud
         # quedaba "programada" con un recreador_id inexistente y la lista M2M
         # vacía, es decir, una tarea que nadie veía.

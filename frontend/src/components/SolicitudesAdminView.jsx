@@ -1,4 +1,5 @@
 import { formatHora } from '../utils/timeFormat'
+import { etiquetaHorarioAjustado } from '../utils/horarioAjustado'
 import { formatFechaCorta } from '../comercial/fechas'
 import { puedeReprogramarSolicitud, rechazoReprogramacionPendiente } from '../comercial/constants'
 import ReprogramacionPendienteCard from '../comercial/ReprogramacionPendienteCard'
@@ -150,6 +151,9 @@ function FechaHorario({ sol }) {
       <p className="text-xs text-[#64748B] mt-0.5">
         {formatHora(sol.hora_inicio)}{sol.hora_fin ? ` – ${formatHora(sol.hora_fin)}` : ''}
       </p>
+      {etiquetaHorarioAjustado(sol) && (
+        <p className="text-[10px] text-[#64748B] mt-0.5 leading-tight">{etiquetaHorarioAjustado(sol)}</p>
+      )}
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { formatHora } from '../utils/timeFormat'
+import { etiquetaHorarioAjustado } from '../utils/horarioAjustado'
 import {
   DIAS_CORTOS,
   addDays,
@@ -155,6 +156,11 @@ function TarjetaTimeline({
                   ? ` · ${formatHora(evento.hora_inicio)} – ${formatHora(evento.hora_fin)}`
                   : ''}
               </p>
+              {etiquetaHorarioAjustado(evento) && (
+                <p className={`mt-0.5 text-[10px] break-words ${enCurso ? 'text-emerald-100' : 'text-ink-400'}`}>
+                  {etiquetaHorarioAjustado(evento)}
+                </p>
+              )}
               {(evento.ciudad || evento.direccion) && (
                 <p className={`mt-1 text-[11px] break-words ${enCurso ? 'text-emerald-100' : 'text-ink-400'}`}>
                   {evento.ciudad || evento.direccion}

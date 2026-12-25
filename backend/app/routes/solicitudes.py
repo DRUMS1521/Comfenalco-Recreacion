@@ -25,6 +25,7 @@ from app.services.solicitud_service import (
     solicitud_to_response,
     update_solicitud_estado,
     validar_asignacion,
+    resolver_horario_asignacion,
     finalizar_solicitud,
     usuario_puede_ver_solicitud,
 )
@@ -245,6 +246,8 @@ def obtener_solicitud(
 def validar_asignacion_solicitud(
     solicitud_id: int,
     recreador_ids: str = Query("", description="Ids de recreador separados por coma, ej: 3,7"),
+    hora_inicio: Optional[str] = Query(None, description="Hora de inicio propuesta (HH:MM) para recalcular conflictos"),
+    hora_fin: Optional[str] = Query(None, description="Hora de fin propuesta (HH:MM) para recalcular conflictos"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -268,7 +271,12 @@ def validar_asignacion_solicitud(
             raise HTTPException(status_code=400, detail=f"Id de recreador inválido: {token}")
         ids.append(int(token))
 
-    return validar_asignacion(db, sol, ids)
+    try:
+        if hora_inicio or hora_fin:
+            resolver_horario_asignacion(sol, hora_inicio, hora_fin)
+        return validar_asignacion(db, sol, ids, hora_inicio=hora_inicio, hora_fin=hora_fin)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.patch("/{solicitud_id}/finalizar", response_model=SolicitudResponse)
@@ -328,6 +336,9 @@ def cambiar_estado(
                     recreador_ids=data.recreador_ids or [],
                     tipo_hora_extra=data.tipo_hora_extra,
                     horas_extra=data.horas_extra,
+                    hora_inicio=data.hora_inicio,
+                    hora_fin=data.hora_fin,
+                    motivo_cambio_horario=data.motivo_cambio_horario,
                 ),
             )
         except PermissionError as e:
@@ -357,6 +368,10 @@ def cambiar_estado(
             data.tipo_hora_extra,
             data.horas_extra,
             creado_por_id=current_user.id,
+            hora_inicio=data.hora_inicio,
+            hora_fin=data.hora_fin,
+            motivo_cambio_horario=data.motivo_cambio_horario,
+            actor=current_user,
         )
     except ValueError as e:
         # Asignación inválida (sin recreadores, ids inexistentes o inactivos).

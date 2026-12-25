@@ -1,4 +1,5 @@
 import { formatHora } from '../utils/timeFormat'
+import { etiquetaHorarioAjustado } from '../utils/horarioAjustado'
 import HistorialReprogramacion from '../comercial/HistorialReprogramacion'
 import AbrirEnGoogleMaps from './AbrirEnGoogleMaps'
 import ModalOverlay from './ui/ModalOverlay'
@@ -108,6 +109,9 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
             <Row label="Horario" value={sol.hora_inicio && sol.hora_fin
               ? `${formatHora(sol.hora_inicio)} – ${formatHora(sol.hora_fin)}${calcDuration(sol.hora_inicio, sol.hora_fin) ? ` (${calcDuration(sol.hora_inicio, sol.hora_fin)})` : ''}`
               : formatHora(sol.hora_inicio) || '—'} />
+            {etiquetaHorarioAjustado(sol) && (
+              <p className="col-span-2 text-xs text-ink-500">{etiquetaHorarioAjustado(sol)}</p>
+            )}
             <Row label="Ciudad" value={sol.ciudad} />
             <Row label="Dirección" value={sol.direccion} full />
             <div className="col-span-2">

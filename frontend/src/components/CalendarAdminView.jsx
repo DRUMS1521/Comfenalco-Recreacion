@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import api from '../services/api'
 import { formatHora } from '../utils/timeFormat'
+import { horarioFueAjustado } from '../utils/horarioAjustado'
 import { calcHours, getMondayOfDate as getMondayOf, toYMD } from '../utils/hours'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
@@ -25,6 +26,9 @@ function EventCard({ sol, onClick }) {
         {formatHora(sol.hora_inicio)}–{formatHora(sol.hora_fin)}
         {dur > 0 && <span className="ml-1 text-primary-300">({dur % 1 === 0 ? dur : dur.toFixed(1)}h)</span>}
       </p>
+      {horarioFueAjustado(sol) && (
+        <p className="text-primary-300 truncate leading-tight text-[10px]">Horario ajustado</p>
+      )}
       <p className="text-primary-300 truncate leading-tight text-[10px]">{sol.tipo_servicio}</p>
     </button>
   )
