@@ -1,6 +1,14 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { etiquetaPersonas, filtrarHistorial, money } from './cotizacionesHub.js'
+import {
+  etiquetaParticipantes,
+  etiquetaPersonas,
+  filtrarHistorial,
+  lineasResumen,
+  money,
+  totalHistorial,
+  valorCotizado,
+} from './cotizacionesHub.js'
 
 const ITEMS = [
   { tipo: 'turismo', consecutivo: 'CTU-2026-0001', titulo: 'Plan Tolú', cliente: 'Celsia', destino_slug: 'tolu-covenas', estado_label: 'PDF listo', personas: 20, buses: 1 },
@@ -21,5 +29,21 @@ describe('cotizacionesHub', () => {
     assert.equal(etiquetaPersonas(ITEMS[1]), '80')
     assert.equal(money(1250000), '$ 1.250.000')
     assert.equal(money(null), '—')
+  })
+
+  it('muestra raya o Por definir cuando el evento no tiene valor', () => {
+    const eventoSinValor = { tipo: 'evento', total: 0, personas: 80 }
+    const eventoNulo = { tipo: 'evento', total: null, personas: 40 }
+    const turismo = { tipo: 'turismo', total: 10800000, personas: 20, buses: 1 }
+    assert.equal(totalHistorial(eventoSinValor), '—')
+    assert.equal(totalHistorial(eventoNulo), '—')
+    assert.equal(valorCotizado(eventoSinValor), 'Por definir')
+    assert.equal(totalHistorial(turismo), '$ 10.800.000')
+    assert.equal(etiquetaParticipantes(ITEMS[1]), '80 personas')
+    assert.equal(etiquetaParticipantes(ITEMS[0]), '20 personas · 1 bus')
+    assert.deepEqual(
+      lineasResumen({ tipo: 'evento', cliente: 'Alpina', ciudad: 'Ibagué', promotor_nombre: 'Laura Gómez' }),
+      ['Empresa: Alpina', 'Ciudad: Ibagué', 'Promotor: Laura Gómez'],
+    )
   })
 })

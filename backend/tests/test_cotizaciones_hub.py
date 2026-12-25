@@ -44,10 +44,14 @@ def test_hub_unifica_turismo_y_eventos_con_metricas_reales(client, mundo):
     assert item_turismo["foto"].startswith("/turismo/")
     assert item_turismo["estado_label"] in ("PDF listo", "Enviada", "Borrador")
     assert item_turismo["total"] == turismo["total"]
+    assert item_turismo["tipo_compra_nombre"]
+    assert item_turismo["creado_por_nombre"]
 
     item_evento = next(i for i in data["items"] if i["origen"] == "evento" and i["origen_id"] == evento["id"])
     assert item_evento["cliente"] == "Celsia Tolima"
     assert item_evento["total"] is None  # el promotor no ve el monto hasta la aprobación
+    assert item_evento["ciudad"] == "Ibagué"
+    assert item_evento["promotor_nombre"]
 
 
 def test_hub_filtra_por_tipo_y_busqueda(client, mundo):

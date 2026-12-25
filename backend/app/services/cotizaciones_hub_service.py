@@ -86,6 +86,9 @@ def _item_turismo(cot: Dict[str, Any]) -> Dict[str, Any]:
         "foto": f"/turismo/{slug}.jpg" if slug else None,
         "nombre_destinatario": cot.get("nombre_destinatario"),
         "correo_destino": cot.get("correo_destino"),
+        "tipo_compra_nombre": cot.get("tipo_compra_nombre"),
+        "destino_duracion": cot.get("destino_duracion"),
+        "creado_por_nombre": cot.get("creado_por_nombre"),
     }
 
 
@@ -108,6 +111,10 @@ def _item_evento(cot: Dict[str, Any]) -> Dict[str, Any]:
         "destino_slug": None,
         "foto": None,
         "linea_evento": cot.get("linea"),
+        "ciudad": cot.get("ciudad"),
+        "lugar": cot.get("lugar"),
+        "fecha_tentativa": cot.get("fecha_tentativa"),
+        "promotor_nombre": cot.get("promotor_nombre"),
     }
 
 
