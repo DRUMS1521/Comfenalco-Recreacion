@@ -19,9 +19,9 @@ describe('calendario del jefe de mercadeo', () => {
     )
   })
 
-  it('gestor y promotor siguen abriendo en Mes', () => {
-    assert.equal(vistaInicialCalendario('gestor'), 'mes')
-    assert.equal(vistaInicialCalendario('promotor'), 'mes')
+  it('gestor y promotor también abren en Día', () => {
+    assert.equal(vistaInicialCalendario('gestor'), 'dia')
+    assert.equal(vistaInicialCalendario('promotor'), 'dia')
   })
 
   it('oculta las pestañas internas solo en la ventana de Calendario', () => {

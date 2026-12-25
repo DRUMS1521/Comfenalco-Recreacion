@@ -19,7 +19,10 @@ export default function useSolicitudesRango(desde, hasta) {
   const recargar = useCallback(() => setTick((n) => n + 1), [])
 
   useEffect(() => {
-    if (!desde || !hasta) return
+    if (!desde || !hasta) {
+      setCargando(false)
+      return
+    }
     let cancelado = false
     setCargando(true)
     setError(null)

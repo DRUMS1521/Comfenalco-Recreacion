@@ -8,12 +8,14 @@ import CalendarioDetalleModal, {
   nombrePromotorEvento,
   nombresRecreadoresEvento,
 } from './CalendarioDetalleModal'
-import { VISTAS_CALENDARIO, vistaInicialCalendario } from './calendarioVista'
+import { vistaInicialCalendario } from './calendarioVista'
+import CalendarDayView from '../components/CalendarDayView'
+import CalendarVistaTabs from '../components/CalendarVistaTabs'
+import { rangoCargaDia, ymdLocal } from '../components/calendar/calendarioDia'
 
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const DIAS_FULL = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
-const VISTAS = VISTAS_CALENDARIO
 
 function ymd(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -44,8 +46,7 @@ function finMes(fecha) {
 
 function rangoVisible(vista, cursor) {
   if (vista === 'dia') {
-    const key = ymd(cursor)
-    return { desde: key, hasta: key }
+    return rangoCargaDia(cursor)
   }
   if (vista === 'semana') {
     const lunes = lunesDe(cursor)
@@ -163,8 +164,11 @@ function TarjetaEvento({ evento, onOpen, compact = false }) {
 export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
   const hoy = new Date()
   hoy.setHours(0, 0, 0, 0)
-  const [vista, setVista] = useState(() => vistaInicialCalendario(rol))
-  const [cursor, setCursor] = useState(hoy)
+  const [vista, setVista] = useState(() => vistaInicialCalendario())
+  const [cursor, setCursor] = useState(() => {
+    const [y, m, d] = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }).split('-').map(Number)
+    return new Date(y, m - 1, d)
+  })
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -248,22 +252,7 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
           <span className="text-[10px] uppercase tracking-wider text-ink-400 font-semibold break-words">{alcance} · solo lectura</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-md border border-[#E5E7EB] overflow-hidden" role="tablist" aria-label="Vista del calendario">
-            {VISTAS.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={vista === key}
-                onClick={() => setVista(key)}
-                className={`min-h-[40px] px-3 py-1.5 text-xs font-semibold ${
-                  vista === key ? 'bg-[#1A6B3A] text-white' : 'bg-white text-ink-600 hover:bg-ink-50'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <CalendarVistaTabs vista={vista} onChange={setVista} />
           {rol !== 'promotor' && (
             <label className="inline-flex items-center gap-2 text-xs text-ink-600">
               <input
@@ -285,6 +274,7 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
           </AlertBanner>
         )}
 
+        {vista !== 'dia' && (
         <div className="flex items-center justify-between gap-2 mb-3">
           <button type="button" className="btn-secondary btn-sm" onClick={() => mover(-1)}>Anterior</button>
           <div className="text-center min-w-0">
@@ -293,6 +283,7 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
           </div>
           <button type="button" className="btn-secondary btn-sm" onClick={() => mover(1)}>Siguiente</button>
         </div>
+        )}
 
         {loading ? (
           <div className="py-10 text-center text-ink-400 text-sm">Cargando calendario…</div>
@@ -378,14 +369,15 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
             )}
 
             {vista === 'dia' && (
-              <div className="space-y-2">
-                {(porFecha[ymd(cursor)] || []).length === 0 && (
-                  <p className="py-8 text-center text-sm text-ink-400">No hay solicitudes programadas este día</p>
-                )}
-                {(porFecha[ymd(cursor)] || []).map((e) => (
-                  <TarjetaEvento key={e.id} evento={e} onOpen={abrirDetalle} />
-                ))}
-              </div>
+              <CalendarDayView
+                fecha={cursor}
+                onFechaChange={setCursor}
+                eventosRango={visibles}
+                eventosDia={porFecha[ymdLocal(cursor)] || porFecha[ymd(cursor)] || []}
+                cargando={false}
+                puedeAsignar={false}
+                onVerDetalle={abrirDetalle}
+              />
             )}
 
             <div className="flex flex-wrap gap-2 mt-3 text-[10px] text-ink-500">

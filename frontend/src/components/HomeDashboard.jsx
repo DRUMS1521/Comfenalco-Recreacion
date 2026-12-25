@@ -338,7 +338,7 @@ export default function HomeDashboard({ onNavigate }) {
               <h2 className="text-sm font-bold text-[var(--cf-text)]">{timeline.titulo || 'Agenda · Ahora y siguiente'}</h2>
               <button
                 type="button"
-                onClick={() => ir({ tab: 'calendario', vista: data?.rol === 'jefe_mercadeo' ? 'dia' : undefined })}
+                onClick={() => ir({ tab: 'calendario', vista: 'dia' })}
                 className="shrink-0 whitespace-nowrap text-xs font-semibold text-[#16A34A]"
               >
                 Ver calendario →
