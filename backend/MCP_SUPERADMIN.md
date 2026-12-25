@@ -10,7 +10,7 @@ Los tokens se guardan como hash SHA-256. El valor en claro se muestra una sola v
 
 Servidor MCP embebido en el backend FastAPI. Expone Streamable HTTP en `/mcp` y es compatible con clientes MCP estándar (Grok Bot, Cursor, Claude Desktop).
 
-El SDK oficial `mcp` no importa con las versiones fijadas del proyecto (`pydantic==2.10.0`, `fastapi==0.115.0`). Esta v1 implementa JSON-RPC 2.0 según MCP 2025-03-26 sobre Streamable HTTP, sin cambiar esas dependencias.
+El SDK oficial `mcp` no importa con las versiones fijadas del proyecto (`pydantic==2.10.0`, `fastapi==0.168.5`). Esta v1 implementa JSON-RPC 2.0 según MCP 2025-03-26 sobre Streamable HTTP, sin cambiar esas dependencias.
 
 ## Configurar el token
 
