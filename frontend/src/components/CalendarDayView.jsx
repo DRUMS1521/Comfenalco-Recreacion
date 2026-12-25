@@ -1,5 +1,6 @@
 import { formatHora } from '../utils/timeFormat'
 import { horarioRecreador, textoJornadaOperativa } from '../utils/horarioAjustado'
+import { nombreEmpresaSinNit } from '../utils/empresa'
 import {
   DIAS_CORTOS,
   addDays,
@@ -152,7 +153,7 @@ function TarjetaTimeline({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <h4 className={`text-sm font-bold leading-snug break-words ${enCurso ? 'text-white' : 'text-[#0F172A]'}`}>
-                {evento.empresa}
+                {nombreEmpresaSinNit(evento.empresa)}
               </h4>
               <p className={`mt-0.5 text-xs break-words ${enCurso ? 'text-emerald-100' : 'text-ink-500'}`}>
                 {evento.tipo_servicio}
