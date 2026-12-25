@@ -205,6 +205,8 @@ def confirmar_validacion(db: Session, solicitud_id: int, gestor: User) -> Solici
     sol.fecha_validacion_comercial = ahora
     sol.motivo_devolucion = None
     registrar_evento(db, sol, gestor, ACCION_CONFIRMADA, anterior, ESTADO_PENDIENTE)
+    from app.services.notificacion_service import notificar_validacion_comercial
+    notificar_validacion_comercial(db, sol, gestor)
     db.commit()
     db.refresh(sol)
     return _enrich(sol, db=db)
@@ -246,6 +248,8 @@ def devolver_al_promotor(
     sol.motivo_devolucion = motivo
     sol.veces_devuelta = (sol.veces_devuelta or 0) + 1
     registrar_evento(db, sol, gestor, accion, anterior, ESTADO_POR_CORREGIR, motivo)
+    from app.services.notificacion_service import notificar_devolucion_promotor
+    notificar_devolucion_promotor(db, sol, gestor, motivo)
     db.commit()
     db.refresh(sol)
     return _enrich(sol, db=db)
@@ -281,6 +285,8 @@ def solucionar_y_reenviar(
         db, sol, gestor, ACCION_SOLUCIONADA, anterior, ESTADO_PENDIENTE, nota,
         cambios=diff_campos(antes, snapshot_campos(sol)),
     )
+    from app.services.notificacion_service import notificar_solucion_gestor
+    notificar_solucion_gestor(db, sol, gestor)
     db.commit()
     db.refresh(sol)
     return _enrich(sol, db=db)
@@ -317,6 +323,8 @@ def corregir_y_reenviar(
         db, sol, promotor, ACCION_REENVIADA_PROMOTOR, anterior, ESTADO_VALIDACION,
         cambios=diff_campos(antes, snapshot_campos(sol)),
     )
+    from app.services.notificacion_service import notificar_correccion_promotor
+    notificar_correccion_promotor(db, sol, promotor)
     db.commit()
     db.refresh(sol)
     return _enrich(sol, db=db)
@@ -339,6 +347,8 @@ def recreacion_devuelve(
     registrar_evento(
         db, sol, admin, ACCION_DEVUELTA_RECREACION, anterior, ESTADO_DEVUELTA_RECREACION, motivo
     )
+    from app.services.notificacion_service import notificar_devolucion_recreacion
+    notificar_devolucion_recreacion(db, sol, admin, motivo)
 
 
 def _periodo(fecha_desde: Optional[str], fecha_hasta: Optional[str]):

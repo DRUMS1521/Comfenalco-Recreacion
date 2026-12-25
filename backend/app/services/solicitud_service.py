@@ -228,6 +228,13 @@ def create_solicitud(
         raise
     db.refresh(solicitud)
     try:
+        from app.services.notificacion_service import notificar_solicitud_creada
+        notificar_solicitud_creada(db, solicitud, creador)
+        db.commit()
+    except Exception as e:  # noqa: BLE001
+        db.rollback()
+        print(f"[NOTIF ERROR] No se pudo notificar la solicitud creada: {e}")
+    try:
         send_solicitud_email(solicitud)
     except Exception as e:
         print(f"[EMAIL ERROR] No se pudo enviar el correo: {e}")
@@ -677,6 +684,8 @@ def finalizar_solicitud(
         motivo=observacion or None,
         resumen="Solicitud finalizada",
     )
+    from app.services.notificacion_service import notificar_finalizacion
+    notificar_finalizacion(db, sol, actor, observacion or "")
     db.commit()
     db.refresh(sol)
     return _enrich(sol, db=db)
@@ -896,6 +905,11 @@ def update_solicitud_estado(
 
     estado_anterior = sol.estado
     recreadores_antes = [r.full_name or r.username for r in (sol.recreadores or [])]
+    ids_antes = [r.id for r in (sol.recreadores or [])]
+    if sol.recreador_id and sol.recreador_id not in ids_antes:
+        ids_antes.append(sol.recreador_id)
+    from app.services.horas_utils import horario_efectivo_de
+    jornada_antes = horario_efectivo_de(sol)
     sol.estado = estado
     if estado == "por corregir" and motivo:
         sol.motivo_devolucion = motivo.strip()
@@ -1010,6 +1024,26 @@ def update_solicitud_estado(
         cambios=cambios,
         resumen=resumen,
     )
+
+    from app.services.notificacion_service import (
+        notificar_asignacion,
+        notificar_devolucion_promotor,
+    )
+    if estado == "programado":
+        ids_despues = [r.id for r in (sol.recreadores or [])]
+        jornada_despues = horario_efectivo_de(sol)
+        hay_extras = bool(sol.horas_extra_clasificadas) or bool(tipo_hora_extra)
+        notificar_asignacion(
+            db,
+            sol,
+            actor,
+            ids_antes,
+            ids_despues,
+            jornada_cambio=jornada_antes != jornada_despues,
+            horas_extra=hay_extras,
+        )
+    elif estado == "por corregir":
+        notificar_devolucion_promotor(db, sol, actor, motivo or sol.motivo_devolucion or "")
 
     db.commit()
     db.refresh(sol)

@@ -300,6 +300,20 @@ def crear_cotizacion(db: Session, data, user_id: int) -> Dict[str, Any]:
         db.commit()
 
     db.refresh(cot)
+    try:
+        from app.models.user import User as _User
+        from app.services.notificacion_service import cotizadores_y_admin, notificar_cotizacion
+        actor = db.query(_User).filter(_User.id == user_id).first()
+        notificar_cotizacion(
+            db,
+            actor=actor,
+            titulo=f"Nueva cotización {cot.numero}",
+            mensaje=f"{cot.cliente} · {cot.numero} quedó en {cot.estado}.",
+            destinatarios=cotizadores_y_admin(db),
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
     return _enrich(db, cot)
 
 
@@ -327,10 +341,28 @@ def actualizar_cotizacion(db: Session, cot: Cotizacion, data) -> Dict[str, Any]:
     return _enrich(db, cot)
 
 
-def cambiar_estado(db: Session, cot: Cotizacion, estado: str) -> Dict[str, Any]:
+def cambiar_estado(db: Session, cot: Cotizacion, estado: str, actor=None) -> Dict[str, Any]:
+    anterior = cot.estado
     cot.estado = estado
     db.commit()
     db.refresh(cot)
+    try:
+        from app.models.user import User as _User
+        from app.services.notificacion_service import cotizadores_y_admin, notificar_cotizacion
+        destinos = list(cotizadores_y_admin(db))
+        creador = db.query(_User).filter(_User.id == cot.creado_por_id).first()
+        if creador:
+            destinos.append(creador)
+        notificar_cotizacion(
+            db,
+            actor=actor,
+            titulo=f"Cotización {cot.numero}: {anterior} → {cot.estado}",
+            mensaje=f"{cot.cliente} · el estado pasó de {anterior} a {cot.estado}.",
+            destinatarios=destinos,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
     return _enrich(db, cot)
 
 

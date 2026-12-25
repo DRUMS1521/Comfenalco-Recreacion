@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import useAuth from '../hooks/useAuth'
 import ThemeToggler from './ui/ThemeToggler'
+import NotificationBell from './NotificationBell'
 import logo from '../assets/logo-comfenalco.svg'
 import { Home } from 'lucide-react'
 import { etiquetaCargoUsuario } from '../utils/userDirectory'
@@ -375,6 +376,7 @@ export default function Sidebar({
           </p>
         </div>
       </div>
+      <NotificationBell variant="mobile" />
       <ThemeToggler className="shrink-0" />
       <div
         className="w-9 h-9 rounded-full bg-[#1A6B3A] flex items-center justify-center shrink-0
