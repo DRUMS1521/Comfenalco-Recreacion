@@ -389,3 +389,35 @@ html.dark .text-\[\#9F1239\],
 html.dark .text-\[\#BE123C\] { color: #FDA4AF !important; }
 html.dark .text-emerald-100 { color: #D1FAE5 !important; }
 html.dark .bg-\[\#D1D5DB\] { background-color: #334155 !important; }
+
+/* Horas diarias del cronograma semanal: contraste propio en claro y oscuro. */
+.daily-hours-badge--ok {
+  background-color: #ECFDF5;
+  color: #166534;
+  border-color: #BBF7D0;
+}
+.daily-hours-badge--long {
+  background-color: #FFFBEB;
+  color: #B45309;
+  border-color: #FDE68A;
+}
+.daily-hours-badge--overload {
+  background-color: #FFF1F2;
+  color: #9F1239;
+  border-color: #FECDD3;
+}
+html.dark .daily-hours-badge--ok {
+  background-color: rgba(34, 197, 94, 0.18);
+  color: #86EFAC;
+  border-color: rgba(52, 211, 153, 0.4);
+}
+html.dark .daily-hours-badge--long {
+  background-color: rgba(251, 191, 36, 0.18);
+  color: #FCD34D;
+  border-color: rgba(251, 191, 36, 0.4);
+}
+html.dark .daily-hours-badge--overload {
+  background-color: rgba(248, 113, 113, 0.18);
+  color: #FDA4AF;
+  border-color: rgba(251, 113, 133, 0.4);
+}

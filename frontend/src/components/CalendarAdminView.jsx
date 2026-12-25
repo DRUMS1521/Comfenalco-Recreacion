@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import api from '../services/api'
 import { formatHora } from '../utils/timeFormat'
-import { calcHours, getMondayOfDate as getMondayOf, toYMD } from '../utils/hours'
+import { acumularHorasSemana, calcHours, getMondayOfDate as getMondayOf, toYMD } from '../utils/hours'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
+import DailyHoursBadge from './DailyHoursBadge'
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const DIAS_FULL   = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
@@ -76,23 +77,9 @@ export default function CalendarAdminView({ onVerDetalle }) {
   )
 
   // Índice: recreador_id → día → [solicitudes]
-  // Una solicitud aparece en la fila de CADA recreador asignado
-  const byRecreadorDay = {}
-  const horasPorRecreador = {}
-
-  programadas.forEach((s) => {
-    const ids = s.recreadores_asignados?.length
-      ? s.recreadores_asignados.map((r) => r.id)
-      : s.recreador_id ? [s.recreador_id] : []
-
-    ids.forEach((recId) => {
-      if (!byRecreadorDay[recId]) byRecreadorDay[recId] = {}
-      if (!byRecreadorDay[recId][s.fecha_evento]) byRecreadorDay[recId][s.fecha_evento] = []
-      byRecreadorDay[recId][s.fecha_evento].push(s)
-      const hrs = calcHours(s.hora_inicio, s.hora_fin)
-      horasPorRecreador[recId] = (horasPorRecreador[recId] || 0) + hrs
-    })
-  })
+  // Una solicitud aparece en la fila de CADA recreador asignado.
+  // Las horas diarias usan calcHours, igual que el acumulado semanal de la fila.
+  const { byRecreadorDay, horasPorRecreador, horasPorRecreadorDia } = acumularHorasSemana(programadas)
 
   const LIMITE_HORAS = 42
 
@@ -161,7 +148,7 @@ export default function CalendarAdminView({ onVerDetalle }) {
           <p className="text-sm">No hay recreadores registrados</p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-ink-200">
+        <div className="overflow-x-auto rounded-md border border-ink-200" data-testid="cronograma-semanal">
           <table className="w-full border-collapse min-w-[640px]">
             <thead>
               <tr className="bg-ink-50">
@@ -234,14 +221,20 @@ export default function CalendarAdminView({ onVerDetalle }) {
                       const ymd = toYMD(day)
                       const isHoy = ymd === today
                       const eventos = tareasPorDia[ymd] || []
+                      const horasDia = horasPorRecreadorDia[rec.id]?.[ymd] || 0
                       return (
                         <td key={ymd}
                           className={`px-1.5 py-1.5 align-top border-r border-ink-100 last:border-r-0 min-h-[52px] ${isHoy ? 'bg-primary-50/30' : ''}`}>
                           {eventos.length === 0
                             ? <EmptyCell />
-                            : eventos.map((ev) => (
-                                <EventCard key={ev.id} sol={ev} onClick={onVerDetalle} />
-                              ))
+                            : (
+                              <>
+                                <DailyHoursBadge hours={horasDia} eventCount={eventos.length} />
+                                {eventos.map((ev) => (
+                                  <EventCard key={ev.id} sol={ev} onClick={onVerDetalle} />
+                                ))}
+                              </>
+                            )
                           }
                         </td>
                       )
