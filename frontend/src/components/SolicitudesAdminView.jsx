@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react'
 import { formatHora } from '../utils/timeFormat'
 import { textoJornadaOperativa } from '../utils/horarioAjustado'
 import { formatFechaCorta } from '../comercial/fechas'
@@ -6,6 +8,12 @@ import ReprogramacionPendienteCard from '../comercial/ReprogramacionPendienteCar
 import { SkeletonList } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
 import HexagonPattern from './ui/HexagonPattern'
+import {
+  contarFiltrosActivos,
+  etiquetaBotonFiltros,
+  panelFiltrosInicial,
+  togglePanelFiltros,
+} from './solicitudesFiltros'
 
 const PAGE_SIZES = [20, 50, 100]
 
@@ -341,6 +349,16 @@ export default function SolicitudesAdminView({
   listaRef,
 }) {
   const nombre = nombreLimpio(user)
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(panelFiltrosInicial)
+  const filtrosActivos = contarFiltrosActivos({
+    search,
+    incluirAdmin,
+    fechaDesde,
+    fechaHasta,
+    filtroEstado,
+    sortDir,
+    tipoSolicitud,
+  })
   const items = pagina.items || []
   const totalPages = pagina.total_pages ?? pagina.pages ?? 0
   const totalResultados = pagina.total || 0
@@ -560,8 +578,8 @@ export default function SolicitudesAdminView({
         )}
 
         <section ref={listaRef} className="bg-white border border-[#E5E7EB] rounded-xl overflow-hidden" data-testid="solicitudes-lista">
-          <div className="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-[#E5E7EB] space-y-2.5 sm:space-y-3" data-testid="solicitudes-filtros">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-[#E5E7EB] space-y-2.5" data-testid="solicitudes-filtros">
+            <div className="flex flex-col gap-2">
               <div className="flex items-center gap-1.5 flex-wrap" role="tablist" aria-label="Colas de solicitudes">
                 {tabs.map((tab) => {
                   const activo = tipoSolicitud === tab.key
@@ -583,9 +601,53 @@ export default function SolicitudesAdminView({
                   )
                 })}
               </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  data-testid="btn-filtros-busqueda"
+                  aria-expanded={filtrosAbiertos}
+                  aria-controls="solicitudes-filtros-panel"
+                  aria-label={etiquetaBotonFiltros(filtrosActivos)}
+                  onClick={() => setFiltrosAbiertos((abierto) => togglePanelFiltros(abierto))}
+                  className="solicitudes-filtros-toggle inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold"
+                >
+                  <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Filtros y búsqueda</span>
+                  {filtrosActivos > 0 && (
+                    <span className="solicitudes-filtros-badge" data-testid="filtros-activos-badge">
+                      {filtrosActivos}
+                    </span>
+                  )}
+                  <ChevronDown
+                    className={`solicitudes-filtros-chevron h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
+                      filtrosAbiertos ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {filtrosActivos > 0 && (
+                  <button
+                    type="button"
+                    data-testid="btn-limpiar-filtros"
+                    onClick={limpiarFiltros}
+                    className="solicitudes-filtros-limpiar text-xs font-semibold"
+                  >
+                    Limpiar
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div
+              id="solicitudes-filtros-panel"
+              data-testid="solicitudes-filtros-panel"
+              hidden={!filtrosAbiertos}
+              className={filtrosAbiertos ? 'space-y-2.5 pt-1' : undefined}
+            >
               {resumen.administrativas > 0 && (
                 <label
-                  className="inline-flex items-center gap-2 text-xs text-[#475569] cursor-pointer select-none shrink-0"
+                  className="inline-flex items-center gap-2 text-xs text-[#475569] cursor-pointer select-none"
                   title="Las tareas administrativas del cronograma migrado se ocultan por defecto"
                 >
                   <button
@@ -601,82 +663,92 @@ export default function SolicitudesAdminView({
                   Incluir administrativas ({resumen.administrativas})
                 </label>
               )}
-            </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-12 gap-2">
-              <div className="relative col-span-2 lg:col-span-4 min-w-0">
-                <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94A3B8]"
-                  fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Buscar empresa, ciudad, servicio..."
-                  className="field-input pl-8 py-2 text-xs bg-white border-[#E5E7EB] w-full"
-                />
+              <div className="grid grid-cols-2 lg:grid-cols-12 gap-2">
+                <div className="relative col-span-2 lg:col-span-4 min-w-0">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94A3B8]" aria-hidden="true" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Buscar empresa, ciudad, servicio..."
+                    data-testid="solicitudes-buscar"
+                    className="field-input pl-8 pr-9 py-2 text-xs bg-white border-[#E5E7EB] w-full"
+                  />
+                  {search ? (
+                    <button
+                      type="button"
+                      data-testid="btn-limpiar-busqueda"
+                      aria-label="Limpiar búsqueda"
+                      onClick={() => setSearch('')}
+                      className="solicitudes-buscar-limpiar absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded-md"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+                <label className="min-w-0 lg:col-span-2">
+                  <span className="solicitudes-filtro-fecha-label">Desde</span>
+                  <input
+                    type="date"
+                    value={fechaDesde}
+                    onChange={(e) => setFechaDesde(e.target.value)}
+                    aria-label="Desde"
+                    data-testid="solicitudes-fecha-desde"
+                    className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-full"
+                  />
+                </label>
+                <label className="min-w-0 lg:col-span-2">
+                  <span className="solicitudes-filtro-fecha-label">Hasta</span>
+                  <input
+                    type="date"
+                    value={fechaHasta}
+                    onChange={(e) => setFechaHasta(e.target.value)}
+                    aria-label="Hasta"
+                    data-testid="solicitudes-fecha-hasta"
+                    className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-full"
+                  />
+                </label>
+                <label className="min-w-0 lg:col-span-2">
+                  <span className="sr-only">Estado</span>
+                  <select
+                    value={filtroEstado || 'todas'}
+                    onChange={(e) => aplicarEstado(e.target.value)}
+                    aria-label="Estado"
+                    className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-full"
+                  >
+                    <option value="pendiente">Pendientes</option>
+                    <option value="programado">Programadas</option>
+                    <option value="finalizado">Finalizadas</option>
+                    <option value="por corregir">Por corregir</option>
+                    <option value="todas">Todas</option>
+                  </select>
+                </label>
+                <label className="min-w-0 lg:col-span-2">
+                  <span className="sr-only">Orden</span>
+                  <select
+                    value={sortDir}
+                    onChange={(e) => setSortDir(e.target.value)}
+                    aria-label="Orden"
+                    className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-full"
+                  >
+                    <option value="asc">Más antigua primero</option>
+                    <option value="desc">Más reciente primero</option>
+                  </select>
+                </label>
               </div>
-              <label className="min-w-0 lg:col-span-2">
-                <span className="sr-only">Desde</span>
-                <input
-                  type="date"
-                  value={fechaDesde}
-                  onChange={(e) => setFechaDesde(e.target.value)}
-                  aria-label="Desde"
-                  className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-full"
-                />
-              </label>
-              <label className="min-w-0 lg:col-span-2">
-                <span className="sr-only">Hasta</span>
-                <input
-                  type="date"
-                  value={fechaHasta}
-                  onChange={(e) => setFechaHasta(e.target.value)}
-                  aria-label="Hasta"
-                  className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-full"
-                />
-              </label>
-              <label className="min-w-0 lg:col-span-2">
-                <span className="sr-only">Estado</span>
-                <select
-                  value={filtroEstado || 'todas'}
-                  onChange={(e) => aplicarEstado(e.target.value)}
-                  aria-label="Estado"
-                  className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-full"
-                >
-                  <option value="pendiente">Pendientes</option>
-                  <option value="programado">Programadas</option>
-                  <option value="finalizado">Finalizadas</option>
-                  <option value="por corregir">Por corregir</option>
-                  <option value="todas">Todas</option>
-                </select>
-              </label>
-              <label className="min-w-0 lg:col-span-2">
-                <span className="sr-only">Orden</span>
-                <select
-                  value={sortDir}
-                  onChange={(e) => setSortDir(e.target.value)}
-                  aria-label="Orden"
-                  className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-full"
-                >
-                  <option value="asc">Más antigua primero</option>
-                  <option value="desc">Más reciente primero</option>
-                </select>
-              </label>
+              {(hayFiltrosActivos || filtrosActivos > 0) && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={limpiarFiltros}
+                    className="solicitudes-filtros-limpiar text-xs font-semibold"
+                  >
+                    Limpiar filtros
+                  </button>
+                </div>
+              )}
             </div>
-            {hayFiltrosActivos && (
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={limpiarFiltros}
-                  className="text-xs font-semibold text-[#1A6B3A] hover:underline"
-                >
-                  Limpiar filtros
-                </button>
-              </div>
-            )}
           </div>
 
           {loading ? (

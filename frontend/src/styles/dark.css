@@ -379,6 +379,90 @@ html.dark .solicitud-card-btn-ghost {
   color: #E2E8F0 !important;
 }
 
+/* Panel desplegable de filtros en Solicitudes: contraste nítido en claro y oscuro. */
+.solicitudes-filtros-toggle {
+  background-color: #FFFFFF;
+  border-color: #E5E7EB;
+  color: #0F172A;
+}
+.solicitudes-filtros-toggle:hover {
+  border-color: #1A6B3A;
+  color: #1A6B3A;
+}
+.solicitudes-filtros-toggle[aria-expanded='true'] {
+  border-color: #1A6B3A;
+  color: #14532D;
+  background-color: #F0FDF4;
+}
+.solicitudes-filtros-badge {
+  display: inline-flex;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 0 0.3rem;
+  background-color: #1A6B3A;
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+.solicitudes-filtros-limpiar {
+  color: #1A6B3A;
+}
+.solicitudes-filtros-limpiar:hover {
+  text-decoration: underline;
+}
+.solicitudes-filtro-fecha-label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #334155;
+}
+.solicitudes-buscar-limpiar {
+  color: #64748B;
+}
+.solicitudes-buscar-limpiar:hover {
+  color: #0F172A;
+  background-color: #F1F5F9;
+}
+
+html.dark .solicitudes-filtros-toggle {
+  background-color: #1E293B !important;
+  border-color: #334155 !important;
+  color: #F8FAFC !important;
+}
+html.dark .solicitudes-filtros-toggle:hover,
+html.dark .solicitudes-filtros-toggle[aria-expanded='true'] {
+  border-color: #34D399 !important;
+  color: #6EE7B7 !important;
+  background-color: #12241C !important;
+}
+html.dark .solicitudes-filtros-badge {
+  background-color: #22C55E !important;
+  color: #052E16 !important;
+}
+html.dark .solicitudes-filtros-limpiar {
+  color: #34D399 !important;
+}
+html.dark .solicitudes-filtro-fecha-label {
+  color: #E2E8F0 !important;
+}
+html.dark .solicitudes-buscar-limpiar {
+  color: #CBD5E1 !important;
+}
+html.dark .solicitudes-buscar-limpiar:hover {
+  color: #F8FAFC !important;
+  background-color: #334155 !important;
+}
+html.dark .solicitudes-filtros-chevron {
+  color: inherit;
+}
+
 /* Vista Día: timeline y banda de recreadores */
 html.dark .bg-\[\#FFF1F2\],
 html.dark .bg-\[\#FFE4E6\] {
