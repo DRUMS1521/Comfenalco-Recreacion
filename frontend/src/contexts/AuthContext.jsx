@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import { clearAuthStorage, readAuth, writeAuth } from '../services/authStorage'
+import api from '../services/api'
 
 const AuthContext = createContext(null)
 
@@ -21,7 +22,17 @@ export function AuthProvider({ children }) {
     writeAuth(userData)
   }
 
-  const logout = () => {
+  const actualizarSesion = (userData) => {
+    setUser(userData)
+    writeAuth(userData)
+  }
+
+  const logout = async () => {
+    try {
+      await api.post('/auth/logout')
+    } catch {
+      /* Best-effort: si el token ya expiró, igual cerramos la sesión local. */
+    }
     setUser(null)
     clearAuthStorage()
     // El historial del asistente vive en la sesión: al cerrar sesión se borra.
@@ -31,7 +42,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, logout, loading, actualizarSesion }}>
       {children}
     </AuthContext.Provider>
   )

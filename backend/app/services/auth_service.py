@@ -9,14 +9,20 @@ from app.core.database import get_db
 security = HTTPBearer()
 
 
-def authenticate_user(db: Session, username: str, password: str):
-    user = db.query(User).filter(User.username == username.strip()).first()
-    if not user or not verify_password(password, user.hashed_password):
-        return None
-    if not user.is_active:
-        return None
+def _token_version(user: User) -> int:
+    valor = getattr(user, "token_version", None)
+    try:
+        return int(valor) if valor is not None else 1
+    except (TypeError, ValueError):
+        return 1
 
-    token = create_access_token({"sub": str(user.id), "username": user.username})
+
+def emitir_token_usuario(user: User) -> TokenResponse:
+    token = create_access_token({
+        "sub": str(user.id),
+        "username": user.username,
+        "tv": _token_version(user),
+    })
     return TokenResponse(
         access_token=token,
         user_id=user.id,
@@ -35,6 +41,19 @@ def authenticate_user(db: Session, username: str, password: str):
     )
 
 
+def revocar_sesiones(user: User) -> None:
+    user.token_version = _token_version(user) + 1
+
+
+def authenticate_user(db: Session, username: str, password: str):
+    user = db.query(User).filter(User.username == username.strip()).first()
+    if not user or not verify_password(password, user.hashed_password):
+        return None
+    if not user.is_active:
+        return None
+    return emitir_token_usuario(user)
+
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
     db: Session = Depends(get_db),
@@ -50,5 +69,23 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuario no encontrado",
+        )
+    tv = payload.get("tv")
+    if tv is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token inválido o expirado",
+        )
+    try:
+        tv_token = int(tv)
+    except (TypeError, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token inválido o expirado",
+        )
+    if tv_token != _token_version(user):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token inválido o expirado",
         )
     return user

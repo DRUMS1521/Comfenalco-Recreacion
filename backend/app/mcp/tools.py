@@ -620,6 +620,8 @@ def create_user(
         raise ToolError("email es obligatorio y debe ser válido")
     if not password:
         raise ToolError("password es obligatorio")
+    if len(password) < 6:
+        raise ToolError("La contraseña debe tener mínimo 6 caracteres")
     if db.query(User).filter(User.username == username).first():
         raise ToolError("El usuario ya existe")
     if db.query(User).filter(User.email == email).first():

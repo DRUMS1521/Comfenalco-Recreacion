@@ -116,10 +116,11 @@ def test_listados_comerciales_queries_constantes(client, mundo, db, engine):
 
 def test_busqueda_empresas_nit_sin_cargar_todo_en_python(client, mundo):
     hp = login(client, "promo1")
-    r = client.get("/empresas/", params={"q": "860003020"}, headers=hp)
+    r = client.get("/empresas/catalogo", params={"q": "860003020"}, headers=hp)
     assert r.status_code == 200
-    assert any(e["nit"] == "860.003.020-1" for e in r.json())
-    r2 = client.get("/empresas/", params={"q": "alp"}, headers=hp)
+    assert any(e["nombre"] == "Banco Agrario" for e in r.json())
+    assert all("nit" not in e and "celular" not in e for e in r.json())
+    r2 = client.get("/empresas/catalogo", params={"q": "alp"}, headers=hp)
     assert any(e["nombre"] == "Alpina S.A." for e in r2.json())
 
 

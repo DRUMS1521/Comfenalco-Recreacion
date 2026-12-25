@@ -1,10 +1,15 @@
 import logging
-import secrets
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import IntegrityError
-from app.core.config import settings
+from app.core.config import (
+    debe_ejecutar_seeds_arranque,
+    docs_deshabilitados,
+    password_semilla,
+    settings,
+    validar_secret_key_produccion,
+)
 from app.core.database import Base, engine, SessionLocal
 from app.core.migrations import aplicar_migraciones
 from app.core.startup_lock import lock_arranque
@@ -34,17 +39,13 @@ from app.models.cotizacion_evento import (  # noqa: F401
 logger = logging.getLogger("comfenalco")
 
 
-def _password_de_sembrado() -> str:
+def _password_de_sembrado() -> str | None:
     """Contraseña para los usuarios sembrados.
 
-    Ya no hay contraseñas en el código: se toma de SEED_PASSWORD_DEFAULT y, si no
-    está definida, se genera una aleatoria que se escribe una sola vez en el log
-    (así no quedan credenciales públicas en el repositorio y el sistema tampoco se
-    queda sin acceso).
+    Solo se toma de SEED_PASSWORD_DEFAULT. Si está vacía no hay fallback:
+    se omite la creación de usuarios demo y el log no revela ninguna clave.
     """
-    if settings.SEED_PASSWORD_DEFAULT:
-        return settings.SEED_PASSWORD_DEFAULT
-    return secrets.token_urlsafe(12)
+    return password_semilla()
 
 
 def _usuario_existente(db, username: str, email: str):
@@ -87,17 +88,15 @@ def _seed_users_if_empty():
         if count > 0:
             return
         password_comun = _password_de_sembrado()
-        if settings.SEED_PASSWORD_DEFAULT:
-            logger.info(
-                "Sembrando %d usuarios con la contraseña de SEED_PASSWORD_DEFAULT",
-                len(USUARIOS),
-            )
-        else:
+        if not password_comun:
             logger.warning(
-                "Sembrando %d usuarios con una contraseña ALEATORIA: %s  ·  define "
-                "SEED_PASSWORD_DEFAULT para controlarla y cámbiala al primer acceso.",
-                len(USUARIOS), password_comun,
+                "SEED_PASSWORD_DEFAULT vacía: se omite la creación de usuarios demo."
             )
+            return
+        logger.info(
+            "Sembrando %d usuarios con la contraseña de SEED_PASSWORD_DEFAULT",
+            len(USUARIOS),
+        )
         for u in USUARIOS:
             if _usuario_existente(db, u["username"], u["email"]):
                 continue
@@ -140,7 +139,13 @@ def _arranque_esquema_y_seeds() -> None:
     if resumen["errores"]:
         logger.error("Migraciones con error: %s", "; ".join(resumen["errores"]))
 
-    _seed_users_if_empty()
+    if debe_ejecutar_seeds_arranque():
+        _seed_users_if_empty()
+    else:
+        logger.info(
+            "APP_ENV=production: se omite el sembrado automático de usuarios demo "
+            "(activa RUN_STARTUP_SEEDS=true para forzarlo)."
+        )
 
     def _roles():
         from app.mcp.roles import asegurar_configs_roles
@@ -163,13 +168,15 @@ def _arranque_esquema_y_seeds() -> None:
         asegurar_cotizaciones_eventos()
 
     _ejecutar_seed("configs MCP por rol", _roles)
-    _ejecutar_seed("equipo comercial", _comercial)
-    _ejecutar_seed("directorio de usuarios", _directorio)
-    _ejecutar_seed("cotizaciones de eventos", _cotizaciones)
+    if debe_ejecutar_seeds_arranque():
+        _ejecutar_seed("equipo comercial", _comercial)
+        _ejecutar_seed("directorio de usuarios", _directorio)
+        _ejecutar_seed("cotizaciones de eventos", _cotizaciones)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    validar_secret_key_produccion()
     # Un solo worker migra y siembra; el resto espera y encuentra el esquema listo.
     with lock_arranque(settings.DATABASE_URL):
         _arranque_esquema_y_seeds()
@@ -177,63 +184,89 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(
-    title=settings.APP_NAME,
-    version="1.0.0",
-    description="API para gestión de solicitudes de servicios de recreación",
-    lifespan=lifespan,
-)
+def crear_app() -> FastAPI:
+    validar_secret_key_produccion()
+    docs_kwargs = {}
+    if docs_deshabilitados():
+        docs_kwargs = {"docs_url": None, "redoc_url": None, "openapi_url": None}
 
-# Orígenes permitidos: FRONTEND_URL, desarrollo local y extras por entorno.
-_origenes = [
-    settings.FRONTEND_URL,
-    "http://localhost:5173",
-    "http://localhost:5174",
-    "http://localhost:3000",
-]
-_origenes += [o.strip() for o in (settings.CORS_EXTRA_ORIGINS or "").split(",") if o.strip()]
-
-# Red local (celular/tablet en la misma wifi) — solo si se activa por entorno.
-_regex_red_local = (
-    r"^http://(localhost|127\.0\.0\.1|\[::1\]|"
-    r"192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|"
-    r"172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$"
-) if settings.CORS_PERMITIR_RED_LOCAL else None
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=_origenes,
-    allow_origin_regex=_regex_red_local,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-    expose_headers=["Mcp-Session-Id"],
-)
-
-app.include_router(auth.router)
-app.include_router(solicitudes.router)
-app.include_router(historial.router)
-app.include_router(notificaciones.router)
-app.include_router(stats.router)
-app.include_router(dashboard.router)
-app.include_router(empresas.router)
-app.include_router(users.router)
-app.include_router(horas_extra.router)
-app.include_router(viaticos.router)
-app.include_router(cotizaciones.router)
-app.include_router(cotizaciones.catalogo_router)
-app.include_router(cotizaciones_eventos.router)
-app.include_router(asistente.router)
-app.include_router(comercial.router)
-app.include_router(mcp.router)
-app.include_router(mcp_admin.router)
+    aplicacion = FastAPI(
+        title=settings.APP_NAME,
+        version="1.0.0",
+        description="API para gestión de solicitudes de servicios de recreación",
+        lifespan=lifespan,
+        **docs_kwargs,
+    )
+    _configurar_app(aplicacion)
+    if docs_deshabilitados():
+        _ocultar_docs_bajo_api(aplicacion)
+    return aplicacion
 
 
-@app.get("/")
-def root():
-    return {"message": f"API {settings.APP_NAME} funcionando correctamente", "version": "1.0.0"}
+def _ocultar_docs_bajo_api(aplicacion: FastAPI) -> None:
+    """Si un proxy reenvía /api sin recortar el prefijo, esas rutas también dan 404."""
+    from fastapi import HTTPException
+
+    @aplicacion.get("/api/docs", include_in_schema=False)
+    @aplicacion.get("/api/redoc", include_in_schema=False)
+    @aplicacion.get("/api/openapi.json", include_in_schema=False)
+    @aplicacion.get("/api/docs/oauth2-redirect", include_in_schema=False)
+    def _docs_apagados():
+        raise HTTPException(status_code=404, detail="Not Found")
 
 
-@app.get("/health")
-def health():
-    return {"status": "ok"}
+def _configurar_app(app: FastAPI) -> None:
+    # Orígenes permitidos: FRONTEND_URL, desarrollo local y extras por entorno.
+    _origenes = [
+        settings.FRONTEND_URL,
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://localhost:3000",
+    ]
+    _origenes += [o.strip() for o in (settings.CORS_EXTRA_ORIGINS or "").split(",") if o.strip()]
+
+    # Red local (celular/tablet en la misma wifi) — solo si se activa por entorno.
+    _regex_red_local = (
+        r"^http://(localhost|127\.0\.0\.1|\[::1\]|"
+        r"192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|"
+        r"172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$"
+    ) if settings.CORS_PERMITIR_RED_LOCAL else None
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_origenes,
+        allow_origin_regex=_regex_red_local,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["Mcp-Session-Id"],
+    )
+
+    app.include_router(auth.router)
+    app.include_router(solicitudes.router)
+    app.include_router(historial.router)
+    app.include_router(notificaciones.router)
+    app.include_router(stats.router)
+    app.include_router(dashboard.router)
+    app.include_router(empresas.router)
+    app.include_router(users.router)
+    app.include_router(horas_extra.router)
+    app.include_router(viaticos.router)
+    app.include_router(cotizaciones.router)
+    app.include_router(cotizaciones.catalogo_router)
+    app.include_router(cotizaciones_eventos.router)
+    app.include_router(asistente.router)
+    app.include_router(comercial.router)
+    app.include_router(mcp.router)
+    app.include_router(mcp_admin.router)
+
+    @app.get("/")
+    def root():
+        return {"message": f"API {settings.APP_NAME} funcionando correctamente", "version": "1.0.0"}
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok"}
+
+
+app = crear_app()

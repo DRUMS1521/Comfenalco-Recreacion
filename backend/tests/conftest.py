@@ -84,6 +84,14 @@ def db(engine):
         session.close()
 
 
+@pytest.fixture(autouse=True)
+def _reset_login_rate_limit():
+    from app.services.login_rate_limit import reset_rate_limit
+    reset_rate_limit()
+    yield
+    reset_rate_limit()
+
+
 @pytest.fixture()
 def client(engine, db):
     Session = sessionmaker(bind=engine)

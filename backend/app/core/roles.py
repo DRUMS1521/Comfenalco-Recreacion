@@ -79,6 +79,39 @@ def puede_ver_historial_solicitudes(user: Optional[User]) -> bool:
     return bool(user.is_admin or user.is_super_admin)
 
 
+def es_recreador(user: Optional[User]) -> bool:
+    if not user:
+        return False
+    if user.is_admin or user.is_super_admin:
+        return False
+    return bool(user.is_recreador) or user.cargo == CARGO_RECREADOR
+
+
+def puede_ver_empresas_sensibles(user: Optional[User]) -> bool:
+    """Panel completo de empresas: Recreación (admin/super admin) y Jefe de Mercadeo."""
+    if not user:
+        return False
+    return bool(user.is_admin or user.is_super_admin or es_jefe_mercadeo(user))
+
+
+def puede_ver_catalogo_empresas(user: Optional[User]) -> bool:
+    """Selector mínimo (id, nombre) para roles comerciales y cotizaciones.
+
+    El recreador no accede a ningún endpoint de /empresas.
+    """
+    if not user or es_recreador(user):
+        return False
+    if puede_ver_empresas_sensibles(user):
+        return True
+    return bool(
+        user.is_promotor
+        or user.is_cotizador
+        or es_gestor_comercial(user)
+        or es_promotor_comercial(user)
+        or es_rol_comercial(user)
+    )
+
+
 def puede_cotizar_usuario(user: Optional[User]) -> bool:
     if not user:
         return False

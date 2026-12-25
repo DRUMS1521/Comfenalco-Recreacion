@@ -307,7 +307,7 @@ def test_actividades_incluye_recreadores_y_reprogramacion(client, mundo, db):
     ))
     db.commit()
 
-    r = client.get(f"/empresas/{empresa.id}/actividades", headers=login(client, "promo1"))
+    r = client.get(f"/empresas/{empresa.id}/actividades", headers=login(client, "admin"))
     assert r.status_code == 200, r.text
     item = r.json()["items"][0]
     assert item["promotor_nombre"] == "Laura Gómez"
