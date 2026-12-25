@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { formatHora } from '../utils/timeFormat'
 import { getMondayOfDate as getMondayOf, horasDelDia, toYMD, LIMITE_HORAS } from '../utils/hours'
-import { horarioRecreador, horasRecreador, textoJornadaOperativa } from '../utils/horarioAjustado'
+import { horarioRecreador, horasRecreador } from '../utils/horarioAjustado'
+import { nombreEmpresaSinNit } from '../utils/empresa'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
@@ -18,6 +19,7 @@ function fmt(h) {
 function EventCard({ sol, today, onClick, onFinalizar }) {
   const jornada = horarioRecreador(sol)
   const dur = horasRecreador(sol)
+  const empresa = nombreEmpresaSinNit(sol.empresa)
   const companeros = sol.recreadores_asignados?.length > 1 ? sol.recreadores_asignados : []
   const esFinalizada = sol.estado === 'finalizado'
   const puedeFinalizarse = sol.estado === 'programado' && (() => {
@@ -27,24 +29,19 @@ function EventCard({ sol, today, onClick, onFinalizar }) {
   })()
 
   return (
-    <div className={`w-full text-left rounded-md px-3 py-2.5 text-[12px]
+    <div className={`cronograma-evento-card w-full min-w-0 max-w-full overflow-hidden whitespace-normal break-words text-left rounded-md px-3 py-2.5 text-[12px]
       ${esFinalizada
         ? 'bg-primary-700 text-white'
         : 'bg-primary-800 text-white'}`}
     >
-      <button onClick={() => onClick(sol)} className="w-full text-left">
-        <p className="font-bold truncate leading-tight text-sm">{sol.empresa}</p>
-        <p className={`truncate leading-tight mt-0.5 ${esFinalizada ? 'text-emerald-200' : 'text-primary-200'}`}>
-          {formatHora(jornada.inicio)}–{formatHora(jornada.fin)}
-          {dur > 0 && <span className={`ml-1 ${esFinalizada ? 'text-emerald-300' : 'text-primary-300'}`}>({fmt(dur)}h)</span>}
-        </p>
-        {textoJornadaOperativa(sol) && (
-          <p className={`truncate leading-tight text-[10px] ${esFinalizada ? 'text-emerald-300' : 'text-primary-300'}`}>
-            {textoJornadaOperativa(sol)}
-          </p>
-        )}
+      <button onClick={() => onClick(sol)} className="w-full min-w-0 max-w-full overflow-hidden text-left">
+        <p className="font-bold leading-tight text-sm line-clamp-2 break-words">{empresa}</p>
         <p className={`truncate leading-tight text-[11px] ${esFinalizada ? 'text-emerald-300' : 'text-primary-300'}`}>
           {sol.tipo_servicio}
+        </p>
+        <p className={`truncate leading-tight mt-0.5 ${esFinalizada ? 'text-emerald-200' : 'text-primary-200'}`}>
+          {formatHora(jornada.inicio)}–{formatHora(jornada.fin)}
+          {dur > 0 && <span className={esFinalizada ? 'text-emerald-300' : 'text-primary-300'}> ({fmt(dur)}h)</span>}
         </p>
         {companeros.length > 0 && !esFinalizada && (
           <div className="mt-1.5 flex items-center gap-1 bg-primary-700/50 rounded-md px-2 py-1">
@@ -150,7 +147,7 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
   ).length
 
   return (
-    <div className="space-y-4">
+    <div className="cronograma-recreador-vista space-y-4">
       {error && (
         <AlertBanner tone="error" title="No se pudo cargar el calendario" onRetry={recargar}>
           {error}
@@ -225,13 +222,13 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
       {/* Grilla de 7 días: en pantallas estrechas se desplaza en horizontal para
           que las tarjetas sigan siendo legibles (7 columnas en 390 px = 55 px) */}
       <div className="overflow-x-auto scroll-area -mx-1 px-1" data-testid="cronograma-recreador">
-      <div className="grid grid-cols-7 gap-1.5 min-w-[620px]">
+      <div className="cronograma-recreador-grid">
         {/* Cabeceras */}
         {weekDays.map((day, idx) => {
           const ymd   = toYMD(day)
           const isHoy = ymd === today
           return (
-            <div key={ymd} className="text-center">
+            <div key={`head-${ymd}`} className="cronograma-recreador-col text-center min-w-0">
               <p className={`text-[10px] font-bold uppercase tracking-wide ${isHoy ? 'text-primary-800' : 'text-ink-400'}`}>
                 {DIAS_SEMANA[idx]}
               </p>
@@ -254,7 +251,8 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
 
           return (
             <div key={ymd}
-              className={`min-h-[100px] rounded-md p-1.5 flex flex-col gap-1.5 border
+              data-day-col={ymd}
+              className={`cronograma-recreador-col min-h-[100px] min-w-0 max-w-full overflow-hidden rounded-md p-1.5 flex flex-col gap-1.5 border
                 ${isHoy ? 'border-[#16A34A] bg-primary-50/40'
                   : isPast ? 'border-ink-100 bg-ink-50'
                   : 'border-ink-100 bg-ink-50'}`}>

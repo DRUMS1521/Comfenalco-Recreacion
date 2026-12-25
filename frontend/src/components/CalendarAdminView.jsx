@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import api from '../services/api'
 import { formatHora } from '../utils/timeFormat'
-import { horarioRecreador, horasRecreador, jornadaRecreadorAjustada } from '../utils/horarioAjustado'
+import { horarioRecreador, horasRecreador } from '../utils/horarioAjustado'
+import { nombreEmpresaSinNit } from '../utils/empresa'
 import { acumularHorasSemana, formatHours, getMondayOfDate as getMondayOf, toYMD } from '../utils/hours'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
@@ -19,22 +20,19 @@ const MESES_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Ag
 function EventCard({ sol, onClick }) {
   const jornada = horarioRecreador(sol)
   const dur = horasRecreador(sol)
+  const empresa = nombreEmpresaSinNit(sol.empresa)
   return (
     <button
       onClick={() => onClick(sol)}
-      className="w-full text-left bg-primary-800 hover:bg-primary-900 text-white rounded-md px-2 py-1.5 text-[11px] transition-colors mb-1 last:mb-0"
+      data-testid="cronograma-evento"
+      className="cronograma-evento-card w-full min-w-0 max-w-full overflow-hidden whitespace-normal break-words text-left bg-primary-800 hover:bg-primary-900 text-white rounded-md px-2 py-1.5 text-[11px] transition-colors mb-1 last:mb-0"
     >
-      <p className="font-bold truncate leading-tight">{sol.empresa}</p>
+      <p className="font-bold leading-tight line-clamp-2 break-words">{empresa}</p>
+      <p className="text-primary-300 truncate leading-tight text-[10px]">{sol.tipo_servicio}</p>
       <p className="text-primary-200 truncate leading-tight">
         {formatHora(jornada.inicio)}–{formatHora(jornada.fin)}
-        {dur > 0 && <span className="ml-1 text-primary-300">({dur % 1 === 0 ? dur : dur.toFixed(1)}h)</span>}
+        {dur > 0 && <span className="text-primary-300"> ({dur % 1 === 0 ? dur : dur.toFixed(1)}h)</span>}
       </p>
-      {jornadaRecreadorAjustada(sol) && (
-        <p className="text-primary-300 truncate leading-tight text-[10px]">
-          Evento {formatHora(sol.hora_inicio)}–{formatHora(sol.hora_fin)}
-        </p>
-      )}
-      <p className="text-primary-300 truncate leading-tight text-[10px]">{sol.tipo_servicio}</p>
     </button>
   )
 }
@@ -194,11 +192,17 @@ export default function CalendarAdminView({ onVerDetalle, fecha, onFechaChange }
         </div>
       ) : (
         <div ref={tableWrapRef} className="cronograma-semanal overflow-x-auto rounded-md" data-testid="cronograma-semanal">
-          <table className="cronograma-semanal-table w-full min-w-[640px]">
+          <table className="cronograma-semanal-table">
+            <colgroup>
+              <col className="cronograma-col-recreador" />
+              {weekDays.map((day) => (
+                <col key={toYMD(day)} className="cronograma-col-dia" />
+              ))}
+            </colgroup>
             <thead>
               <tr>
                 {/* Columna de recreadores */}
-                <th data-sticky-recreador className="cronograma-head-cell cronograma-recreador-cell text-left px-2 py-2.5 text-xs font-bold text-ink-500 uppercase tracking-wider w-[150px] min-w-[150px] max-w-[155px] sticky left-0 z-10">
+                <th data-sticky-recreador className="cronograma-head-cell cronograma-recreador-cell text-left px-2 py-2.5 text-xs font-bold text-ink-500 uppercase tracking-wider sticky left-0 z-10">
                   Recreador
                 </th>
                 {/* Columnas de días */}
@@ -209,7 +213,7 @@ export default function CalendarAdminView({ onVerDetalle, fecha, onFechaChange }
                   return (
                     <th key={ymd}
                       data-day-col={ymd}
-                      className={`cronograma-head-cell px-2 py-2 text-center min-w-[110px] ${isHoy ? 'is-hoy' : ''} ${isSelected ? 'cronograma-day-selected' : ''}`}>
+                      className={`cronograma-head-cell px-2 py-2 text-center ${isHoy ? 'is-hoy' : ''} ${isSelected ? 'cronograma-day-selected' : ''}`}>
                       <p className={`text-xs font-bold uppercase tracking-wide ${isHoy ? 'text-primary-800' : 'text-ink-500'}`}>
                         {DIAS_SEMANA[idx]}
                       </p>
@@ -246,7 +250,7 @@ export default function CalendarAdminView({ onVerDetalle, fecha, onFechaChange }
                   >
 
                     {/* Nombre del recreador */}
-                    <td data-sticky-recreador className="cronograma-recreador-cell px-2 py-2 sticky left-0 z-10 w-[150px] min-w-[150px] max-w-[155px]">
+                    <td data-sticky-recreador className="cronograma-recreador-cell px-2 py-2 sticky left-0 z-10">
                       <div className="flex items-center gap-1.5">
                         <div className="w-7 h-7 rounded-full bg-primary-100 flex items-center justify-center shrink-0">
                           <span className="text-primary-700 text-xs font-bold">
@@ -289,7 +293,7 @@ export default function CalendarAdminView({ onVerDetalle, fecha, onFechaChange }
                         <td key={ymd}
                           data-day-col={ymd}
                           data-empty={eventos.length === 0 ? 'true' : 'false'}
-                          className={`cronograma-day-cell px-1.5 py-1.5 align-top min-h-[52px] ${isHoy ? 'is-hoy' : ''} ${isSelected ? 'cronograma-day-selected' : ''}`}>
+                          className={`cronograma-day-cell px-1.5 py-1.5 align-top min-h-[52px] min-w-0 max-w-full overflow-hidden ${isHoy ? 'is-hoy' : ''} ${isSelected ? 'cronograma-day-selected' : ''}`}>
                           {eventos.length === 0
                             ? <EmptyCell />
                             : (
@@ -331,7 +335,7 @@ export default function CalendarAdminView({ onVerDetalle, fecha, onFechaChange }
                 onClick={() => onVerDetalle(s)}
                 className="w-full text-left px-4 py-2.5 hover:bg-orange-100 transition flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-semibold text-orange-900">{s.empresa}</p>
+                  <p className="text-sm font-semibold text-orange-900">{nombreEmpresaSinNit(s.empresa)}</p>
                   <p className="text-xs text-orange-600">{s.fecha_evento} · {s.hora_servicio} · {s.tipo_servicio}</p>
                 </div>
                 <svg className="w-4 h-4 text-orange-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
