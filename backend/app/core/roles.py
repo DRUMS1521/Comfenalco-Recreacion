@@ -43,6 +43,42 @@ def es_rol_comercial(user: Optional[User]) -> bool:
     return es_jefe_mercadeo(user) or es_gestor_comercial(user) or es_promotor_comercial(user)
 
 
+def etiqueta_rol_usuario(user: Optional[User]) -> Optional[str]:
+    """Cargo visible para bitácoras. Prioriza `cargo` y cae al flag de rol."""
+    if not user:
+        return None
+    cargo = (user.cargo or "").strip()
+    if cargo:
+        return cargo
+    if user.is_super_admin:
+        return "Super Admin"
+    if user.is_admin:
+        return CARGO_JEFE_RECREACION
+    if es_jefe_mercadeo(user):
+        return CARGO_JEFE_MERCADEO
+    if es_gestor_comercial(user):
+        return CARGO_GESTOR
+    if bool(getattr(user, "is_cotizador", False)):
+        return CARGO_COTIZADOR
+    if es_promotor_comercial(user):
+        return CARGO_PROMOTOR
+    if user.is_recreador:
+        return CARGO_RECREADOR
+    return "Usuario"
+
+
+def puede_ver_historial_solicitudes(user: Optional[User]) -> bool:
+    """Historial de auditoría: Super Admin, Jefe y Secretaria de Recreación.
+
+    En este sistema esos tres cargos operan con `is_admin=True`. El resto de
+    roles (recreador, promotor, gestor, jefe de mercadeo, cotizaciones) queda
+    fuera.
+    """
+    if not user:
+        return False
+    return bool(user.is_admin or user.is_super_admin)
+
+
 def puede_cotizar_usuario(user: Optional[User]) -> bool:
     if not user:
         return False

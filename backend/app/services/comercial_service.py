@@ -63,6 +63,8 @@ def registrar_evento(
     estado_anterior: Optional[str],
     estado_nuevo: Optional[str],
     motivo: Optional[str] = None,
+    cambios: Optional[Any] = None,
+    resumen: Optional[str] = None,
 ) -> SolicitudEvento:
     evento = SolicitudEvento(
         solicitud_id=sol.id,
@@ -73,6 +75,18 @@ def registrar_evento(
         motivo=motivo,
     )
     db.add(evento)
+    from app.services.historial_service import registrar_historial
+    registrar_historial(
+        db,
+        sol,
+        actor,
+        accion,
+        estado_anterior=estado_anterior,
+        estado_nuevo=estado_nuevo,
+        motivo=motivo,
+        cambios=cambios,
+        resumen=resumen,
+    )
     return evento
 
 
@@ -254,6 +268,8 @@ def solucionar_y_reenviar(
         db.rollback()
         raise ValueError("Solo se solucionan solicitudes devueltas por Recreación")
     db.refresh(sol)
+    from app.services.historial_service import diff_campos, snapshot_campos
+    antes = snapshot_campos(sol)
     if data is not None:
         _aplicar_campos(sol, data)
     anterior = ESTADO_DEVUELTA_RECREACION
@@ -261,7 +277,10 @@ def solucionar_y_reenviar(
     if nota:
         extra = (sol.observaciones or "").strip()
         sol.observaciones = f"{extra}\n[Gestor] {nota}".strip() if extra else f"[Gestor] {nota}"
-    registrar_evento(db, sol, gestor, ACCION_SOLUCIONADA, anterior, ESTADO_PENDIENTE, nota)
+    registrar_evento(
+        db, sol, gestor, ACCION_SOLUCIONADA, anterior, ESTADO_PENDIENTE, nota,
+        cambios=diff_campos(antes, snapshot_campos(sol)),
+    )
     db.commit()
     db.refresh(sol)
     return _enrich(sol, db=db)
@@ -286,13 +305,18 @@ def corregir_y_reenviar(
         db.rollback()
         raise ValueError("Solo se corrigen solicitudes en estado Por corregir")
     db.refresh(sol)
+    from app.services.historial_service import diff_campos, snapshot_campos
+    antes = snapshot_campos(sol)
     _aplicar_campos(sol, data)
     anterior = ESTADO_POR_CORREGIR
     sol.gestor_id = promotor.gestor_id or sol.gestor_id
     sol.fecha_entrada_validacion = _ahora()
     sol.motivo_devolucion = None
     sol.motivo_congelacion = None
-    registrar_evento(db, sol, promotor, ACCION_REENVIADA_PROMOTOR, anterior, ESTADO_VALIDACION)
+    registrar_evento(
+        db, sol, promotor, ACCION_REENVIADA_PROMOTOR, anterior, ESTADO_VALIDACION,
+        cambios=diff_campos(antes, snapshot_campos(sol)),
+    )
     db.commit()
     db.refresh(sol)
     return _enrich(sol, db=db)

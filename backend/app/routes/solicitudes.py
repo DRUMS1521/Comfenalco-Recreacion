@@ -379,6 +379,7 @@ def cambiar_estado(
             hora_fin_recreador=data.hora_fin_recreador,
             motivo_cambio_horario=data.motivo_cambio_horario,
             actor=current_user,
+            motivo=data.motivo,
         )
     except ValueError as e:
         # Asignación inválida (sin recreadores, ids inexistentes o inactivos).

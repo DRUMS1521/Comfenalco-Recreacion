@@ -21,6 +21,7 @@ const COTIZADOR = { is_cotizador: true }
 const VENTANAS_SUPER_ADMIN = [
   'home',
   'lista',
+  'historial',
   'calendario',
   'empresas',
   'cotizaciones',
@@ -50,7 +51,7 @@ describe('restauración de ventanas desde la URL', () => {
       [GESTOR, ['home', 'validacion', 'calendario', 'cotizaciones', 'estadisticas', 'mcp-guia']],
       [JEFE, ['home', 'calendario', 'empresas', 'cotizaciones', 'resumen', 'mcp-guia']],
       [COTIZADOR, ['home', 'cotizaciones', 'mcp-guia']],
-      [ADMIN, ['home', 'lista', 'calendario', 'empresas', 'cotizaciones', 'estadisticas', 'horas-extra', 'mcp-guia']],
+      [ADMIN, ['home', 'lista', 'historial', 'calendario', 'empresas', 'cotizaciones', 'estadisticas', 'horas-extra', 'mcp-guia']],
     ]
     for (const [user, vistas] of casos) {
       assert.deepEqual(vistasPermitidas(user), vistas)
@@ -127,7 +128,7 @@ describe('navegación atrás y adelante', () => {
 
 describe('fallback seguro por rol', () => {
   it('redirige a Inicio si un recreador abre una URL de super admin', () => {
-    for (const vista of ['usuarios', 'mcp-admin', 'viaticos', 'empresas', 'cotizaciones']) {
+    for (const vista of ['usuarios', 'mcp-admin', 'viaticos', 'empresas', 'cotizaciones', 'historial']) {
       const estado = resolverEstadoUrl(RECREADOR, `vista=${vista}`)
       assert.equal(estado.vista, 'home')
       assert.equal(estado.redirigido, true)
@@ -139,6 +140,25 @@ describe('fallback seguro por rol', () => {
     assert.equal(resolverEstadoUrl(PROMOTOR, 'vista=lista').vista, 'home')
     assert.equal(resolverEstadoUrl(PROMOTOR, 'vista=mcp-admin').redirigido, true)
     assert.equal(resolverEstadoUrl(PROMOTOR, 'vista=inicio').vista, 'inicio')
+  })
+
+  it('historial solo es visible para admin de recreación y persiste filtros y modal', () => {
+    assert.equal(resolverEstadoUrl(RECREADOR, 'vista=historial').vista, 'home')
+    assert.equal(resolverEstadoUrl(PROMOTOR, 'vista=historial').redirigido, true)
+    const estado = resolverEstadoUrl(
+      ADMIN,
+      'vista=historial&q=Banco&estado=programado&fecha_desde=2026-12-21&fecha_hasta=2026-12-22&solicitud=1042',
+    )
+    assert.equal(estado.vista, 'historial')
+    assert.equal(estado.q, 'Banco')
+    assert.equal(estado.estado, 'programado')
+    assert.equal(estado.fecha_desde, '2026-12-21')
+    assert.equal(estado.fecha_hasta, '2026-12-22')
+    assert.equal(estado.solicitud, '1042')
+    assert.equal(
+      urlPanel(estado),
+      '/dashboard?vista=historial&q=Banco&estado=programado&fecha_desde=2026-12-21&fecha_hasta=2026-12-22&solicitud=1042',
+    )
   })
 
   it('tras login solo acepta retornos internos a /dashboard', () => {

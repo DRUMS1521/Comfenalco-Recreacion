@@ -161,6 +161,30 @@ class SolicitudReprogramacion(Base):
     decidido_at = Column(DateTime(timezone=True), nullable=True)
 
 
+class SolicitudHistorial(Base):
+    """Bitácora inmutable del ciclo de vida de una solicitud.
+
+    Cada fila es un hecho ya ocurrido: no se actualiza ni se borra desde la API.
+    `usuario_nombre` y `usuario_rol` se copian al escribir para que el historial
+    siga siendo legible aunque el usuario cambie de cargo o se desactive.
+    """
+
+    __tablename__ = "solicitud_historial"
+
+    id = Column(Integer, primary_key=True, index=True)
+    solicitud_id = Column(Integer, ForeignKey("solicitudes.id"), nullable=False, index=True)
+    accion = Column(String, nullable=False)
+    usuario_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    usuario_nombre = Column(String, nullable=True)
+    usuario_rol = Column(String, nullable=True)
+    estado_anterior = Column(String, nullable=True)
+    estado_nuevo = Column(String, nullable=True)
+    motivo = Column(Text, nullable=True)
+    cambios_json = Column(Text, nullable=True)
+    resumen = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, index=True)
+
+
 class SolicitudIdempotencia(Base):
     """Clave de envío para no duplicar radicaciones por doble clic o reintento."""
 

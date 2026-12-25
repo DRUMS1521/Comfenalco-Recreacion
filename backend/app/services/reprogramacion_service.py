@@ -335,6 +335,17 @@ def solicitar_reprogramacion(
     registrar_evento(
         db, sol, actor, ACCION_REPROGRAMACION_SOLICITADA,
         anterior, estado_destino, data.motivo,
+        cambios={
+            "fecha_evento_anterior": snap.fecha_evento_anterior,
+            "hora_inicio_anterior": snap.hora_inicio_anterior,
+            "hora_fin_anterior": snap.hora_fin_anterior,
+            "tipo_servicio_anterior": snap.tipo_servicio_anterior,
+            "fecha_evento_nueva": snap.fecha_evento_nueva,
+            "hora_inicio_nueva": snap.hora_inicio_nueva,
+            "hora_fin_nueva": snap.hora_fin_nueva,
+            "tipo_servicio_nueva": snap.tipo_servicio_nueva,
+            "recreadores_anteriores": recreadores_previos,
+        },
     )
     db.commit()
     db.refresh(sol)
