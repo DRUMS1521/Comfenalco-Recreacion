@@ -16,7 +16,7 @@ from app.core.startup_lock import lock_arranque
 from app.routes import (
     auth, solicitudes, stats, empresas, users, horas_extra, viaticos,
     cotizaciones, asistente, comercial, mcp, mcp_admin, cotizaciones_eventos,
-    cotizaciones_turismo, dashboard, historial, notificaciones,
+    cotizaciones_turismo, cotizaciones_hub, dashboard, historial, notificaciones,
 )
 from app.models.empresa import Empresa, EmpresaSucursal  # noqa: F401
 from app.models.mcp_audit import McpAuditLog  # noqa: F401
@@ -262,6 +262,7 @@ def _configurar_app(app: FastAPI) -> None:
     app.include_router(cotizaciones.catalogo_router)
     app.include_router(cotizaciones_eventos.router)
     app.include_router(cotizaciones_turismo.router)
+    app.include_router(cotizaciones_hub.router)
     app.include_router(asistente.router)
     app.include_router(comercial.router)
     app.include_router(mcp.router)

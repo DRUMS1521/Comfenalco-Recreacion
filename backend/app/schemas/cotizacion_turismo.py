@@ -96,6 +96,7 @@ class CotizacionTurismoResponse(BaseModel):
     id: int
     numero: str
     destino_id: int
+    destino_slug: Optional[str] = None
     destino_nombre: str
     destino_tipo: Optional[str] = None
     destino_descripcion: Optional[str] = None

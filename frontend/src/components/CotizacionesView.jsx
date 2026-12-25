@@ -100,7 +100,7 @@ function CerrarModalBtn({ onClick, label = 'Cerrar' }) {
   )
 }
 
-export default function CotizacionesView() {
+export default function CotizacionesView({ cotizacionInicialId = null, busquedaInicial = '' } = {}) {
   const { user } = useAuth()
   const panel = useVistaPanelOpcional()
   const interno = Boolean(user?.is_admin || user?.is_super_admin || user?.is_cotizador)
@@ -109,8 +109,8 @@ export default function CotizacionesView() {
   const [lista, setLista] = useState({ items: [], total: 0, por_estado: {}, por_linea: {}, aprobadas_valor: 0, en_vobo: 0 })
   const [estado, setEstado] = useState(() => panel?.estado.estado || 'todas')
   const [linea, setLinea] = useState(() => panel?.estado.linea || 'todas')
-  const [q, setQ] = useState('')
-  const [selId, setSelId] = useState(null)
+  const [q, setQ] = useState(busquedaInicial || '')
+  const [selId, setSelId] = useState(cotizacionInicialId || null)
   const [detalle, setDetalle] = useState(null)
   const [vista, setVista] = useState(interno ? 'pyg' : 'final')
   const [cargando, setCargando] = useState(true)
@@ -134,13 +134,14 @@ export default function CotizacionesView() {
         params: { estado: estado === 'todas' ? undefined : estado, linea: linea === 'todas' ? undefined : linea, q: q || undefined },
       })
       setLista(data)
-      if (!selId && data.items?.[0]) setSelId(data.items[0].id)
+      if (cotizacionInicialId) setSelId(cotizacionInicialId)
+      else if (!selId && data.items?.[0]) setSelId(data.items[0].id)
     } catch (e) {
       notify.apiError(e, 'No se pudieron cargar las cotizaciones')
     } finally {
       setCargando(false)
     }
-  }, [estado, linea, q, selId])
+  }, [estado, linea, q, selId, cotizacionInicialId])
 
   const cargarDetalle = useCallback(async (id) => {
     if (!id) { setDetalle(null); return }
