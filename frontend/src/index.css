@@ -679,6 +679,13 @@
     padding-left: 0;
     padding-right: 0;
   }
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-submenu,
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-submenu-toggle {
+    display: none;
+  }
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-item-row {
+    width: 72px;
+  }
 }
 
 .sidebar-item:hover .sidebar-item-icon {
