@@ -287,6 +287,42 @@ def _ddl_mcp_tokens(dialecto: str) -> str:
     """
 
 
+def _ddl_solicitud_historial(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS solicitud_historial (
+            id SERIAL PRIMARY KEY,
+            solicitud_id INTEGER NOT NULL REFERENCES solicitudes(id),
+            accion VARCHAR NOT NULL,
+            usuario_id INTEGER REFERENCES users(id),
+            usuario_nombre VARCHAR,
+            usuario_rol VARCHAR,
+            estado_anterior VARCHAR,
+            estado_nuevo VARCHAR,
+            motivo TEXT,
+            cambios_json TEXT,
+            resumen TEXT,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS solicitud_historial (
+        id INTEGER PRIMARY KEY,
+        solicitud_id INTEGER NOT NULL,
+        accion VARCHAR NOT NULL,
+        usuario_id INTEGER,
+        usuario_nombre VARCHAR,
+        usuario_rol VARCHAR,
+        estado_anterior VARCHAR,
+        estado_nuevo VARCHAR,
+        motivo TEXT,
+        cambios_json TEXT,
+        resumen TEXT,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+    """
+
+
 def _ddl_idempotencia(dialecto: str) -> str:
     if dialecto.startswith("postgres"):
         return """
@@ -373,6 +409,39 @@ def aplicar_migraciones(engine) -> dict:
                 logger.error("No se pudo crear solicitud_idempotencia: %s", e)
         elif "solicitud_idempotencia" in tablas:
             resumen["omitidas"].append("solicitud_idempotencia (ya existe)")
+
+        if "solicitud_historial" not in tablas and "solicitudes" in tablas:
+            try:
+                conn.execute(text(_ddl_solicitud_historial(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("solicitud_historial")
+                logger.info("Tabla creada: solicitud_historial")
+                tablas.add("solicitud_historial")
+            except Exception as e:
+                resumen["errores"].append(f"solicitud_historial: {e}")
+                logger.error("No se pudo crear solicitud_historial: %s", e)
+        elif "solicitud_historial" in tablas:
+            resumen["omitidas"].append("solicitud_historial (ya existe)")
+
+        if "solicitud_historial" in tablas:
+            try:
+                existentes_idx = indices_de("solicitud_historial")
+            except Exception:
+                existentes_idx = set()
+            for nombre, columna in (
+                ("ix_solicitud_historial_solicitud_id", "solicitud_id"),
+                ("ix_solicitud_historial_created_at", "created_at"),
+            ):
+                if nombre not in existentes_idx:
+                    try:
+                        conn.execute(text(
+                            f"CREATE INDEX IF NOT EXISTS {nombre} "
+                            f"ON solicitud_historial ({columna})"
+                        ))
+                        conn.commit()
+                        resumen["aplicadas"].append(nombre)
+                    except Exception as e:
+                        resumen["errores"].append(f"{nombre}: {e}")
 
         if "solicitud_eventos" not in tablas and "solicitudes" in tablas:
             try:

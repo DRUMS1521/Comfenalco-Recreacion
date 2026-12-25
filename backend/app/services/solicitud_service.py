@@ -193,6 +193,16 @@ def create_solicitud(
     solicitud = Solicitud(**data.model_dump(), user_id=user_id)
     db.add(solicitud)
     db.flush()
+    from app.services.historial_service import ACCION_CREADA, registrar_historial
+    registrar_historial(
+        db,
+        solicitud,
+        creador,
+        ACCION_CREADA,
+        estado_anterior=None,
+        estado_nuevo=solicitud.estado or "pendiente",
+        resumen="Solicitud creada",
+    )
     if creador and es_promotor_comercial(creador):
         try:
             iniciar_flujo_comercial(db, solicitud, creador)
@@ -651,9 +661,22 @@ def finalizar_solicitud(
             raise PermissionError("No estás asignado a esta solicitud")
     if sol.fecha_evento > str(date.today()):
         raise ValueError("El evento aún no ha ocurrido")
+    estado_anterior = sol.estado
     sol.estado = "finalizado"
     sol.observacion_final = observacion
     sol.fecha_finalizacion = func.now()
+    actor = db.query(User).filter(User.id == recreador_id).first()
+    from app.services.historial_service import ACCION_FINALIZADA, registrar_historial
+    registrar_historial(
+        db,
+        sol,
+        actor,
+        ACCION_FINALIZADA,
+        estado_anterior=estado_anterior,
+        estado_nuevo="finalizado",
+        motivo=observacion or None,
+        resumen="Solicitud finalizada",
+    )
     db.commit()
     db.refresh(sol)
     return _enrich(sol, db=db)
@@ -751,6 +774,13 @@ def aplicar_ajuste_horario_recreador(
         estado_anterior if estado_anterior is not None else sol.estado,
         sol.estado,
         detalle,
+        cambios=[{
+            "campo": "jornada_recreador",
+            "etiqueta": "Jornada operativa del recreador",
+            "antes": f"{anterior_inicio}–{anterior_fin}",
+            "despues": f"{nuevo_inicio}–{nuevo_fin}",
+        }],
+        resumen=detalle,
     )
     return True
 
@@ -855,6 +885,7 @@ def update_solicitud_estado(
     hora_fin_recreador: Optional[str] = None,
     motivo_cambio_horario: Optional[str] = None,
     actor: Optional[User] = None,
+    motivo: Optional[str] = None,
 ) -> Optional[SolicitudResponse]:
     sol = db.query(Solicitud).filter(Solicitud.id == solicitud_id).first()
     if not sol:
@@ -864,7 +895,10 @@ def update_solicitud_estado(
         raise ValueError("El horario del recreador solo se puede ajustar al asignar")
 
     estado_anterior = sol.estado
+    recreadores_antes = [r.full_name or r.username for r in (sol.recreadores or [])]
     sol.estado = estado
+    if estado == "por corregir" and motivo:
+        sol.motivo_devolucion = motivo.strip()
 
     if estado == "programado":
         aplicar_ajuste_horario_recreador(
@@ -928,6 +962,54 @@ def update_solicitud_estado(
         sol.tipo_hora_extra = None
         sol.recreadores = []
         sol.horas_extra_clasificadas = []
+
+    from app.services.historial_service import (
+        ACCION_APROBADA,
+        ACCION_ASIGNADA,
+        ACCION_DEVUELTA,
+        ACCION_ESTADO,
+        ACCION_FINALIZADA,
+        ACCION_RECREADORES,
+        registrar_historial,
+    )
+    recreadores_despues = [r.full_name or r.username for r in (sol.recreadores or [])]
+    if estado == "programado":
+        accion = ACCION_RECREADORES if estado_anterior == "programado" else ACCION_ASIGNADA
+        cambios = {
+            "recreadores_antes": recreadores_antes,
+            "recreadores_despues": recreadores_despues,
+        }
+        resumen = (
+            f"Recreadores: {', '.join(recreadores_antes) or '—'} → "
+            f"{', '.join(recreadores_despues) or '—'}"
+        )
+    elif estado == "por corregir":
+        accion = ACCION_DEVUELTA
+        cambios = None
+        resumen = None
+    elif estado == "finalizado":
+        accion = ACCION_FINALIZADA
+        cambios = None
+        resumen = None
+    elif estado == "pendiente" and estado_anterior != "pendiente":
+        accion = ACCION_APROBADA
+        cambios = None
+        resumen = None
+    else:
+        accion = ACCION_ESTADO
+        cambios = None
+        resumen = None
+    registrar_historial(
+        db,
+        sol,
+        actor,
+        accion,
+        estado_anterior=estado_anterior,
+        estado_nuevo=estado,
+        motivo=motivo,
+        cambios=cambios,
+        resumen=resumen,
+    )
 
     db.commit()
     db.refresh(sol)

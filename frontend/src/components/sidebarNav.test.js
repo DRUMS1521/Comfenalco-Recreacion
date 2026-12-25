@@ -21,6 +21,7 @@ describe('permisos del sidebar por rol', () => {
     assert.deepEqual(keysFor(flags, 817), [
       'home',
       'lista',
+      'historial',
       'calendario',
       'empresas',
       'cotizaciones',
@@ -44,6 +45,7 @@ describe('permisos del sidebar por rol', () => {
     assert.deepEqual(keysFor(flags), [
       'home',
       'lista',
+      'historial',
       'calendario',
       'empresas',
       'cotizaciones',
@@ -76,6 +78,7 @@ describe('permisos del sidebar por rol', () => {
     assert.equal(resolveSidebarAccess(flags).puedeNuevaSolicitud, false)
     assert.ok(!keysFor(flags).includes('empresas'))
     assert.ok(!keysFor(flags).includes('cotizaciones'))
+    assert.ok(!keysFor(flags).includes('historial'))
   })
 
   it('promotor conserva mi gestión, calendario, cotizaciones y estadísticas', () => {
@@ -130,6 +133,7 @@ describe('permisos del sidebar por rol', () => {
     const groups = buildSidebarGroups({ isAdmin: true, isSuperAdmin: true })
     assert.equal(findGroupIdForTab(groups, 'home'), 'operacion')
     assert.equal(findGroupIdForTab(groups, 'lista'), 'operacion')
+    assert.equal(findGroupIdForTab(groups, 'historial'), 'operacion')
     assert.equal(findGroupIdForTab(groups, 'cotizaciones'), 'comercial')
     assert.equal(findGroupIdForTab(groups, 'viaticos'), 'control')
     assert.equal(findGroupIdForTab(groups, 'mcp-admin'), 'sistema')

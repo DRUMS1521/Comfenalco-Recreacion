@@ -29,7 +29,7 @@ export const ESTADOS_COTIZACION = ['todas', 'por_cotizar', 'cotizando', 'en_vobo
 export const LINEAS_COTIZACION = ['todas', 'eventos', 'turismo']
 export const GUIAS_MCP = ['grok', 'claude', 'cursor']
 
-const EXTRAS = ['modo', 'fecha', 'estado', 'tipo', 'empresa', 'pestana', 'area', 'periodo', 'linea', 'guia', 'dia']
+const EXTRAS = ['modo', 'fecha', 'estado', 'tipo', 'empresa', 'pestana', 'area', 'periodo', 'linea', 'guia', 'dia', 'solicitud', 'q', 'fecha_desde', 'fecha_hasta']
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/
 
@@ -88,6 +88,10 @@ export function parsearBusqueda(search = '') {
     linea: texto(params, 'linea'),
     guia: texto(params, 'guia'),
     dia: texto(params, 'dia'),
+    solicitud: texto(params, 'solicitud'),
+    q: texto(params, 'q'),
+    fecha_desde: texto(params, 'fecha_desde'),
+    fecha_hasta: texto(params, 'fecha_hasta'),
   }
 }
 
@@ -104,6 +108,10 @@ function extrasVacios() {
     linea: '',
     guia: '',
     dia: '',
+    solicitud: '',
+    q: '',
+    fecha_desde: '',
+    fecha_hasta: '',
   }
 }
 
@@ -127,6 +135,12 @@ function sanitizarExtras(vista, parsed) {
     extras.periodo = unoDe(parsed.periodo, PERIODOS_STATS, '')
   } else if (vista === 'mcp-guia') {
     extras.guia = unoDe(parsed.guia, GUIAS_MCP, '')
+  } else if (vista === 'historial') {
+    extras.solicitud = /^\d+$/.test(parsed.solicitud) ? parsed.solicitud : ''
+    extras.q = parsed.q || ''
+    extras.estado = unoDe(parsed.estado, ESTADOS_SOLICITUD, '')
+    extras.fecha_desde = esFechaYmd(parsed.fecha_desde) ? parsed.fecha_desde : ''
+    extras.fecha_hasta = esFechaYmd(parsed.fecha_hasta) ? parsed.fecha_hasta : ''
   }
   return extras
 }
@@ -168,6 +182,12 @@ export function busquedaDesdeEstado(estado = {}) {
     if (extras.periodo) params.set('periodo', extras.periodo)
   } else if (vista === 'mcp-guia') {
     if (extras.guia && extras.guia !== 'grok') params.set('guia', extras.guia)
+  } else if (vista === 'historial') {
+    if (extras.q) params.set('q', extras.q)
+    if (extras.estado && extras.estado !== 'todas') params.set('estado', extras.estado)
+    if (extras.fecha_desde) params.set('fecha_desde', extras.fecha_desde)
+    if (extras.fecha_hasta) params.set('fecha_hasta', extras.fecha_hasta)
+    if (extras.solicitud) params.set('solicitud', extras.solicitud)
   }
 
   return params.toString()

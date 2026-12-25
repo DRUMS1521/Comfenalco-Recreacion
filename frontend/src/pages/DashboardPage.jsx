@@ -39,6 +39,7 @@ const WelcomeModal = lazy(() => import('../components/WelcomeModal'))
 const ReprogramarModal = lazy(() => import('../comercial/ReprogramarModal'))
 const ReprogramacionReviewModal = lazy(() => import('../comercial/ReprogramacionReviewModal'))
 const HomeDashboard = lazy(() => import('../components/HomeDashboard'))
+const HistorialSolicitudesView = lazy(() => import('../components/HistorialSolicitudesView'))
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    cls: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]' },
@@ -494,6 +495,7 @@ export default function DashboardPage() {
   const PAGE_TITLES = {
     home:         'Inicio',
     lista:        isRecreador ? 'Mis Asignaciones' : isPromotor ? 'Mis Solicitudes' : 'Solicitudes',
+    historial:    'Historial de Solicitudes',
     calendario:   'Calendario',
     estadisticas: 'Estadísticas',
     empresas:     'Empresas',
@@ -520,7 +522,7 @@ export default function DashboardPage() {
   const vistaHome = tab === 'home'
   const vistaFullBleed = vistaSolicitudesAdmin || vistaHome
     || tab === 'estadisticas' || tab === 'mcp-admin' || tab === 'mcp-guia' || tab === 'usuarios'
-    || tab === 'cotizaciones' || tab === 'empresas'
+    || tab === 'cotizaciones' || tab === 'empresas' || tab === 'historial'
 
   return (
     <div className="flex min-h-screen bg-[var(--cf-bg)]" data-testid="vista-activa" data-vista={tab}>
@@ -543,7 +545,7 @@ export default function DashboardPage() {
         <main className={`${tab === 'empresas' ? 'max-w-[1600px]' : vistaFullBleed ? 'max-w-none' : 'max-w-6xl 2xl:max-w-7xl'} mx-auto ${vistaFullBleed && tab !== 'cotizaciones' ? 'px-0 py-0' : 'px-4 sm:px-6 py-6 sm:py-8'} ${vistaSolicitudesAdmin ? '' : 'space-y-5'} pb-24`}>
 
           {/* Header de página */}
-          {tab !== 'empresas' && tab !== 'estadisticas' && tab !== 'mcp-admin' && tab !== 'mcp-guia' && tab !== 'usuarios' && tab !== 'cotizaciones' && !vistaSolicitudesAdmin && !vistaHome && (
+          {tab !== 'empresas' && tab !== 'estadisticas' && tab !== 'mcp-admin' && tab !== 'mcp-guia' && tab !== 'usuarios' && tab !== 'cotizaciones' && tab !== 'historial' && !vistaSolicitudesAdmin && !vistaHome && (
           <div className="flex items-center justify-between">
             <div>
               <p className="text-ink-400 text-sm">{greeting()}, {user?.full_name?.split(' ')[0] || user?.username}</p>
@@ -596,6 +598,10 @@ export default function DashboardPage() {
                 <EmpresasView />
               </Suspense>
             </div>
+          ) : tab === 'historial' && isAdmin ? (
+            <Suspense fallback={<LazyFallback label="Cargando historial…" />}>
+              <HistorialSolicitudesView vistaEstado={vistaEstado} navegar={navegar} />
+            </Suspense>
           ) : tab === 'mcp-admin' && isSuperAdmin ? (
             <div className="view-enter">
               <Suspense fallback={<LazyFallback label="Cargando MCP…" />}>

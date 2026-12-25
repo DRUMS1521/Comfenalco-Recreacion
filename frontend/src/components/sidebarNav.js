@@ -87,6 +87,7 @@ export function buildSidebarGroups(flags = {}, badgeCount = 0) {
     operacion = [
       inicio,
       item('lista', isRecreador ? 'Mis Asignaciones' : 'Solicitudes'),
+      ...(isAdmin ? [item('historial', 'Historial')] : []),
       item('calendario', 'Calendario', { badge: calendarioBadge }),
       ...(isAdmin ? [item('empresas', 'Empresas')] : []),
     ]
