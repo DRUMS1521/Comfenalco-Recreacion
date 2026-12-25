@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatHora } from '../utils/timeFormat'
 import { calcHours, getMondayOfDate as getMondayOf, toYMD, LIMITE_HORAS } from '../utils/hours'
+import { horarioRecreador, horasRecreador, textoJornadaOperativa } from '../utils/horarioAjustado'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
@@ -14,12 +15,13 @@ function fmt(h) {
 }
 
 function EventCard({ sol, today, onClick, onFinalizar }) {
-  const dur = calcHours(sol.hora_inicio, sol.hora_fin)
+  const jornada = horarioRecreador(sol)
+  const dur = horasRecreador(sol)
   const companeros = sol.recreadores_asignados?.length > 1 ? sol.recreadores_asignados : []
   const esFinalizada = sol.estado === 'finalizado'
   const puedeFinalizarse = sol.estado === 'programado' && (() => {
     const ahora = new Date()
-    const finEvento = new Date(`${sol.fecha_evento}T${sol.hora_fin}:00`)
+    const finEvento = new Date(`${sol.fecha_evento}T${horarioRecreador(sol).fin}:00`)
     return ahora > finEvento
   })()
 
@@ -32,9 +34,14 @@ function EventCard({ sol, today, onClick, onFinalizar }) {
       <button onClick={() => onClick(sol)} className="w-full text-left">
         <p className="font-bold truncate leading-tight text-sm">{sol.empresa}</p>
         <p className={`truncate leading-tight mt-0.5 ${esFinalizada ? 'text-emerald-200' : 'text-primary-200'}`}>
-          {formatHora(sol.hora_inicio)}–{formatHora(sol.hora_fin)}
+          {formatHora(jornada.inicio)}–{formatHora(jornada.fin)}
           {dur > 0 && <span className={`ml-1 ${esFinalizada ? 'text-emerald-300' : 'text-primary-300'}`}>({fmt(dur)}h)</span>}
         </p>
+        {textoJornadaOperativa(sol) && (
+          <p className={`truncate leading-tight text-[10px] ${esFinalizada ? 'text-emerald-300' : 'text-primary-300'}`}>
+            {textoJornadaOperativa(sol)}
+          </p>
+        )}
         <p className={`truncate leading-tight text-[11px] ${esFinalizada ? 'text-emerald-300' : 'text-primary-300'}`}>
           {sol.tipo_servicio}
         </p>
@@ -105,7 +112,7 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
 
   // Horas de programadas (para el límite semanal)
   const tareasProgramadas = misTareas.filter((s) => s.estado === 'programado')
-  const totalHoras = tareasProgramadas.reduce((sum, s) => sum + calcHours(s.hora_inicio, s.hora_fin), 0)
+  const totalHoras = tareasProgramadas.reduce((sum, s) => sum + horasRecreador(s), 0)
   const pct       = Math.min((totalHoras / LIMITE_HORAS) * 100, 100)
   const barColor  = totalHoras >= LIMITE_HORAS ? 'bg-red-500' : totalHoras >= LIMITE_HORAS * 0.8 ? 'bg-yellow-400' : 'bg-green-500'
   const textColor = totalHoras >= LIMITE_HORAS ? 'text-red-600' : totalHoras >= LIMITE_HORAS * 0.8 ? 'text-yellow-600' : 'text-primary-700'
@@ -228,7 +235,7 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
           const isHoy  = ymd === today
           const isPast = ymd < today
           const tareas = byDay[ymd] || []
-          const hDay   = tareas.filter(s => s.estado === 'programado').reduce((sum, s) => sum + calcHours(s.hora_inicio, s.hora_fin), 0)
+          const hDay   = tareas.filter(s => s.estado === 'programado').reduce((sum, s) => sum + horasRecreador(s), 0)
 
           return (
             <div key={ymd}

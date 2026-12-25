@@ -41,7 +41,7 @@ from app.models.user import User
 from app.schemas.empresa import EmpresaCreate, SucursalCreate
 from app.services.empresa_analitica_service import resumen_empresa
 from app.services.empresa_service import empresa_to_response, nit_duplicado
-from app.services.horas_utils import calc_hours
+from app.services.horas_utils import calc_hours_recreador
 from app.services.solicitud_service import excluir_administrativas
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -342,6 +342,8 @@ def list_solicitudes(
             "fecha_evento": sol.fecha_evento,
             "hora_inicio": sol.hora_inicio,
             "hora_fin": sol.hora_fin,
+            "hora_inicio_recreador": getattr(sol, "hora_inicio_recreador", None),
+            "hora_fin_recreador": getattr(sol, "hora_fin_recreador", None),
             "ciudad": sol.ciudad,
             "tipo_servicio": sol.tipo_servicio,
             "estado": sol.estado,
@@ -525,7 +527,7 @@ def get_estadisticas(
             por_estado["por_corregir"] += 1
         elif sol.estado == ESTADO_FINALIZADO:
             por_estado["finalizado"] += 1
-            horas_finalizadas += calc_hours(sol.hora_inicio, sol.hora_fin)
+            horas_finalizadas += calc_hours_recreador(sol)
         else:
             extras[sol.estado or "sin_estado"] = extras.get(sol.estado or "sin_estado", 0) + 1
         tipo_count[sol.tipo_servicio] = tipo_count.get(sol.tipo_servicio, 0) + 1

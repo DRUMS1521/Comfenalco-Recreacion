@@ -423,6 +423,10 @@ def aprobar_reprogramacion_recreacion(
         data.tipo_hora_extra,
         data.horas_extra,
         creado_por_id=admin.id,
+        hora_inicio_recreador=data.hora_inicio_recreador,
+        hora_fin_recreador=data.hora_fin_recreador,
+        motivo_cambio_horario=data.motivo_cambio_horario,
+        actor=admin,
     )
     if not actualizada:
         raise LookupError("Solicitud no encontrada")

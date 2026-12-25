@@ -19,6 +19,12 @@ export default function useSolicitudesRango(desde, hasta) {
   const recargar = useCallback(() => setTick((n) => n + 1), [])
 
   useEffect(() => {
+    const onCambio = () => recargar()
+    window.addEventListener('solicitudes:changed', onCambio)
+    return () => window.removeEventListener('solicitudes:changed', onCambio)
+  }, [recargar])
+
+  useEffect(() => {
     if (!desde || !hasta) {
       setCargando(false)
       return

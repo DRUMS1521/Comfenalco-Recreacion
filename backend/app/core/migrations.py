@@ -53,6 +53,8 @@ _COLUMNAS = [
     ("empresa_sucursales", "longitud", "FLOAT", "DOUBLE PRECISION"),
     ("solicitudes", "latitud", "FLOAT", "DOUBLE PRECISION"),
     ("solicitudes", "longitud", "FLOAT", "DOUBLE PRECISION"),
+    ("solicitudes", "hora_inicio_recreador", "VARCHAR(10)", "VARCHAR(10)"),
+    ("solicitudes", "hora_fin_recreador", "VARCHAR(10)", "VARCHAR(10)"),
 ]
 
 _INDICES = [

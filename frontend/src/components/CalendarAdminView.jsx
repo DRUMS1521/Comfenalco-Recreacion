@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import api from '../services/api'
 import { formatHora } from '../utils/timeFormat'
+import { horarioRecreador, horasRecreador, jornadaRecreadorAjustada } from '../utils/horarioAjustado'
 import { calcHours, getMondayOfDate as getMondayOf, toYMD } from '../utils/hours'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
@@ -14,7 +15,8 @@ const MESES_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Ag
 
 /** Tarjeta de evento dentro de la celda */
 function EventCard({ sol, onClick }) {
-  const dur = calcHours(sol.hora_inicio, sol.hora_fin)
+  const jornada = horarioRecreador(sol)
+  const dur = horasRecreador(sol)
   return (
     <button
       onClick={() => onClick(sol)}
@@ -22,9 +24,14 @@ function EventCard({ sol, onClick }) {
     >
       <p className="font-bold truncate leading-tight">{sol.empresa}</p>
       <p className="text-primary-200 truncate leading-tight">
-        {formatHora(sol.hora_inicio)}–{formatHora(sol.hora_fin)}
+        {formatHora(jornada.inicio)}–{formatHora(jornada.fin)}
         {dur > 0 && <span className="ml-1 text-primary-300">({dur % 1 === 0 ? dur : dur.toFixed(1)}h)</span>}
       </p>
+      {jornadaRecreadorAjustada(sol) && (
+        <p className="text-primary-300 truncate leading-tight text-[10px]">
+          Evento {formatHora(sol.hora_inicio)}–{formatHora(sol.hora_fin)}
+        </p>
+      )}
       <p className="text-primary-300 truncate leading-tight text-[10px]">{sol.tipo_servicio}</p>
     </button>
   )
@@ -89,7 +96,7 @@ export default function CalendarAdminView({ onVerDetalle }) {
       if (!byRecreadorDay[recId]) byRecreadorDay[recId] = {}
       if (!byRecreadorDay[recId][s.fecha_evento]) byRecreadorDay[recId][s.fecha_evento] = []
       byRecreadorDay[recId][s.fecha_evento].push(s)
-      const hrs = calcHours(s.hora_inicio, s.hora_fin)
+      const hrs = horasRecreador(s)
       horasPorRecreador[recId] = (horasPorRecreador[recId] || 0) + hrs
     })
   })
