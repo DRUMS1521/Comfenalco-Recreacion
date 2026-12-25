@@ -783,3 +783,118 @@
 .solicitud-card-actions > :last-child:nth-child(odd):not(:only-child) {
   grid-column: span 2;
 }
+
+/* Tarjetas de atención del modal de bienvenida: gradiente lleno, sobrio y tenue. */
+.welcome-kpi-card {
+  text-align: left;
+  border-radius: 1rem;
+  padding: 0.875rem 0.875rem 0.75rem;
+  border: 1px solid transparent;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, filter 0.18s ease;
+}
+.welcome-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.14);
+  filter: brightness(1.04);
+}
+.welcome-kpi-card:active {
+  transform: translateY(0);
+  filter: brightness(0.98);
+}
+.welcome-kpi-card:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(26, 107, 58, 0.28), 0 10px 24px rgba(15, 23, 42, 0.12);
+}
+.welcome-kpi-icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.75rem;
+  background: rgba(255, 255, 255, 0.14);
+}
+.welcome-kpi-value {
+  font-size: 1.875rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.welcome-kpi-label {
+  font-size: 12px;
+  font-weight: 500;
+  margin-top: 0.375rem;
+  line-height: 1.375;
+  min-height: 2.4em;
+}
+@media (min-width: 640px) {
+  .welcome-kpi-label { font-size: 13px; }
+}
+.welcome-kpi-action {
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-top: 0.5rem;
+}
+
+.welcome-kpi-card--amber {
+  background: linear-gradient(135deg, #8F5A24 0%, #704214 58%, #52300E 100%);
+  border-color: rgba(180, 132, 64, 0.34);
+}
+.welcome-kpi-card--amber .welcome-kpi-icon { color: #FFFBEB; }
+.welcome-kpi-card--amber .welcome-kpi-value { color: #FFFBEB; }
+.welcome-kpi-card--amber .welcome-kpi-label { color: #FDE68A; }
+.welcome-kpi-card--amber .welcome-kpi-action { color: #FDE68A; }
+.welcome-kpi-card--amber:hover { border-color: rgba(212, 168, 90, 0.52); }
+
+.welcome-kpi-card--terracotta {
+  background: linear-gradient(135deg, #943444 0%, #6D1F2D 58%, #4E1520 100%);
+  border-color: rgba(196, 120, 132, 0.34);
+}
+.welcome-kpi-card--terracotta .welcome-kpi-icon { color: #FFF1F2; }
+.welcome-kpi-card--terracotta .welcome-kpi-value { color: #FFF1F2; }
+.welcome-kpi-card--terracotta .welcome-kpi-label { color: #FECDD3; }
+.welcome-kpi-card--terracotta .welcome-kpi-action { color: #FECDD3; }
+.welcome-kpi-card--terracotta:hover { border-color: rgba(232, 160, 170, 0.5); }
+
+html.dark .welcome-kpi-card {
+  box-shadow: 0 10px 24px rgba(2, 6, 23, 0.35);
+}
+html.dark .welcome-kpi-card:hover {
+  box-shadow: 0 14px 28px rgba(2, 6, 23, 0.45);
+}
+html.dark .welcome-kpi-card--amber {
+  background: linear-gradient(135deg, #925418 0%, #6E3D12 58%, #4F2A0C 100%);
+  border-color: rgba(251, 191, 36, 0.24);
+}
+html.dark .welcome-kpi-card--amber .welcome-kpi-icon {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFBEB;
+}
+html.dark .welcome-kpi-card--amber .welcome-kpi-value { color: #FFFBEB; }
+html.dark .welcome-kpi-card--amber .welcome-kpi-label { color: #FDE68A; }
+html.dark .welcome-kpi-card--amber .welcome-kpi-action { color: #FDE68A; }
+html.dark .welcome-kpi-card--amber:hover { border-color: rgba(251, 191, 36, 0.42); }
+
+html.dark .welcome-kpi-card--terracotta {
+  background: linear-gradient(135deg, #8F2D3D 0%, #6D1F2D 58%, #4E1520 100%);
+  border-color: rgba(251, 113, 133, 0.24);
+}
+html.dark .welcome-kpi-card--terracotta .welcome-kpi-icon {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFF1F2;
+}
+html.dark .welcome-kpi-card--terracotta .welcome-kpi-value { color: #FFF1F2; }
+html.dark .welcome-kpi-card--terracotta .welcome-kpi-label { color: #FECDD3; }
+html.dark .welcome-kpi-card--terracotta .welcome-kpi-action { color: #FECDD3; }
+html.dark .welcome-kpi-card--terracotta:hover { border-color: rgba(251, 113, 133, 0.42); }
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-kpi-card,
+  .welcome-kpi-card:hover,
+  .welcome-kpi-card:active {
+    transform: none;
+    filter: none;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+}

@@ -107,21 +107,21 @@ function CloseButton({ onClick, tone = 'light' }) {
   )
 }
 
-function KpiCard({ accent, iconBg, icon, value, label, actionLabel, onClick }) {
+function KpiCard({ tone, icon, value, label, actionLabel, onClick }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`text-left rounded-2xl bg-white border border-slate-200 ${accent} shadow-[0_8px_20px_rgba(15,23,42,0.06)] px-3.5 pt-3.5 pb-3 hover:border-slate-300 hover:shadow-[0_10px_24px_rgba(15,23,42,0.10)] transition-all`}
+      className={`welcome-kpi-card welcome-kpi-card--${tone}`}
     >
-      <div className={`w-8 h-8 rounded-lg flex items-center justify-center mb-3 ${iconBg}`}>
+      <div className="welcome-kpi-icon">
         {icon}
       </div>
-      <p className="text-3xl font-extrabold text-slate-900 leading-none">{value}</p>
-      <p className="text-[12px] sm:text-[13px] font-medium text-slate-500 mt-1.5 leading-snug min-h-[2.4em]">
+      <p className="welcome-kpi-value">{value}</p>
+      <p className="welcome-kpi-label">
         {label}
       </p>
-      <p className="text-xs font-semibold text-[#1A6B3A] mt-2">{actionLabel}</p>
+      <p className="welcome-kpi-action">{actionLabel}</p>
     </button>
   )
 }
@@ -214,8 +214,7 @@ export default function WelcomeModal({ user, solicitudes = [], resumen, onClose,
       return [
         {
           key: 'pendiente',
-          accent: 'border-t-4 border-t-amber-400',
-          iconBg: 'bg-amber-50 text-amber-600',
+          tone: 'amber',
           icon: <IconClipboard />,
           value: data.pendientes,
           label: `${data.pendientes} ${plural(data.pendientes, 'Pendiente de revisar', 'Pendientes de revisar')}`,
@@ -224,8 +223,7 @@ export default function WelcomeModal({ user, solicitudes = [], resumen, onClose,
         },
         {
           key: 'por-corregir',
-          accent: 'border-t-4 border-t-orange-500',
-          iconBg: 'bg-orange-50 text-orange-600',
+          tone: 'terracotta',
           icon: <IconRefresh />,
           value: data.porCorregir,
           label: `${data.porCorregir} ${plural(data.porCorregir, 'Devuelta para corregir', 'Devueltas para corregir')}`,
@@ -239,8 +237,7 @@ export default function WelcomeModal({ user, solicitudes = [], resumen, onClose,
       return [
         {
           key: 'finalizar',
-          accent: 'border-t-4 border-t-amber-400',
-          iconBg: 'bg-amber-50 text-amber-600',
+          tone: 'amber',
           icon: <IconCheck />,
           value: data.porFinalizar,
           label: `${data.porFinalizar} ${plural(data.porFinalizar, 'Lista para finalizar', 'Listas para finalizar')}`,
@@ -250,8 +247,7 @@ export default function WelcomeModal({ user, solicitudes = [], resumen, onClose,
         },
         {
           key: 'hoy',
-          accent: 'border-t-4 border-t-orange-500',
-          iconBg: 'bg-orange-50 text-orange-600',
+          tone: 'terracotta',
           icon: <IconClock />,
           value: data.hoyPendientes,
           label: `${data.hoyPendientes} ${plural(data.hoyPendientes, 'Actividad de hoy por venir', 'Actividades de hoy por venir')}`,
@@ -265,8 +261,7 @@ export default function WelcomeModal({ user, solicitudes = [], resumen, onClose,
       return [
         {
           key: 'pendiente',
-          accent: 'border-t-4 border-t-amber-400',
-          iconBg: 'bg-amber-50 text-amber-600',
+          tone: 'amber',
           icon: <IconClipboard />,
           value: data.pendientes,
           label: `${data.pendientes} ${plural(data.pendientes, 'Pendiente de revisión', 'Pendientes de revisión')}`,
@@ -275,8 +270,7 @@ export default function WelcomeModal({ user, solicitudes = [], resumen, onClose,
         },
         {
           key: 'por-corregir',
-          accent: 'border-t-4 border-t-orange-500',
-          iconBg: 'bg-orange-50 text-orange-600',
+          tone: 'terracotta',
           icon: <IconRefresh />,
           value: data.porCorregir,
           label: `${data.porCorregir} ${plural(data.porCorregir, 'Devuelta para corregir', 'Devueltas para corregir')}`,
@@ -392,8 +386,7 @@ export default function WelcomeModal({ user, solicitudes = [], resumen, onClose,
                 {kpis.map((kpi) => (
                   <KpiCard
                     key={kpi.key}
-                    accent={kpi.accent}
-                    iconBg={kpi.iconBg}
+                    tone={kpi.tone}
                     icon={kpi.icon}
                     value={kpi.value}
                     label={kpi.label}
