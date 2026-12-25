@@ -4,6 +4,7 @@
  */
 
 export const LIMITE_HORAS = 42
+export const JORNADA_DIARIA = 8
 
 export function calcHours(inicio, fin) {
   if (!inicio || !fin) return 0
@@ -11,6 +12,22 @@ export function calcHours(inicio, fin) {
   const [h2, m2] = fin.split(':').map(Number)
   const mins = (h2 * 60 + m2) - (h1 * 60 + m1)
   return mins > 0 ? Math.max(mins / 60, 1) : 0
+}
+
+/**
+ * Jornada efectiva del recreador: usa hora_inicio_recreador / hora_fin_recreador
+ * cuando existen (PR #37) y cae al horario pactado del evento si vienen vacías.
+ */
+export function horarioEfectivoSolicitud(solicitud) {
+  return {
+    inicio: solicitud?.hora_inicio_recreador || solicitud?.hora_inicio,
+    fin: solicitud?.hora_fin_recreador || solicitud?.hora_fin,
+  }
+}
+
+export function horasSolicitud(solicitud) {
+  const { inicio, fin } = horarioEfectivoSolicitud(solicitud)
+  return calcHours(inicio, fin)
 }
 
 /** Formato compacto de horas: 2 → "2", 6.5 → "6.5". */
@@ -21,14 +38,11 @@ export function formatHours(h) {
 
 /** Suma de horas de una lista de eventos, con la misma regla que el acumulado semanal. */
 export function horasDelDia(eventos) {
-  return (eventos || []).reduce(
-    (sum, s) => sum + calcHours(s?.hora_inicio, s?.hora_fin),
-    0,
-  )
+  return (eventos || []).reduce((sum, s) => sum + horasSolicitud(s), 0)
 }
 
 /**
- * Tono de jornada diaria:
+ * Tono de jornada diaria (pill y mini-barra):
  *   <= 8 h  → ok (verde)
  *   > 8 h y <= 10 h → long (ámbar)
  *   > 10 h → overload (rojo)
@@ -38,6 +52,46 @@ export function dailyHoursTone(hours) {
   if (n > 10) return 'overload'
   if (n > 8) return 'long'
   return 'ok'
+}
+
+/**
+ * Intensidad del heatmap L–D:
+ *   0 h → empty
+ *   > 0 y <= 4 h → low
+ *   > 4 y <= 8 h → mid
+ *   > 8 y <= 10 h → long
+ *   > 10 h → overload
+ */
+export function heatmapTone(hours) {
+  const n = Number(hours) || 0
+  if (n <= 0) return 'empty'
+  if (n <= 4) return 'low'
+  if (n <= 8) return 'mid'
+  if (n <= 10) return 'long'
+  return 'overload'
+}
+
+/** Subtítulo de la cabecera diaria: "de 8 h" o "+X h extra". */
+export function textoExcesoDiario(hours) {
+  const n = Number(hours) || 0
+  if (n > JORNADA_DIARIA) return `+${formatHours(n - JORNADA_DIARIA)} h extra`
+  return `de ${JORNADA_DIARIA} h`
+}
+
+/** Porcentaje de la mini-barra diaria respecto a 8 h, con tope 100 %. */
+export function dailyBarPct(hours) {
+  const n = Number(hours) || 0
+  if (n <= 0) return 0
+  return Math.min((n / JORNADA_DIARIA) * 100, 100)
+}
+
+/** Las celdas sin eventos no muestran cabecera, ceros ni texto de disponibilidad. */
+export function cabeceraDiariaVisible(eventCount) {
+  return Number(eventCount) > 0
+}
+
+export function contenidoCeldaVacia() {
+  return ''
 }
 
 /** IDs de recreadores asignados a una solicitud (lista múltiple o recreador único). */
@@ -59,7 +113,7 @@ export function acumularHorasSemana(programadas) {
   const horasPorRecreadorDia = {}
 
   ;(programadas || []).forEach((s) => {
-    const hrs = calcHours(s.hora_inicio, s.hora_fin)
+    const hrs = horasSolicitud(s)
     idsRecreadoresAsignados(s).forEach((recId) => {
       if (!byRecreadorDay[recId]) byRecreadorDay[recId] = {}
       if (!byRecreadorDay[recId][s.fecha_evento]) byRecreadorDay[recId][s.fecha_evento] = []

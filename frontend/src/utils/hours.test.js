@@ -2,11 +2,17 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   acumularHorasSemana,
+  cabeceraDiariaVisible,
   calcHours,
+  contenidoCeldaVacia,
+  dailyBarPct,
   dailyHoursTone,
   formatHours,
+  heatmapTone,
   horasDelDia,
+  horasSolicitud,
   idsRecreadoresAsignados,
+  textoExcesoDiario,
 } from './hours.js'
 
 describe('horas diarias por recreador', () => {
@@ -18,6 +24,19 @@ describe('horas diarias por recreador', () => {
       { hora_inicio: '08:00', hora_fin: '10:00' },
       { hora_inicio: '14:00', hora_fin: '16:30' },
     ]), 4.5)
+  })
+
+  it('prioriza la jornada del recreador y cae al horario del evento', () => {
+    assert.equal(horasSolicitud({
+      hora_inicio: '08:00',
+      hora_fin: '12:00',
+      hora_inicio_recreador: '09:00',
+      hora_fin_recreador: '12:00',
+    }), 3)
+    assert.equal(horasSolicitud({
+      hora_inicio: '08:00',
+      hora_fin: '10:00',
+    }), 2)
   })
 
   it('formatea enteros sin decimal y medios con un decimal', () => {
@@ -110,5 +129,44 @@ describe('umbrales de color de jornada diaria', () => {
   it('más de 10 h es sobrecarga diaria', () => {
     assert.equal(dailyHoursTone(10.1), 'overload')
     assert.equal(dailyHoursTone(12), 'overload')
+  })
+})
+
+describe('heatmap L-D por intensidad', () => {
+  it('cubre los umbrales 0, <=4, <=8, <=10 y >10', () => {
+    assert.equal(heatmapTone(0), 'empty')
+    assert.equal(heatmapTone(0.5), 'low')
+    assert.equal(heatmapTone(4), 'low')
+    assert.equal(heatmapTone(4.1), 'mid')
+    assert.equal(heatmapTone(8), 'mid')
+    assert.equal(heatmapTone(8.1), 'long')
+    assert.equal(heatmapTone(10), 'long')
+    assert.equal(heatmapTone(10.1), 'overload')
+    assert.equal(heatmapTone(11), 'overload')
+  })
+})
+
+describe('cabecera compacta de celda diaria', () => {
+  it('muestra de 8 h hasta la jornada y el exceso después', () => {
+    assert.equal(textoExcesoDiario(2), 'de 8 h')
+    assert.equal(textoExcesoDiario(8), 'de 8 h')
+    assert.equal(textoExcesoDiario(9), '+1 h extra')
+    assert.equal(textoExcesoDiario(11), '+3 h extra')
+    assert.equal(textoExcesoDiario(8.5), '+0.5 h extra')
+  })
+
+  it('la mini-barra se mide contra 8 h y no pasa de 100 %', () => {
+    assert.equal(dailyBarPct(0), 0)
+    assert.equal(dailyBarPct(4), 50)
+    assert.equal(dailyBarPct(8), 100)
+    assert.equal(dailyBarPct(11), 100)
+  })
+
+  it('las celdas vacías no renderizan cabecera ni texto', () => {
+    assert.equal(cabeceraDiariaVisible(0), false)
+    assert.equal(cabeceraDiariaVisible(1), true)
+    assert.equal(contenidoCeldaVacia(), '')
+    assert.equal(contenidoCeldaVacia().includes('0 h'), false)
+    assert.equal(contenidoCeldaVacia().includes('Disponible'), false)
   })
 })

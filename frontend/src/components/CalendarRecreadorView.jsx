@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { formatHora } from '../utils/timeFormat'
-import { calcHours, getMondayOfDate as getMondayOf, horasDelDia, toYMD, LIMITE_HORAS } from '../utils/hours'
+import { getMondayOfDate as getMondayOf, horasDelDia, horasSolicitud, toYMD, LIMITE_HORAS } from '../utils/hours'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
-import DailyHoursBadge from './DailyHoursBadge'
+import DailyHoursHeader from './DailyHoursHeader'
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MESES      = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
@@ -15,7 +15,7 @@ function fmt(h) {
 }
 
 function EventCard({ sol, today, onClick, onFinalizar }) {
-  const dur = calcHours(sol.hora_inicio, sol.hora_fin)
+  const dur = horasSolicitud(sol)
   const companeros = sol.recreadores_asignados?.length > 1 ? sol.recreadores_asignados : []
   const esFinalizada = sol.estado === 'finalizado'
   const puedeFinalizarse = sol.estado === 'programado' && (() => {
@@ -106,7 +106,7 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
 
   // Horas de programadas (para el límite semanal)
   const tareasProgramadas = misTareas.filter((s) => s.estado === 'programado')
-  const totalHoras = tareasProgramadas.reduce((sum, s) => sum + calcHours(s.hora_inicio, s.hora_fin), 0)
+  const totalHoras = tareasProgramadas.reduce((sum, s) => sum + horasSolicitud(s), 0)
   const pct       = Math.min((totalHoras / LIMITE_HORAS) * 100, 100)
   const barColor  = totalHoras >= LIMITE_HORAS ? 'bg-red-500' : totalHoras >= LIMITE_HORAS * 0.8 ? 'bg-yellow-400' : 'bg-green-500'
   const textColor = totalHoras >= LIMITE_HORAS ? 'text-red-600' : totalHoras >= LIMITE_HORAS * 0.8 ? 'text-yellow-600' : 'text-primary-700'
@@ -238,7 +238,7 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
                 ${isHoy ? 'border-[#16A34A] bg-primary-50/40'
                   : isPast ? 'border-ink-100 bg-ink-50'
                   : 'border-ink-100 bg-ink-50'}`}>
-              <DailyHoursBadge hours={hDay} eventCount={programadasDia.length} />
+              <DailyHoursHeader hours={hDay} eventCount={programadasDia.length} />
               {tareas.map((t) => (
                 <EventCard
                   key={t.id}
