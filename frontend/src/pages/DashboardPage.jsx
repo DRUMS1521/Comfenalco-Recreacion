@@ -17,6 +17,7 @@ import MobileBottomNav from '../components/MobileBottomNav'
 import { getErrorMessage } from '../utils/apiError'
 import { useVistaPanel } from '../contexts/VistaPanelContext'
 import { ymdLocal } from '../components/calendar/calendarioDia'
+import { hayFiltrosActivos as hayFiltrosSolicitudesActivos } from '../components/solicitudesFiltros'
 
 // Diferidas: no hacen falta en /login ni en el primer paint del panel.
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
@@ -354,9 +355,15 @@ export default function DashboardPage() {
     listaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const hayFiltrosActivos = Boolean(
-    search || tipoSolicitud !== 'todas' || fechaDesde || fechaHasta || (filtroEstado && filtroEstado !== 'pendiente')
-  )
+  const hayFiltrosActivos = hayFiltrosSolicitudesActivos({
+    search,
+    incluirAdmin,
+    fechaDesde,
+    fechaHasta,
+    filtroEstado,
+    sortDir,
+    tipoSolicitud,
+  })
 
   const elegirDia = (ymd) => {
     setDiaSeleccionado(ymd)
@@ -371,6 +378,7 @@ export default function DashboardPage() {
     setFechaHasta('')
     setFiltroEstado('pendiente')
     setSortDir('asc')
+    setIncluirAdmin(false)
     setPage(1)
     navegar({ vista: 'lista', estado: 'pendiente', tipo: 'todas' }, { replace: true })
   }
