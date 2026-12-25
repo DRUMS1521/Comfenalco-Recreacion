@@ -104,7 +104,7 @@ function ResumenVivo({
   )
 }
 
-export default function CotizadorTurismoView({ onVolver }) {
+export default function CotizadorTurismoView({ onVolver, cotizacionInicialId = null }) {
   const [paso, setPaso] = useState(1)
   const [destinos, setDestinos] = useState([])
   const [tipos, setTipos] = useState(TIPOS_COMPRA)
@@ -143,6 +143,36 @@ export default function CotizadorTurismoView({ onVolver }) {
   }, [])
 
   useEffect(() => { cargar() }, [cargar])
+
+  useEffect(() => {
+    if (!cotizacionInicialId || cargando) return undefined
+    let cancelado = false
+    const abrirInicial = async () => {
+      try {
+        const { data } = await api.get(`/cotizaciones-turismo/${cotizacionInicialId}`)
+        if (cancelado) return
+        setCotizacion(data)
+        setDestino({
+          slug: data.destino_slug,
+          nombre: data.destino_nombre,
+          duracion: data.destino_duracion,
+          tarifas: {
+            A: data.tarifa_a, B: data.tarifa_b, C: data.tarifa_c, E: data.tarifa_e, seguro_nino: data.tarifa_seguro_nino,
+          },
+        })
+        setTipoCompra({ id: data.tipo_compra, nombre: data.tipo_compra_nombre })
+        setTotalPersonas(data.total_personas)
+        setCategorias({ pax_a: data.pax_a, pax_b: data.pax_b, pax_c: data.pax_c, pax_e: data.pax_e })
+        setNinos(data.ninos_menores_4 || 0)
+        setCliente(data.cliente)
+        setPaso(4)
+      } catch (e) {
+        if (!cancelado) notify.apiError(e, 'No se pudo abrir la cotización')
+      }
+    }
+    abrirInicial()
+    return () => { cancelado = true }
+  }, [cotizacionInicialId, cargando])
 
   const diferencia = diferenciaCategorias(totalPersonas, categorias)
   const totales = useMemo(

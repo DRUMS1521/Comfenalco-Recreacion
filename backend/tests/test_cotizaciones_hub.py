@@ -39,15 +39,22 @@ def test_hub_unifica_turismo_y_eventos_con_metricas_reales(client, mundo):
     assert data["destinos_activos"] >= 1
 
     item_turismo = next(i for i in data["items"] if i["origen"] == "turismo")
+    assert item_turismo["id"] == turismo["id"]
+    assert item_turismo["origen_id"] == turismo["id"]
     assert item_turismo["consecutivo"].startswith("CTU-")
     assert item_turismo["destino_slug"]
     assert item_turismo["foto"].startswith("/turismo/")
     assert item_turismo["estado_label"] in ("PDF listo", "Enviada", "Borrador")
     assert item_turismo["total"] == turismo["total"]
+    assert item_turismo["tipo_compra_nombre"]
+    assert item_turismo["creado_por_nombre"]
 
     item_evento = next(i for i in data["items"] if i["origen"] == "evento" and i["origen_id"] == evento["id"])
+    assert item_evento["id"] == evento["id"]
     assert item_evento["cliente"] == "Celsia Tolima"
     assert item_evento["total"] is None  # el promotor no ve el monto hasta la aprobación
+    assert item_evento["ciudad"] == "Ibagué"
+    assert item_evento["promotor_nombre"]
 
 
 def test_hub_filtra_por_tipo_y_busqueda(client, mundo):
@@ -67,6 +74,17 @@ def test_hub_filtra_por_tipo_y_busqueda(client, mundo):
     busqueda = client.get("/cotizaciones-hub/", params={"q": turismo["numero"]}, headers=headers).json()
     assert any(item["consecutivo"] == turismo["numero"] for item in busqueda["items"])
     assert all(turismo["numero"].lower() in (item["consecutivo"] or "").lower() or "alpina" in (item["cliente"] or "").lower() for item in busqueda["items"])
+
+    por_id = client.get("/cotizaciones-hub/", params={"q": str(turismo["id"])}, headers=headers).json()
+    assert any(item["id"] == turismo["id"] and item["tipo"] == "turismo" for item in por_id["items"])
+    por_hash = client.get("/cotizaciones-hub/", params={"q": f"#{turismo['id']}"}, headers=headers).json()
+    assert any(item["id"] == turismo["id"] and item["tipo"] == "turismo" for item in por_hash["items"])
+    assert all(
+        str(item["id"]) == str(turismo["id"]) or f"#{turismo['id']}" in " ".join(
+            str(item.get(campo) or "") for campo in ("consecutivo", "titulo", "cliente")
+        )
+        for item in por_hash["items"]
+    )
 
 
 def test_hub_respeta_aislamiento_por_rol(client, mundo):

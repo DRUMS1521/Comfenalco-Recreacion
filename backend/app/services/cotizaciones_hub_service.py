@@ -69,6 +69,7 @@ def _item_turismo(cot: Dict[str, Any]) -> Dict[str, Any]:
     estado = cot.get("estado") or "generada"
     slug = cot.get("destino_slug")
     return {
+        "id": cot["id"],
         "clave": f"turismo-{cot['id']}",
         "origen": "turismo",
         "origen_id": cot["id"],
@@ -86,12 +87,16 @@ def _item_turismo(cot: Dict[str, Any]) -> Dict[str, Any]:
         "foto": f"/turismo/{slug}.jpg" if slug else None,
         "nombre_destinatario": cot.get("nombre_destinatario"),
         "correo_destino": cot.get("correo_destino"),
+        "tipo_compra_nombre": cot.get("tipo_compra_nombre"),
+        "destino_duracion": cot.get("destino_duracion"),
+        "creado_por_nombre": cot.get("creado_por_nombre"),
     }
 
 
 def _item_evento(cot: Dict[str, Any]) -> Dict[str, Any]:
     estado = cot.get("estado") or "por_cotizar"
     return {
+        "id": cot["id"],
         "clave": f"evento-{cot['id']}",
         "origen": "evento",
         "origen_id": cot["id"],
@@ -108,15 +113,29 @@ def _item_evento(cot: Dict[str, Any]) -> Dict[str, Any]:
         "destino_slug": None,
         "foto": None,
         "linea_evento": cot.get("linea"),
+        "ciudad": cot.get("ciudad"),
+        "lugar": cot.get("lugar"),
+        "fecha_tentativa": cot.get("fecha_tentativa"),
+        "promotor_nombre": cot.get("promotor_nombre"),
     }
 
 
 def _coincide(item: Dict[str, Any], q: str) -> bool:
     if not q:
         return True
+    ident = item.get("id") if item.get("id") is not None else item.get("origen_id")
     texto = " ".join(
-        str(item.get(campo) or "")
-        for campo in ("consecutivo", "titulo", "cliente", "destino_slug", "estado_label")
+        str(valor or "")
+        for valor in (
+            item.get("consecutivo"),
+            item.get("titulo"),
+            item.get("cliente"),
+            item.get("destino_slug"),
+            item.get("estado_label"),
+            ident,
+            f"#{ident}" if ident is not None else "",
+            f"id #{ident}" if ident is not None else "",
+        )
     ).lower()
     return q in texto
 

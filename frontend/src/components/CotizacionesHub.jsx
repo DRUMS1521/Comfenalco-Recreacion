@@ -2,14 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import {
+  etiquetaId,
   etiquetaPersonas,
   fechaEs,
   filtrarHistorial,
   money,
+  totalHistorial,
   tonoEstado,
 } from '../utils/cotizacionesHub'
 import CotizacionesView from './CotizacionesView'
 import CotizadorTurismoView from './CotizadorTurismoView'
+import ResumenCotizacionModal from './ResumenCotizacionModal'
 import ModalOverlay from './ui/ModalOverlay'
 
 const inputCls = 'box-border w-full min-w-0 max-w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A] outline-none focus:border-[#1A6B3A] focus:ring-2 focus:ring-[#1A6B3A]/15'
@@ -37,6 +40,16 @@ function Miniatura({ item }) {
     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#312E81] text-[11px] font-extrabold tracking-wide text-white">
       EV
     </div>
+  )
+}
+
+function ChipId({ item }) {
+  const etiqueta = etiquetaId(item)
+  if (!etiqueta) return null
+  return (
+    <span className="inline-flex shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-slate-600">
+      {etiqueta}
+    </span>
   )
 }
 
@@ -130,6 +143,8 @@ export default function CotizacionesHub() {
   const [envioItem, setEnvioItem] = useState(null)
   const [envio, setEnvio] = useState({ nombre_destinatario: '', correo_destino: '' })
   const [enviando, setEnviando] = useState(false)
+  const [resumenItem, setResumenItem] = useState(null)
+  const [turismoAbierto, setTurismoAbierto] = useState(null)
 
   const cargar = useCallback(async () => {
     setCargando(true)
@@ -195,12 +210,39 @@ export default function CotizacionesHub() {
   }
 
   const abrirEvento = (item) => {
+    setResumenItem(null)
     setEventoAbierto({ id: item.origen_id, radicado: item.consecutivo })
     setModo('eventos')
   }
 
+  const abrirTurismo = (item) => {
+    setResumenItem(null)
+    setTurismoAbierto(item?.origen_id || null)
+    setModo('turismo')
+  }
+
+  const irACotizacion = (item) => {
+    if (item.tipo === 'turismo') abrirTurismo(item)
+    else abrirEvento(item)
+  }
+
+  const activarResumen = (event, item) => {
+    if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return
+    if (event.type === 'keydown') event.preventDefault()
+    setResumenItem(item)
+  }
+
+  const detenerFila = (event) => {
+    event.stopPropagation()
+  }
+
   if (modo === 'turismo') {
-    return <CotizadorTurismoView onVolver={() => { setModo(null); cargar() }} />
+    return (
+      <CotizadorTurismoView
+        cotizacionInicialId={turismoAbierto}
+        onVolver={() => { setModo(null); setTurismoAbierto(null); cargar() }}
+      />
+    )
   }
 
   if (modo === 'eventos') {
@@ -254,7 +296,7 @@ export default function CotizacionesHub() {
           descripcion="Elige un destino publicado, arma el cupo del bus y genera el PDF institucional de 3 hojas."
           checks={['PDF 3 hojas con portada', 'Envío directo por correo']}
           cta="Cotizar turismo →"
-          onClick={() => setModo('turismo')}
+          onClick={() => { setTurismoAbierto(null); setModo('turismo') }}
         />
         <TarjetaPanoramica
           testId="cotizar-eventos"
@@ -292,7 +334,7 @@ export default function CotizacionesHub() {
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Buscar empresa, destino o CTU- / COT-"
+              placeholder="Buscar ID, empresa, destino o CTU-"
               data-testid="historial-busqueda"
               className={`${inputCls} sm:w-[22rem]`}
             />
@@ -324,12 +366,23 @@ export default function CotizacionesHub() {
                 </thead>
                 <tbody>
                   {visibles.map((item) => (
-                    <tr key={item.clave} className="border-t border-[#E2E8F0]">
+                    <tr
+                      key={item.clave}
+                      data-testid={`historial-fila-${item.clave}`}
+                      tabIndex={0}
+                      aria-label={`Ver resumen de ${item.consecutivo}`}
+                      className="cursor-pointer border-t border-[#E2E8F0] transition-colors hover:bg-[#F8FAFC] focus-visible:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1A6B3A]/30"
+                      onClick={() => setResumenItem(item)}
+                      onKeyDown={(event) => activarResumen(event, item)}
+                    >
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-3">
                           <Miniatura item={item} />
                           <div className="min-w-0">
-                            <p className="truncate font-semibold">{item.consecutivo} · {item.titulo}</p>
+                            <div className="flex min-w-0 items-center gap-2">
+                              <ChipId item={item} />
+                              <p className="truncate font-semibold">{item.consecutivo} · {item.titulo}</p>
+                            </div>
                             <p className="truncate text-xs text-slate-500">{item.cliente} · {fechaEs(item.fecha)}</p>
                           </div>
                         </div>
@@ -337,20 +390,20 @@ export default function CotizacionesHub() {
                       <td className="px-4 py-3"><ChipTipo tipo={item.tipo} /></td>
                       <td className="px-4 py-3 tabular-nums">{etiquetaPersonas(item)}</td>
                       <td className="px-4 py-3"><EstadoPunto item={item} /></td>
-                      <td className="px-4 py-3 font-semibold tabular-nums">{money(item.total)}</td>
+                      <td className="px-4 py-3 font-semibold tabular-nums">{totalHistorial(item)}</td>
                       <td className="px-5 py-3">
                         <div className="flex justify-end gap-2">
                           {item.tipo === 'turismo' ? (
                             <>
-                              <button type="button" className="rounded-md border border-[#E2E8F0] px-2.5 py-1 text-xs font-semibold hover:bg-slate-50" onClick={() => abrirPdf(item)}>
+                              <button type="button" className="rounded-md border border-[#E2E8F0] px-2.5 py-1 text-xs font-semibold hover:bg-slate-50" onClick={(event) => { detenerFila(event); abrirPdf(item) }}>
                                 Ver PDF
                               </button>
-                              <button type="button" className="rounded-md border border-[#E2E8F0] px-2.5 py-1 text-xs font-semibold hover:bg-slate-50" onClick={() => abrirReenvio(item)}>
+                              <button type="button" className="rounded-md border border-[#E2E8F0] px-2.5 py-1 text-xs font-semibold hover:bg-slate-50" onClick={(event) => { detenerFila(event); abrirReenvio(item) }}>
                                 Reenviar
                               </button>
                             </>
                           ) : (
-                            <button type="button" className="rounded-md border border-[#E2E8F0] px-2.5 py-1 text-xs font-semibold hover:bg-slate-50" onClick={() => abrirEvento(item)}>
+                            <button type="button" className="rounded-md border border-[#E2E8F0] px-2.5 py-1 text-xs font-semibold hover:bg-slate-50" onClick={(event) => { detenerFila(event); abrirEvento(item) }}>
                               Abrir
                             </button>
                           )}
@@ -364,11 +417,23 @@ export default function CotizacionesHub() {
 
             <div className="space-y-2.5 p-3 md:hidden" data-testid="historial-cards">
               {visibles.map((item) => (
-                <article key={item.clave} className="rounded-xl border border-[#E2E8F0] bg-white p-3">
+                <article
+                  key={item.clave}
+                  data-testid={`historial-tarjeta-${item.clave}`}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`Ver resumen de ${item.consecutivo}`}
+                  className="cursor-pointer rounded-xl border border-[#E2E8F0] bg-white p-3 transition-colors hover:bg-[#F8FAFC] focus-visible:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A6B3A]/30"
+                  onClick={() => setResumenItem(item)}
+                  onKeyDown={(event) => activarResumen(event, item)}
+                >
                   <div className="flex items-start gap-3">
                     <Miniatura item={item} />
                     <div className="min-w-0 flex-1">
-                      <p className="break-words text-sm font-semibold">{item.consecutivo} · {item.titulo}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <ChipId item={item} />
+                        <p className="break-words text-sm font-semibold">{item.consecutivo} · {item.titulo}</p>
+                      </div>
                       <p className="break-words text-xs text-slate-500">{item.cliente} · {fechaEs(item.fecha)}</p>
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         <ChipTipo tipo={item.tipo} />
@@ -376,16 +441,16 @@ export default function CotizacionesHub() {
                       </div>
                       <div className="mt-2 flex items-center justify-between gap-2 text-xs">
                         <span className="tabular-nums text-slate-600">{etiquetaPersonas(item)} personas</span>
-                        <span className="font-semibold tabular-nums">{money(item.total)}</span>
+                        <span className="font-semibold tabular-nums">{totalHistorial(item)}</span>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
                         {item.tipo === 'turismo' ? (
                           <>
-                            <button type="button" className="rounded-md border border-[#E2E8F0] px-2.5 py-1 text-xs font-semibold" onClick={() => abrirPdf(item)}>Ver PDF</button>
-                            <button type="button" className="rounded-md border border-[#E2E8F0] px-2.5 py-1 text-xs font-semibold" onClick={() => abrirReenvio(item)}>Reenviar</button>
+                            <button type="button" className="rounded-md border border-[#E2E8F0] px-2.5 py-1 text-xs font-semibold" onClick={(event) => { detenerFila(event); abrirPdf(item) }}>Ver PDF</button>
+                            <button type="button" className="rounded-md border border-[#E2E8F0] px-2.5 py-1 text-xs font-semibold" onClick={(event) => { detenerFila(event); abrirReenvio(item) }}>Reenviar</button>
                           </>
                         ) : (
-                          <button type="button" className="rounded-md border border-[#E2E8F0] px-2.5 py-1 text-xs font-semibold" onClick={() => abrirEvento(item)}>Abrir</button>
+                          <button type="button" className="rounded-md border border-[#E2E8F0] px-2.5 py-1 text-xs font-semibold" onClick={(event) => { detenerFila(event); abrirEvento(item) }}>Abrir</button>
                         )}
                       </div>
                     </div>
@@ -396,6 +461,15 @@ export default function CotizacionesHub() {
           </>
         )}
       </section>
+
+      {resumenItem && (
+        <ResumenCotizacionModal
+          item={resumenItem}
+          onClose={() => setResumenItem(null)}
+          onIrCotizacion={irACotizacion}
+          onVerPdf={abrirPdf}
+        />
+      )}
 
       {envioItem && (
         <ModalOverlay onClose={() => setEnvioItem(null)} labelledBy="reenviar-cotizacion-hub">
