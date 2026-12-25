@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import useAuth from '../hooks/useAuth'
+import { useVistaPanelOpcional } from '../contexts/VistaPanelContext'
 import { notify } from '../utils/notify'
 import ModalOverlay from './ui/ModalOverlay'
 import { SkeletonTable } from './ui/Skeleton'
@@ -101,12 +102,13 @@ function CerrarModalBtn({ onClick, label = 'Cerrar' }) {
 
 export default function CotizacionesView() {
   const { user } = useAuth()
+  const panel = useVistaPanelOpcional()
   const interno = Boolean(user?.is_admin || user?.is_super_admin || user?.is_cotizador)
   const jefatura = Boolean(user?.is_admin || user?.is_super_admin)
 
   const [lista, setLista] = useState({ items: [], total: 0, por_estado: {}, por_linea: {}, aprobadas_valor: 0, en_vobo: 0 })
-  const [estado, setEstado] = useState('todas')
-  const [linea, setLinea] = useState('todas')
+  const [estado, setEstado] = useState(() => panel?.estado.estado || 'todas')
+  const [linea, setLinea] = useState(() => panel?.estado.linea || 'todas')
   const [q, setQ] = useState('')
   const [selId, setSelId] = useState(null)
   const [detalle, setDetalle] = useState(null)
@@ -157,6 +159,22 @@ export default function CotizacionesView() {
   }, [interno])
 
   useEffect(() => { cargarLista() }, [estado, linea]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!panel || panel.tab !== 'cotizaciones') return
+    setEstado(panel.estado.estado || 'todas')
+    setLinea(panel.estado.linea || 'todas')
+  }, [panel, panel?.tab, panel?.estado.estado, panel?.estado.linea])
+
+  const elegirEstado = (siguiente) => {
+    setEstado(siguiente)
+    panel?.navegar({ vista: 'cotizaciones', estado: siguiente, linea })
+  }
+
+  const elegirLinea = (siguiente) => {
+    setLinea(siguiente)
+    panel?.navegar({ vista: 'cotizaciones', estado, linea: siguiente })
+  }
   useEffect(() => { cargarDetalle(selId) }, [selId, cargarDetalle])
 
   const seleccionada = useMemo(
@@ -311,7 +329,7 @@ export default function CotizacionesView() {
           {TABS.map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setEstado(tab.id)}
+              onClick={() => elegirEstado(tab.id)}
               className={`px-3 py-2 text-sm font-semibold ${estado === tab.id ? 'border-b-2 border-[#1A6B3A] text-[#1A6B3A]' : 'text-slate-500'}`}
             >
               {tab.label} {tab.id === 'todas' ? lista.total : (lista.por_estado?.[tab.id] ?? '')}
@@ -322,7 +340,7 @@ export default function CotizacionesView() {
           {['todas', 'eventos', 'turismo'].map((id) => (
             <button
               key={id}
-              onClick={() => setLinea(id)}
+              onClick={() => elegirLinea(id)}
               className={`rounded-full px-3 py-1 text-xs font-semibold ${linea === id ? 'bg-[#1A6B3A] text-white' : 'border border-[#E5E7EB] bg-white text-slate-600'}`}
             >
               {id === 'todas' ? 'Todas' : id === 'eventos' ? `Eventos ${lista.por_linea?.eventos || 0}` : `Turismo ${lista.por_linea?.turismo || 0}`}

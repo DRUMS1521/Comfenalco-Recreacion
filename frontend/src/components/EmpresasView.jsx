@@ -7,6 +7,7 @@ import { getErrorMessage } from '../utils/apiError'
 import { notify } from '../utils/notify'
 import EmpresaPanel360 from './EmpresaPanel360'
 import useAuth from '../hooks/useAuth'
+import { useVistaPanelOpcional } from '../contexts/VistaPanelContext'
 import HexagonPattern from './ui/HexagonPattern'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
@@ -95,13 +96,17 @@ function BadgePerfil({ completo, oscuro = false }) {
 
 export default function EmpresasView({ soloCrear = false }) {
   const { user } = useAuth()
+  const panel = useVistaPanelOpcional()
   const nombre = user?.full_name?.split(' ')[0] || user?.username || ''
   const [empresas, setEmpresas] = useState([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
   const [editando, setEditando] = useState(null)
   const [error, setError] = useState(null)
-  const [seleccionadaId, setSeleccionadaId] = useState(null)
+  const [seleccionadaId, setSeleccionadaId] = useState(() => {
+    const id = Number(panel?.estado.empresa)
+    return Number.isFinite(id) && id > 0 ? id : null
+  })
   const [detalleMovil, setDetalleMovil] = useState(false)
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState('todas')
@@ -109,7 +114,7 @@ export default function EmpresasView({ soloCrear = false }) {
   const [cambioEstado, setCambioEstado] = useState(null)
   const [guardandoEstado, setGuardandoEstado] = useState(false)
   const [copiado, setCopiado] = useState(false)
-  const [pestana, setPestana] = useState('resumen')
+  const [pestana, setPestana] = useState(() => panel?.estado.pestana || 'resumen')
 
   const fetchEmpresas = useCallback(async (preferId = null) => {
     setLoading(true)
@@ -118,7 +123,8 @@ export default function EmpresasView({ soloCrear = false }) {
       const { data } = await api.get('/empresas/')
       setEmpresas(data)
       setSeleccionadaId((actual) => {
-        const objetivo = preferId || actual
+        const desdeUrl = Number(panel?.estado.empresa)
+        const objetivo = preferId || actual || (Number.isFinite(desdeUrl) ? desdeUrl : null)
         if (objetivo && data.some((e) => e.id === objetivo)) return objetivo
         return data[0]?.id ?? null
       })
@@ -130,6 +136,13 @@ export default function EmpresasView({ soloCrear = false }) {
   }, [])
 
   useEffect(() => { fetchEmpresas() }, [fetchEmpresas])
+
+  useEffect(() => {
+    if (!panel || panel.tab !== 'empresas') return
+    const id = Number(panel.estado.empresa)
+    if (Number.isFinite(id) && id > 0) setSeleccionadaId(id)
+    if (panel.estado.pestana) setPestana(panel.estado.pestana)
+  }, [panel, panel?.tab, panel?.estado.empresa, panel?.estado.pestana])
 
   const conteos = useMemo(() => ({
     todas: empresas.length,
@@ -164,6 +177,16 @@ export default function EmpresasView({ soloCrear = false }) {
     setDetalleMovil(true)
     setCopiado(false)
     setPestana('resumen')
+    panel?.navegar({ vista: 'empresas', empresa: String(emp.id), pestana: 'resumen' })
+  }
+
+  const cambiarPestana = (siguiente) => {
+    setPestana(siguiente)
+    panel?.navegar({
+      vista: 'empresas',
+      empresa: seleccionadaId ? String(seleccionadaId) : '',
+      pestana: siguiente,
+    })
   }
 
   const copiarCelular = async (celular) => {
@@ -397,7 +420,7 @@ export default function EmpresasView({ soloCrear = false }) {
         empresa={seleccionada}
         sucursales={sucursales}
         pestana={pestana}
-        setPestana={setPestana}
+        setPestana={cambiarPestana}
         onNuevaSucursal={() => setSucursalModal({ empresa: seleccionada, sucursal: null })}
         onEditarSucursal={(suc) => setSucursalModal({ empresa: seleccionada, sucursal: suc })}
         onCambioEstado={(suc) => setCambioEstado({ empresa: seleccionada, sucursal: suc })}

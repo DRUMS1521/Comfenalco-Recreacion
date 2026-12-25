@@ -1,0 +1,150 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  busquedaDesdeEstado,
+  crearHistorial,
+  destinoTrasLogin,
+  mezclarEstado,
+  resolverEstadoUrl,
+  urlPanel,
+  vistasPermitidas,
+} from './vistaUrl.js'
+
+const SUPER_ADMIN = { is_admin: true, is_super_admin: true }
+const ADMIN = { is_admin: true }
+const RECREADOR = { is_recreador: true }
+const PROMOTOR = { is_promotor: true, cargo: 'Promotor Comercial' }
+const GESTOR = { is_gestor: true, cargo: 'Gestor Comercial' }
+const JEFE = { is_jefe_mercadeo: true, cargo: 'Jefe de Mercadeo' }
+const COTIZADOR = { is_cotizador: true }
+
+const VENTANAS_SUPER_ADMIN = [
+  'home',
+  'lista',
+  'calendario',
+  'empresas',
+  'cotizaciones',
+  'estadisticas',
+  'horas-extra',
+  'viaticos',
+  'usuarios',
+  'mcp-admin',
+  'mcp-guia',
+]
+
+describe('restauración de ventanas desde la URL', () => {
+  it('restaura cada ventana principal del super admin al montar', () => {
+    for (const vista of VENTANAS_SUPER_ADMIN) {
+      const search = vista === 'home' ? '' : `vista=${vista}`
+      const estado = resolverEstadoUrl(SUPER_ADMIN, search)
+      assert.equal(estado.vista, vista)
+      assert.equal(estado.redirigido, false)
+      assert.equal(urlPanel(estado), vista === 'home' ? '/dashboard' : `/dashboard?vista=${vista}`)
+    }
+  })
+
+  it('cubre las ventanas de recreador, promotor, gestor, jefe y cotizador', () => {
+    const casos = [
+      [RECREADOR, ['home', 'lista', 'calendario', 'estadisticas', 'horas-extra', 'mcp-guia']],
+      [PROMOTOR, ['home', 'inicio', 'calendario', 'cotizaciones', 'estadisticas', 'mcp-guia']],
+      [GESTOR, ['home', 'validacion', 'calendario', 'cotizaciones', 'estadisticas', 'mcp-guia']],
+      [JEFE, ['home', 'calendario', 'empresas', 'cotizaciones', 'resumen', 'mcp-guia']],
+      [COTIZADOR, ['home', 'cotizaciones', 'mcp-guia']],
+      [ADMIN, ['home', 'lista', 'calendario', 'empresas', 'cotizaciones', 'estadisticas', 'horas-extra', 'mcp-guia']],
+    ]
+    for (const [user, vistas] of casos) {
+      assert.deepEqual(vistasPermitidas(user), vistas)
+      for (const vista of vistas) {
+        const estado = resolverEstadoUrl(user, vista === 'home' ? '' : `?vista=${vista}`)
+        assert.equal(estado.vista, vista)
+        assert.equal(estado.redirigido, false)
+      }
+    }
+  })
+})
+
+describe('restauración de sub-vistas', () => {
+  it('restaura Calendario en Día, Semana y Mes con la fecha elegida', () => {
+    for (const modo of ['dia', 'semana', 'mes']) {
+      const estado = resolverEstadoUrl(ADMIN, `vista=calendario&modo=${modo}&fecha=2026-12-21`)
+      assert.equal(estado.vista, 'calendario')
+      assert.equal(estado.modo, modo)
+      assert.equal(estado.fecha, '2026-12-21')
+      const qs = busquedaDesdeEstado(estado)
+      if (modo === 'dia') assert.equal(qs, 'vista=calendario&fecha=2026-12-21')
+      else assert.equal(qs, `vista=calendario&modo=${modo}&fecha=2026-12-21`)
+    }
+  })
+
+  it('restaura pestañas de empresas, cotizaciones, estadísticas, solicitudes y guía MCP', () => {
+    const empresas = resolverEstadoUrl(ADMIN, 'vista=empresas&empresa=12&pestana=sucursales')
+    assert.equal(empresas.empresa, '12')
+    assert.equal(empresas.pestana, 'sucursales')
+
+    const cotizaciones = resolverEstadoUrl(ADMIN, 'vista=cotizaciones&estado=en_vobo&linea=turismo')
+    assert.equal(cotizaciones.estado, 'en_vobo')
+    assert.equal(cotizaciones.linea, 'turismo')
+
+    const stats = resolverEstadoUrl(ADMIN, 'vista=estadisticas&area=empresarial&periodo=30d')
+    assert.equal(stats.area, 'empresarial')
+    assert.equal(stats.periodo, '30d')
+
+    const lista = resolverEstadoUrl(ADMIN, 'vista=lista&estado=programado&tipo=por_programar')
+    assert.equal(lista.estado, 'programado')
+    assert.equal(lista.tipo, 'por_programar')
+
+    const guia = resolverEstadoUrl(ADMIN, 'vista=mcp-guia&guia=cursor')
+    assert.equal(guia.guia, 'cursor')
+  })
+})
+
+describe('navegación atrás y adelante', () => {
+  it('recorre Inicio → Calendario Semana → Solicitudes y vuelve sin duplicar entradas', () => {
+    const historial = crearHistorial('')
+    const ir = (parcial, actualSearch) => {
+      const actual = resolverEstadoUrl(ADMIN, actualSearch)
+      const siguiente = resolverEstadoUrl(ADMIN, busquedaDesdeEstado(mezclarEstado(actual, parcial)))
+      return historial.push(busquedaDesdeEstado(siguiente))
+    }
+
+    ir({ vista: 'calendario', modo: 'semana' }, historial.actual())
+    ir({ vista: 'calendario', modo: 'semana' }, historial.actual())
+    ir({ vista: 'lista' }, historial.actual())
+
+    assert.equal(historial.actual(), 'vista=lista')
+    assert.equal(historial.length, 3)
+
+    assert.equal(historial.atras(), 'vista=calendario&modo=semana')
+    assert.equal(resolverEstadoUrl(ADMIN, historial.actual()).modo, 'semana')
+
+    assert.equal(historial.atras(), '')
+    assert.equal(resolverEstadoUrl(ADMIN, historial.actual()).vista, 'home')
+
+    assert.equal(historial.adelante(), 'vista=calendario&modo=semana')
+    assert.equal(historial.adelante(), 'vista=lista')
+  })
+})
+
+describe('fallback seguro por rol', () => {
+  it('redirige a Inicio si un recreador abre una URL de super admin', () => {
+    for (const vista of ['usuarios', 'mcp-admin', 'viaticos', 'empresas', 'cotizaciones']) {
+      const estado = resolverEstadoUrl(RECREADOR, `vista=${vista}`)
+      assert.equal(estado.vista, 'home')
+      assert.equal(estado.redirigido, true)
+      assert.equal(busquedaDesdeEstado(estado), '')
+    }
+  })
+
+  it('un promotor no queda en Solicitudes de recreación ni en MCP admin', () => {
+    assert.equal(resolverEstadoUrl(PROMOTOR, 'vista=lista').vista, 'home')
+    assert.equal(resolverEstadoUrl(PROMOTOR, 'vista=mcp-admin').redirigido, true)
+    assert.equal(resolverEstadoUrl(PROMOTOR, 'vista=inicio').vista, 'inicio')
+  })
+
+  it('tras login solo acepta retornos internos a /dashboard', () => {
+    assert.equal(destinoTrasLogin('/dashboard?vista=calendario&modo=semana'), '/dashboard?vista=calendario&modo=semana')
+    assert.equal(destinoTrasLogin('/login'), '/dashboard')
+    assert.equal(destinoTrasLogin('https://evil.example/dashboard'), '/dashboard')
+    assert.equal(destinoTrasLogin('//evil.example'), '/dashboard')
+  })
+})

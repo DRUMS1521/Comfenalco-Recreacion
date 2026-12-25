@@ -4,6 +4,7 @@ import useAuth from '../hooks/useAuth'
 import LazyFallback from '../components/ui/LazyFallback'
 import AppTopbar from '../components/AppTopbar'
 import MobileBottomNav from '../components/MobileBottomNav'
+import { useVistaPanel } from '../contexts/VistaPanelContext'
 
 const CotizacionesView = lazy(() => import('../components/CotizacionesView'))
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
@@ -23,7 +24,7 @@ function rolDe(user) {
 export default function ComercialApp() {
   const { user } = useAuth()
   const rol = rolDe(user)
-  const [tab, setTab] = useState('home')
+  const { tab, setTab, navegar } = useVistaPanel()
   const [showNueva, setShowNueva] = useState(false)
 
   const mostrandoStats = (
@@ -38,11 +39,11 @@ export default function ComercialApp() {
       setShowNueva(true)
       return
     }
-    if (destino.tab) setTab(destino.tab)
+    if (destino.tab) navegar({ vista: destino.tab })
   }
 
   return (
-    <div className="flex min-h-screen bg-[var(--cf-bg)]">
+    <div className="flex min-h-screen bg-[var(--cf-bg)]" data-testid="vista-activa" data-vista={tab}>
       <Sidebar
         tab={tab}
         setTab={setTab}

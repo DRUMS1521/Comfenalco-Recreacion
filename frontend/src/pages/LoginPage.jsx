@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { destinoTrasLogin } from '../navigation/vistaUrl'
 import { notify } from '../utils/notify'
 import { getErrorMessage } from '../utils/apiError'
 import useAuth from '../hooks/useAuth'
@@ -19,6 +20,7 @@ export default function LoginPage() {
   const [errors, setErrors] = useState({})
   const { login } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -36,7 +38,7 @@ export default function LoginPage() {
       const { data } = await loginRequest(username.trim(), password.trim())
       login(data)
       notify.success(`Bienvenido, ${data.full_name || data.username}`)
-      navigate('/dashboard')
+      navigate(destinoTrasLogin(searchParams.get('next')))
     } catch (err) {
       notify.apiError(err, 'No se pudo iniciar sesión')
       setErrors({ form: getErrorMessage(err, 'Usuario o contraseña incorrectos') })

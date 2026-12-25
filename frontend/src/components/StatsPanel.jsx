@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import useAuth from '../hooks/useAuth'
+import { useVistaPanelOpcional } from '../contexts/VistaPanelContext'
 import AlertBanner from './ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
 import HexagonPattern from './ui/HexagonPattern'
@@ -259,17 +260,20 @@ function RankingLista({ items, vacio, onSelect, testId, meta }) {
 
 export default function StatsPanel() {
   const { user } = useAuth()
+  const panel = useVistaPanelOpcional()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [fechaDesde, setFechaDesde] = useState('')
-  const [fechaHasta, setFechaHasta] = useState('')
+  const periodoInicial = panel?.estado.periodo || ''
+  const rangoInicial = periodoInicial ? rangoPeriodo(periodoInicial) : { desde: '', hasta: '' }
+  const [fechaDesde, setFechaDesde] = useState(rangoInicial.desde)
+  const [fechaHasta, setFechaHasta] = useState(rangoInicial.hasta)
   const [tipoServicio, setTipoServicio] = useState('')
   const [recreadorId, setRecreadorId] = useState('')
   const [empresaId, setEmpresaId] = useState('')
   const [promotorId, setPromotorId] = useState('')
-  const [area, setArea] = useState('recreacion')
-  const [periodo, setPeriodo] = useState('')
+  const [area, setArea] = useState(() => panel?.estado.area || 'recreacion')
+  const [periodo, setPeriodo] = useState(() => panel?.estado.periodo || '')
 
   const fetchStats = useCallback(async (overrides = {}) => {
     const fd = overrides.fechaDesde ?? fechaDesde
@@ -305,11 +309,25 @@ export default function StatsPanel() {
 
   useEffect(() => { fetchStats() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (!panel || (panel.tab !== 'estadisticas' && panel.tab !== 'resumen')) return
+    const nuevaArea = panel.estado.area || 'recreacion'
+    const nuevoPeriodo = panel.estado.periodo || ''
+    setArea(nuevaArea)
+    setPeriodo(nuevoPeriodo)
+    if (nuevoPeriodo) {
+      const rango = rangoPeriodo(nuevoPeriodo)
+      setFechaDesde(rango.desde)
+      setFechaHasta(rango.hasta)
+    }
+  }, [panel, panel?.tab, panel?.estado.area, panel?.estado.periodo])
+
   const aplicarPeriodo = (key) => {
     const rango = rangoPeriodo(key)
     setPeriodo(key)
     setFechaDesde(rango.desde)
     setFechaHasta(rango.hasta)
+    panel?.navegar({ vista: panel.tab === 'resumen' ? 'resumen' : 'estadisticas', area, periodo: key })
     fetchStats({ fechaDesde: rango.desde, fechaHasta: rango.hasta })
   }
 
@@ -335,6 +353,7 @@ export default function StatsPanel() {
 
   const cambiarArea = (nueva) => {
     setArea(nueva)
+    panel?.navegar({ vista: panel.tab === 'resumen' ? 'resumen' : 'estadisticas', area: nueva, periodo })
     setRecreadorId('')
     setEmpresaId('')
     setPromotorId('')

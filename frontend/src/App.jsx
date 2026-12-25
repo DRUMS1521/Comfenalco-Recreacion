@@ -1,12 +1,30 @@
 import { lazy, Suspense } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
+import { VistaPanelProvider } from './contexts/VistaPanelContext'
 import PrivateRoute from './components/PrivateRoute'
 import LoginPage from './pages/LoginPage'
 import Footer from './components/Footer'
 import LazyFallback from './components/ui/LazyFallback'
+import useAuth from './hooks/useAuth'
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+
+function RedirectConBusqueda({ to }) {
+  const { search } = useLocation()
+  return <Navigate to={`${to}${search}`} replace />
+}
+
+function PanelAutenticado() {
+  const { user } = useAuth()
+  return (
+    <VistaPanelProvider user={user}>
+      <Suspense fallback={<LazyFallback fullScreen label="Cargando panel…" />}>
+        <DashboardPage />
+      </Suspense>
+    </VistaPanelProvider>
+  )
+}
 
 export default function App() {
   return (
@@ -19,14 +37,12 @@ export default function App() {
               path="/dashboard"
               element={
                 <PrivateRoute>
-                  <Suspense fallback={<LazyFallback fullScreen label="Cargando panel…" />}>
-                    <DashboardPage />
-                  </Suspense>
+                  <PanelAutenticado />
                 </PrivateRoute>
               }
             />
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/" element={<RedirectConBusqueda to="/dashboard" />} />
+            <Route path="*" element={<RedirectConBusqueda to="/dashboard" />} />
           </Routes>
         </div>
         <Footer />
