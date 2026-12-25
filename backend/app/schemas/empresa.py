@@ -258,6 +258,23 @@ class EmpresaUpdate(BaseModel):
         return _texto_opcional(v)
 
 
+class EmpresaCatalogoItem(BaseModel):
+    id: int
+    nombre: str
+
+
+class SedeCatalogoItem(BaseModel):
+    id: int
+    activa: bool = True
+    etiqueta: str
+
+
+class EmpresaSedesCatalogo(BaseModel):
+    id: int
+    nombre: str
+    sucursales: List[SedeCatalogoItem] = []
+
+
 class EmpresaResponse(BaseModel):
     id: int
     nombre: str

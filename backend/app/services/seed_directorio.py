@@ -59,7 +59,12 @@ def _gestor_id(db, username: str):
 def asegurar_directorio_usuarios() -> None:
     db = SessionLocal()
     try:
-        password_hash = get_password_hash(_password())
+        password = _password()
+        if not password:
+            logger.warning(
+                "SEED_PASSWORD_DEFAULT vacía: se omite la creación de usuarios demo del directorio."
+            )
+        password_hash = get_password_hash(password) if password else None
         creados = 0
 
         for username, full_name, cargo, gestor_username, activo in PROMOTORES:
@@ -67,6 +72,8 @@ def asegurar_directorio_usuarios() -> None:
             user = db.query(User).filter(User.username == username).first()
             if not user:
                 user = db.query(User).filter(User.email == email).first()
+            if not user and not password_hash:
+                continue
             if not user:
                 user = User(
                     username=username,
@@ -100,6 +107,8 @@ def asegurar_directorio_usuarios() -> None:
             user = db.query(User).filter(User.username == data["username"]).first()
             if not user:
                 user = db.query(User).filter(User.email == data["email"]).first()
+            if not user and not password_hash:
+                continue
             if not user:
                 db.add(User(
                     username=data["username"],

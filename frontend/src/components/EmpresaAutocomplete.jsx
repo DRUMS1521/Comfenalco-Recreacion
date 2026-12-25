@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import api from '../services/api'
+import useAuth from '../hooks/useAuth'
+import { puedeVerDetalleEmpresas } from '../utils/empresa'
 
 function coincide(empresa, termino) {
   const q = (termino || '').trim().toLowerCase()
@@ -12,6 +14,9 @@ function coincide(empresa, termino) {
 }
 
 export default function EmpresaAutocomplete({ value, onChange, onSelect, error, inputCls }) {
+  const { user } = useAuth()
+  const detalle = puedeVerDetalleEmpresas(user)
+  const ruta = detalle ? '/empresas/' : '/empresas/catalogo'
   const [empresas, setEmpresas] = useState([])
   const [texto, setTexto] = useState(value || '')
   const [abierto, setAbierto] = useState(false)
@@ -19,18 +24,18 @@ export default function EmpresaAutocomplete({ value, onChange, onSelect, error, 
   const caja = useRef(null)
 
   useEffect(() => {
-    api.get('/empresas/').then(({ data }) => setEmpresas(data || [])).catch(() => {})
-  }, [])
+    api.get(ruta).then(({ data }) => setEmpresas(data || [])).catch(() => {})
+  }, [ruta])
 
   useEffect(() => {
     const t = setTimeout(() => {
       const q = texto.trim()
-      api.get('/empresas/', { params: q ? { q } : {} })
+      api.get(ruta, { params: q ? { q } : {} })
         .then(({ data }) => setEmpresas(data || []))
         .catch(() => {})
     }, 180)
     return () => clearTimeout(t)
-  }, [texto])
+  }, [texto, ruta])
 
   useEffect(() => {
     setTexto(value || '')
@@ -62,7 +67,7 @@ export default function EmpresaAutocomplete({ value, onChange, onSelect, error, 
         type="text"
         value={texto}
         autoComplete="off"
-        placeholder="Buscar empresa por NIT o nombre..."
+        placeholder={detalle ? 'Buscar empresa por NIT o nombre...' : 'Buscar empresa por nombre...'}
         className={inputCls || `field-input ${error ? 'border-red-500' : ''}`}
         onFocus={() => setAbierto(true)}
         onChange={(e) => {
@@ -107,15 +112,19 @@ export default function EmpresaAutocomplete({ value, onChange, onSelect, error, 
                 className={`w-full text-left px-3 py-2 text-sm ${i === activo ? 'bg-primary-50 text-primary-900' : 'text-ink-800 hover:bg-ink-50'}`}
               >
                 <span className="font-semibold block">{e.nombre}</span>
-                <span className="text-xs text-ink-500">
-                  NIT {e.nit}
-                  {e.municipio ? ` · ${e.municipio}` : ''}
-                </span>
-                <span className="text-xs text-primary-800 font-semibold block">
-                  {(e.sucursales_activas_count || 0) > 0
-                    ? `${e.sucursales_activas_count} sucursal${e.sucursales_activas_count !== 1 ? 'es' : ''} activa${e.sucursales_activas_count !== 1 ? 's' : ''}`
-                    : 'Sin sucursales activas'}
-                </span>
+                {detalle && (
+                  <>
+                    <span className="text-xs text-ink-500">
+                      NIT {e.nit}
+                      {e.municipio ? ` · ${e.municipio}` : ''}
+                    </span>
+                    <span className="text-xs text-primary-800 font-semibold block">
+                      {(e.sucursales_activas_count || 0) > 0
+                        ? `${e.sucursales_activas_count} sucursal${e.sucursales_activas_count !== 1 ? 'es' : ''} activa${e.sucursales_activas_count !== 1 ? 's' : ''}`
+                        : 'Sin sucursales activas'}
+                    </span>
+                  </>
+                )}
               </button>
             </li>
           ))}

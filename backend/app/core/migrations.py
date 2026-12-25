@@ -26,6 +26,7 @@ _COLUMNAS = [
     ("users", "is_gestor", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
     ("users", "is_jefe_mercadeo", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
     ("users", "gestor_id", "INTEGER", "INTEGER"),
+    ("users", "token_version", "INTEGER NOT NULL DEFAULT 1", "INTEGER NOT NULL DEFAULT 1"),
     ("mcp_audit_logs", "token_id", "INTEGER", "INTEGER"),
     ("mcp_audit_logs", "role", "VARCHAR", "VARCHAR"),
     ("mcp_audit_logs", "user_id", "INTEGER", "INTEGER"),
@@ -671,6 +672,35 @@ def aplicar_migraciones(engine) -> dict:
             except Exception as e:  # ya no se silencia
                 resumen["errores"].append(f"{tabla}.{columna}: {e}")
                 logger.error("No se pudo crear %s.%s: %s", tabla, columna, e)
+
+        inspector = inspect(engine)
+        tablas = set(inspector.get_table_names())
+
+        # token_version: comprobación explícita (PRAGMA en SQLite / inspector).
+        if "users" in tablas:
+            existe_tv = False
+            try:
+                if dialecto.startswith("sqlite"):
+                    filas = conn.execute(text("PRAGMA table_info(users)")).fetchall()
+                    existe_tv = any(fila[1] == "token_version" for fila in filas)
+                else:
+                    existe_tv = "token_version" in columnas_de("users")
+            except Exception:
+                existe_tv = "token_version" in columnas_de("users")
+            if not existe_tv:
+                ddl_tv = (
+                    "ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1"
+                )
+                try:
+                    conn.execute(text(ddl_tv))
+                    conn.commit()
+                    resumen["aplicadas"].append("users.token_version")
+                    logger.info("Columna creada: %s", ddl_tv)
+                except Exception as e:
+                    resumen["errores"].append(f"users.token_version: {e}")
+                    logger.error("No se pudo crear users.token_version: %s", e)
+            else:
+                resumen["omitidas"].append("users.token_version (ya existe)")
 
         inspector = inspect(engine)
         tablas = set(inspector.get_table_names())

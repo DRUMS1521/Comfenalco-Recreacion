@@ -6,6 +6,9 @@ from app.core.database import get_db
 from app.core.municipios_tolima import MUNICIPIOS_TOLIMA
 from app.models.empresa import Empresa, EmpresaSucursal
 from app.schemas.empresa import (
+    EmpresaCatalogoItem,
+    EmpresaSedesCatalogo,
+    SedeCatalogoItem,
     EmpresaCreate,
     EmpresaResponse,
     EmpresaResumenResponse,
@@ -26,7 +29,12 @@ from app.services.empresa_analitica_service import (
 )
 from app.services.empresa_service import empresa_to_response, nit_duplicado
 from app.models.user import User
-from app.core.roles import es_jefe_mercadeo
+from app.core.roles import (
+    es_jefe_mercadeo,
+    es_recreador,
+    puede_ver_catalogo_empresas,
+    puede_ver_empresas_sensibles,
+)
 
 router = APIRouter(prefix="/empresas", tags=["empresas"])
 
@@ -39,12 +47,73 @@ def _puede_gestionar(user: User) -> bool:
     return bool(user.is_admin or es_jefe_mercadeo(user))
 
 
+def _exigir_no_recreador(user: User) -> None:
+    if es_recreador(user):
+        raise HTTPException(
+            status_code=403,
+            detail="No tienes permiso para consultar empresas",
+        )
+
+
+def _exigir_datos_sensibles(user: User) -> None:
+    _exigir_no_recreador(user)
+    if not puede_ver_empresas_sensibles(user):
+        raise HTTPException(
+            status_code=403,
+            detail="No tienes permiso para consultar los datos de empresas",
+        )
+
+
+def _exigir_catalogo(user: User) -> None:
+    _exigir_no_recreador(user)
+    if not puede_ver_catalogo_empresas(user):
+        raise HTTPException(
+            status_code=403,
+            detail="No tienes permiso para consultar el catálogo de empresas",
+        )
+
+
 def _exigir_gestion(user: User) -> None:
+    _exigir_datos_sensibles(user)
     if not _puede_gestionar(user):
         raise HTTPException(
             status_code=403,
             detail="Solo Recreación o el Jefe de Mercadeo pueden registrar empresas",
         )
+
+
+def require_no_recreador(current_user: User = Depends(get_current_user)) -> User:
+    _exigir_no_recreador(current_user)
+    return current_user
+
+
+def require_catalogo_empresas(current_user: User = Depends(get_current_user)) -> User:
+    _exigir_catalogo(current_user)
+    return current_user
+
+
+def require_empresas_sensibles(current_user: User = Depends(get_current_user)) -> User:
+    _exigir_datos_sensibles(current_user)
+    return current_user
+
+
+def require_gestion_empresas(current_user: User = Depends(get_current_user)) -> User:
+    _exigir_gestion(current_user)
+    return current_user
+
+
+def _filtrar_empresas(db: Session, q: Optional[str]):
+    query = db.query(Empresa)
+    termino = (q or "").strip()
+    if termino:
+        like = f"%{termino}%"
+        filtros = [Empresa.nombre.ilike(like), Empresa.nit.ilike(like)]
+        digitos = _nit_digitos(termino)
+        if digitos:
+            nit_plano = func.replace(func.replace(func.replace(Empresa.nit, ".", ""), "-", ""), " ", "")
+            filtros.append(nit_plano.contains(digitos))
+        query = query.filter(or_(*filtros))
+    return query.order_by(Empresa.nombre.asc())
 
 
 def _empresa_or_404(db: Session, empresa_id: int) -> Empresa:
@@ -71,27 +140,50 @@ def _sucursal_or_404(db: Session, empresa_id: int, sucursal_id: int) -> EmpresaS
 
 
 @router.get("/municipios", response_model=MunicipiosTolimaResponse)
-def listar_municipios_tolima(current_user: User = Depends(get_current_user)):
+def listar_municipios_tolima(current_user: User = Depends(require_no_recreador)):
     return {"municipios": list(MUNICIPIOS_TOLIMA), "total": len(MUNICIPIOS_TOLIMA)}
+
+
+@router.get("/catalogo", response_model=List[EmpresaCatalogoItem])
+def catalogo_empresas(
+    q: Optional[str] = Query(None, description="Filtra por NIT o nombre parcial"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_catalogo_empresas),
+):
+    """Catálogo mínimo para selectores: solo id y nombre, sin datos sensibles."""
+    return [
+        EmpresaCatalogoItem(id=emp.id, nombre=emp.nombre)
+        for emp in _filtrar_empresas(db, q).all()
+    ]
+
+
+@router.get("/catalogo/{empresa_id}/sedes", response_model=EmpresaSedesCatalogo)
+def catalogo_sedes_empresa(
+    empresa_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_catalogo_empresas),
+):
+    """Sedes para el formulario de solicitud: ids y etiquetas, sin contacto ni dirección."""
+    empresa = _empresa_or_404(db, empresa_id)
+    sedes = []
+    for indice, suc in enumerate(empresa.sucursales or [], start=1):
+        estado = "Sucursal" if suc.activa else "Sucursal inactiva"
+        sedes.append(SedeCatalogoItem(
+            id=suc.id,
+            activa=bool(suc.activa),
+            etiqueta=f"{estado} {indice}",
+        ))
+    return EmpresaSedesCatalogo(id=empresa.id, nombre=empresa.nombre, sucursales=sedes)
 
 
 @router.get("/", response_model=List[EmpresaResponse])
 def listar_empresas(
     q: Optional[str] = Query(None, description="Filtra por NIT o nombre parcial"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_empresas_sensibles),
 ):
-    query = db.query(Empresa).options(selectinload(Empresa.sucursales))
-    termino = (q or "").strip()
-    if termino:
-        like = f"%{termino}%"
-        filtros = [Empresa.nombre.ilike(like), Empresa.nit.ilike(like)]
-        digitos = _nit_digitos(termino)
-        if digitos:
-            nit_plano = func.replace(func.replace(func.replace(Empresa.nit, ".", ""), "-", ""), " ", "")
-            filtros.append(nit_plano.contains(digitos))
-        query = query.filter(or_(*filtros))
-    return [empresa_to_response(emp) for emp in query.order_by(Empresa.nombre.asc()).all()]
+    query = _filtrar_empresas(db, q).options(selectinload(Empresa.sucursales))
+    return [empresa_to_response(emp) for emp in query.all()]
 
 
 @router.get("/{empresa_id}/resumen", response_model=EmpresaResumenResponse)
@@ -99,7 +191,7 @@ def listar_empresas(
 def resumen_empresa_360(
     empresa_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_empresas_sensibles),
 ):
     """KPIs y rankings de la empresa, agregados en SQL."""
     return resumen_empresa(db, _empresa_or_404(db, empresa_id))
@@ -116,7 +208,7 @@ def actividades_empresa_360(
     promotor_id: Optional[int] = None,
     search: Optional[str] = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_empresas_sensibles),
 ):
     """Historial paginado de actividades de la empresa."""
     return listar_actividades_empresa(
@@ -136,7 +228,7 @@ def actividades_empresa_360(
 def obtener_empresa(
     empresa_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_empresas_sensibles),
 ):
     return empresa_to_response(_empresa_or_404(db, empresa_id))
 
@@ -145,9 +237,8 @@ def obtener_empresa(
 def crear_empresa(
     data: EmpresaCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_gestion_empresas),
 ):
-    _exigir_gestion(current_user)
     if nit_duplicado(db, data.nit):
         raise HTTPException(status_code=400, detail="Ya existe una empresa con ese NIT")
     empresa = Empresa(
@@ -184,9 +275,8 @@ def actualizar_empresa(
     empresa_id: int,
     data: EmpresaUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_gestion_empresas),
 ):
-    _exigir_gestion(current_user)
     empresa = _empresa_or_404(db, empresa_id)
     if nit_duplicado(db, data.nit, excluir_id=empresa.id):
         raise HTTPException(status_code=400, detail="Ya existe una empresa con ese NIT")
@@ -208,9 +298,8 @@ def crear_sucursal(
     empresa_id: int,
     data: SucursalCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_gestion_empresas),
 ):
-    _exigir_gestion(current_user)
     _empresa_or_404(db, empresa_id)
     sucursal = EmpresaSucursal(
         empresa_id=empresa_id,
@@ -234,9 +323,8 @@ def actualizar_sucursal(
     sucursal_id: int,
     data: SucursalUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_gestion_empresas),
 ):
-    _exigir_gestion(current_user)
     sucursal = _sucursal_or_404(db, empresa_id, sucursal_id)
     sucursal.direccion = data.direccion
     sucursal.municipio = data.municipio
@@ -257,9 +345,8 @@ def cambiar_estado_sucursal(
     sucursal_id: int,
     data: SucursalEstado,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_gestion_empresas),
 ):
-    _exigir_gestion(current_user)
     sucursal = _sucursal_or_404(db, empresa_id, sucursal_id)
     sucursal.activa = data.activa
     db.commit()
@@ -271,7 +358,7 @@ def cambiar_estado_sucursal(
 def eliminar_empresa(
     empresa_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_no_recreador),
 ):
     # El Jefe de Mercadeo puede crear y editar, pero no eliminar.
     if not current_user.is_admin:

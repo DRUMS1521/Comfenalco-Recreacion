@@ -4,6 +4,9 @@ import { useNavigate } from 'react-router-dom'
 import useAuth from '../hooks/useAuth'
 import ThemeToggler from './ui/ThemeToggler'
 import NotificationBell from './NotificationBell'
+import CambiarMiClaveModal from './CambiarMiClaveModal'
+import { cambiarPasswordRequest } from '../services/auth'
+import { notify } from '../utils/notify'
 import logo from '../assets/logo-comfenalco.svg'
 import { Home } from 'lucide-react'
 import { etiquetaCargoUsuario } from '../utils/userDirectory'
@@ -177,7 +180,9 @@ export default function Sidebar({
   badgeCount = 0,
   onNuevaSolicitud,
 }) {
-  const { user, logout } = useAuth()
+  const { user, logout, actualizarSesion } = useAuth()
+  const [claveAbierta, setClaveAbierta] = useState(false)
+  const [guardandoClave, setGuardandoClave] = useState(false)
   const navigate = useNavigate()
   const [abierto, setAbierto] = useState(false)
   const [railExpandido, setRailExpandido] = useState(false)
@@ -663,6 +668,29 @@ export default function Sidebar({
       <div className="px-2 py-2.5 border-t border-white/[0.08] shrink-0 bg-[#0B1220] relative z-10">
         <button
           type="button"
+          data-sidebar-cambiar-clave
+          aria-label="Cambiar mi clave"
+          onClick={(e) => {
+            contraerRailTrasClic(e, { label: 'Cambiar mi clave', group: 'Sesión' })
+            setClaveAbierta(true)
+          }}
+          onMouseEnter={(e) => mostrarTooltipSiColapsado(e, 'Cambiar mi clave', 'Sesión')}
+          onMouseLeave={ocultarTooltip}
+          className="sidebar-item w-full flex items-center gap-3 px-2 py-2.5 rounded-lg border border-transparent
+            text-slate-400 hover:bg-white/[0.06] hover:text-white transition-all duration-150"
+        >
+          <div className="w-6 h-6 shrink-0 flex items-center justify-center sidebar-item-icon">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+          <span className="text-sm font-medium whitespace-nowrap opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75">
+            Cambiar mi clave
+          </span>
+        </button>
+        <button
+          type="button"
           data-sidebar-logout
           aria-label="Salir"
           onClick={handleLogout}
@@ -684,6 +712,25 @@ export default function Sidebar({
       </div>
     </div>
     <RailTooltip tooltip={esEscritorio && !railExpandido ? tooltip : null} />
+    {claveAbierta && (
+      <CambiarMiClaveModal
+        saving={guardandoClave}
+        onClose={() => setClaveAbierta(false)}
+        onSave={async ({ password_actual, password_nueva }) => {
+          setGuardandoClave(true)
+          try {
+            const { data } = await cambiarPasswordRequest(password_actual, password_nueva)
+            actualizarSesion({ ...user, ...data })
+            notify.success('Contraseña actualizada')
+            setClaveAbierta(false)
+          } catch (err) {
+            notify.apiError(err, 'No se pudo actualizar la contraseña')
+          } finally {
+            setGuardandoClave(false)
+          }
+        }}
+      />
+    )}
     </>
   )
 }
