@@ -26,9 +26,7 @@ const ComercialApp = lazy(() => import('../comercial/ComercialApp'))
 const EmpresasView = lazy(() => import('../components/EmpresasView'))
 const UsersView = lazy(() => import('../components/UsersView'))
 const AsistenteChat = lazy(() => import('../components/AsistenteChat'))
-const CalendarView = lazy(() => import('../components/CalendarView'))
-const CalendarAdminView = lazy(() => import('../components/CalendarAdminView'))
-const CalendarRecreadorView = lazy(() => import('../components/CalendarRecreadorView'))
+const CalendarAgenda = lazy(() => import('../components/CalendarAgenda'))
 const HorasExtraAdminView = lazy(() => import('../components/HorasExtraAdminView'))
 const HorasExtraRecreadorView = lazy(() => import('../components/HorasExtraRecreadorView'))
 const SolicitudesAdminView = lazy(() => import('../components/SolicitudesAdminView'))
@@ -147,7 +145,7 @@ export default function DashboardPage() {
   const [errorCarga, setErrorCarga] = useState(null)
   // Inicio es la ventana de entrada para todos los roles.
   const [tab, setTab] = useState('home')
-  const [calView, setCalView] = useState('semana')
+  const [calView, setCalView] = useState('dia')
   const [estadoTarget, setEstadoTarget] = useState(null)
   const [detailTarget, setDetailTarget] = useState(null)
   const [finalizarTarget, setFinalizarTarget] = useState(null)
@@ -428,6 +426,9 @@ export default function DashboardPage() {
       return
     }
     if (destino.calView) setCalView(destino.calView)
+    if (destino.vista === 'dia' || destino.vista === 'semana' || destino.vista === 'mes') {
+      setCalView(destino.vista)
+    }
     if (destino.tab) setTab(destino.tab)
     if (destino.estado) aplicarEstado(destino.estado)
   }
@@ -779,40 +780,22 @@ export default function DashboardPage() {
 
             {/* Tab: Calendario */}
             {tab === 'calendario' && (
-              <div>
-                {isAdmin && (
-                  <div className="flex border-b border-ink-100 px-4 pt-3 gap-1">
-                    {[
-                      { key: 'semana', label: 'Cronograma semanal', icon: 'M3 10h18M3 14h18M10 3v18M14 3v18' },
-                      { key: 'mes',    label: 'Vista mensual',      icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
-                    ].map(({ key, label, icon }) => (
-                      <button key={key} onClick={() => setCalView(key)}
-                        className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold uppercase tracking-wide border-b-2 transition-colors ${
-                          calView === key
-                            ? 'border-[#1A6B3A] text-[#1A6B3A]'
-                            : 'border-transparent text-ink-400 hover:text-ink-600'
-                        }`}>
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={icon} />
-                        </svg>
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <div className="p-4 sm:p-6">
-                  {/* Cada calendario pide su propio rango de fechas al servidor */}
-                  <Suspense fallback={<LazyFallback label="Cargando calendario…" />}>
-                    {isAdmin
-                      ? calView === 'semana'
-                        ? <CalendarAdminView onVerDetalle={setDetailTarget} />
-                        : <CalendarView isAdmin={true} onVerDetalle={setDetailTarget} />
-                      : isRecreador
-                        ? <CalendarRecreadorView userId={user?.id} onVerDetalle={setDetailTarget} onFinalizar={setFinalizarTarget} />
-                        : <CalendarView isAdmin={false} onVerDetalle={setDetailTarget} />
-                    }
-                  </Suspense>
-                </div>
+              <div className="p-4 sm:p-6">
+                {/* Día es la pestaña inicial; Semana y Mes conservan las vistas existentes. */}
+                <Suspense fallback={<LazyFallback label="Cargando calendario…" />}>
+                  <CalendarAgenda
+                    vista={calView}
+                    onVistaChange={setCalView}
+                    isAdmin={isAdmin}
+                    isRecreador={isRecreador}
+                    userId={user?.id}
+                    onVerDetalle={setDetailTarget}
+                    onAsignar={isAdmin ? setEstadoTarget : undefined}
+                    onFinalizar={isRecreador ? setFinalizarTarget : undefined}
+                    onCrearSolicitud={() => setShowSolicitudModal(true)}
+                    puedeCrearSolicitud={isAdmin}
+                  />
+                </Suspense>
               </div>
             )}
           </div>

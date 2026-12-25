@@ -6,8 +6,8 @@ export const VISTAS_CALENDARIO = [
   ['mes', 'Mes'],
 ]
 
-export function vistaInicialCalendario(rol) {
-  return rol === 'jefe' ? 'dia' : 'mes'
+export function vistaInicialCalendario() {
+  return 'dia'
 }
 
 /** Las pestañas internas duplican el menú lateral; en Calendario no se muestran. */
