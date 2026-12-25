@@ -23,8 +23,16 @@ function CalendarDayLoader({
   onFinalizar,
   onCrearSolicitud,
   puedeCrearSolicitud,
+  fecha: fechaProp,
+  onFechaChange,
 }) {
-  const [fecha, setFecha] = useState(() => parseYMD(ymdBogota()))
+  const [fechaInterna, setFechaInterna] = useState(() => parseYMD(ymdBogota()))
+  const fecha = fechaProp ? parseYMD(fechaProp) : fechaInterna
+  const setFecha = (nueva) => {
+    const valor = typeof nueva === 'function' ? nueva(fecha) : nueva
+    if (onFechaChange) onFechaChange(valor)
+    else setFechaInterna(valor)
+  }
   const { desde, hasta } = rangoCargaDia(fecha)
   const { solicitudes, cargando, error, recargar } = useSolicitudesRango(desde, hasta)
 
@@ -71,6 +79,8 @@ export default function CalendarAgenda({
   onFinalizar,
   onCrearSolicitud,
   puedeCrearSolicitud = false,
+  fecha,
+  onFechaChange,
 }) {
   return (
     <div className="space-y-4">
@@ -85,19 +95,21 @@ export default function CalendarAgenda({
           onFinalizar={onFinalizar}
           onCrearSolicitud={onCrearSolicitud}
           puedeCrearSolicitud={puedeCrearSolicitud}
+          fecha={fecha}
+          onFechaChange={onFechaChange}
         />
       )}
 
       {vista === 'semana' && (
         isAdmin
-          ? <CalendarAdminView onVerDetalle={onVerDetalle} />
+          ? <CalendarAdminView onVerDetalle={onVerDetalle} fecha={fecha} onFechaChange={onFechaChange} />
           : isRecreador
-            ? <CalendarRecreadorView userId={userId} onVerDetalle={onVerDetalle} onFinalizar={onFinalizar} />
-            : <CalendarView isAdmin={false} onVerDetalle={onVerDetalle} />
+            ? <CalendarRecreadorView userId={userId} onVerDetalle={onVerDetalle} onFinalizar={onFinalizar} fecha={fecha} onFechaChange={onFechaChange} />
+            : <CalendarView isAdmin={false} onVerDetalle={onVerDetalle} fecha={fecha} onFechaChange={onFechaChange} />
       )}
 
       {vista === 'mes' && (
-        <CalendarView isAdmin={isAdmin} onVerDetalle={onVerDetalle} />
+        <CalendarView isAdmin={isAdmin} onVerDetalle={onVerDetalle} fecha={fecha} onFechaChange={onFechaChange} />
       )}
     </div>
   )

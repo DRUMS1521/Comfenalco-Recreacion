@@ -15,6 +15,8 @@ import LazyFallback from '../components/ui/LazyFallback'
 import AppTopbar from '../components/AppTopbar'
 import MobileBottomNav from '../components/MobileBottomNav'
 import { getErrorMessage } from '../utils/apiError'
+import { useVistaPanel } from '../contexts/VistaPanelContext'
+import { ymdLocal } from '../components/calendar/calendarioDia'
 
 // Diferidas: no hacen falta en /login ni en el primer paint del panel.
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
@@ -143,15 +145,19 @@ export default function DashboardPage() {
   const [eventosHoy, setEventosHoy] = useState([])
   const [loading, setLoading] = useState(true)
   const [errorCarga, setErrorCarga] = useState(null)
-  // Inicio es la ventana de entrada para todos los roles.
-  const [tab, setTab] = useState('home')
-  const [calView, setCalView] = useState('dia')
+  // La ventana activa vive en la URL para sobrevivir a F5 y a Atrás/Adelante.
+  const { tab, setTab, estado: vistaEstado, navegar } = useVistaPanel()
+  const calView = vistaEstado.modo || 'dia'
+  const calFecha = vistaEstado.fecha || ''
   const [estadoTarget, setEstadoTarget] = useState(null)
   const [detailTarget, setDetailTarget] = useState(null)
   const [finalizarTarget, setFinalizarTarget] = useState(null)
   const [recreadores, setRecreadores] = useState([])
-  const [diaSeleccionado, setDiaSeleccionado] = useState(() => toYMD(new Date()))
-  const [filtroEstado, setFiltroEstado] = useState('pendiente')
+  const [diaSeleccionado, setDiaSeleccionado] = useState(() => vistaEstado.dia || toYMD(new Date()))
+  const [filtroEstado, setFiltroEstado] = useState(() => {
+    if (vistaEstado.estado === 'todas') return null
+    return vistaEstado.estado || 'pendiente'
+  })
   const [showWelcome, setShowWelcome] = useState(false)
 
   // Admin list controls
@@ -160,7 +166,7 @@ export default function DashboardPage() {
   const [sortDir, setSortDir] = useState('asc')   // 'asc' | 'desc' por fecha_evento
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(PAGE_SIZE_DEFAULT)
-  const [tipoSolicitud, setTipoSolicitud] = useState('todas')
+  const [tipoSolicitud, setTipoSolicitud] = useState(() => vistaEstado.tipo || 'todas')
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState('')
   const [cargandoPagina, setCargandoPagina] = useState(false)
@@ -318,11 +324,21 @@ export default function DashboardPage() {
   useEffect(() => { if (tab === 'lista') fetchEventosHoy() }, [tab, fetchEventosHoy])
 
   useEffect(() => {
+    if (tab !== 'lista') return
+    if (vistaEstado.estado === 'todas') setFiltroEstado(null)
+    else setFiltroEstado(vistaEstado.estado || 'pendiente')
+    setTipoSolicitud(vistaEstado.tipo || 'todas')
+    if (vistaEstado.dia) setDiaSeleccionado(vistaEstado.dia)
+  }, [tab, vistaEstado.estado, vistaEstado.tipo, vistaEstado.dia])
+
+  useEffect(() => {
+    // El resumen de hoy no debe tapar ni redirigir una ventana restaurada desde la URL.
+    if (tab !== 'home') return
     if (!sessionStorage.getItem('welcomeShown')) {
       sessionStorage.setItem('welcomeShown', '1')
       setShowWelcome(true)
     }
-  }, [])
+  }, [tab])
 
   useEffect(() => {
     if (user?.is_admin) {
@@ -342,6 +358,11 @@ export default function DashboardPage() {
     search || tipoSolicitud !== 'todas' || fechaDesde || fechaHasta || (filtroEstado && filtroEstado !== 'pendiente')
   )
 
+  const elegirDia = (ymd) => {
+    setDiaSeleccionado(ymd)
+    navegar({ vista: 'lista', dia: ymd }, { replace: true })
+  }
+
   const limpiarFiltros = () => {
     setSearch('')
     setSearchDebounced('')
@@ -351,24 +372,39 @@ export default function DashboardPage() {
     setFiltroEstado('pendiente')
     setSortDir('asc')
     setPage(1)
+    navegar({ vista: 'lista', estado: 'pendiente', tipo: 'todas' }, { replace: true })
   }
 
   const aplicarEstado = (estado) => {
     setTipoSolicitud('todas')
     setFiltroEstado(estado === 'todas' ? null : estado)
+    navegar({
+      vista: 'lista',
+      tipo: 'todas',
+      estado: estado === 'todas' ? 'todas' : (estado || 'pendiente'),
+    })
   }
 
   const cambiarTipoSolicitud = (chipKey) => {
     setTipoSolicitud(chipKey)
+    let siguienteEstado = filtroEstado
     if (chipKey === 'todas' && !filtroEstado) {
+      siguienteEstado = 'pendiente'
       setFiltroEstado('pendiente')
     }
     if (chipKey === 'por_programar' && filtroEstado && filtroEstado !== 'pendiente') {
+      siguienteEstado = null
       setFiltroEstado(null)
     }
     if (chipKey === 'por_reprogramar' && filtroEstado) {
+      siguienteEstado = null
       setFiltroEstado(null)
     }
+    navegar({
+      vista: 'lista',
+      tipo: chipKey,
+      estado: siguienteEstado == null ? 'todas' : siguienteEstado,
+    })
   }
 
   // La búsqueda se envía al servidor con un pequeño retardo (evita una petición por tecla)
@@ -431,12 +467,20 @@ export default function DashboardPage() {
       setShowSolicitudModal(true)
       return
     }
-    if (destino.calView) setCalView(destino.calView)
-    if (destino.vista === 'dia' || destino.vista === 'semana' || destino.vista === 'mes') {
-      setCalView(destino.vista)
+    const siguiente = {}
+    if (destino.tab) siguiente.vista = destino.tab
+    const modo = destino.calView
+      || (destino.vista === 'dia' || destino.vista === 'semana' || destino.vista === 'mes' ? destino.vista : null)
+    if (modo) {
+      siguiente.vista = siguiente.vista || 'calendario'
+      siguiente.modo = modo
     }
-    if (destino.tab) setTab(destino.tab)
-    if (destino.estado) aplicarEstado(destino.estado)
+    if (destino.estado) {
+      siguiente.vista = siguiente.vista || 'lista'
+      siguiente.estado = destino.estado
+      siguiente.tipo = 'todas'
+    }
+    if (Object.keys(siguiente).length) navegar(siguiente)
   }
 
   const PAGE_TITLES = {
@@ -471,7 +515,7 @@ export default function DashboardPage() {
     || tab === 'cotizaciones' || tab === 'empresas'
 
   return (
-    <div className="flex min-h-screen bg-[var(--cf-bg)]">
+    <div className="flex min-h-screen bg-[var(--cf-bg)]" data-testid="vista-activa" data-vista={tab}>
       <Sidebar
         tab={tab}
         setTab={setTab}
@@ -625,12 +669,12 @@ export default function DashboardPage() {
                     const prevDia = () => {
                       const d = new Date(diaSeleccionado + 'T12:00:00')
                       d.setDate(d.getDate() - 1)
-                      setDiaSeleccionado(toYMD(d))
+                      elegirDia(toYMD(d))
                     }
                     const nextDia = () => {
                       const d = new Date(diaSeleccionado + 'T12:00:00')
                       d.setDate(d.getDate() + 1)
-                      setDiaSeleccionado(toYMD(d))
+                      elegirDia(toYMD(d))
                     }
 
                     const tareasDelDia = solicitudes.filter(
@@ -660,7 +704,7 @@ export default function DashboardPage() {
 
                           <div className="flex items-center gap-1">
                             {!esHoy && (
-                              <button onClick={() => setDiaSeleccionado(hoy)}
+                              <button onClick={() => elegirDia(hoy)}
                                 className="text-xs text-primary-800 hover:text-[#14532D] font-semibold uppercase tracking-wide px-2 py-1 rounded-md hover:bg-ink-100 transition-colors">
                                 Hoy
                               </button>
@@ -791,7 +835,13 @@ export default function DashboardPage() {
                 <Suspense fallback={<LazyFallback label="Cargando calendario…" />}>
                   <CalendarAgenda
                     vista={calView}
-                    onVistaChange={setCalView}
+                    onVistaChange={(modo) => navegar({ vista: 'calendario', modo, fecha: calFecha })}
+                    fecha={calFecha}
+                    onFechaChange={(fecha) => navegar({
+                      vista: 'calendario',
+                      modo: calView,
+                      fecha: ymdLocal(fecha),
+                    }, { replace: true })}
                     isAdmin={isAdmin}
                     isRecreador={isRecreador}
                     userId={user?.id}
@@ -923,9 +973,9 @@ export default function DashboardPage() {
               }
               if (isRecreador) {
                 if (destino === 'hoy' || destino === 'programado') {
-                  setDiaSeleccionado(hoy)
+                  elegirDia(hoy)
                 } else if (destino === 'finalizar' && extra?.fecha_evento) {
-                  setDiaSeleccionado(extra.fecha_evento)
+                  elegirDia(extra.fecha_evento)
                 }
               }
             }}

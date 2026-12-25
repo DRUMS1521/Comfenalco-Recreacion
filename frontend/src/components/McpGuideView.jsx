@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import AlertBanner from './ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
+import { useVistaPanelOpcional } from '../contexts/VistaPanelContext'
 
 const TABS = [
   { key: 'grok', label: 'Grok Bot' },
@@ -38,10 +39,20 @@ function copiar(texto, setCopiado) {
 }
 
 export default function McpGuideView() {
+  const panel = useVistaPanelOpcional()
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
-  const [tab, setTab] = useState('grok')
+  const [tab, setTab] = useState(() => panel?.estado.guia || 'grok')
   const [copiado, setCopiado] = useState(false)
+
+  useEffect(() => {
+    if (panel?.tab === 'mcp-guia' && panel.estado.guia) setTab(panel.estado.guia)
+  }, [panel, panel?.tab, panel?.estado.guia])
+
+  const elegirGuia = (siguiente) => {
+    setTab(siguiente)
+    panel?.navegar({ vista: 'mcp-guia', guia: siguiente })
+  }
 
   useEffect(() => {
     let vivo = true
@@ -125,7 +136,7 @@ export default function McpGuideView() {
               <button
                 key={t.key}
                 type="button"
-                onClick={() => setTab(t.key)}
+                onClick={() => elegirGuia(t.key)}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
                   tab === t.key ? 'bg-[#1A6B3A] text-white' : 'bg-ink-50 text-ink-600 hover:bg-ink-100'
                 }`}

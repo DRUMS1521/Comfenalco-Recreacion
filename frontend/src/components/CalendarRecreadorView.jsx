@@ -83,8 +83,21 @@ function EventCard({ sol, today, onClick, onFinalizar }) {
   )
 }
 
-export default function CalendarRecreadorView({ userId, onVerDetalle, onFinalizar }) {
-  const [weekStart, setWeekStart] = useState(() => getMondayOf(new Date()))
+function fechaADate(fecha) {
+  if (!fecha) return null
+  if (fecha instanceof Date) return fecha
+  const [y, m, d] = String(fecha).slice(0, 10).split('-').map(Number)
+  return new Date(y, (m || 1) - 1, d || 1)
+}
+
+export default function CalendarRecreadorView({ userId, onVerDetalle, onFinalizar, fecha, onFechaChange }) {
+  const [weekInterna, setWeekInterna] = useState(() => getMondayOf(new Date()))
+  const weekStart = fecha ? getMondayOf(fechaADate(fecha)) : weekInterna
+  const setWeekStart = (valor) => {
+    const siguiente = typeof valor === 'function' ? valor(weekStart) : valor
+    if (onFechaChange) onFechaChange(siguiente)
+    else setWeekInterna(siguiente)
+  }
 
   const weekDays = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(weekStart)

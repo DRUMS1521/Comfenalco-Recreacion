@@ -1,9 +1,10 @@
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import useAuth from '../hooks/useAuth'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
 export default function PrivateRoute({ children }) {
   const { user, loading } = useAuth()
+  const location = useLocation()
 
   if (loading) {
     return (
@@ -13,5 +14,8 @@ export default function PrivateRoute({ children }) {
     )
   }
 
-  return user ? children : <Navigate to="/login" replace />
+  if (user) return children
+
+  const next = `${location.pathname}${location.search}`
+  return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />
 }

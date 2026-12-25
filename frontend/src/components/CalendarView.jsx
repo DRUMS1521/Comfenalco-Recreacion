@@ -44,9 +44,25 @@ function EventChip({ evento, isAdmin, isSelected }) {
   )
 }
 
-export default function CalendarView({ isAdmin = false, onVerDetalle }) {
+function fechaADate(fecha) {
+  if (!fecha) return null
+  if (fecha instanceof Date) return fecha
+  const [y, m, d] = String(fecha).slice(0, 10).split('-').map(Number)
+  return new Date(y, (m || 1) - 1, d || 1)
+}
+
+export default function CalendarView({ isAdmin = false, onVerDetalle, fecha, onFechaChange }) {
   const today = new Date()
-  const [current, setCurrent] = useState({ year: today.getFullYear(), month: today.getMonth() })
+  const [currentInterno, setCurrentInterno] = useState({ year: today.getFullYear(), month: today.getMonth() })
+  const fechaDate = fechaADate(fecha)
+  const current = fechaDate
+    ? { year: fechaDate.getFullYear(), month: fechaDate.getMonth() }
+    : currentInterno
+  const setCurrent = (valor) => {
+    const siguiente = typeof valor === 'function' ? valor(current) : valor
+    if (onFechaChange) onFechaChange(new Date(siguiente.year, siguiente.month, 1))
+    else setCurrentInterno(siguiente)
+  }
   const [selected, setSelected] = useState(null)
 
   // Solo el mes visible (antes se recibía la lista completa de solicitudes)
