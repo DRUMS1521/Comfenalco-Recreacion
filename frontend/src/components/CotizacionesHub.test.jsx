@@ -35,6 +35,13 @@ describe('CotizacionesHub', () => {
     render(<CotizacionesHub />)
     await user.click(screen.getByTestId('cotizar-eventos'))
     expect(screen.getByText('Vista de eventos')).toBeTruthy()
-    expect(screen.getByTestId('cotizar-plan-turistico')).toBeTruthy()
+  })
+
+  it('oculta el selector grande al entrar al cotizador turístico', async () => {
+    const user = userEvent.setup()
+    render(<CotizacionesHub />)
+    await user.click(screen.getByTestId('cotizar-plan-turistico'))
+    expect(screen.getByText('Cotizador turístico')).toBeTruthy()
+    expect(screen.queryByTestId('selector-cotizaciones')).toBeNull()
   })
 })

@@ -71,3 +71,13 @@ export const money = (n) => (
     ? '—'
     : `$ ${Number(n).toLocaleString('es-CO', { maximumFractionDigits: 0 })}`
 )
+
+export function fotoDestino(slug) {
+  return slug ? `/turismo/${slug}.jpg` : ''
+}
+
+export function tarifaDesde(destino) {
+  const tarifas = destino?.tarifas || {}
+  const valores = ['A', 'B', 'C', 'E'].map((k) => Number(tarifas[k]) || 0).filter((n) => n > 0)
+  return valores.length ? Math.min(...valores) : 0
+}

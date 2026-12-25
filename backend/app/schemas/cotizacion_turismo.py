@@ -30,6 +30,7 @@ class DestinoTuristicoResponse(BaseModel):
     fuente_tarifas: str = "web_referencia"
     aviso_tarifas: Optional[str] = None
     publicado: bool = True
+    imagen: Optional[str] = None
 
 
 class TipoCompraResponse(BaseModel):

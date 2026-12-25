@@ -131,6 +131,7 @@ def enrich(cot: CotizacionTurismo) -> Dict[str, Any]:
         "id": cot.id,
         "numero": cot.numero,
         "destino_id": cot.destino_id,
+        "destino_slug": cot.destino.slug if cot.destino else None,
         "destino_nombre": cot.destino_nombre,
         "destino_tipo": cot.destino_tipo,
         "destino_descripcion": cot.destino_descripcion,

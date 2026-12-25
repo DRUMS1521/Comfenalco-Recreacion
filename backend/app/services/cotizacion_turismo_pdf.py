@@ -1,50 +1,38 @@
-"""PDF profesional de cotización de planes turísticos Comfenalco Tolima."""
+"""PDF editorial de 3 hojas para cotizaciones de planes turísticos."""
 from __future__ import annotations
 
 import os
 from datetime import date
 from io import BytesIO
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
+from PIL import Image as PILImage
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_RIGHT
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import (
-    BaseDocTemplate,
-    Frame,
-    KeepTogether,
-    ListFlowable,
-    ListItem,
-    NextPageTemplate,
-    PageBreak,
-    PageTemplate,
-    Paragraph,
-    Spacer,
-    Table,
-    TableStyle,
-)
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfgen import canvas as pdfcanvas
 
 VERDE = colors.HexColor("#1A6B3A")
+VERDE_HEADER = colors.HexColor("#166534")
+VERDE_HERO = colors.HexColor("#0F4C29")
 VERDE_CLARO = colors.HexColor("#16A34A")
-VERDE_OSCURO = colors.HexColor("#14532D")
+VERDE_SUAVE = colors.HexColor("#ECFDF5")
+DORADO = colors.HexColor("#C4A35A")
 TINTA = colors.HexColor("#0F172A")
 GRIS = colors.HexColor("#64748B")
-GRIS_CLARO = colors.HexColor("#F8FAFC")
 LINEA = colors.HexColor("#E5E7EB")
-CREMA = colors.HexColor("#F0FDF4")
+BLANCO = colors.white
 
-LOGO = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "assets",
-    "logo-comfenalco.png",
-)
+ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
+LOGO = os.path.join(ASSETS, "logo-comfenalco.png")
+TURISMO_DIR = os.path.join(ASSETS, "turismo")
 
 TERMINOS = [
-    "Precios sujetos a cambios de temporada.",
-    "Cotización basada en la cantidad de personas y cupo indicado (si viajan menos personas, el valor podría aumentar).",
-    "Niños menores de 4 años solo pagan seguro.",
+    "Precios sujetos a cambios de temporada y disponibilidad.",
+    "Cotización basada en cantidad de personas y cupo (si viajan menos personas, el valor podría aumentar).",
+    "Niños menores de 4 años solo pagan seguro de viaje.",
 ]
 
 
@@ -55,274 +43,346 @@ def _money(valor) -> str:
         return "$0"
 
 
-def _estilos():
-    base = getSampleStyleSheet()
-    return {
-        "kicker": ParagraphStyle(
-            "kicker", parent=base["Normal"], fontName="Helvetica-Bold",
-            fontSize=9, leading=12, textColor=VERDE, alignment=TA_CENTER, tracking=1,
-        ),
-        "portada_titulo": ParagraphStyle(
-            "portada_titulo", parent=base["Normal"], fontName="Helvetica-Bold",
-            fontSize=22, leading=26, textColor=TINTA, alignment=TA_CENTER,
-        ),
-        "portada_sub": ParagraphStyle(
-            "portada_sub", parent=base["Normal"], fontName="Helvetica",
-            fontSize=12, leading=16, textColor=GRIS, alignment=TA_CENTER,
-        ),
-        "gracias": ParagraphStyle(
-            "gracias", parent=base["Normal"], fontName="Helvetica",
-            fontSize=11, leading=16, textColor=TINTA, alignment=TA_CENTER,
-        ),
-        "seccion": ParagraphStyle(
-            "seccion", parent=base["Normal"], fontName="Helvetica-Bold",
-            fontSize=11, leading=14, textColor=VERDE, spaceAfter=6,
-        ),
-        "cuerpo": ParagraphStyle(
-            "cuerpo", parent=base["Normal"], fontName="Helvetica",
-            fontSize=10, leading=14, textColor=TINTA, alignment=TA_JUSTIFY,
-        ),
-        "item": ParagraphStyle(
-            "item", parent=base["Normal"], fontName="Helvetica",
-            fontSize=10, leading=14, textColor=TINTA,
-        ),
-        "celda": ParagraphStyle(
-            "celda", parent=base["Normal"], fontName="Helvetica",
-            fontSize=9, leading=12, textColor=TINTA,
-        ),
-        "celdaB": ParagraphStyle(
-            "celdaB", parent=base["Normal"], fontName="Helvetica-Bold",
-            fontSize=9, leading=12, textColor=TINTA,
-        ),
-        "encabezado": ParagraphStyle(
-            "encabezado", parent=base["Normal"], fontName="Helvetica-Bold",
-            fontSize=8, leading=10, textColor=colors.white,
-        ),
-        "nota": ParagraphStyle(
-            "nota", parent=base["Normal"], fontName="Helvetica",
-            fontSize=8.5, leading=12, textColor=GRIS,
-        ),
-        "total": ParagraphStyle(
-            "total", parent=base["Normal"], fontName="Helvetica-Bold",
-            fontSize=13, leading=16, textColor=colors.white, alignment=TA_RIGHT,
-        ),
-        "meta": ParagraphStyle(
-            "meta", parent=base["Normal"], fontName="Helvetica",
-            fontSize=10, leading=14, textColor=TINTA, alignment=TA_CENTER,
-        ),
-    }
+def _foto_destino(datos: Dict[str, Any]) -> Optional[str]:
+    slug = (datos.get("destino_slug") or "").strip()
+    if not slug:
+        return None
+    ruta = os.path.join(TURISMO_DIR, f"{slug}.jpg")
+    return ruta if os.path.isfile(ruta) else None
 
 
-def _dibujar_logo(canvas, x, y, size=18 * mm):
-    canvas.setFillColor(colors.white)
-    canvas.roundRect(x, y, size, size, 2 * mm, stroke=0, fill=1)
+def _foto_hero(ruta: str, ancho: float, alto: float) -> ImageReader:
+    """Recorta la foto al encuadre del hero para cubrir todo el ancho."""
+    im = PILImage.open(ruta).convert("RGB")
+    target = float(ancho) / float(alto)
+    w, h = im.size
+    ratio = w / float(h)
+    if ratio > target:
+        nuevo_w = int(h * target)
+        left = max(0, (w - nuevo_w) // 2)
+        im = im.crop((left, 0, left + nuevo_w, h))
+    else:
+        nuevo_h = int(w / target)
+        top = max(0, (h - nuevo_h) // 2)
+        im = im.crop((0, top, w, top + nuevo_h))
+    buf = BytesIO()
+    im.save(buf, format="JPEG", quality=88)
+    buf.seek(0)
+    return ImageReader(buf)
+
+
+def _envolver(texto: str, fuente: str, tam: float, ancho: float) -> List[str]:
+    palabras = (texto or "").split()
+    if not palabras:
+        return []
+    lineas, actual = [], palabras[0]
+    for palabra in palabras[1:]:
+        prueba = f"{actual} {palabra}"
+        if pdfmetrics.stringWidth(prueba, fuente, tam) <= ancho:
+            actual = prueba
+        else:
+            lineas.append(actual)
+            actual = palabra
+    lineas.append(actual)
+    return lineas
+
+
+def _pie(c: pdfcanvas.Canvas, pagina: int) -> None:
+    ancho, _alto = A4
+    c.setFillColor(VERDE_HEADER)
+    c.rect(0, 0, ancho, 14 * mm, stroke=0, fill=1)
+    c.setFillColor(BLANCO)
+    c.setFont("Helvetica", 8)
+    c.drawString(16 * mm, 6 * mm, "Comfenalco Tolima · Turismo · Ibagué")
+    c.drawRightString(ancho - 16 * mm, 6 * mm, f"Página {pagina} de 3")
+
+
+def _logo(c: pdfcanvas.Canvas, x: float, y: float, size: float = 14 * mm) -> None:
+    c.setFillColor(BLANCO)
+    c.roundRect(x, y, size, size, 1.6 * mm, stroke=0, fill=1)
     try:
-        canvas.drawImage(LOGO, x + 1.5 * mm, y + 1.5 * mm, width=size - 3 * mm, height=size - 3 * mm, mask="auto")
+        c.drawImage(LOGO, x + 1.2 * mm, y + 1.2 * mm, width=size - 2.4 * mm, height=size - 2.4 * mm, mask="auto")
     except Exception:
-        canvas.setFillColor(VERDE)
-        canvas.setFont("Helvetica-Bold", 8)
-        canvas.drawCentredString(x + size / 2, y + size / 2 - 2, "CT")
+        c.setFillColor(VERDE)
+        c.setFont("Helvetica-Bold", 7)
+        c.drawCentredString(x + size / 2, y + size / 2 - 2, "CT")
 
 
-def _portada(canvas, doc):
+def _encabezado_interior(c: pdfcanvas.Canvas, datos: Dict[str, Any]) -> None:
     ancho, alto = A4
-    canvas.saveState()
-    canvas.setFillColor(VERDE)
-    canvas.rect(0, alto - 42 * mm, ancho, 42 * mm, stroke=0, fill=1)
-    canvas.setFillColor(VERDE_CLARO)
-    canvas.rect(0, alto - 46 * mm, ancho, 4 * mm, stroke=0, fill=1)
-    _dibujar_logo(canvas, 18 * mm, alto - 34 * mm, 20 * mm)
-    canvas.setFillColor(colors.white)
-    canvas.setFont("Helvetica-Bold", 14)
-    canvas.drawString(42 * mm, alto - 22 * mm, "COMFENALCO TOLIMA")
-    canvas.setFont("Helvetica", 9)
-    canvas.drawString(42 * mm, alto - 28 * mm, "Turismo · Recreación y Deportes")
-    canvas.setFont("Helvetica-Bold", 10)
-    canvas.drawRightString(ancho - 18 * mm, alto - 22 * mm, doc.meta.get("numero") or "")
-    canvas.setFont("Helvetica", 8)
-    canvas.drawRightString(ancho - 18 * mm, alto - 28 * mm, doc.meta.get("fecha") or "")
-
-    canvas.setFillColor(VERDE)
-    canvas.rect(0, 0, ancho, 18 * mm, stroke=0, fill=1)
-    canvas.setFillColor(colors.white)
-    canvas.setFont("Helvetica", 8)
-    canvas.drawCentredString(ancho / 2, 8 * mm, "Comfenalco Tolima · Turismo · Ibagué")
-    canvas.restoreState()
+    c.setFillColor(VERDE_HEADER)
+    c.rect(0, alto - 22 * mm, ancho, 22 * mm, stroke=0, fill=1)
+    _logo(c, 14 * mm, alto - 19 * mm, 14 * mm)
+    c.setFillColor(BLANCO)
+    c.setFont("Helvetica-Bold", 11)
+    c.drawString(31 * mm, alto - 11 * mm, datos.get("destino_nombre") or "Plan turístico")
+    c.setFont("Helvetica", 8)
+    c.drawString(31 * mm, alto - 16 * mm, "Turismo Comfenalco Tolima")
+    c.setFont("Helvetica-Bold", 9)
+    c.drawRightString(ancho - 14 * mm, alto - 13 * mm, datos.get("numero") or "")
 
 
-def _interior(canvas, doc):
+def _portada(c: pdfcanvas.Canvas, datos: Dict[str, Any]) -> None:
     ancho, alto = A4
-    canvas.saveState()
-    canvas.setFillColor(VERDE)
-    canvas.rect(0, alto - 22 * mm, ancho, 22 * mm, stroke=0, fill=1)
-    _dibujar_logo(canvas, 16 * mm, alto - 19 * mm, 14 * mm)
-    canvas.setFillColor(colors.white)
-    canvas.setFont("Helvetica-Bold", 11)
-    canvas.drawString(33 * mm, alto - 11 * mm, "Turismo Comfenalco Tolima")
-    canvas.setFont("Helvetica", 8)
-    canvas.drawString(33 * mm, alto - 16 * mm, "Cotización de plan turístico")
-    canvas.setFont("Helvetica-Bold", 9)
-    canvas.drawRightString(ancho - 16 * mm, alto - 13 * mm, doc.meta.get("numero") or "")
-    canvas.setStrokeColor(VERDE)
-    canvas.setLineWidth(0.8)
-    canvas.line(16 * mm, 14 * mm, ancho - 16 * mm, 14 * mm)
-    canvas.setFont("Helvetica", 7)
-    canvas.setFillColor(GRIS)
-    canvas.drawString(16 * mm, 9 * mm, "Comfenalco Tolima · Turismo · Ibagué")
-    canvas.drawRightString(ancho - 16 * mm, 9 * mm, f"Página {doc.page}")
-    canvas.restoreState()
+    hero_h = 108 * mm
+    foto = _foto_destino(datos)
+    if foto:
+        try:
+            c.drawImage(_foto_hero(foto, ancho, hero_h), 0, alto - hero_h, width=ancho, height=hero_h, mask="auto")
+        except Exception:
+            foto = None
+    if not foto:
+        c.setFillColor(VERDE_HERO)
+        c.rect(0, alto - hero_h, ancho, hero_h, stroke=0, fill=1)
 
+    c.setFillColor(colors.Color(15 / 255, 76 / 255, 41 / 255, alpha=0.62))
+    c.rect(0, alto - hero_h, ancho, hero_h, stroke=0, fill=1)
 
-def _tabla_cotizacion(datos: Dict[str, Any], est) -> Table:
-    filas = [[
-        Paragraph("Categoría", est["encabezado"]),
-        Paragraph("Tarifa unitaria", est["encabezado"]),
-        Paragraph("Cantidad", est["encabezado"]),
-        Paragraph("Subtotal", est["encabezado"]),
-    ]]
-    for linea in datos.get("lineas") or []:
-        if not linea.get("cantidad"):
-            continue
-        filas.append([
-            Paragraph(str(linea.get("etiqueta") or linea.get("categoria")), est["celda"]),
-            Paragraph(_money(linea.get("tarifa")), est["celda"]),
-            Paragraph(str(linea.get("cantidad") or 0), est["celda"]),
-            Paragraph(_money(linea.get("subtotal")), est["celdaB"]),
-        ])
-    tabla = Table(filas, colWidths=[70 * mm, 38 * mm, 30 * mm, 40 * mm], repeatRows=1)
-    estilo = [
-        ("BACKGROUND", (0, 0), (-1, 0), VERDE),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
-        ("TOPPADDING", (0, 0), (-1, -1), 5),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-        ("LINEBELOW", (0, 1), (-1, -2), 0.4, LINEA),
-        ("BOX", (0, 0), (-1, -1), 0.4, LINEA),
+    _logo(c, 16 * mm, alto - 24 * mm, 16 * mm)
+    c.setFillColor(BLANCO)
+    c.setFont("Helvetica-Bold", 11)
+    c.drawString(35 * mm, alto - 16 * mm, "COMFENALCO TOLIMA · Turismo")
+    c.setFont("Helvetica", 8)
+    c.drawString(35 * mm, alto - 21 * mm, "Recreación y Deportes")
+
+    badge = datos.get("numero") or "CTU"
+    c.setFillColor(DORADO)
+    c.roundRect(ancho - 52 * mm, alto - 22 * mm, 36 * mm, 8 * mm, 2 * mm, stroke=0, fill=1)
+    c.setFillColor(VERDE_HERO)
+    c.setFont("Helvetica-Bold", 9)
+    c.drawCentredString(ancho - 34 * mm, alto - 19.2 * mm, badge)
+
+    c.setFillColor(BLANCO)
+    c.setFont("Helvetica", 10)
+    c.drawString(16 * mm, alto - 78 * mm, "COTIZACIÓN DE PLAN TURÍSTICO")
+    c.setFont("Helvetica-Bold", 22)
+    titulo = datos.get("destino_nombre") or "Plan turístico"
+    y = alto - 88 * mm
+    for linea in _envolver(titulo, "Helvetica-Bold", 22, ancho - 32 * mm)[:2]:
+        c.drawString(16 * mm, y, linea)
+        y -= 8 * mm
+
+    c.setFillColor(DORADO)
+    c.rect(0, alto - hero_h - 3.2 * mm, ancho, 3.2 * mm, stroke=0, fill=1)
+    c.setFillColor(VERDE_CLARO)
+    c.rect(0, alto - hero_h - 5.2 * mm, ancho, 2 * mm, stroke=0, fill=1)
+
+    # Tarjeta de datos clave
+    card_y = alto - hero_h - 52 * mm
+    c.setFillColor(colors.HexColor("#F8FAFC"))
+    c.setStrokeColor(LINEA)
+    c.roundRect(16 * mm, card_y, ancho - 32 * mm, 42 * mm, 3 * mm, stroke=1, fill=1)
+    datos_clave = [
+        ("Preparada para", datos.get("nombre_destinatario") or datos.get("cliente") or "Cliente"),
+        ("Fecha", date.today().strftime("%d/%m/%Y")),
+        ("Modalidad y personas", f"{datos.get('tipo_compra_nombre') or datos.get('tipo_compra') or '—'} · {datos.get('total_personas') or 0} personas"),
+        ("Asesor comercial", datos.get("creado_por_nombre") or "Turismo Comfenalco Tolima"),
     ]
-    for fila in range(1, len(filas)):
-        if fila % 2 == 0:
-            estilo.append(("BACKGROUND", (0, fila), (-1, fila), GRIS_CLARO))
-    tabla.setStyle(TableStyle(estilo))
-    return tabla
+    c.setFillColor(TINTA)
+    yy = card_y + 32 * mm
+    for etiqueta, valor in datos_clave:
+        c.setFillColor(GRIS)
+        c.setFont("Helvetica", 8)
+        c.drawString(22 * mm, yy, etiqueta.upper())
+        c.setFillColor(TINTA)
+        c.setFont("Helvetica-Bold", 10)
+        c.drawString(68 * mm, yy, str(valor)[:62])
+        yy -= 8.5 * mm
+
+    # Bloque de agradecimiento
+    thanks_y = 28 * mm
+    c.setFillColor(VERDE_SUAVE)
+    c.roundRect(16 * mm, thanks_y, ancho - 32 * mm, 38 * mm, 3 * mm, stroke=0, fill=1)
+    c.setFillColor(VERDE_HEADER)
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(22 * mm, thanks_y + 26 * mm, "¡Gracias por cotizar con Turismo Comfenalco Tolima!")
+    c.setFillColor(TINTA)
+    c.setFont("Helvetica", 9.5)
+    bienvenida = (
+        "Preparamos esta propuesta con el destino, el itinerario y las tarifas de referencia "
+        "para que puedan planear el viaje con tranquilidad. Estamos listos para acompañarles "
+        "hasta concretar la reserva."
+    )
+    ty = thanks_y + 18 * mm
+    for linea in _envolver(bienvenida, "Helvetica", 9.5, ancho - 44 * mm):
+        c.drawString(22 * mm, ty, linea)
+        ty -= 5 * mm
+
+    _pie(c, 1)
+
+
+def _incluye_items(texto: str) -> List[str]:
+    if not texto:
+        return ["Transporte turístico", "Acompañamiento de guía", "Asistencia médica"]
+    partes = [p.strip(" .") for p in texto.split(",") if p.strip(" .")]
+    return partes[:8] or [texto]
+
+
+def _pagina_descripcion(c: pdfcanvas.Canvas, datos: Dict[str, Any]) -> None:
+    ancho, alto = A4
+    _encabezado_interior(c, datos)
+    y = alto - 32 * mm
+
+    c.setFillColor(VERDE_HEADER)
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(16 * mm, y, "Descripción del viaje")
+    y -= 7 * mm
+    c.setFillColor(TINTA)
+    c.setFont("Helvetica", 9.5)
+    for linea in _envolver(datos.get("destino_descripcion") or "Plan turístico publicado por Comfenalco Tolima.", "Helvetica", 9.5, ancho - 32 * mm):
+        c.drawString(16 * mm, y, linea)
+        y -= 5 * mm
+
+    y -= 4 * mm
+    c.setFillColor(VERDE_HEADER)
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(16 * mm, y, "Qué incluye la experiencia")
+    y -= 8 * mm
+    items = _incluye_items(datos.get("destino_incluye") or "")
+    col_w = (ancho - 36 * mm) / 2
+    start_y = y
+    for idx, item in enumerate(items):
+        col = idx % 2
+        fila = idx // 2
+        x = 16 * mm + col * (col_w + 4 * mm)
+        iy = start_y - fila * 8 * mm
+        c.setFillColor(VERDE_CLARO)
+        c.circle(x + 2 * mm, iy + 1.2 * mm, 1.6 * mm, stroke=0, fill=1)
+        c.setFillColor(TINTA)
+        c.setFont("Helvetica", 9)
+        c.drawString(x + 6 * mm, iy, item[:48])
+    y = start_y - ((len(items) + 1) // 2) * 8 * mm - 6 * mm
+
+    c.setFillColor(VERDE_HEADER)
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(16 * mm, y, "Itinerario")
+    y -= 8 * mm
+    itinerario = datos.get("destino_itinerario") or ["Itinerario por confirmar con Turismo."]
+    x_linea = 20 * mm
+    c.setStrokeColor(VERDE_CLARO)
+    c.setLineWidth(1.6)
+    alto_bloque = min(len(itinerario) * 16 * mm, y - 22 * mm)
+    c.line(x_linea, y + 2 * mm, x_linea, y - alto_bloque + 8 * mm)
+    for paso in itinerario:
+        c.setFillColor(VERDE)
+        c.circle(x_linea, y + 1.5 * mm, 2.1 * mm, stroke=0, fill=1)
+        c.setFillColor(TINTA)
+        c.setFont("Helvetica", 9)
+        lineas = _envolver(str(paso), "Helvetica", 9, ancho - 40 * mm)
+        for i, linea in enumerate(lineas[:3]):
+            c.drawString(26 * mm, y - i * 4.4 * mm, linea)
+        y -= max(12 * mm, 4.4 * mm * min(3, len(lineas)) + 6 * mm)
+        if y < 24 * mm:
+            break
+
+    _pie(c, 2)
+
+
+def _pagina_cotizacion(c: pdfcanvas.Canvas, datos: Dict[str, Any]) -> None:
+    ancho, alto = A4
+    _encabezado_interior(c, datos)
+    y = alto - 32 * mm
+
+    c.setFillColor(VERDE_HEADER)
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(16 * mm, y, "Lo cotizado")
+    y -= 8 * mm
+
+    headers = ["Categoría", "Tarifa", "Cantidad", "Subtotal"]
+    cols = [78 * mm, 32 * mm, 28 * mm, 36 * mm]
+    x0 = 16 * mm
+    c.setFillColor(VERDE_HEADER)
+    c.rect(x0, y - 2 * mm, sum(cols), 8 * mm, stroke=0, fill=1)
+    c.setFillColor(BLANCO)
+    c.setFont("Helvetica-Bold", 8)
+    x = x0 + 2 * mm
+    for i, h in enumerate(headers):
+        c.drawString(x, y, h)
+        x += cols[i]
+    y -= 8 * mm
+
+    lineas = [l for l in (datos.get("lineas") or []) if l.get("cantidad")]
+    c.setFont("Helvetica", 9)
+    for idx, linea in enumerate(lineas):
+        if idx % 2 == 0:
+            c.setFillColor(colors.HexColor("#F8FAFC"))
+            c.rect(x0, y - 2.2 * mm, sum(cols), 7.5 * mm, stroke=0, fill=1)
+        c.setFillColor(TINTA)
+        valores = [
+            str(linea.get("etiqueta") or linea.get("categoria") or ""),
+            _money(linea.get("tarifa")),
+            str(linea.get("cantidad") or 0),
+            _money(linea.get("subtotal")),
+        ]
+        x = x0 + 2 * mm
+        for i, valor in enumerate(valores):
+            c.drawString(x, y, valor[:42])
+            x += cols[i]
+        y -= 7.5 * mm
+
+    y -= 4 * mm
+    c.setFillColor(VERDE_HEADER)
+    c.roundRect(16 * mm, y - 18 * mm, ancho - 32 * mm, 22 * mm, 3 * mm, stroke=0, fill=1)
+    c.setFillColor(BLANCO)
+    c.setFont("Helvetica", 9)
+    c.drawString(22 * mm, y - 4 * mm, "Total estimado")
+    c.setFont("Helvetica-Bold", 16)
+    c.drawRightString(ancho - 22 * mm, y - 6 * mm, _money(datos.get("total")))
+    c.setFont("Helvetica", 8)
+    detalle = (
+        f"{datos.get('total_personas') or 0} personas · "
+        f"{datos.get('buses_ocupados') or 1} bus(es) indicativo(s)"
+    )
+    if datos.get("tarifas_provisionales"):
+        detalle += " · Tarifas provisionales de referencia web"
+    c.drawString(22 * mm, y - 13 * mm, detalle)
+    y -= 28 * mm
+
+    c.setFillColor(VERDE_SUAVE)
+    c.roundRect(16 * mm, y - 22 * mm, ancho - 32 * mm, 24 * mm, 3 * mm, stroke=0, fill=1)
+    c.setFillColor(VERDE_HEADER)
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(22 * mm, y - 6 * mm, "Invitación a reservar")
+    c.setFillColor(TINTA)
+    c.setFont("Helvetica", 9)
+    invitacion = (
+        "Les invitamos a comunicarse con su asesor de Turismo Comfenalco Tolima "
+        "para concretar la reserva y confirmar disponibilidad del plan."
+    )
+    ty = y - 12 * mm
+    for linea in _envolver(invitacion, "Helvetica", 9, ancho - 44 * mm):
+        c.drawString(22 * mm, ty, linea)
+        ty -= 4.5 * mm
+    y -= 32 * mm
+
+    c.setStrokeColor(VERDE_HEADER)
+    c.setLineWidth(1)
+    c.setFillColor(colors.HexColor("#F8FAFC"))
+    c.roundRect(16 * mm, 22 * mm, ancho - 32 * mm, y - 24 * mm, 3 * mm, stroke=1, fill=1)
+    c.setFillColor(VERDE_HEADER)
+    c.setFont("Helvetica-Bold", 11)
+    c.drawString(22 * mm, y - 8 * mm, "Términos y condiciones")
+    c.setFillColor(TINTA)
+    c.setFont("Helvetica", 9)
+    ty = y - 16 * mm
+    for texto in TERMINOS:
+        for i, linea in enumerate(_envolver(f"• {texto}", "Helvetica", 9, ancho - 48 * mm)):
+            c.drawString(22 * mm, ty, linea)
+            ty -= 4.6 * mm
+        ty -= 1.5 * mm
+
+    _pie(c, 3)
 
 
 def generar_pdf_turismo(datos: Dict[str, Any]) -> bytes:
-    est = _estilos()
     buffer = BytesIO()
-    doc = BaseDocTemplate(
-        buffer,
-        pagesize=A4,
-        leftMargin=16 * mm,
-        rightMargin=16 * mm,
-        topMargin=28 * mm,
-        bottomMargin=20 * mm,
-        title=f"Cotización {datos.get('numero')}",
-        author="Turismo Comfenalco Tolima",
-    )
-    doc.meta = {
-        "numero": datos.get("numero") or "",
-        "fecha": date.today().strftime("%d/%m/%Y"),
-    }
-    marco_portada = Frame(18 * mm, 24 * mm, A4[0] - 36 * mm, A4[1] - 78 * mm, id="portada")
-    marco_interior = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="interior")
-    doc.addPageTemplates([
-        PageTemplate(id="portada", frames=[marco_portada], onPage=_portada),
-        PageTemplate(id="interior", frames=[marco_interior], onPage=_interior),
-    ])
-
-    destinatario = datos.get("nombre_destinatario") or datos.get("cliente") or "Afiliado"
-    historia: List[Any] = [
-        Spacer(1, 18 * mm),
-        Paragraph("TURISMO COMFENALCO TOLIMA", est["kicker"]),
-        Spacer(1, 4 * mm),
-        Paragraph("Cotización de plan turístico", est["portada_titulo"]),
-        Spacer(1, 3 * mm),
-        Paragraph(datos.get("destino_nombre") or "Plan turístico", est["portada_sub"]),
-        Spacer(1, 10 * mm),
-        Paragraph(f"<b>Consecutivo:</b> {datos.get('numero') or '—'}", est["meta"]),
-        Paragraph(f"<b>Fecha:</b> {date.today().strftime('%d/%m/%Y')}", est["meta"]),
-        Paragraph(f"<b>Cliente / destinatario:</b> {destinatario}", est["meta"]),
-        Spacer(1, 10 * mm),
-        Paragraph(
-            "Gracias por cotizar con Turismo Comfenalco Tolima. "
-            "Preparamos esta propuesta con el destino, el itinerario y las tarifas "
-            "de referencia para que puedas planear el viaje con tranquilidad.",
-            est["gracias"],
-        ),
-        NextPageTemplate("interior"),
-        PageBreak(),
-        Paragraph("DESCRIPCIÓN DEL VIAJE", est["seccion"]),
-        Paragraph(datos.get("destino_descripcion") or "Plan turístico publicado por Comfenalco Tolima.", est["cuerpo"]),
-        Spacer(1, 3 * mm),
-        Paragraph(
-            f"<b>Tipo:</b> {datos.get('destino_tipo') or '—'} · "
-            f"<b>Duración:</b> {datos.get('destino_duracion') or '—'} · "
-            f"<b>Salida:</b> Ibagué",
-            est["item"],
-        ),
-    ]
-    if datos.get("destino_incluye"):
-        historia.append(Spacer(1, 2 * mm))
-        historia.append(Paragraph(f"<b>Incluye:</b> {datos['destino_incluye']}", est["cuerpo"]))
-
-    historia.append(Spacer(1, 6 * mm))
-    historia.append(Paragraph("ITINERARIO", est["seccion"]))
-    itinerario = datos.get("destino_itinerario") or []
-    if itinerario:
-        historia.append(ListFlowable(
-            [ListItem(Paragraph(str(paso), est["item"]), leftIndent=8) for paso in itinerario],
-            bulletType="bullet",
-            start="•",
-            leftIndent=12,
-        ))
-    else:
-        historia.append(Paragraph("Itinerario por confirmar con Turismo.", est["nota"]))
-
-    historia.append(Spacer(1, 8 * mm))
-    historia.append(Paragraph("COTIZACIÓN FINAL", est["seccion"]))
-    historia.append(Paragraph(
-        f"<b>Tipo de compra:</b> {datos.get('tipo_compra_nombre') or datos.get('tipo_compra')} · "
-        f"<b>Total de personas:</b> {datos.get('total_personas')} · "
-        f"<b>Buses:</b> {datos.get('buses_ocupados') or 1}",
-        est["item"],
-    ))
-    if datos.get("tarifas_provisionales"):
-        historia.append(Spacer(1, 2 * mm))
-        historia.append(Paragraph(
-            datos.get("aviso_tarifas")
-            or "Tarifas provisionales de referencia web. No sustituyen la base oficial de Turismo.",
-            est["nota"],
-        ))
-    historia.append(Spacer(1, 3 * mm))
-    historia.append(_tabla_cotizacion(datos, est))
-    historia.append(Spacer(1, 4 * mm))
-
-    total = Table(
-        [[Paragraph("TOTAL FINAL", est["encabezado"]),
-          Paragraph(_money(datos.get("total")), est["total"])]],
-        colWidths=[110 * mm, 68 * mm],
-    )
-    total.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), VERDE_OSCURO),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING", (0, 0), (-1, -1), 8),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-        ("LEFTPADDING", (0, 0), (0, -1), 8),
-        ("RIGHTPADDING", (-1, 0), (-1, 0), 8),
-    ]))
-    historia.append(total)
-    historia.append(Spacer(1, 5 * mm))
-    historia.append(Paragraph(
-        "Te invitamos a comunicarte con Turismo Comfenalco Tolima para realizar la reserva "
-        "y confirmar disponibilidad del plan.",
-        est["cuerpo"],
-    ))
-
-    bloque = [Spacer(1, 8 * mm), Paragraph("TÉRMINOS Y CONDICIONES", est["seccion"])]
-    for texto in TERMINOS:
-        bloque.append(Paragraph(f"• {texto}", est["item"]))
-        bloque.append(Spacer(1, 1.5 * mm))
-    historia.append(KeepTogether(bloque))
-
-    doc.build(historia)
+    c = pdfcanvas.Canvas(buffer, pagesize=A4)
+    c.setTitle(f"Cotización {datos.get('numero') or ''}")
+    c.setAuthor("Turismo Comfenalco Tolima")
+    _portada(c, datos)
+    c.showPage()
+    _pagina_descripcion(c, datos)
+    c.showPage()
+    _pagina_cotizacion(c, datos)
+    c.save()
     return buffer.getvalue()

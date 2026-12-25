@@ -56,6 +56,7 @@ def destino_a_dict(destino: DestinoTuristico) -> Dict[str, Any]:
         "fuente_tarifas": destino.fuente_tarifas or "web_referencia",
         "aviso_tarifas": AVISO_TARIFAS_PROVISIONALES if destino.tarifas_provisionales else None,
         "publicado": bool(destino.publicado),
+        "imagen": f"/turismo/{destino.slug}.jpg",
     }
 
 

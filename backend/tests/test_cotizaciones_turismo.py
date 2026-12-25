@@ -102,13 +102,25 @@ def test_pdf_turismo_valido_con_contenido(client, mundo):
     pdf = client.get(f"/cotizaciones-turismo/{creada['id']}/pdf", headers=headers)
     assert pdf.status_code == 200
     assert pdf.content.startswith(b"%PDF")
+    reader = PdfReader(BytesIO(pdf.content))
+    assert len(reader.pages) == 3
+    imagenes = []
+    for page in reader.pages:
+        imagenes.extend(list(page.images))
+    assert imagenes, "El PDF debe embeber al menos una imagen (foto del destino o logo)"
     texto = _texto_pdf(pdf.content)
     assert "Turismo" in texto or "TURISMO" in texto
     assert creada["numero"] in texto
-    assert "Categoría A" in texto or "Categoria A" in texto or "A" in texto
-    assert "Precios sujetos a cambios de temporada" in texto
-    assert "Niños menores de 4 años solo pagan seguro" in texto
-    assert "cupo indicado" in texto.lower() or "viajan menos personas" in texto.lower()
+    assert "Cotización de Plan Turístico" in texto or "COTIZACIÓN DE PLAN TURÍSTICO" in texto
+    assert "Gracias por cotizar" in texto
+    assert "Descripción del viaje" in texto
+    assert "Itinerario" in texto
+    assert "Categoría A" in texto or "Categoria A" in texto
+    assert "Precios sujetos a cambios de temporada y disponibilidad" in texto
+    assert "Niños menores de 4 años solo pagan seguro de viaje" in texto
+    assert "viajan menos personas" in texto.lower()
+    assert "Página 1 de 3" in texto
+    assert "Página 3 de 3" in texto
 
 
 def test_permisos_por_rol(client, mundo):

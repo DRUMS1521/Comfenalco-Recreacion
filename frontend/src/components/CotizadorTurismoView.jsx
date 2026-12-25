@@ -6,20 +6,42 @@ import BusSeatMap from './BusSeatMap'
 import {
   CAPACIDAD_BUS,
   TIPOS_COMPRA,
+  busesOcupados,
   calcularTotales,
   diferenciaCategorias,
+  fotoDestino,
   money,
+  sumaCategorias,
+  tarifaDesde,
 } from '../utils/cotizadorTurismo'
 
 const PASOS = [
   { n: 1, titulo: 'Destino' },
-  { n: 2, titulo: 'Tipo de compra' },
-  { n: 3, titulo: 'Asientos' },
-  { n: 4, titulo: 'Categorías' },
-  { n: 5, titulo: 'Cotización' },
+  { n: 2, titulo: 'Cupo y Bus' },
+  { n: 3, titulo: 'Categorías' },
+  { n: 4, titulo: 'Cotización y PDF' },
 ]
 
 const inputCls = 'box-border w-full min-w-0 max-w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#0F172A] outline-none focus:border-[#1A6B3A]'
+
+function FotoDestino({ slug, nombre, className = '' }) {
+  const [fallo, setFallo] = useState(false)
+  if (!slug || fallo) {
+    return (
+      <div className={`flex items-end bg-gradient-to-br from-[#1A6B3A] to-[#0F4C29] p-3 text-white ${className}`}>
+        <span className="text-sm font-semibold">{nombre || 'Destino turístico'}</span>
+      </div>
+    )
+  }
+  return (
+    <img
+      src={fotoDestino(slug)}
+      alt={nombre || 'Destino turístico'}
+      className={`object-cover ${className}`}
+      onError={() => setFallo(true)}
+    />
+  )
+}
 
 function Contador({ label, value, onChange, testId }) {
   return (
@@ -40,6 +62,41 @@ function Contador({ label, value, onChange, testId }) {
   )
 }
 
+function ResumenVivo({
+  destino, tipoCompra, totalPersonas, capacidadBus, categorias, ninos, totales, compacto = false,
+}) {
+  const asignadas = sumaCategorias(categorias)
+  const buses = busesOcupados(totalPersonas, capacidadBus)
+  return (
+    <aside className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm" data-testid="resumen-vivo">
+      <p className="text-xs font-bold uppercase tracking-wide text-[#1A6B3A]">Resumen en vivo</p>
+      {destino ? (
+        <FotoDestino slug={destino.slug} nombre={destino.nombre} className={`mt-3 w-full rounded-xl ${compacto ? 'h-24' : 'h-36'}`} />
+      ) : (
+        <div className="mt-3 flex h-28 items-center justify-center rounded-xl bg-slate-50 text-sm text-slate-400">
+          Elige un destino
+        </div>
+      )}
+      <h2 className="mt-3 text-base font-bold">{destino?.nombre || 'Sin destino'}</h2>
+      <p className="text-xs text-slate-500">{destino?.duracion || 'Duración por confirmar'}</p>
+      <dl className="mt-3 space-y-1.5 text-sm">
+        <div className="flex justify-between gap-2"><dt className="text-slate-500">Modalidad</dt><dd className="font-semibold">{tipoCompra?.nombre || '—'}</dd></div>
+        <div className="flex justify-between gap-2"><dt className="text-slate-500">Personas / buses</dt><dd className="font-semibold">{totalPersonas || 0} · {buses || 0}</dd></div>
+        <div className="flex justify-between gap-2"><dt className="text-slate-500">Categorías</dt><dd className="font-semibold">{asignadas} / {totalPersonas || 0}</dd></div>
+        {!compacto && (
+          <>
+            <div className="flex justify-between gap-2 text-xs"><dt>A / B</dt><dd>{categorias.pax_a} / {categorias.pax_b}</dd></div>
+            <div className="flex justify-between gap-2 text-xs"><dt>C / E</dt><dd>{categorias.pax_c} / {categorias.pax_e}</dd></div>
+            <div className="flex justify-between gap-2 text-xs"><dt>Menores de 4 años</dt><dd>{ninos}</dd></div>
+          </>
+        )}
+      </dl>
+      <p className="mt-4 text-xs uppercase tracking-wide text-slate-500">Total estimado</p>
+      <p className="text-2xl font-bold text-[#1A6B3A]">{money(totales.total)}</p>
+    </aside>
+  )
+}
+
 export default function CotizadorTurismoView({ onVolver }) {
   const [paso, setPaso] = useState(1)
   const [destinos, setDestinos] = useState([])
@@ -51,6 +108,7 @@ export default function CotizadorTurismoView({ onVolver }) {
   const [categorias, setCategorias] = useState({ pax_a: 0, pax_b: 0, pax_c: 0, pax_e: 0 })
   const [ninos, setNinos] = useState(0)
   const [cliente, setCliente] = useState('')
+  const [correo, setCorreo] = useState('')
   const [cotizacion, setCotizacion] = useState(null)
   const [historial, setHistorial] = useState([])
   const [cargando, setCargando] = useState(true)
@@ -58,6 +116,7 @@ export default function CotizadorTurismoView({ onVolver }) {
   const [modalCorreo, setModalCorreo] = useState(false)
   const [envio, setEnvio] = useState({ nombre_destinatario: '', correo_destino: '' })
   const [pdfUrl, setPdfUrl] = useState(null)
+  const [resumenAbierto, setResumenAbierto] = useState(false)
 
   const cargar = useCallback(async () => {
     setCargando(true)
@@ -94,14 +153,14 @@ export default function CotizadorTurismoView({ onVolver }) {
   const puedeSeguir = () => {
     if (paso === 1) return Boolean(destino)
     if (paso === 2) return Boolean(tipoCompra) && totalPersonas > 0
-    if (paso === 3) return totalPersonas > 0
-    if (paso === 4) return diferencia === 0 && totalPersonas > 0
+    if (paso === 3) return diferencia === 0 && totalPersonas > 0
+    if (paso === 4) return Boolean(cliente.trim())
     return true
   }
 
   const generar = async () => {
     if (!cliente.trim()) {
-      notify.error('Indica el nombre del cliente')
+      notify.error('Indica a nombre de quién se prepara la cotización')
       return
     }
     setGuardando(true)
@@ -116,7 +175,6 @@ export default function CotizadorTurismoView({ onVolver }) {
         cliente: cliente.trim(),
       })
       setCotizacion(data)
-      setPaso(5)
       notify.success(`Cotización ${data.numero} generada`)
       await cargar()
     } catch (e) {
@@ -178,31 +236,44 @@ export default function CotizadorTurismoView({ onVolver }) {
     try {
       const { data } = await api.get(`/cotizaciones-turismo/${item.id}`)
       setCotizacion(data)
-      setPaso(5)
+      setDestino({ slug: data.destino_slug, nombre: data.destino_nombre, duracion: data.destino_duracion, tarifas: { A: data.tarifa_a, B: data.tarifa_b, C: data.tarifa_c, E: data.tarifa_e, seguro_nino: data.tarifa_seguro_nino } })
+      setTipoCompra({ id: data.tipo_compra, nombre: data.tipo_compra_nombre })
+      setTotalPersonas(data.total_personas)
+      setCategorias({ pax_a: data.pax_a, pax_b: data.pax_b, pax_c: data.pax_c, pax_e: data.pax_e })
+      setNinos(data.ninos_menores_4 || 0)
+      setCliente(data.cliente)
+      setPaso(4)
     } catch (e) {
       notify.apiError(e, 'No se pudo abrir la cotización')
     }
   }
 
+  const resumenProps = { destino, tipoCompra, totalPersonas, capacidadBus, categorias, ninos, totales }
+
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-[#F8FAFC] pb-28 text-[#0F172A]" data-testid="cotizador-turismo">
-      <div className="mb-4">
-        <button type="button" onClick={onVolver} className="mb-2 text-sm font-semibold text-[#1A6B3A]">
-          ← Volver a Cotizaciones
-        </button>
-        <h1 className="text-xl font-bold tracking-tight">Cotizar plan turístico</h1>
-        <p className="text-sm text-slate-500">Destinos publicados de Turismo Comfenalco Tolima.</p>
+    <div className="min-h-[calc(100vh-4rem)] bg-[#F8FAFC] pb-36 text-[#0F172A]" data-testid="cotizador-turismo">
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <button type="button" onClick={onVolver} className="mb-2 text-sm font-semibold text-[#1A6B3A]">
+            ← Volver a Cotizaciones
+          </button>
+          <h1 className="text-2xl font-bold tracking-tight">Cotizar Plan Turístico</h1>
+        </div>
+        <p className="text-sm font-semibold text-[#1A6B3A]" data-testid="paso-indicador">Paso {paso} de 4</p>
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        {PASOS.map((p) => (
-          <div
-            key={p.n}
-            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-              paso === p.n ? 'bg-[#1A6B3A] text-white' : paso > p.n ? 'bg-emerald-50 text-[#1A6B3A]' : 'bg-white text-slate-400 border border-[#E5E7EB]'
-            }`}
-          >
-            {p.n}. {p.titulo}
+      <div className="mb-5 flex items-center gap-2" data-testid="stepper-turismo">
+        {PASOS.map((p, idx) => (
+          <div key={p.n} className="flex min-w-0 flex-1 items-center gap-2">
+            <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+              paso === p.n ? 'bg-[#1A6B3A] text-white' : paso > p.n ? 'bg-emerald-100 text-[#1A6B3A]' : 'bg-white text-slate-400 border border-[#E5E7EB]'
+            }`}>
+              {p.n}
+            </div>
+            <span className={`hidden truncate text-xs font-semibold sm:inline ${paso >= p.n ? 'text-[#0F172A]' : 'text-slate-400'}`}>
+              {p.titulo}
+            </span>
+            {idx < PASOS.length - 1 && <div className={`h-0.5 flex-1 ${paso > p.n ? 'bg-[#1A6B3A]' : 'bg-slate-200'}`} />}
           </div>
         ))}
       </div>
@@ -210,62 +281,60 @@ export default function CotizadorTurismoView({ onVolver }) {
       {cargando ? (
         <p className="rounded-2xl border border-[#E5E7EB] bg-white p-6 text-sm text-slate-500">Cargando destinos publicados…</p>
       ) : (
-        <>
-          {paso === 1 && (
-            <section data-testid="paso-destino">
-              <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                Tarifas provisionales de referencia web. La estructura queda lista para conectar la base oficial de Turismo.
-              </div>
-              <div className="grid gap-3 md:grid-cols-2">
-                {destinos.map((d) => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    data-testid={`destino-${d.slug}`}
-                    onClick={() => setDestino(d)}
-                    className={`rounded-2xl border bg-white p-4 text-left ${
-                      destino?.id === d.id ? 'border-[#1A6B3A] ring-2 ring-[#1A6B3A]/20' : 'border-[#E5E7EB]'
-                    }`}
-                  >
-                    <p className="text-xs font-semibold uppercase text-[#1A6B3A]">{d.tipo} · {d.duracion}</p>
-                    <h2 className="mt-1 text-lg font-bold">{d.nombre}</h2>
-                    <p className="mt-2 line-clamp-3 text-sm text-slate-500">{d.descripcion}</p>
-                    <div className="mt-3 grid grid-cols-4 gap-1 text-center text-[11px]">
-                      {['A', 'B', 'C', 'E'].map((c) => (
-                        <div key={c} className="rounded-lg bg-slate-50 px-1 py-1">
-                          <p className="font-bold">Cat. {c}</p>
-                          <p>{money(d.tarifas?.[c])}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
+        <div className="grid gap-5 lg:grid-cols-[1.45fr_0.95fr]">
+          <div>
+            {paso === 1 && (
+              <section data-testid="paso-destino">
+                <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  Tarifas provisionales de referencia web. La estructura queda lista para conectar la base oficial de Turismo.
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {destinos.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      data-testid={`destino-${d.slug}`}
+                      onClick={() => setDestino(d)}
+                      className={`overflow-hidden rounded-2xl border bg-white text-left ${
+                        destino?.id === d.id ? 'border-[#1A6B3A] ring-2 ring-[#1A6B3A]/20' : 'border-[#E5E7EB]'
+                      }`}
+                    >
+                      <FotoDestino slug={d.slug} nombre={d.nombre} className="h-36 w-full" />
+                      <div className="p-3">
+                        <p className="text-[11px] font-semibold uppercase text-[#1A6B3A]">{d.tipo} · {d.duracion}</p>
+                        <h2 className="mt-1 text-base font-bold">{d.nombre}</h2>
+                        <p className="mt-1 line-clamp-2 text-sm text-slate-500">{d.descripcion}</p>
+                        <p className="mt-2 text-sm font-semibold text-[#1A6B3A]">Desde {money(tarifaDesde(d))}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
 
-          {paso === 2 && (
-            <section className="grid gap-3 md:grid-cols-2" data-testid="paso-tipo-compra">
-              {tipos.map((tipo) => (
-                <button
-                  key={tipo.id}
-                  type="button"
-                  data-testid={`tipo-${tipo.id}`}
-                  onClick={() => elegirTipo(tipo)}
-                  className={`rounded-2xl border bg-white p-5 text-left ${
-                    tipoCompra?.id === tipo.id ? 'border-[#1A6B3A] ring-2 ring-[#1A6B3A]/20' : 'border-[#E5E7EB]'
-                  }`}
-                >
-                  <h2 className="text-lg font-bold">{tipo.nombre}</h2>
-                  <p className="mt-1 text-sm text-slate-500">{tipo.descripcion}</p>
-                  <p className="mt-3 text-sm font-semibold text-[#1A6B3A]">Sugerido: {tipo.capacidad_sugerida} personas</p>
-                </button>
-              ))}
-              {tipoCompra && (
-                <div className="md:col-span-2 rounded-2xl border border-[#E5E7EB] bg-white p-4">
+            {paso === 2 && (
+              <section data-testid="paso-cupo-bus">
+                <div className="grid gap-3 sm:grid-cols-2" data-testid="paso-tipo-compra">
+                  {tipos.map((tipo) => (
+                    <button
+                      key={tipo.id}
+                      type="button"
+                      data-testid={`tipo-${tipo.id}`}
+                      onClick={() => elegirTipo(tipo)}
+                      className={`rounded-2xl border bg-white p-4 text-left ${
+                        tipoCompra?.id === tipo.id ? 'border-[#1A6B3A] ring-2 ring-[#1A6B3A]/20' : 'border-[#E5E7EB]'
+                      }`}
+                    >
+                      <h2 className="text-base font-bold">{tipo.nombre}</h2>
+                      <p className="mt-1 text-sm text-slate-500">{tipo.descripcion}</p>
+                      <p className="mt-2 text-sm font-semibold text-[#1A6B3A]">Sugerido: {tipo.capacidad_sugerida} personas</p>
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-4 rounded-2xl border border-[#E5E7EB] bg-white p-4">
                   <label className="block text-sm">
                     <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Personas / asientos (editable)
+                      Cantidad de personas
                     </span>
                     <input
                       type="number"
@@ -277,133 +346,128 @@ export default function CotizadorTurismoView({ onVolver }) {
                     />
                   </label>
                 </div>
-              )}
-            </section>
-          )}
+                <div className="mt-4" data-testid="paso-asientos">
+                  <BusSeatMap totalPersonas={totalPersonas} capacidadBus={capacidadBus} />
+                </div>
+              </section>
+            )}
 
-          {paso === 3 && (
-            <section className="grid gap-4 lg:grid-cols-[280px_1fr]" data-testid="paso-asientos">
-              <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4">
-                <label className="block text-sm">
-                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Número de personas
-                  </span>
-                  <input
-                    type="number"
-                    min="1"
-                    className={inputCls}
-                    value={totalPersonas}
-                    onChange={(e) => setTotalPersonas(Math.max(1, Number(e.target.value) || 1))}
-                  />
-                </label>
-                <p className="mt-3 text-sm text-slate-500">
-                  Capacidad referencial por bus: {capacidadBus} puestos.
-                </p>
-              </div>
-              <BusSeatMap totalPersonas={totalPersonas} capacidadBus={capacidadBus} />
-            </section>
-          )}
+            {paso === 3 && (
+              <section data-testid="paso-categorias">
+                <div className="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800" data-testid="contador-asignadas">
+                  Asignadas {sumaCategorias(categorias)} / {totalPersonas}
+                </div>
+                <div className="mb-3 grid gap-3 sm:grid-cols-2">
+                  <Contador label="Categoría A" value={categorias.pax_a} testId="cat-a" onChange={(v) => setCategorias((c) => ({ ...c, pax_a: v }))} />
+                  <Contador label="Categoría B" value={categorias.pax_b} testId="cat-b" onChange={(v) => setCategorias((c) => ({ ...c, pax_b: v }))} />
+                  <Contador label="Categoría C" value={categorias.pax_c} testId="cat-c" onChange={(v) => setCategorias((c) => ({ ...c, pax_c: v }))} />
+                  <Contador label="Categoría E (Particulares)" value={categorias.pax_e} testId="cat-e" onChange={(v) => setCategorias((c) => ({ ...c, pax_e: v }))} />
+                </div>
+                <div className="mb-3 rounded-xl border border-[#E5E7EB] bg-white p-3">
+                  <Contador label="Niños menores de 4 años (solo seguro)" value={ninos} testId="ninos-seguro" onChange={setNinos} />
+                </div>
+                <div className={`rounded-xl px-3 py-2 text-sm ${diferencia === 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-orange-50 text-orange-800'}`} data-testid="validacion-categorias">
+                  {diferencia === 0
+                    ? `El reparto coincide con ${totalPersonas} personas.`
+                    : diferencia > 0
+                      ? `Faltan ${diferencia} personas por asignar.`
+                      : `Sobran ${Math.abs(diferencia)} personas en el reparto.`}
+                </div>
+              </section>
+            )}
 
-          {paso === 4 && (
-            <section data-testid="paso-categorias">
-              <div className="mb-4">
-                <BusSeatMap totalPersonas={totalPersonas} capacidadBus={capacidadBus} />
-              </div>
-              <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Contador label="Categoría A" value={categorias.pax_a} testId="cat-a" onChange={(v) => setCategorias((c) => ({ ...c, pax_a: v }))} />
-                <Contador label="Categoría B" value={categorias.pax_b} testId="cat-b" onChange={(v) => setCategorias((c) => ({ ...c, pax_b: v }))} />
-                <Contador label="Categoría C" value={categorias.pax_c} testId="cat-c" onChange={(v) => setCategorias((c) => ({ ...c, pax_c: v }))} />
-                <Contador label="Categoría E (Particulares)" value={categorias.pax_e} testId="cat-e" onChange={(v) => setCategorias((c) => ({ ...c, pax_e: v }))} />
-              </div>
-              <div className="mb-3 rounded-xl border border-[#E5E7EB] bg-white p-3">
-                <Contador label="Niños menores de 4 años (solo seguro)" value={ninos} testId="ninos-seguro" onChange={setNinos} />
-              </div>
-              <div className={`rounded-xl px-3 py-2 text-sm ${diferencia === 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-orange-50 text-orange-800'}`} data-testid="validacion-categorias">
-                {diferencia === 0
-                  ? `El reparto coincide con ${totalPersonas} personas.`
-                  : diferencia > 0
-                    ? `Faltan ${diferencia} personas por asignar.`
-                    : `Sobran ${Math.abs(diferencia)} personas en el reparto.`}
-              </div>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-sm">
-                <p>Subtotal A: <b>{money(totales.subA)}</b></p>
-                <p>Subtotal B: <b>{money(totales.subB)}</b></p>
-                <p>Subtotal C: <b>{money(totales.subC)}</b></p>
-                <p>Subtotal E: <b>{money(totales.subE)}</b></p>
-              </div>
-              <p className="mt-2 text-lg font-bold text-[#1A6B3A]">Total estimado {money(totales.total)}</p>
-              <label className="mt-4 block text-sm">
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Nombre del cliente</span>
-                <input className={inputCls} data-testid="cliente-cotizacion" value={cliente} onChange={(e) => setCliente(e.target.value)} />
-              </label>
-            </section>
-          )}
+            {paso === 4 && (
+              <section data-testid="paso-cotizacion">
+                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm">
+                      <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">A nombre de quién</span>
+                      <input className={inputCls} data-testid="cliente-cotizacion" value={cliente} onChange={(e) => setCliente(e.target.value)} />
+                    </label>
+                    <label className="block text-sm">
+                      <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Correo</span>
+                      <input type="email" className={inputCls} data-testid="correo-cotizacion" value={correo} onChange={(e) => setCorreo(e.target.value)} />
+                    </label>
+                  </div>
+                  {!cotizacion && (
+                    <button
+                      type="button"
+                      data-testid="btn-generar-cotizacion"
+                      disabled={!puedeSeguir() || guardando}
+                      onClick={generar}
+                      className="mt-4 rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+                    >
+                      Generar cotización
+                    </button>
+                  )}
+                </div>
 
-          {paso === 5 && cotizacion && (
-            <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 sm:p-5" data-testid="tarjeta-cotizacion">
-              <p className="text-xs font-semibold text-[#1A6B3A]">{cotizacion.numero}</p>
-              <h2 className="text-xl font-bold">{cotizacion.destino_nombre}</h2>
-              <p className="text-sm text-slate-500">{cotizacion.cliente} · {cotizacion.tipo_compra_nombre} · {cotizacion.total_personas} personas</p>
-              {cotizacion.aviso_tarifas && (
-                <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{cotizacion.aviso_tarifas}</p>
-              )}
-              <div className="mt-4 overflow-x-auto">
-                <table className="min-w-full text-sm">
-                  <thead className="text-[11px] uppercase text-slate-500">
-                    <tr>
-                      <th className="py-2 text-left">Categoría</th>
-                      <th>Tarifa</th>
-                      <th>Cant.</th>
-                      <th className="text-right">Subtotal</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(cotizacion.lineas || []).filter((l) => l.cantidad).map((l) => (
-                      <tr key={l.categoria} className="border-t border-[#E5E7EB]">
-                        <td className="py-2">{l.etiqueta}</td>
-                        <td className="py-2 text-center">{money(l.tarifa)}</td>
-                        <td className="py-2 text-center">{l.cantidad}</td>
-                        <td className="py-2 text-right font-semibold">{money(l.subtotal)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className="mt-3 text-right text-2xl font-bold text-[#1A6B3A]">{money(cotizacion.total)}</p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button type="button" data-testid="btn-ver-pdf" onClick={() => abrirPdf()} className="rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white">
-                  Generar / Ver PDF
-                </button>
-                <button type="button" data-testid="btn-descargar-pdf" onClick={() => descargarPdf()} className="rounded-lg border border-[#1A6B3A] px-4 py-2 text-sm font-semibold text-[#1A6B3A]">
-                  Descargar PDF
-                </button>
-                <button
-                  type="button"
-                  data-testid="btn-enviar-correo"
-                  onClick={() => {
-                    setEnvio({
-                      nombre_destinatario: cotizacion.nombre_destinatario || cotizacion.cliente || '',
-                      correo_destino: cotizacion.correo_destino || '',
-                    })
-                    setModalCorreo(true)
-                  }}
-                  className="rounded-lg border border-[#E5E7EB] px-4 py-2 text-sm font-semibold"
-                >
-                  Enviar por correo / Reenviar PDF
-                </button>
-              </div>
-            </section>
-          )}
+                {cotizacion && (
+                  <div className="mt-4 rounded-2xl border border-[#E5E7EB] bg-white p-4 sm:p-5" data-testid="tarjeta-cotizacion">
+                    <p className="text-xs font-semibold text-[#1A6B3A]">{cotizacion.numero}</p>
+                    <h2 className="text-xl font-bold">{cotizacion.destino_nombre}</h2>
+                    <p className="text-sm text-slate-500">{cotizacion.cliente} · {cotizacion.tipo_compra_nombre} · {cotizacion.total_personas} personas</p>
+                    {cotizacion.aviso_tarifas && (
+                      <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{cotizacion.aviso_tarifas}</p>
+                    )}
+                    <div className="mt-4 overflow-x-auto">
+                      <table className="min-w-full text-sm">
+                        <thead className="text-[11px] uppercase text-slate-500">
+                          <tr>
+                            <th className="py-2 text-left">Categoría</th>
+                            <th>Tarifa</th>
+                            <th>Cant.</th>
+                            <th className="text-right">Subtotal</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(cotizacion.lineas || []).filter((l) => l.cantidad).map((l) => (
+                            <tr key={l.categoria} className="border-t border-[#E5E7EB]">
+                              <td className="py-2">{l.etiqueta}</td>
+                              <td className="py-2 text-center">{money(l.tarifa)}</td>
+                              <td className="py-2 text-center">{l.cantidad}</td>
+                              <td className="py-2 text-right font-semibold">{money(l.subtotal)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="mt-3 text-right text-2xl font-bold text-[#1A6B3A]">{money(cotizacion.total)}</p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button type="button" data-testid="btn-ver-pdf" onClick={() => abrirPdf()} className="rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white">
+                        Ver PDF
+                      </button>
+                      <button type="button" data-testid="btn-descargar-pdf" onClick={() => descargarPdf()} className="rounded-lg border border-[#1A6B3A] px-4 py-2 text-sm font-semibold text-[#1A6B3A]">
+                        Descargar PDF
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="btn-enviar-correo"
+                        onClick={() => {
+                          setEnvio({
+                            nombre_destinatario: cotizacion.nombre_destinatario || cliente || cotizacion.cliente || '',
+                            correo_destino: cotizacion.correo_destino || correo || '',
+                          })
+                          setModalCorreo(true)
+                        }}
+                        className="rounded-lg border border-[#E5E7EB] px-4 py-2 text-sm font-semibold"
+                      >
+                        Enviar / Reenviar correo
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
 
-          {paso < 5 && (
-            <div className="mt-4 flex justify-between gap-2">
+            <div className="sticky bottom-20 z-20 mt-5 flex justify-between gap-2 rounded-2xl border border-[#E5E7EB] bg-white/95 p-3 shadow-sm backdrop-blur lg:bottom-4">
               <button
                 type="button"
                 onClick={() => setPaso((p) => Math.max(1, p - 1))}
                 className="rounded-lg border border-[#E5E7EB] px-4 py-2 text-sm"
                 disabled={paso === 1}
               >
-                Atrás
+                ← Anterior
               </button>
               {paso < 4 ? (
                 <button
@@ -413,23 +477,29 @@ export default function CotizadorTurismoView({ onVolver }) {
                   onClick={() => setPaso((p) => p + 1)}
                   className="rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
                 >
-                  Siguiente
+                  Siguiente →
                 </button>
               ) : (
-                <button
-                  type="button"
-                  data-testid="btn-generar-cotizacion"
-                  disabled={!puedeSeguir() || guardando}
-                  onClick={generar}
-                  className="rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
-                >
-                  Generar cotización
-                </button>
+                <span className="self-center text-xs text-slate-500">Revisa el resumen y genera el PDF</span>
               )}
             </div>
-          )}
-        </>
+          </div>
+
+          <div className="hidden lg:block">
+            <div className="sticky top-20">
+              <ResumenVivo {...resumenProps} />
+            </div>
+          </div>
+        </div>
       )}
+
+      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-[#E5E7EB] bg-white/95 p-3 shadow-lg backdrop-blur lg:hidden" data-testid="resumen-movil">
+        <button type="button" className="flex w-full items-center justify-between text-left" onClick={() => setResumenAbierto((v) => !v)}>
+          <span className="text-sm font-semibold">Total estimado</span>
+          <span className="text-lg font-bold text-[#1A6B3A]">{money(totales.total)}</span>
+        </button>
+        {resumenAbierto && <div className="mt-3"><ResumenVivo {...resumenProps} compacto /></div>}
+      </div>
 
       <section className="mt-8" data-testid="historial-turismo">
         <h2 className="mb-3 text-lg font-bold">Historial de cotizaciones turísticas</h2>

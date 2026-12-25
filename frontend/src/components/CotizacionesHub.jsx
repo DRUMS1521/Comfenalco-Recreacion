@@ -26,16 +26,12 @@ function SelectorModo({ modo, onElegir }) {
         type="button"
         data-testid="cotizar-plan-turistico"
         onClick={() => onElegir('turismo')}
-        className={`rounded-2xl border p-5 text-left shadow-sm transition ${
-          modo === 'turismo'
-            ? 'border-[#1A6B3A] bg-[#F0FDF4] ring-2 ring-[#1A6B3A]/20'
-            : 'border-[#1A6B3A] bg-[#F0FDF4] hover:bg-emerald-50'
-        }`}
+        className="rounded-2xl border border-[#1A6B3A] bg-[#F0FDF4] p-5 text-left shadow-sm transition hover:bg-emerald-50"
       >
         <p className="text-xs font-bold uppercase tracking-wide text-[#16A34A]">Nuevo</p>
         <h2 className="mt-1 text-lg font-bold">Cotizar plan turístico</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Destino publicado, tipo de compra, asientos indicativos y categorías A, B, C y E.
+          Destino publicado, cupo del bus, categorías A, B, C y E, y PDF institucional.
         </p>
       </button>
     </div>
@@ -44,6 +40,10 @@ function SelectorModo({ modo, onElegir }) {
 
 export default function CotizacionesHub() {
   const [modo, setModo] = useState(null)
+
+  if (modo === 'turismo') {
+    return <CotizadorTurismoView onVolver={() => setModo(null)} />
+  }
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-[#F8FAFC] pb-28 text-[#0F172A]" data-testid="cotizaciones-hub">
@@ -57,8 +57,18 @@ export default function CotizacionesHub() {
 
       <SelectorModo modo={modo} onElegir={setModo} />
 
-      {modo === 'eventos' && <CotizacionesView />}
-      {modo === 'turismo' && <CotizadorTurismoView onVolver={() => setModo(null)} />}
+      {modo === 'eventos' && (
+        <>
+          <button
+            type="button"
+            onClick={() => setModo(null)}
+            className="mb-3 text-sm font-semibold text-[#1A6B3A]"
+          >
+            ← Volver a Cotizaciones
+          </button>
+          <CotizacionesView />
+        </>
+      )}
     </div>
   )
 }
