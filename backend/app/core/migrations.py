@@ -323,6 +323,36 @@ def _ddl_solicitud_historial(dialecto: str) -> str:
     """
 
 
+def _ddl_notificaciones(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS notificaciones (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            tipo VARCHAR(40) NOT NULL,
+            titulo VARCHAR(200) NOT NULL,
+            mensaje TEXT NOT NULL,
+            solicitud_id INTEGER REFERENCES solicitudes(id),
+            url_destino VARCHAR(400),
+            leida BOOLEAN NOT NULL DEFAULT FALSE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS notificaciones (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        tipo VARCHAR(40) NOT NULL,
+        titulo VARCHAR(200) NOT NULL,
+        mensaje TEXT NOT NULL,
+        solicitud_id INTEGER,
+        url_destino VARCHAR(400),
+        leida BOOLEAN NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+    """
+
+
 def _ddl_idempotencia(dialecto: str) -> str:
     if dialecto.startswith("postgres"):
         return """
@@ -409,6 +439,42 @@ def aplicar_migraciones(engine) -> dict:
                 logger.error("No se pudo crear solicitud_idempotencia: %s", e)
         elif "solicitud_idempotencia" in tablas:
             resumen["omitidas"].append("solicitud_idempotencia (ya existe)")
+
+        if "notificaciones" not in tablas and "users" in tablas:
+            try:
+                conn.execute(text(_ddl_notificaciones(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("notificaciones")
+                logger.info("Tabla creada: notificaciones")
+                tablas.add("notificaciones")
+            except Exception as e:
+                resumen["errores"].append(f"notificaciones: {e}")
+                logger.error("No se pudo crear notificaciones: %s", e)
+        elif "notificaciones" in tablas:
+            resumen["omitidas"].append("notificaciones (ya existe)")
+
+        if "notificaciones" in tablas:
+            try:
+                existentes_idx = indices_de("notificaciones")
+            except Exception:
+                existentes_idx = set()
+            for nombre, columnas in (
+                ("ix_notificaciones_user_id", "user_id"),
+                ("ix_notificaciones_solicitud_id", "solicitud_id"),
+                ("ix_notificaciones_leida", "leida"),
+                ("ix_notificaciones_user_id_id", "user_id, id"),
+                ("ix_notificaciones_user_leida", "user_id, leida"),
+            ):
+                if nombre not in existentes_idx:
+                    try:
+                        conn.execute(text(
+                            f"CREATE INDEX IF NOT EXISTS {nombre} "
+                            f"ON notificaciones ({columnas})"
+                        ))
+                        conn.commit()
+                        resumen["aplicadas"].append(nombre)
+                    except Exception as e:
+                        resumen["errores"].append(f"{nombre}: {e}")
 
         if "solicitud_historial" not in tablas and "solicitudes" in tablas:
             try:

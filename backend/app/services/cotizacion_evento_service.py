@@ -406,6 +406,19 @@ def crear_solicitud(db: Session, data, user: User) -> Dict[str, Any]:
     _registrar(db, cot, user, "solicitud_radicada", None, "por_cotizar")
     db.commit()
     db.refresh(cot)
+    try:
+        from app.services.notificacion_service import cotizadores_y_admin, notificar_cotizacion
+        notificar_cotizacion(
+            db,
+            actor=user,
+            titulo=f"Nueva cotización {cot.radicado}",
+            mensaje=f"{cot.empresa} · {cot.linea} · {cot.radicado} quedó por cotizar.",
+            destinatarios=cotizadores_y_admin(db),
+            solicitud_id=cot.solicitud_id,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
     return serializar(cot, user, detalle=True)
 
 
@@ -617,6 +630,23 @@ def enviar_vobo(db: Session, cot: CotizacionEvento, user: User) -> Dict[str, Any
     _registrar(db, cot, user, "enviada_vobo", anterior, "en_vobo")
     db.commit()
     db.refresh(cot)
+    try:
+        from app.services.notificacion_service import jefes_recreacion, notificar_cotizacion, super_admins
+        destinos = jefes_recreacion(db) + super_admins(db)
+        promo = db.query(User).filter(User.id == cot.promotor_id).first()
+        if promo:
+            destinos.append(promo)
+        notificar_cotizacion(
+            db,
+            actor=user,
+            titulo=f"Cotización {cot.radicado} en VoBo",
+            mensaje=f"{cot.empresa} · {cot.radicado} espera aprobación de Jefatura.",
+            destinatarios=destinos,
+            solicitud_id=cot.solicitud_id,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
     return serializar(cot, user, detalle=True)
 
 
@@ -633,6 +663,25 @@ def aprobar(db: Session, cot: CotizacionEvento, user: User) -> Dict[str, Any]:
     _registrar(db, cot, user, "aprobada_publicada", anterior, "aprobada")
     db.commit()
     db.refresh(cot)
+    try:
+        from app.services.notificacion_service import notificar_cotizacion
+        destinos = []
+        for uid in (cot.promotor_id, cot.cotizador_id):
+            if uid:
+                u = db.query(User).filter(User.id == uid).first()
+                if u:
+                    destinos.append(u)
+        notificar_cotizacion(
+            db,
+            actor=user,
+            titulo=f"Cotización {cot.radicado} aprobada",
+            mensaje=f"{cot.empresa} · {cot.radicado} fue aprobada y publicada.",
+            destinatarios=destinos,
+            solicitud_id=cot.solicitud_id,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
     return serializar(cot, user, detalle=True)
 
 
@@ -649,6 +698,25 @@ def enviar_corregir(db: Session, cot: CotizacionEvento, user: User, motivo: str)
     _registrar(db, cot, user, "devuelta_correccion", anterior, "por_corregir", motivo.strip())
     db.commit()
     db.refresh(cot)
+    try:
+        from app.services.notificacion_service import notificar_cotizacion
+        destinos = []
+        for uid in (cot.promotor_id, cot.cotizador_id):
+            if uid:
+                u = db.query(User).filter(User.id == uid).first()
+                if u:
+                    destinos.append(u)
+        notificar_cotizacion(
+            db,
+            actor=user,
+            titulo=f"Cotización {cot.radicado} por corregir",
+            mensaje=f"{cot.empresa} · Motivo: {motivo.strip()}",
+            destinatarios=destinos,
+            solicitud_id=cot.solicitud_id,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
     return serializar(cot, user, detalle=True)
 
 

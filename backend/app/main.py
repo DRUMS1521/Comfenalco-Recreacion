@@ -11,7 +11,7 @@ from app.core.startup_lock import lock_arranque
 from app.routes import (
     auth, solicitudes, stats, empresas, users, horas_extra, viaticos,
     cotizaciones, asistente, comercial, mcp, mcp_admin, cotizaciones_eventos,
-    dashboard, historial,
+    dashboard, historial, notificaciones,
 )
 from app.models.empresa import Empresa, EmpresaSucursal  # noqa: F401
 from app.models.mcp_audit import McpAuditLog  # noqa: F401
@@ -22,6 +22,7 @@ from app.models.solicitud import (  # noqa: F401
     SolicitudIdempotencia,
     SolicitudReprogramacion,
 )
+from app.models.notificacion import Notificacion  # noqa: F401
 from app.models.cotizacion_evento import (  # noqa: F401
     CatalogoRubroEvento,
     CotizacionEvento,
@@ -212,6 +213,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(solicitudes.router)
 app.include_router(historial.router)
+app.include_router(notificaciones.router)
 app.include_router(stats.router)
 app.include_router(dashboard.router)
 app.include_router(empresas.router)

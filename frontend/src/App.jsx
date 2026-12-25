@@ -2,6 +2,8 @@ import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
 import { VistaPanelProvider } from './contexts/VistaPanelContext'
+import { NotificacionesProvider } from './contexts/NotificacionesContext'
+import NotificationToastContainer from './components/NotificationToastContainer'
 import PrivateRoute from './components/PrivateRoute'
 import LoginPage from './pages/LoginPage'
 import Footer from './components/Footer'
@@ -19,9 +21,12 @@ function PanelAutenticado() {
   const { user } = useAuth()
   return (
     <VistaPanelProvider user={user}>
-      <Suspense fallback={<LazyFallback fullScreen label="Cargando panel…" />}>
-        <DashboardPage />
-      </Suspense>
+      <NotificacionesProvider>
+        <Suspense fallback={<LazyFallback fullScreen label="Cargando panel…" />}>
+          <DashboardPage />
+        </Suspense>
+        <NotificationToastContainer />
+      </NotificacionesProvider>
     </VistaPanelProvider>
   )
 }

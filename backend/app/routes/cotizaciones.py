@@ -299,7 +299,7 @@ def cambiar_estado(
         raise HTTPException(status_code=404, detail="Cotización no encontrada")
     if not (current_user.is_admin or current_user.is_cotizador) and cot.creado_por_id != current_user.id:
         raise HTTPException(status_code=403, detail="No autorizado")
-    return svc.cambiar_estado(db, cot, data.estado)
+    return svc.cambiar_estado(db, cot, data.estado, actor=current_user)
 
 
 def _autorizado(cot, user: User) -> bool:

@@ -203,6 +203,16 @@ def crear_hora_extra_manual(db: Session, data, creado_por_id: int) -> HoraExtraM
     db.add(obj)
     db.commit()
     db.refresh(obj)
+    try:
+        from app.models.user import User
+        from app.services.notificacion_service import notificar_hora_extra_manual
+        recreador = db.query(User).filter(User.id == obj.recreador_id).first()
+        actor = db.query(User).filter(User.id == creado_por_id).first()
+        if recreador:
+            notificar_hora_extra_manual(db, recreador, actor, obj.fecha, obj.empresa)
+            db.commit()
+    except Exception:
+        db.rollback()
     return obj
 
 

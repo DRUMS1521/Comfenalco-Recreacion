@@ -1,6 +1,7 @@
 import useAuth from '../hooks/useAuth'
 import { etiquetaCargoUsuario } from '../utils/userDirectory'
 import ThemeToggler from './ui/ThemeToggler'
+import NotificationBell from './NotificationBell'
 import logo from '../assets/logo-comfenalco.svg'
 
 export default function AppTopbar() {
@@ -33,7 +34,10 @@ export default function AppTopbar() {
           </p>
         </div>
       </div>
-      <ThemeToggler />
+      <div className="flex items-center gap-2 shrink-0">
+        <NotificationBell variant="desktop" />
+        <ThemeToggler />
+      </div>
     </div>
   )
 }

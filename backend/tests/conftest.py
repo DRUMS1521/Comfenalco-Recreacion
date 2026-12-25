@@ -43,6 +43,7 @@ from app.models.solicitud import (  # noqa: E402,F401
     SolicitudIdempotencia,
     SolicitudReprogramacion,
 )
+from app.models.notificacion import Notificacion  # noqa: E402,F401
 from app.models.cotizacion_evento import (  # noqa: E402,F401
     CatalogoRubroEvento,
     CotizacionEvento,
