@@ -389,3 +389,99 @@ html.dark .text-\[\#9F1239\],
 html.dark .text-\[\#BE123C\] { color: #FDA4AF !important; }
 html.dark .text-emerald-100 { color: #D1FAE5 !important; }
 html.dark .bg-\[\#D1D5DB\] { background-color: #334155 !important; }
+
+/* Variante 2A: heatmap L–D, pill diaria y mini-barra. */
+.week-heatmap {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: 6px;
+  width: 100%;
+}
+.week-heatmap-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 28px;
+  padding: 1px 0;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  line-height: 1;
+  cursor: pointer;
+}
+.week-heatmap-letter {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  opacity: 0.8;
+}
+.week-heatmap-hours {
+  margin-top: 1px;
+  font-size: 9px;
+  font-weight: 800;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: clip;
+}
+.week-heatmap-day--empty { background-color: #F1F5F9; color: #64748B; border-color: #E2E8F0; }
+.week-heatmap-day--low { background-color: #DCFCE7; color: #166534; border-color: #BBF7D0; }
+.week-heatmap-day--mid { background-color: #86EFAC; color: #14532D; border-color: #4ADE80; }
+.week-heatmap-day--long { background-color: #FDE68A; color: #92400E; border-color: #FBBF24; }
+.week-heatmap-day--overload { background-color: #FECDD3; color: #9F1239; border-color: #FB7185; }
+.week-heatmap-day.is-selected {
+  outline: 2px solid #1A6B3A;
+  outline-offset: 1px;
+}
+.cronograma-day-selected {
+  box-shadow: inset 0 0 0 2px #1A6B3A;
+}
+
+.daily-hours-header { min-width: 0; }
+.daily-hours-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.daily-hours-caption {
+  font-size: 9px;
+  font-weight: 600;
+  color: #64748B;
+  white-space: nowrap;
+}
+.daily-hours-pill--ok { background-color: #DCFCE7; color: #166534; }
+.daily-hours-pill--long { background-color: #FEF3C7; color: #B45309; }
+.daily-hours-pill--overload { background-color: #FFE4E6; color: #9F1239; }
+.daily-hours-bar {
+  margin-top: 3px;
+  height: 3px;
+  border-radius: 999px;
+  background-color: #E2E8F0;
+  overflow: hidden;
+}
+.daily-hours-bar-fill { height: 100%; border-radius: 999px; }
+.daily-hours-bar-fill--ok { background-color: #16A34A; }
+.daily-hours-bar-fill--long { background-color: #D97706; }
+.daily-hours-bar-fill--overload { background-color: #E11D48; }
+
+html.dark .week-heatmap-day--empty { background-color: #1E293B; color: #94A3B8; border-color: #334155; }
+html.dark .week-heatmap-day--low { background-color: rgba(34, 197, 94, 0.16); color: #86EFAC; border-color: rgba(52, 211, 153, 0.35); }
+html.dark .week-heatmap-day--mid { background-color: rgba(34, 197, 94, 0.32); color: #BBF7D0; border-color: rgba(74, 222, 128, 0.45); }
+html.dark .week-heatmap-day--long { background-color: rgba(251, 191, 36, 0.22); color: #FCD34D; border-color: rgba(251, 191, 36, 0.45); }
+html.dark .week-heatmap-day--overload { background-color: rgba(248, 113, 113, 0.22); color: #FDA4AF; border-color: rgba(251, 113, 133, 0.45); }
+html.dark .week-heatmap-day.is-selected { outline-color: #34D399; }
+html.dark .cronograma-day-selected { box-shadow: inset 0 0 0 2px #34D399; }
+html.dark .daily-hours-pill--ok { background-color: rgba(34, 197, 94, 0.2); color: #86EFAC; }
+html.dark .daily-hours-pill--long { background-color: rgba(251, 191, 36, 0.2); color: #FCD34D; }
+html.dark .daily-hours-pill--overload { background-color: rgba(248, 113, 113, 0.2); color: #FDA4AF; }
+html.dark .daily-hours-caption { color: #94A3B8; }
+html.dark .daily-hours-bar { background-color: #334155; }
+html.dark .daily-hours-bar-fill--ok { background-color: #22C55E; }
+html.dark .daily-hours-bar-fill--long { background-color: #FBBF24; }
+html.dark .daily-hours-bar-fill--overload { background-color: #FB7185; }

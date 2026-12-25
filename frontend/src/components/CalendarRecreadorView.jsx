@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { formatHora } from '../utils/timeFormat'
-import { calcHours, getMondayOfDate as getMondayOf, toYMD, LIMITE_HORAS } from '../utils/hours'
+import { getMondayOfDate as getMondayOf, horasDelDia, toYMD, LIMITE_HORAS } from '../utils/hours'
 import { horarioRecreador, horasRecreador, textoJornadaOperativa } from '../utils/horarioAjustado'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
+import DailyHoursHeader from './DailyHoursHeader'
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MESES      = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
@@ -210,7 +211,7 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
 
       {/* Grilla de 7 días: en pantallas estrechas se desplaza en horizontal para
           que las tarjetas sigan siendo legibles (7 columnas en 390 px = 55 px) */}
-      <div className="overflow-x-auto scroll-area -mx-1 px-1">
+      <div className="overflow-x-auto scroll-area -mx-1 px-1" data-testid="cronograma-recreador">
       <div className="grid grid-cols-7 gap-1.5 min-w-[620px]">
         {/* Cabeceras */}
         {weekDays.map((day, idx) => {
@@ -235,7 +236,8 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
           const isHoy  = ymd === today
           const isPast = ymd < today
           const tareas = byDay[ymd] || []
-          const hDay   = tareas.filter(s => s.estado === 'programado').reduce((sum, s) => sum + horasRecreador(s), 0)
+          const programadasDia = tareas.filter(s => s.estado === 'programado')
+          const hDay   = horasDelDia(programadasDia, horasRecreador)
 
           return (
             <div key={ymd}
@@ -243,11 +245,7 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
                 ${isHoy ? 'border-[#16A34A] bg-primary-50/40'
                   : isPast ? 'border-ink-100 bg-ink-50'
                   : 'border-ink-100 bg-ink-50'}`}>
-              {tareas.filter(s => s.estado === 'programado').length > 0 && (
-                <p className={`text-[10px] font-semibold text-center ${isHoy ? 'text-primary-800' : 'text-ink-400'}`}>
-                  {fmt(hDay)}h
-                </p>
-              )}
+              <DailyHoursHeader hours={hDay} eventCount={programadasDia.length} />
               {tareas.map((t) => (
                 <EventCard
                   key={t.id}
