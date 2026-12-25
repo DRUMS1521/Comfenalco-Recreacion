@@ -180,12 +180,12 @@ export default function CalendarAdminView({ onVerDetalle }) {
           <p className="text-sm">No hay recreadores registrados</p>
         </div>
       ) : (
-        <div ref={tableWrapRef} className="overflow-x-auto rounded-md border border-ink-200" data-testid="cronograma-semanal">
-          <table className="w-full border-collapse min-w-[640px]">
+        <div ref={tableWrapRef} className="cronograma-semanal overflow-x-auto rounded-md" data-testid="cronograma-semanal">
+          <table className="cronograma-semanal-table w-full min-w-[640px]">
             <thead>
-              <tr className="bg-ink-50">
+              <tr>
                 {/* Columna de recreadores */}
-                <th data-sticky-recreador className="text-left px-2 py-2.5 text-xs font-bold text-ink-500 uppercase tracking-wider border-b border-ink-200 w-[150px] min-w-[150px] max-w-[155px] sticky left-0 bg-ink-50 z-10">
+                <th data-sticky-recreador className="cronograma-head-cell cronograma-recreador-cell text-left px-2 py-2.5 text-xs font-bold text-ink-500 uppercase tracking-wider w-[150px] min-w-[150px] max-w-[155px] sticky left-0 z-10">
                   Recreador
                 </th>
                 {/* Columnas de días */}
@@ -196,7 +196,7 @@ export default function CalendarAdminView({ onVerDetalle }) {
                   return (
                     <th key={ymd}
                       data-day-col={ymd}
-                      className={`px-2 py-2 text-center border-b border-ink-200 min-w-[110px] ${isHoy ? 'bg-primary-50' : ''} ${isSelected ? 'cronograma-day-selected' : ''}`}>
+                      className={`cronograma-head-cell px-2 py-2 text-center min-w-[110px] ${isHoy ? 'is-hoy' : ''} ${isSelected ? 'cronograma-day-selected' : ''}`}>
                       <p className={`text-xs font-bold uppercase tracking-wide ${isHoy ? 'text-primary-800' : 'text-ink-500'}`}>
                         {DIAS_SEMANA[idx]}
                       </p>
@@ -222,12 +222,18 @@ export default function CalendarAdminView({ onVerDetalle }) {
                   ymd,
                   hours: horasPorRecreadorDia[rec.id]?.[ymd] || 0,
                 }))
+                const filaPar = rIdx % 2 === 0
                 return (
-                  <tr key={rec.id}
-                    className={`border-b border-ink-100 last:border-b-0 ${rIdx % 2 === 0 ? 'bg-white' : 'bg-ink-50'}`}>
+                  <tr
+                    key={rec.id}
+                    data-testid="cronograma-recreador-row"
+                    data-row-parity={filaPar ? 'even' : 'odd'}
+                    data-has-tareas={tieneTareas ? 'true' : 'false'}
+                    className={`cronograma-recreador-row ${filaPar ? 'is-even' : 'is-odd'} ${tieneTareas ? 'has-tareas' : 'no-tareas'}`}
+                  >
 
                     {/* Nombre del recreador */}
-                    <td data-sticky-recreador className={`px-2 py-2 sticky left-0 z-10 border-r border-ink-100 w-[150px] min-w-[150px] max-w-[155px] ${rIdx % 2 === 0 ? 'bg-white' : 'bg-ink-50'}`}>
+                    <td data-sticky-recreador className="cronograma-recreador-cell px-2 py-2 sticky left-0 z-10 w-[150px] min-w-[150px] max-w-[155px]">
                       <div className="flex items-center gap-1.5">
                         <div className="w-7 h-7 rounded-full bg-primary-100 flex items-center justify-center shrink-0">
                           <span className="text-primary-700 text-xs font-bold">
@@ -270,7 +276,7 @@ export default function CalendarAdminView({ onVerDetalle }) {
                         <td key={ymd}
                           data-day-col={ymd}
                           data-empty={eventos.length === 0 ? 'true' : 'false'}
-                          className={`px-1.5 py-1.5 align-top border-r border-ink-100 last:border-r-0 min-h-[52px] ${isHoy ? 'bg-primary-50/30' : ''} ${isSelected ? 'cronograma-day-selected' : ''}`}>
+                          className={`cronograma-day-cell px-1.5 py-1.5 align-top min-h-[52px] ${isHoy ? 'is-hoy' : ''} ${isSelected ? 'cronograma-day-selected' : ''}`}>
                           {eventos.length === 0
                             ? <EmptyCell />
                             : (
