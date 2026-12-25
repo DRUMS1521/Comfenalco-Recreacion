@@ -11,6 +11,7 @@ import {
   findGroupIdForTab,
   focoEnCampoEditable,
   hayModalBloqueante,
+  itemContieneTab,
   readGroupOpenState,
   resolveSidebarAccess,
   writeGroupOpenState,
@@ -71,7 +72,7 @@ const NAV_ICONS = {
     </svg>
   ),
   historial: (
-    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
         d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
     </svg>
@@ -182,6 +183,9 @@ export default function Sidebar({
   const [gruposAbiertos, setGruposAbiertos] = useState(() =>
     readGroupOpenState(typeof localStorage !== 'undefined' ? localStorage : null),
   )
+  const [submenusAbiertos, setSubmenusAbiertos] = useState(() => (
+    tab === 'lista' || tab === 'historial' ? { lista: true } : {}
+  ))
   const [tooltip, setTooltip] = useState(null)
   const [esEscritorio, setEsEscritorio] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true,
@@ -237,8 +241,17 @@ export default function Sidebar({
 
   const irA = (key, e, tooltipInfo) => {
     contraerRailTrasClic(e, tooltipInfo)
+    if (key === 'lista' || key === 'historial') {
+      setSubmenusAbiertos((prev) => ({ ...prev, lista: true }))
+    }
     setTab(key)
     setAbierto(false)
+  }
+
+  const alternarSubmenu = (key, e) => {
+    e.stopPropagation()
+    soltarFocoSiEsPuntero(e)
+    setSubmenusAbiertos((prev) => ({ ...prev, [key]: !prev[key] }))
   }
 
   const nuevaSolicitud = (e) => {
@@ -276,13 +289,17 @@ export default function Sidebar({
 
   useEffect(() => {
     const groupId = findGroupIdForTab(grupos, tab)
-    if (!groupId) return
-    setGruposAbiertos((prev) => {
-      if (prev[groupId] !== false) return prev
-      const next = { ...prev, [groupId]: true }
-      writeGroupOpenState(typeof localStorage !== 'undefined' ? localStorage : null, next)
-      return next
-    })
+    if (groupId) {
+      setGruposAbiertos((prev) => {
+        if (prev[groupId] !== false) return prev
+        const next = { ...prev, [groupId]: true }
+        writeGroupOpenState(typeof localStorage !== 'undefined' ? localStorage : null, next)
+        return next
+      })
+    }
+    if (tab === 'lista' || tab === 'historial') {
+      setSubmenusAbiertos((prev) => (prev.lista ? prev : { ...prev, lista: true }))
+    }
   }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -458,7 +475,7 @@ export default function Sidebar({
       <nav className="sidebar-nav flex-1 min-h-0 px-2 py-2 overflow-y-auto overflow-x-hidden scroll-area-sidebar">
         {grupos.map((grupo, indice) => {
           const abiertoGrupo = gruposAbiertos[grupo.id] !== false
-          const contieneActivo = grupo.items.some((entrada) => entrada.key === tab)
+          const contieneActivo = grupo.items.some((entrada) => itemContieneTab(entrada, tab))
           return (
             <div key={grupo.id} className={indice > 0 ? 'mt-2' : ''} data-sidebar-group={grupo.id}>
               <button
@@ -499,63 +516,139 @@ export default function Sidebar({
                 }`}
               >
                 <div className="overflow-hidden space-y-0.5 pt-0.5">
-                  {grupo.items.map(({ key, label, badge, live }) => {
+                  {grupo.items.map(({ key, label, badge, live, children }) => {
+                    const hijos = children || []
+                    const tieneSubmenu = hijos.length > 0
+                    const hijoActivo = hijos.some((hijo) => hijo.key === tab)
                     const activo = tab === key
+                    const ramaActiva = hijoActivo
+                    const submenuAbierto = tieneSubmenu && Boolean(submenusAbiertos[key]) && !railColapsadoEscritorio
+                    const activoVisual = activo || (ramaActiva && railColapsadoEscritorio)
                     return (
-                      <button
-                        type="button"
-                        key={key}
-                        data-sidebar-item={key}
-                        aria-label={label}
-                        aria-current={activo ? 'page' : undefined}
-                        onClick={(e) => irA(key, e, { label, group: grupo.label })}
-                        onMouseEnter={(e) => mostrarTooltipSiColapsado(e, label, grupo.label)}
-                        onMouseLeave={ocultarTooltip}
-                        className={`sidebar-item relative w-full flex items-center gap-3 px-2 py-2 rounded-lg
-                          transition-all duration-150
-                          focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/70 ${
-                          activo
-                            ? 'bg-[#16A34A]/15 text-white font-bold border border-[#22C55E]/35 shadow-[inset_3px_0_0_#22C55E,0_0_16px_rgba(34,197,94,0.18)]'
-                            : 'border border-transparent text-slate-300 hover:bg-white/[0.06] hover:text-white'
-                        }`}
-                      >
-                        <div className="relative w-6 h-6 shrink-0 flex items-center justify-center sidebar-item-icon transition-transform duration-150">
-                          {NAV_ICONS[key]}
-                          {live && (
-                            <span className="lg:hidden absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.9)]" />
-                          )}
-                          {live && railColapsadoEscritorio && (
-                            <span className="hidden lg:block absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.9)]" />
-                          )}
-                          {badge && railColapsadoEscritorio && (
-                            <span className="hidden lg:flex absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full
-                              bg-[#16A34A] text-white text-[9px] font-bold items-center justify-center">
-                              {badge > 99 ? '99+' : badge}
+                      <div key={key} data-sidebar-branch={tieneSubmenu ? key : undefined}>
+                        <div className={`sidebar-item-row relative flex items-stretch ${
+                          ramaActiva && !railColapsadoEscritorio ? 'rounded-lg bg-[#16A34A]/[0.06]' : ''
+                        }`}>
+                          <button
+                            type="button"
+                            data-sidebar-item={key}
+                            aria-label={label}
+                            aria-current={activo ? 'page' : undefined}
+                            aria-expanded={tieneSubmenu ? Boolean(submenusAbiertos[key]) : undefined}
+                            onClick={(e) => irA(key, e, { label, group: grupo.label })}
+                            onMouseEnter={(e) => mostrarTooltipSiColapsado(e, label, grupo.label)}
+                            onMouseLeave={ocultarTooltip}
+                            className={`sidebar-item relative min-w-0 flex-1 flex items-center gap-3 px-2 py-2 rounded-lg
+                              transition-all duration-150
+                              focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/70 ${
+                              activoVisual
+                                ? 'bg-[#16A34A]/15 text-white font-bold border border-[#22C55E]/35 shadow-[inset_3px_0_0_#22C55E,0_0_16px_rgba(34,197,94,0.18)]'
+                                : ramaActiva
+                                  ? 'border border-[#22C55E]/20 text-white bg-transparent shadow-[inset_3px_0_0_rgba(34,197,94,0.55)]'
+                                  : 'border border-transparent text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                            }`}
+                          >
+                            <div className="relative w-6 h-6 shrink-0 flex items-center justify-center sidebar-item-icon transition-transform duration-150">
+                              {NAV_ICONS[key]}
+                              {live && (
+                                <span className="lg:hidden absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.9)]" />
+                              )}
+                              {live && railColapsadoEscritorio && (
+                                <span className="hidden lg:block absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.9)]" />
+                              )}
+                              {badge && railColapsadoEscritorio && (
+                                <span className="hidden lg:flex absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full
+                                  bg-[#16A34A] text-white text-[9px] font-bold items-center justify-center">
+                                  {badge > 99 ? '99+' : badge}
+                                </span>
+                              )}
+                            </div>
+                            <span className={`text-sm whitespace-nowrap opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75 flex-1 min-w-0 text-left ${
+                              activoVisual || ramaActiva ? 'font-bold text-white' : 'font-medium'
+                            }`}>
+                              {label}
                             </span>
+                            {live && (
+                              <span className="sidebar-label opacity-100 lg:opacity-0 transition-opacity duration-200 lg:delay-75
+                                shrink-0 inline-flex items-center gap-1 rounded-full border border-[#22C55E]/30 bg-[#16A34A]/15
+                                px-1.5 py-0.5 text-[10px] font-semibold text-[#86EFAC]">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse" />
+                                Activo
+                              </span>
+                            )}
+                            {badge && (
+                              <span className="shrink-0 min-w-[1.35rem] h-5 px-1.5 rounded-full
+                                bg-[#16A34A] text-white text-[10px] font-bold
+                                flex items-center justify-center
+                                opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75">
+                                {badge}
+                              </span>
+                            )}
+                          </button>
+                          {tieneSubmenu && (
+                            <button
+                              type="button"
+                              data-sidebar-submenu-toggle={key}
+                              aria-label={submenusAbiertos[key] ? `Ocultar submenú de ${label}` : `Mostrar submenú de ${label}`}
+                              aria-expanded={Boolean(submenusAbiertos[key])}
+                              onClick={(e) => alternarSubmenu(key, e)}
+                              className="sidebar-submenu-toggle sidebar-label opacity-100 lg:opacity-0 shrink-0 w-8
+                                flex items-center justify-center rounded-lg text-slate-400
+                                hover:bg-white/[0.06] hover:text-white transition-colors duration-150
+                                focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/70"
+                            >
+                              <svg
+                                className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                                  submenusAbiertos[key] ? 'rotate-0' : '-rotate-90'
+                                }`}
+                                fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"
+                              >
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                              </svg>
+                            </button>
                           )}
                         </div>
-                        <span className={`text-sm whitespace-nowrap opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75 flex-1 min-w-0 text-left ${
-                          activo ? 'font-bold text-white' : 'font-medium'
-                        }`}>
-                          {label}
-                        </span>
-                        {live && (
-                          <span className="sidebar-label opacity-100 lg:opacity-0 transition-opacity duration-200 lg:delay-75
-                            shrink-0 inline-flex items-center gap-1 rounded-full border border-[#22C55E]/30 bg-[#16A34A]/15
-                            px-1.5 py-0.5 text-[10px] font-semibold text-[#86EFAC]">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse" />
-                            Activo
-                          </span>
+                        {submenuAbierto && (
+                          <div
+                            className="sidebar-submenu relative ml-3.5 mt-0.5 mb-0.5 pl-3"
+                            data-sidebar-submenu={key}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="absolute left-1.5 top-1 bottom-1 w-px bg-white/15"
+                            />
+                            {hijos.map((hijo) => {
+                              const hijoSeleccionado = tab === hijo.key
+                              return (
+                                <button
+                                  type="button"
+                                  key={hijo.key}
+                                  data-sidebar-item={hijo.key}
+                                  aria-label={hijo.label}
+                                  aria-current={hijoSeleccionado ? 'page' : undefined}
+                                  onClick={(e) => irA(hijo.key, e, { label: hijo.label, group: label })}
+                                  className={`sidebar-subitem relative w-full flex items-center gap-2 px-2 py-1.5 rounded-md
+                                    transition-all duration-150
+                                    focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/70 ${
+                                    hijoSeleccionado
+                                      ? 'bg-[#16A34A]/15 text-white font-semibold border border-[#22C55E]/35 shadow-[inset_2px_0_0_#22C55E]'
+                                      : 'border border-transparent text-slate-400 hover:bg-white/[0.06] hover:text-white'
+                                  }`}
+                                >
+                                  <span className="w-4 h-4 shrink-0 flex items-center justify-center text-current">
+                                    {NAV_ICONS[hijo.key]}
+                                  </span>
+                                  <span className={`text-[12.5px] whitespace-nowrap ${
+                                    hijoSeleccionado ? 'font-semibold text-white' : 'font-medium'
+                                  }`}>
+                                    {hijo.label}
+                                  </span>
+                                </button>
+                              )
+                            })}
+                          </div>
                         )}
-                        {badge && (
-                          <span className="shrink-0 min-w-[1.35rem] h-5 px-1.5 rounded-full
-                            bg-[#16A34A] text-white text-[10px] font-bold
-                            flex items-center justify-center
-                            opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75">
-                            {badge}
-                          </span>
-                        )}
-                      </button>
+                      </div>
                     )
                   })}
                 </div>

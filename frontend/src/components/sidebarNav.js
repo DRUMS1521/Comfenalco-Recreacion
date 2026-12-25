@@ -86,8 +86,9 @@ export function buildSidebarGroups(flags = {}, badgeCount = 0) {
   } else {
     operacion = [
       inicio,
-      item('lista', isRecreador ? 'Mis Asignaciones' : 'Solicitudes'),
-      ...(isAdmin ? [item('historial', 'Historial')] : []),
+      item('lista', isRecreador ? 'Mis Asignaciones' : 'Solicitudes', isAdmin
+        ? { children: [item('historial', 'Historial')] }
+        : {}),
       item('calendario', 'Calendario', { badge: calendarioBadge }),
       ...(isAdmin ? [item('empresas', 'Empresas')] : []),
     ]
@@ -113,12 +114,31 @@ export function buildSidebarGroups(flags = {}, badgeCount = 0) {
   ].filter((grupo) => grupo.items.length > 0)
 }
 
+export function itemContieneTab(entrada, tab) {
+  if (!entrada) return false
+  if (entrada.key === tab) return true
+  return Array.isArray(entrada.children) && entrada.children.some((hijo) => hijo.key === tab)
+}
+
 export function visibleNavKeys(groups) {
-  return groups.flatMap((grupo) => grupo.items.map((entrada) => entrada.key))
+  return groups.flatMap((grupo) =>
+    grupo.items.flatMap((entrada) => [
+      entrada.key,
+      ...(entrada.children || []).map((hijo) => hijo.key),
+    ]),
+  )
 }
 
 export function findGroupIdForTab(groups, tab) {
-  return groups.find((grupo) => grupo.items.some((entrada) => entrada.key === tab))?.id ?? null
+  return groups.find((grupo) => grupo.items.some((entrada) => itemContieneTab(entrada, tab)))?.id ?? null
+}
+
+export function submenuDeItem(groups, parentKey) {
+  for (const grupo of groups) {
+    const padre = grupo.items.find((entrada) => entrada.key === parentKey)
+    if (padre) return padre.children || []
+  }
+  return []
 }
 
 export function defaultGroupOpenState() {
