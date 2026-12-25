@@ -22,7 +22,7 @@ import { hayFiltrosActivos as hayFiltrosSolicitudesActivos } from '../components
 // Diferidas: no hacen falta en /login ni en el primer paint del panel.
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
 const ViaticosView = lazy(() => import('../components/ViaticosView'))
-const CotizacionesView = lazy(() => import('../components/CotizacionesView'))
+const CotizacionesHub = lazy(() => import('../components/CotizacionesHub'))
 const McpAdminView = lazy(() => import('../components/McpAdminView'))
 const McpGuideView = lazy(() => import('../components/McpGuideView'))
 const ComercialApp = lazy(() => import('../comercial/ComercialApp'))
@@ -809,7 +809,7 @@ export default function DashboardPage() {
             {tab === 'cotizaciones' && (isAdmin || isPromotor || isCotizador) && (
               <div className="view-enter">
                 <Suspense fallback={<LazyFallback label="Cargando cotizaciones…" />}>
-                  <CotizacionesView />
+                  <CotizacionesHub />
                 </Suspense>
               </div>
             )}

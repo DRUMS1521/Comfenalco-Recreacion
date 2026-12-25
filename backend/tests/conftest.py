@@ -51,6 +51,7 @@ from app.models.cotizacion_evento import (  # noqa: E402,F401
     CotizacionEventoItem,
     ParametroLaboralEvento,
 )
+from app.models.cotizacion_turismo import CotizacionTurismo, DestinoTuristico  # noqa: E402,F401
 from app.models.user import User  # noqa: E402
 
 

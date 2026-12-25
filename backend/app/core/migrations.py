@@ -378,6 +378,148 @@ def _ddl_idempotencia(dialecto: str) -> str:
     """
 
 
+def _ddl_destinos_turisticos(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS destinos_turisticos (
+            id SERIAL PRIMARY KEY,
+            slug VARCHAR NOT NULL UNIQUE,
+            nombre VARCHAR NOT NULL,
+            alias TEXT,
+            tipo VARCHAR NOT NULL DEFAULT 'Pasadía',
+            duracion VARCHAR,
+            ciudad_salida VARCHAR,
+            descripcion TEXT,
+            itinerario TEXT,
+            incluye TEXT,
+            tarifa_a DOUBLE PRECISION NOT NULL DEFAULT 0,
+            tarifa_b DOUBLE PRECISION NOT NULL DEFAULT 0,
+            tarifa_c DOUBLE PRECISION NOT NULL DEFAULT 0,
+            tarifa_e DOUBLE PRECISION NOT NULL DEFAULT 0,
+            tarifa_seguro_nino DOUBLE PRECISION NOT NULL DEFAULT 3700,
+            tarifas_provisionales BOOLEAN NOT NULL DEFAULT TRUE,
+            fuente_tarifas VARCHAR NOT NULL DEFAULT 'web_referencia',
+            publicado BOOLEAN NOT NULL DEFAULT TRUE,
+            activo BOOLEAN NOT NULL DEFAULT TRUE,
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            updated_at TIMESTAMPTZ DEFAULT NOW()
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS destinos_turisticos (
+        id INTEGER PRIMARY KEY,
+        slug VARCHAR NOT NULL UNIQUE,
+        nombre VARCHAR NOT NULL,
+        alias TEXT,
+        tipo VARCHAR NOT NULL DEFAULT 'Pasadía',
+        duracion VARCHAR,
+        ciudad_salida VARCHAR,
+        descripcion TEXT,
+        itinerario TEXT,
+        incluye TEXT,
+        tarifa_a FLOAT NOT NULL DEFAULT 0,
+        tarifa_b FLOAT NOT NULL DEFAULT 0,
+        tarifa_c FLOAT NOT NULL DEFAULT 0,
+        tarifa_e FLOAT NOT NULL DEFAULT 0,
+        tarifa_seguro_nino FLOAT NOT NULL DEFAULT 3700,
+        tarifas_provisionales BOOLEAN NOT NULL DEFAULT 1,
+        fuente_tarifas VARCHAR NOT NULL DEFAULT 'web_referencia',
+        publicado BOOLEAN NOT NULL DEFAULT 1,
+        activo BOOLEAN NOT NULL DEFAULT 1,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+    """
+
+
+def _ddl_cotizaciones_turismo(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS cotizaciones_turismo (
+            id SERIAL PRIMARY KEY,
+            numero VARCHAR UNIQUE,
+            destino_id INTEGER NOT NULL REFERENCES destinos_turisticos(id),
+            destino_nombre VARCHAR NOT NULL,
+            destino_tipo VARCHAR,
+            destino_descripcion TEXT,
+            destino_itinerario TEXT,
+            destino_incluye TEXT,
+            destino_duracion VARCHAR,
+            tipo_compra VARCHAR NOT NULL,
+            capacidad_bus INTEGER NOT NULL DEFAULT 40,
+            total_personas INTEGER NOT NULL,
+            pax_a INTEGER NOT NULL DEFAULT 0,
+            pax_b INTEGER NOT NULL DEFAULT 0,
+            pax_c INTEGER NOT NULL DEFAULT 0,
+            pax_e INTEGER NOT NULL DEFAULT 0,
+            ninos_menores_4 INTEGER NOT NULL DEFAULT 0,
+            tarifa_a DOUBLE PRECISION NOT NULL DEFAULT 0,
+            tarifa_b DOUBLE PRECISION NOT NULL DEFAULT 0,
+            tarifa_c DOUBLE PRECISION NOT NULL DEFAULT 0,
+            tarifa_e DOUBLE PRECISION NOT NULL DEFAULT 0,
+            tarifa_seguro_nino DOUBLE PRECISION NOT NULL DEFAULT 3700,
+            tarifas_provisionales BOOLEAN NOT NULL DEFAULT TRUE,
+            subtotal_a DOUBLE PRECISION DEFAULT 0,
+            subtotal_b DOUBLE PRECISION DEFAULT 0,
+            subtotal_c DOUBLE PRECISION DEFAULT 0,
+            subtotal_e DOUBLE PRECISION DEFAULT 0,
+            subtotal_seguro DOUBLE PRECISION DEFAULT 0,
+            total DOUBLE PRECISION DEFAULT 0,
+            cliente VARCHAR NOT NULL,
+            nombre_destinatario VARCHAR,
+            correo_destino VARCHAR,
+            envios TEXT,
+            estado VARCHAR DEFAULT 'generada',
+            observaciones TEXT,
+            creado_por_id INTEGER NOT NULL REFERENCES users(id),
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            updated_at TIMESTAMPTZ DEFAULT NOW()
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS cotizaciones_turismo (
+        id INTEGER PRIMARY KEY,
+        numero VARCHAR UNIQUE,
+        destino_id INTEGER NOT NULL,
+        destino_nombre VARCHAR NOT NULL,
+        destino_tipo VARCHAR,
+        destino_descripcion TEXT,
+        destino_itinerario TEXT,
+        destino_incluye TEXT,
+        destino_duracion VARCHAR,
+        tipo_compra VARCHAR NOT NULL,
+        capacidad_bus INTEGER NOT NULL DEFAULT 40,
+        total_personas INTEGER NOT NULL,
+        pax_a INTEGER NOT NULL DEFAULT 0,
+        pax_b INTEGER NOT NULL DEFAULT 0,
+        pax_c INTEGER NOT NULL DEFAULT 0,
+        pax_e INTEGER NOT NULL DEFAULT 0,
+        ninos_menores_4 INTEGER NOT NULL DEFAULT 0,
+        tarifa_a FLOAT NOT NULL DEFAULT 0,
+        tarifa_b FLOAT NOT NULL DEFAULT 0,
+        tarifa_c FLOAT NOT NULL DEFAULT 0,
+        tarifa_e FLOAT NOT NULL DEFAULT 0,
+        tarifa_seguro_nino FLOAT NOT NULL DEFAULT 3700,
+        tarifas_provisionales BOOLEAN NOT NULL DEFAULT 1,
+        subtotal_a FLOAT DEFAULT 0,
+        subtotal_b FLOAT DEFAULT 0,
+        subtotal_c FLOAT DEFAULT 0,
+        subtotal_e FLOAT DEFAULT 0,
+        subtotal_seguro FLOAT DEFAULT 0,
+        total FLOAT DEFAULT 0,
+        cliente VARCHAR NOT NULL,
+        nombre_destinatario VARCHAR,
+        correo_destino VARCHAR,
+        envios TEXT,
+        estado VARCHAR DEFAULT 'generada',
+        observaciones TEXT,
+        creado_por_id INTEGER NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+    """
+
+
 def aplicar_migraciones(engine) -> dict:
     """Crea las columnas/índices/tablas que falten. Devuelve un resumen de lo aplicado."""
     resumen = {"aplicadas": [], "omitidas": [], "errores": []}
@@ -561,6 +703,32 @@ def aplicar_migraciones(engine) -> dict:
                 logger.error("No se pudo crear mcp_tokens: %s", e)
         elif "mcp_tokens" in tablas:
             resumen["omitidas"].append("mcp_tokens (ya existe)")
+
+        if "destinos_turisticos" not in tablas:
+            try:
+                conn.execute(text(_ddl_destinos_turisticos(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("destinos_turisticos")
+                logger.info("Tabla creada: destinos_turisticos")
+                tablas.add("destinos_turisticos")
+            except Exception as e:
+                resumen["errores"].append(f"destinos_turisticos: {e}")
+                logger.error("No se pudo crear destinos_turisticos: %s", e)
+        elif "destinos_turisticos" in tablas:
+            resumen["omitidas"].append("destinos_turisticos (ya existe)")
+
+        if "cotizaciones_turismo" not in tablas:
+            try:
+                conn.execute(text(_ddl_cotizaciones_turismo(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("cotizaciones_turismo")
+                logger.info("Tabla creada: cotizaciones_turismo")
+                tablas.add("cotizaciones_turismo")
+            except Exception as e:
+                resumen["errores"].append(f"cotizaciones_turismo: {e}")
+                logger.error("No se pudo crear cotizaciones_turismo: %s", e)
+        elif "cotizaciones_turismo" in tablas:
+            resumen["omitidas"].append("cotizaciones_turismo (ya existe)")
 
         if "mcp_tokens" in tablas:
             try:
