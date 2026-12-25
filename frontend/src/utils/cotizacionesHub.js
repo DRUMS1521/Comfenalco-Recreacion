@@ -28,18 +28,33 @@ export function fechaEs(iso) {
   return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
+export function idCotizacion(item) {
+  if (item?.id != null && item.id !== '') return item.id
+  if (item?.origen_id != null && item.origen_id !== '') return item.origen_id
+  return null
+}
+
+export function etiquetaId(item) {
+  const id = idCotizacion(item)
+  return id == null ? null : `ID #${id}`
+}
+
 export function filtrarHistorial(items = [], { tipo = 'todas', q = '' } = {}) {
   const busqueda = String(q || '').trim().toLowerCase()
   return items.filter((item) => {
     if (tipo === 'turismo' && item.tipo !== 'turismo') return false
     if (tipo === 'eventos' && item.tipo !== 'evento') return false
     if (!busqueda) return true
+    const id = idCotizacion(item)
     const texto = [
       item.consecutivo,
       item.titulo,
       item.cliente,
       item.destino_slug,
       item.estado_label,
+      id,
+      id != null ? `#${id}` : '',
+      id != null ? `id #${id}` : '',
     ].join(' ').toLowerCase()
     return texto.includes(busqueda)
   })

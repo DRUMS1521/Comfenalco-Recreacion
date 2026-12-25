@@ -7,6 +7,7 @@ import CotizacionesHub from './CotizacionesHub'
 const historialDemo = {
   items: [
     {
+      id: 1,
       clave: 'turismo-1',
       origen: 'turismo',
       origen_id: 1,
@@ -28,6 +29,7 @@ const historialDemo = {
       creado_por_nombre: 'Laura Gómez',
     },
     {
+      id: 9,
       clave: 'evento-9',
       origen: 'evento',
       origen_id: 9,
@@ -48,6 +50,7 @@ const historialDemo = {
       linea_evento: 'eventos',
     },
     {
+      id: 10,
       clave: 'evento-10',
       origen: 'evento',
       origen_id: 10,
@@ -115,6 +118,9 @@ describe('CotizacionesHub', () => {
     expect(screen.getByText('Turismo Comfenalco · 19 destinos')).toBeTruthy()
     expect(screen.getAllByText(/CTU-2026-0001/).length).toBeGreaterThan(0)
     expect(screen.getByText('Historial de lo cotizado')).toBeTruthy()
+    expect(screen.getByTestId('historial-fila-turismo-1')).toHaveTextContent('ID #1')
+    expect(screen.getByTestId('historial-fila-evento-9')).toHaveTextContent('ID #9')
+    expect(screen.getByTestId('historial-tarjeta-evento-10')).toHaveTextContent('ID #10')
   })
 
   it('abre el flujo de eventos sin alterar su vista', async () => {
@@ -157,6 +163,7 @@ describe('CotizacionesHub', () => {
     expect(modal).toHaveTextContent('80 personas')
     expect(modal).toHaveTextContent('En VoBo')
     expect(modal).toHaveTextContent('Promotor: Laura Gómez')
+    expect(modal).toHaveTextContent('ID #9')
   })
 
   it('cierra el modal con Cerrar, Escape y clic afuera', async () => {
@@ -215,6 +222,24 @@ describe('CotizacionesHub', () => {
     await user.click(screen.getByTestId('historial-fila-turismo-1'))
     await user.click(screen.getByTestId('btn-ir-cotizacion'))
     expect(screen.getByText('Cotizador turístico #1')).toBeTruthy()
+  })
+
+  it('filtra el historial por ID numérico o con numeral', async () => {
+    const user = userEvent.setup()
+    render(<CotizacionesHub />)
+    await waitFor(() => expect(screen.getByTestId('historial-fila-turismo-1')).toBeTruthy())
+    await user.type(screen.getByTestId('historial-busqueda'), '#9')
+    expect(screen.getByTestId('historial-fila-evento-9')).toBeTruthy()
+    expect(screen.queryByTestId('historial-fila-turismo-1')).toBeNull()
+    expect(screen.queryByTestId('historial-fila-evento-10')).toBeNull()
+    await user.clear(screen.getByTestId('historial-busqueda'))
+    await user.type(screen.getByTestId('historial-busqueda'), '9')
+    expect(screen.getByTestId('historial-fila-evento-9')).toBeTruthy()
+    expect(screen.queryByTestId('historial-fila-turismo-1')).toBeNull()
+    await user.clear(screen.getByTestId('historial-busqueda'))
+    await user.type(screen.getByTestId('historial-busqueda'), '#10')
+    expect(screen.getByTestId('historial-fila-evento-10')).toBeTruthy()
+    expect(screen.queryByTestId('historial-fila-evento-9')).toBeNull()
   })
 
   it('muestra raya cuando el total del evento es 0 o nulo', async () => {

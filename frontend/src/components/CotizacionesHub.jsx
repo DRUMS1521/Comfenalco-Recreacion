@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import {
+  etiquetaId,
   etiquetaPersonas,
   fechaEs,
   filtrarHistorial,
@@ -39,6 +40,16 @@ function Miniatura({ item }) {
     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#312E81] text-[11px] font-extrabold tracking-wide text-white">
       EV
     </div>
+  )
+}
+
+function ChipId({ item }) {
+  const etiqueta = etiquetaId(item)
+  if (!etiqueta) return null
+  return (
+    <span className="inline-flex shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-slate-600">
+      {etiqueta}
+    </span>
   )
 }
 
@@ -323,7 +334,7 @@ export default function CotizacionesHub() {
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Buscar empresa, destino o CTU- / COT-"
+              placeholder="Buscar ID, empresa, destino o CTU-"
               data-testid="historial-busqueda"
               className={`${inputCls} sm:w-[22rem]`}
             />
@@ -368,7 +379,10 @@ export default function CotizacionesHub() {
                         <div className="flex items-center gap-3">
                           <Miniatura item={item} />
                           <div className="min-w-0">
-                            <p className="truncate font-semibold">{item.consecutivo} · {item.titulo}</p>
+                            <div className="flex min-w-0 items-center gap-2">
+                              <ChipId item={item} />
+                              <p className="truncate font-semibold">{item.consecutivo} · {item.titulo}</p>
+                            </div>
                             <p className="truncate text-xs text-slate-500">{item.cliente} · {fechaEs(item.fecha)}</p>
                           </div>
                         </div>
@@ -416,7 +430,10 @@ export default function CotizacionesHub() {
                   <div className="flex items-start gap-3">
                     <Miniatura item={item} />
                     <div className="min-w-0 flex-1">
-                      <p className="break-words text-sm font-semibold">{item.consecutivo} · {item.titulo}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <ChipId item={item} />
+                        <p className="break-words text-sm font-semibold">{item.consecutivo} · {item.titulo}</p>
+                      </div>
                       <p className="break-words text-xs text-slate-500">{item.cliente} · {fechaEs(item.fecha)}</p>
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         <ChipTipo tipo={item.tipo} />

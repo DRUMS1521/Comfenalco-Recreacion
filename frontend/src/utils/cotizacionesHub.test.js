@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  etiquetaId,
   etiquetaParticipantes,
   etiquetaPersonas,
   filtrarHistorial,
@@ -11,8 +12,8 @@ import {
 } from './cotizacionesHub.js'
 
 const ITEMS = [
-  { tipo: 'turismo', consecutivo: 'CTU-2026-0001', titulo: 'Plan Tolú', cliente: 'Celsia', destino_slug: 'tolu-covenas', estado_label: 'PDF listo', personas: 20, buses: 1 },
-  { tipo: 'evento', consecutivo: '113102001-R-1062', titulo: 'Día de la Familia', cliente: 'Alpina', estado_label: 'En VoBo', personas: 80 },
+  { id: 12, tipo: 'turismo', consecutivo: 'CTU-2026-0001', titulo: 'Plan Tolú', cliente: 'Celsia', destino_slug: 'tolu-covenas', estado_label: 'PDF listo', personas: 20, buses: 1 },
+  { id: 9, tipo: 'evento', consecutivo: '113102001-R-1062', titulo: 'Día de la Familia', cliente: 'Alpina', estado_label: 'En VoBo', personas: 80 },
 ]
 
 describe('cotizacionesHub', () => {
@@ -22,6 +23,10 @@ describe('cotizacionesHub', () => {
     assert.equal(filtrarHistorial(ITEMS, { q: 'CTU-' })[0].consecutivo, 'CTU-2026-0001')
     assert.equal(filtrarHistorial(ITEMS, { q: 'alpina' }).length, 1)
     assert.equal(filtrarHistorial(ITEMS, { q: 'tolu' }).length, 1)
+    assert.equal(filtrarHistorial(ITEMS, { q: '12' })[0].id, 12)
+    assert.equal(filtrarHistorial(ITEMS, { q: '#12' })[0].id, 12)
+    assert.equal(filtrarHistorial(ITEMS, { q: '#9' })[0].cliente, 'Alpina')
+    assert.equal(etiquetaId(ITEMS[0]), 'ID #12')
   })
 
   it('formatea personas con buses y montos en COP', () => {

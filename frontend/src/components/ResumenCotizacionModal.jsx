@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  etiquetaId,
   etiquetaParticipantes,
   fechaEs,
   lineasResumen,
@@ -90,6 +91,11 @@ export default function ResumenCotizacionModal({
               <div className="flex flex-wrap items-center gap-2">
                 <ChipTipo tipo={item.tipo} />
                 <ChipEstado item={item} />
+                {etiquetaId(item) && (
+                  <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-slate-600" data-testid="modal-id-cotizacion">
+                    {etiquetaId(item)}
+                  </span>
+                )}
               </div>
               <div className="mt-3 flex items-start gap-3">
                 <MiniaturaDestino item={item} />
@@ -97,7 +103,9 @@ export default function ResumenCotizacionModal({
                   <h3 id="resumen-cotizacion-titulo" className="break-words text-lg font-extrabold tracking-tight text-[#0F172A]">
                     {item.titulo}
                   </h3>
-                  <p className="mt-0.5 break-words text-xs font-semibold text-slate-500">{item.consecutivo}</p>
+                  <p className="mt-0.5 break-words text-xs font-semibold text-slate-500">
+                    {item.consecutivo}{etiquetaId(item) ? ` · ${etiquetaId(item)}` : ''}
+                  </p>
                   <p className="break-words text-sm text-slate-600">{item.cliente}</p>
                 </div>
               </div>
