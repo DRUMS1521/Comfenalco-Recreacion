@@ -30,9 +30,16 @@ LOGO = os.path.join(ASSETS, "logo-comfenalco.png")
 TURISMO_DIR = os.path.join(ASSETS, "turismo")
 
 TERMINOS = [
-    "Precios sujetos a cambios de temporada y disponibilidad.",
-    "Cotización basada en cantidad de personas y cupo (si viajan menos personas, el valor podría aumentar).",
-    "Niños menores de 4 años solo pagan seguro de viaje.",
+    "Precios sujetos a cambios de temporada y disponibilidad vigente al momento de la reserva.",
+    "Cotización basada en la cantidad de personas y cupo indicados; si viajan menos personas, el valor por persona podría aumentar.",
+    "Los niños menores de 4 años solo pagan seguro de viaje.",
+    "Vigencia y disponibilidad: esta cotización es informativa, no garantiza bloqueo de cupos y tiene validez de 15 días calendario o hasta agotar disponibilidad.",
+    "Reserva y forma de pago: los cupos se confirman únicamente con el abono inicial definido y el pago total antes de la fecha límite de salida.",
+    "Acreditación de categoría: las tarifas A, B y C aplican solo para afiliados activos verificados en Comfenalco Tolima; acompañantes no afiliados aplican tarifa categoría E (Particulares).",
+    "Documentación obligatoria: todos los viajeros deben portar documento de identidad vigente (cédula, tarjeta de identidad o registro civil para menores; permiso autenticado si viajan sin padres).",
+    "Cancelaciones y cambios: aplazamientos, cambios de pasajero o cancelaciones se rigen por las políticas vigentes de Comfenalco Tolima y de los operadores hoteleros y de transporte.",
+    "Cambios operativos por fuerza mayor: el itinerario puede ajustarse por condiciones climáticas, cierres viales o fuerza mayor, priorizando la seguridad del grupo.",
+    "Puntualidad y equipaje: se recomienda presentarse 30 minutos antes de la salida; el equipaje permitido se ajusta al operador de transporte y los objetos personales son responsabilidad de cada viajero.",
 ]
 
 
@@ -361,15 +368,17 @@ def _pagina_cotizacion(c: pdfcanvas.Canvas, datos: Dict[str, Any]) -> None:
     c.roundRect(16 * mm, 22 * mm, ancho - 32 * mm, y - 24 * mm, 3 * mm, stroke=1, fill=1)
     c.setFillColor(VERDE_HEADER)
     c.setFont("Helvetica-Bold", 11)
-    c.drawString(22 * mm, y - 8 * mm, "Términos y condiciones")
+    c.drawString(22 * mm, y - 7 * mm, "Términos y condiciones de viajes")
     c.setFillColor(TINTA)
-    c.setFont("Helvetica", 9)
-    ty = y - 16 * mm
-    for texto in TERMINOS:
-        for i, linea in enumerate(_envolver(f"• {texto}", "Helvetica", 9, ancho - 48 * mm)):
+    c.setFont("Helvetica", 7.4)
+    ty = y - 13 * mm
+    for idx, texto in enumerate(TERMINOS, start=1):
+        for linea in _envolver(f"{idx}. {texto}", "Helvetica", 7.4, ancho - 48 * mm):
+            if ty < 26 * mm:
+                break
             c.drawString(22 * mm, ty, linea)
-            ty -= 4.6 * mm
-        ty -= 1.5 * mm
+            ty -= 3.45 * mm
+        ty -= 0.7 * mm
 
     _pie(c, 3)
 

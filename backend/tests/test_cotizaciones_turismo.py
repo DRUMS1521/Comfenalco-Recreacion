@@ -117,8 +117,15 @@ def test_pdf_turismo_valido_con_contenido(client, mundo):
     assert "Itinerario" in texto
     assert "Categoría A" in texto or "Categoria A" in texto
     assert "Precios sujetos a cambios de temporada y disponibilidad" in texto
-    assert "Niños menores de 4 años solo pagan seguro de viaje" in texto
+    assert "Los niños menores de 4 años solo pagan seguro de viaje" in texto
     assert "viajan menos personas" in texto.lower()
+    assert "15 días calendario" in texto
+    assert "abono inicial" in texto
+    assert "categoría E" in texto or "categoria E" in texto
+    assert "documento de identidad vigente" in texto
+    assert "fuerza mayor" in texto
+    assert "30 minutos antes de la salida" in texto
+    assert "Términos y condiciones de viajes" in texto
     assert "Página 1 de 3" in texto
     assert "Página 3 de 3" in texto
 

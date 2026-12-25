@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import ModalOverlay from './ui/ModalOverlay'
+import HexagonPattern from './ui/HexagonPattern'
 import BusSeatMap from './BusSeatMap'
 import {
   CAPACIDAD_BUS,
@@ -22,13 +23,13 @@ const PASOS = [
   { n: 4, titulo: 'Cotización y PDF' },
 ]
 
-const inputCls = 'box-border w-full min-w-0 max-w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#0F172A] outline-none focus:border-[#1A6B3A]'
+const inputCls = 'box-border w-full min-w-0 max-w-full rounded-md border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#0F172A] outline-none focus:border-[#1A6B3A] focus:ring-2 focus:ring-[#1A6B3A]/15'
 
 function FotoDestino({ slug, nombre, className = '' }) {
   const [fallo, setFallo] = useState(false)
   if (!slug || fallo) {
     return (
-      <div className={`flex items-end bg-gradient-to-br from-[#1A6B3A] to-[#0F4C29] p-3 text-white ${className}`}>
+      <div className={`flex items-end bg-gradient-to-br from-[#0F4C29] to-[#16A34A] p-3 text-white ${className}`}>
         <span className="text-sm font-semibold">{nombre || 'Destino turístico'}</span>
       </div>
     )
@@ -45,10 +46,10 @@ function FotoDestino({ slug, nombre, className = '' }) {
 
 function Contador({ label, value, onChange, testId }) {
   return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-white p-3" data-testid={testId}>
+    <div className="rounded-xl border border-[#E5E7EB] bg-white p-3 shadow-sm" data-testid={testId}>
       <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</p>
       <div className="mt-2 flex items-center gap-2">
-        <button type="button" className="h-8 w-8 rounded-lg border border-[#E5E7EB]" onClick={() => onChange(Math.max(0, value - 1))}>−</button>
+        <button type="button" className="h-8 w-8 rounded-md border border-[#E5E7EB] text-[#1A6B3A]" onClick={() => onChange(Math.max(0, value - 1))}>−</button>
         <input
           type="number"
           min="0"
@@ -56,7 +57,7 @@ function Contador({ label, value, onChange, testId }) {
           value={value}
           onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))}
         />
-        <button type="button" className="h-8 w-8 rounded-lg border border-[#E5E7EB]" onClick={() => onChange(value + 1)}>+</button>
+        <button type="button" className="h-8 w-8 rounded-md border border-[#E5E7EB] text-[#1A6B3A]" onClick={() => onChange(value + 1)}>+</button>
       </div>
     </div>
   )
@@ -68,31 +69,37 @@ function ResumenVivo({
   const asignadas = sumaCategorias(categorias)
   const buses = busesOcupados(totalPersonas, capacidadBus)
   return (
-    <aside className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm" data-testid="resumen-vivo">
-      <p className="text-xs font-bold uppercase tracking-wide text-[#1A6B3A]">Resumen en vivo</p>
-      {destino ? (
-        <FotoDestino slug={destino.slug} nombre={destino.nombre} className={`mt-3 w-full rounded-xl ${compacto ? 'h-24' : 'h-36'}`} />
-      ) : (
-        <div className="mt-3 flex h-28 items-center justify-center rounded-xl bg-slate-50 text-sm text-slate-400">
-          Elige un destino
-        </div>
-      )}
-      <h2 className="mt-3 text-base font-bold">{destino?.nombre || 'Sin destino'}</h2>
-      <p className="text-xs text-slate-500">{destino?.duracion || 'Duración por confirmar'}</p>
-      <dl className="mt-3 space-y-1.5 text-sm">
-        <div className="flex justify-between gap-2"><dt className="text-slate-500">Modalidad</dt><dd className="font-semibold">{tipoCompra?.nombre || '—'}</dd></div>
-        <div className="flex justify-between gap-2"><dt className="text-slate-500">Personas / buses</dt><dd className="font-semibold">{totalPersonas || 0} · {buses || 0}</dd></div>
-        <div className="flex justify-between gap-2"><dt className="text-slate-500">Categorías</dt><dd className="font-semibold">{asignadas} / {totalPersonas || 0}</dd></div>
-        {!compacto && (
-          <>
-            <div className="flex justify-between gap-2 text-xs"><dt>A / B</dt><dd>{categorias.pax_a} / {categorias.pax_b}</dd></div>
-            <div className="flex justify-between gap-2 text-xs"><dt>C / E</dt><dd>{categorias.pax_c} / {categorias.pax_e}</dd></div>
-            <div className="flex justify-between gap-2 text-xs"><dt>Menores de 4 años</dt><dd>{ninos}</dd></div>
-          </>
+    <aside className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm" data-testid="resumen-vivo">
+      <div className={`bg-gradient-to-r from-[#0F4C29] to-[#16A34A] text-white ${compacto ? 'px-3 py-2' : 'px-4 py-3'}`}>
+        <p className="text-[11px] font-bold uppercase tracking-wider">Resumen en vivo</p>
+        <p className="mt-0.5 text-sm font-semibold">{destino?.nombre || 'Elige un destino'}</p>
+      </div>
+      <div className={compacto ? 'p-3' : 'p-4'}>
+        {destino ? (
+          <FotoDestino slug={destino.slug} nombre={destino.nombre} className={`w-full rounded-xl ${compacto ? 'h-16' : 'h-36'}`} />
+        ) : (
+          <div className={`flex items-center justify-center rounded-xl bg-[#F8FAFC] text-sm text-slate-400 ${compacto ? 'h-14' : 'h-28'}`}>
+            Elige un destino
+          </div>
         )}
-      </dl>
-      <p className="mt-4 text-xs uppercase tracking-wide text-slate-500">Total estimado</p>
-      <p className="text-2xl font-bold text-[#1A6B3A]">{money(totales.total)}</p>
+        <p className="mt-2 text-xs text-slate-500">{destino?.duracion || 'Duración por confirmar'}</p>
+        <dl className="mt-2 space-y-1 text-sm">
+          <div className="flex justify-between gap-2"><dt className="text-slate-500">Modalidad</dt><dd className="font-semibold">{tipoCompra?.nombre || '—'}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-slate-500">Personas / buses</dt><dd className="font-semibold">{totalPersonas || 0} · {buses || 0}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-slate-500">Categorías</dt><dd className="font-semibold">{asignadas} / {totalPersonas || 0}</dd></div>
+          {!compacto && (
+            <>
+              <div className="flex justify-between gap-2 text-xs"><dt>A / B</dt><dd>{categorias.pax_a} / {categorias.pax_b}</dd></div>
+              <div className="flex justify-between gap-2 text-xs"><dt>C / E</dt><dd>{categorias.pax_c} / {categorias.pax_e}</dd></div>
+              <div className="flex justify-between gap-2 text-xs"><dt>Menores de 4 años</dt><dd>{ninos}</dd></div>
+            </>
+          )}
+        </dl>
+        <div className={`rounded-xl bg-gradient-to-br from-[#0F4C29] via-[#14532D] to-[#16A34A] text-white shadow-lg shadow-emerald-700/15 ${compacto ? 'mt-2 p-2.5' : 'mt-4 p-3'}`}>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-white/80">Total estimado</p>
+          <p className={`font-extrabold tracking-tight ${compacto ? 'text-xl' : 'mt-1 text-2xl'}`}>{money(totales.total)}</p>
+        </div>
+      </div>
     </aside>
   )
 }
@@ -116,7 +123,6 @@ export default function CotizadorTurismoView({ onVolver }) {
   const [modalCorreo, setModalCorreo] = useState(false)
   const [envio, setEnvio] = useState({ nombre_destinatario: '', correo_destino: '' })
   const [pdfUrl, setPdfUrl] = useState(null)
-  const [resumenAbierto, setResumenAbierto] = useState(false)
 
   const cargar = useCallback(async () => {
     setCargando(true)
@@ -251,31 +257,39 @@ export default function CotizadorTurismoView({ onVolver }) {
   const resumenProps = { destino, tipoCompra, totalPersonas, capacidadBus, categorias, ninos, totales }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-[#F8FAFC] pb-36 text-[#0F172A]" data-testid="cotizador-turismo">
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <button type="button" onClick={onVolver} className="mb-2 text-sm font-semibold text-[#1A6B3A]">
-            ← Volver a Cotizaciones
-          </button>
-          <h1 className="text-2xl font-bold tracking-tight">Cotizar Plan Turístico</h1>
+    <div className="min-h-[calc(100vh-4rem)] bg-[#F8FAFC] pb-28 text-[#0F172A]" data-testid="cotizador-turismo">
+      <div className="page-banner page-banner-cotizaciones relative mb-4 overflow-hidden">
+        <HexagonPattern />
+        <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <button type="button" onClick={onVolver} className="mb-2 text-sm font-semibold text-[#1A6B3A]">
+              ← Volver a Cotizaciones
+            </button>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Cotizaciones / Plan Turístico</p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight">Cotizar Plan Turístico</h1>
+          </div>
+          <span className="inline-flex w-fit rounded-full border border-[#BBF7D0] bg-[#ECFDF5] px-3 py-1 text-xs font-bold text-[#166534]" data-testid="paso-indicador">
+            Paso {paso} de 4
+          </span>
         </div>
-        <p className="text-sm font-semibold text-[#1A6B3A]" data-testid="paso-indicador">Paso {paso} de 4</p>
       </div>
 
-      <div className="mb-5 flex items-center gap-2" data-testid="stepper-turismo">
-        {PASOS.map((p, idx) => (
-          <div key={p.n} className="flex min-w-0 flex-1 items-center gap-2">
-            <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-              paso === p.n ? 'bg-[#1A6B3A] text-white' : paso > p.n ? 'bg-emerald-100 text-[#1A6B3A]' : 'bg-white text-slate-400 border border-[#E5E7EB]'
-            }`}>
-              {p.n}
+      <div className="mb-5 rounded-2xl border border-[#E5E7EB] bg-white px-3 py-3 shadow-sm sm:px-4" data-testid="stepper-turismo">
+        <div className="flex items-center gap-2">
+          {PASOS.map((p, idx) => (
+            <div key={p.n} className="flex min-w-0 flex-1 items-center gap-2">
+              <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                paso === p.n ? 'bg-[#1A6B3A] text-white' : paso > p.n ? 'bg-[#ECFDF5] text-[#166534]' : 'border border-[#E5E7EB] bg-white text-slate-400'
+              }`}>
+                {paso > p.n ? '✓' : p.n}
+              </div>
+              <span className={`hidden truncate text-xs font-semibold sm:inline ${paso >= p.n ? 'text-[#0F172A]' : 'text-slate-400'}`}>
+                {p.titulo}
+              </span>
+              {idx < PASOS.length - 1 && <div className={`h-0.5 flex-1 ${paso > p.n ? 'bg-[#16A34A]' : 'bg-slate-200'}`} />}
             </div>
-            <span className={`hidden truncate text-xs font-semibold sm:inline ${paso >= p.n ? 'text-[#0F172A]' : 'text-slate-400'}`}>
-              {p.titulo}
-            </span>
-            {idx < PASOS.length - 1 && <div className={`h-0.5 flex-1 ${paso > p.n ? 'bg-[#1A6B3A]' : 'bg-slate-200'}`} />}
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
       {cargando ? (
@@ -283,31 +297,48 @@ export default function CotizadorTurismoView({ onVolver }) {
       ) : (
         <div className="grid gap-5 lg:grid-cols-[1.45fr_0.95fr]">
           <div>
+            <div className="mb-4 lg:hidden" data-testid="resumen-movil">
+              <ResumenVivo {...resumenProps} compacto />
+            </div>
+
             {paso === 1 && (
               <section data-testid="paso-destino">
                 <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                   Tarifas provisionales de referencia web. La estructura queda lista para conectar la base oficial de Turismo.
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {destinos.map((d) => (
-                    <button
-                      key={d.id}
-                      type="button"
-                      data-testid={`destino-${d.slug}`}
-                      onClick={() => setDestino(d)}
-                      className={`overflow-hidden rounded-2xl border bg-white text-left ${
-                        destino?.id === d.id ? 'border-[#1A6B3A] ring-2 ring-[#1A6B3A]/20' : 'border-[#E5E7EB]'
-                      }`}
-                    >
-                      <FotoDestino slug={d.slug} nombre={d.nombre} className="h-36 w-full" />
-                      <div className="p-3">
-                        <p className="text-[11px] font-semibold uppercase text-[#1A6B3A]">{d.tipo} · {d.duracion}</p>
-                        <h2 className="mt-1 text-base font-bold">{d.nombre}</h2>
-                        <p className="mt-1 line-clamp-2 text-sm text-slate-500">{d.descripcion}</p>
-                        <p className="mt-2 text-sm font-semibold text-[#1A6B3A]">Desde {money(tarifaDesde(d))}</p>
-                      </div>
-                    </button>
-                  ))}
+                  {destinos.map((d) => {
+                    const seleccionado = destino?.id === d.id
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        data-testid={`destino-${d.slug}`}
+                        onClick={() => setDestino(d)}
+                        className={`overflow-hidden rounded-2xl border bg-white text-left shadow-sm transition ${
+                          seleccionado ? 'border-[#16A34A] ring-2 ring-[#16A34A]/25' : 'border-[#E5E7EB] hover:border-[#16A34A]/50'
+                        }`}
+                      >
+                        <div className="relative">
+                          <FotoDestino slug={d.slug} nombre={d.nombre} className="h-40 w-full" />
+                          <span className="absolute left-3 top-3 rounded-full bg-[#0F4C29]/90 px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm">
+                            {d.duracion}
+                          </span>
+                          {seleccionado && (
+                            <span className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-[#16A34A] text-sm font-bold text-white shadow">
+                              ✓
+                            </span>
+                          )}
+                        </div>
+                        <div className="p-3">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#1A6B3A]">{d.tipo}</p>
+                          <h2 className="mt-1 text-base font-bold">{d.nombre}</h2>
+                          <p className="mt-1 line-clamp-2 text-sm text-slate-500">{d.descripcion}</p>
+                          <p className="mt-2 text-lg font-extrabold tracking-tight text-[#0F4C29]">Desde {money(tarifaDesde(d))}</p>
+                        </div>
+                      </button>
+                    )
+                  })}
                 </div>
               </section>
             )}
@@ -321,8 +352,8 @@ export default function CotizadorTurismoView({ onVolver }) {
                       type="button"
                       data-testid={`tipo-${tipo.id}`}
                       onClick={() => elegirTipo(tipo)}
-                      className={`rounded-2xl border bg-white p-4 text-left ${
-                        tipoCompra?.id === tipo.id ? 'border-[#1A6B3A] ring-2 ring-[#1A6B3A]/20' : 'border-[#E5E7EB]'
+                      className={`rounded-2xl border bg-white p-4 text-left shadow-sm ${
+                        tipoCompra?.id === tipo.id ? 'border-[#16A34A] ring-2 ring-[#16A34A]/25' : 'border-[#E5E7EB]'
                       }`}
                     >
                       <h2 className="text-base font-bold">{tipo.nombre}</h2>
@@ -331,7 +362,7 @@ export default function CotizadorTurismoView({ onVolver }) {
                     </button>
                   ))}
                 </div>
-                <div className="mt-4 rounded-2xl border border-[#E5E7EB] bg-white p-4">
+                <div className="mt-4 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm">
                   <label className="block text-sm">
                     <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                       Cantidad de personas
@@ -354,7 +385,7 @@ export default function CotizadorTurismoView({ onVolver }) {
 
             {paso === 3 && (
               <section data-testid="paso-categorias">
-                <div className="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800" data-testid="contador-asignadas">
+                <div className="mb-3 rounded-xl border border-[#BBF7D0] bg-[#ECFDF5] px-3 py-2 text-sm font-semibold text-[#166534]" data-testid="contador-asignadas">
                   Asignadas {sumaCategorias(categorias)} / {totalPersonas}
                 </div>
                 <div className="mb-3 grid gap-3 sm:grid-cols-2">
@@ -363,7 +394,7 @@ export default function CotizadorTurismoView({ onVolver }) {
                   <Contador label="Categoría C" value={categorias.pax_c} testId="cat-c" onChange={(v) => setCategorias((c) => ({ ...c, pax_c: v }))} />
                   <Contador label="Categoría E (Particulares)" value={categorias.pax_e} testId="cat-e" onChange={(v) => setCategorias((c) => ({ ...c, pax_e: v }))} />
                 </div>
-                <div className="mb-3 rounded-xl border border-[#E5E7EB] bg-white p-3">
+                <div className="mb-3 rounded-xl border border-[#E5E7EB] bg-white p-3 shadow-sm">
                   <Contador label="Niños menores de 4 años (solo seguro)" value={ninos} testId="ninos-seguro" onChange={setNinos} />
                 </div>
                 <div className={`rounded-xl px-3 py-2 text-sm ${diferencia === 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-orange-50 text-orange-800'}`} data-testid="validacion-categorias">
@@ -378,7 +409,7 @@ export default function CotizadorTurismoView({ onVolver }) {
 
             {paso === 4 && (
               <section data-testid="paso-cotizacion">
-                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4">
+                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block text-sm">
                       <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">A nombre de quién</span>
@@ -395,7 +426,7 @@ export default function CotizadorTurismoView({ onVolver }) {
                       data-testid="btn-generar-cotizacion"
                       disabled={!puedeSeguir() || guardando}
                       onClick={generar}
-                      className="mt-4 rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+                      className="btn-primary mt-4"
                     >
                       Generar cotización
                     </button>
@@ -403,7 +434,7 @@ export default function CotizadorTurismoView({ onVolver }) {
                 </div>
 
                 {cotizacion && (
-                  <div className="mt-4 rounded-2xl border border-[#E5E7EB] bg-white p-4 sm:p-5" data-testid="tarjeta-cotizacion">
+                  <div className="mt-4 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5" data-testid="tarjeta-cotizacion">
                     <p className="text-xs font-semibold text-[#1A6B3A]">{cotizacion.numero}</p>
                     <h2 className="text-xl font-bold">{cotizacion.destino_nombre}</h2>
                     <p className="text-sm text-slate-500">{cotizacion.cliente} · {cotizacion.tipo_compra_nombre} · {cotizacion.total_personas} personas</p>
@@ -434,10 +465,10 @@ export default function CotizadorTurismoView({ onVolver }) {
                     </div>
                     <p className="mt-3 text-right text-2xl font-bold text-[#1A6B3A]">{money(cotizacion.total)}</p>
                     <div className="mt-4 flex flex-wrap gap-2">
-                      <button type="button" data-testid="btn-ver-pdf" onClick={() => abrirPdf()} className="rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white">
+                      <button type="button" data-testid="btn-ver-pdf" onClick={() => abrirPdf()} className="btn-primary">
                         Ver PDF
                       </button>
-                      <button type="button" data-testid="btn-descargar-pdf" onClick={() => descargarPdf()} className="rounded-lg border border-[#1A6B3A] px-4 py-2 text-sm font-semibold text-[#1A6B3A]">
+                      <button type="button" data-testid="btn-descargar-pdf" onClick={() => descargarPdf()} className="btn-outline">
                         Descargar PDF
                       </button>
                       <button
@@ -450,7 +481,7 @@ export default function CotizadorTurismoView({ onVolver }) {
                           })
                           setModalCorreo(true)
                         }}
-                        className="rounded-lg border border-[#E5E7EB] px-4 py-2 text-sm font-semibold"
+                        className="btn-secondary"
                       >
                         Enviar / Reenviar correo
                       </button>
@@ -460,11 +491,11 @@ export default function CotizadorTurismoView({ onVolver }) {
               </section>
             )}
 
-            <div className="sticky bottom-20 z-20 mt-5 flex justify-between gap-2 rounded-2xl border border-[#E5E7EB] bg-white/95 p-3 shadow-sm backdrop-blur lg:bottom-4">
+            <div className="mt-5 flex justify-between gap-2 rounded-2xl border border-[#E5E7EB] bg-white p-3 shadow-sm" data-testid="nav-wizard">
               <button
                 type="button"
                 onClick={() => setPaso((p) => Math.max(1, p - 1))}
-                className="rounded-lg border border-[#E5E7EB] px-4 py-2 text-sm"
+                className="btn-secondary"
                 disabled={paso === 1}
               >
                 ← Anterior
@@ -475,7 +506,7 @@ export default function CotizadorTurismoView({ onVolver }) {
                   data-testid="btn-siguiente"
                   disabled={!puedeSeguir()}
                   onClick={() => setPaso((p) => p + 1)}
-                  className="rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+                  className="btn-primary"
                 >
                   Siguiente →
                 </button>
@@ -493,29 +524,21 @@ export default function CotizadorTurismoView({ onVolver }) {
         </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-[#E5E7EB] bg-white/95 p-3 shadow-lg backdrop-blur lg:hidden" data-testid="resumen-movil">
-        <button type="button" className="flex w-full items-center justify-between text-left" onClick={() => setResumenAbierto((v) => !v)}>
-          <span className="text-sm font-semibold">Total estimado</span>
-          <span className="text-lg font-bold text-[#1A6B3A]">{money(totales.total)}</span>
-        </button>
-        {resumenAbierto && <div className="mt-3"><ResumenVivo {...resumenProps} compacto /></div>}
-      </div>
-
       <section className="mt-8" data-testid="historial-turismo">
         <h2 className="mb-3 text-lg font-bold">Historial de cotizaciones turísticas</h2>
         <div className="space-y-2">
           {historial.map((item) => (
-            <div key={item.id} className="flex flex-col gap-2 rounded-xl border border-[#E5E7EB] bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div key={item.id} className="flex flex-col gap-2 rounded-xl border border-[#E5E7EB] bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
               <button type="button" className="text-left" onClick={() => abrirHistorial(item)}>
                 <p className="text-sm font-semibold">{item.numero} · {item.destino_nombre}</p>
                 <p className="text-xs text-slate-500">{item.cliente} · {money(item.total)}</p>
               </button>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="rounded-lg border px-3 py-1.5 text-xs font-semibold" onClick={() => abrirPdf(item.id)}>Ver PDF</button>
-                <button type="button" className="rounded-lg border px-3 py-1.5 text-xs font-semibold" onClick={() => descargarPdf(item)}>Descargar</button>
+                <button type="button" className="btn-secondary btn-sm" onClick={() => abrirPdf(item.id)}>Ver PDF</button>
+                <button type="button" className="btn-secondary btn-sm" onClick={() => descargarPdf(item)}>Descargar</button>
                 <button
                   type="button"
-                  className="rounded-lg border px-3 py-1.5 text-xs font-semibold"
+                  className="btn-secondary btn-sm"
                   onClick={() => {
                     setCotizacion(item)
                     setEnvio({
@@ -552,8 +575,8 @@ export default function CotizadorTurismoView({ onVolver }) {
                 </label>
               </div>
               <div className="flex justify-end gap-2 border-t border-[#E5E7EB] px-4 py-3">
-                <button type="button" onClick={requestClose} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
-                <button type="submit" className="rounded-lg bg-[#1A6B3A] px-3 py-2 text-sm font-semibold text-white">Enviar / Registrar</button>
+                <button type="button" onClick={requestClose} className="btn-secondary">Cancelar</button>
+                <button type="submit" className="btn-primary">Enviar / Registrar</button>
               </div>
             </form>
           )}
