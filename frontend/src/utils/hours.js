@@ -20,8 +20,8 @@ export function calcHours(inicio, fin) {
  */
 export function horarioEfectivoSolicitud(solicitud) {
   return {
-    inicio: solicitud?.hora_inicio_recreador || solicitud?.hora_inicio,
-    fin: solicitud?.hora_fin_recreador || solicitud?.hora_fin,
+    inicio: (solicitud?.hora_inicio_recreador || '').trim() || solicitud?.hora_inicio,
+    fin: (solicitud?.hora_fin_recreador || '').trim() || solicitud?.hora_fin,
   }
 }
 
@@ -37,8 +37,8 @@ export function formatHours(h) {
 }
 
 /** Suma de horas de una lista de eventos, con la misma regla que el acumulado semanal. */
-export function horasDelDia(eventos) {
-  return (eventos || []).reduce((sum, s) => sum + horasSolicitud(s), 0)
+export function horasDelDia(eventos, horasDe = horasSolicitud) {
+  return (eventos || []).reduce((sum, s) => sum + horasDe(s), 0)
 }
 
 /**
@@ -107,13 +107,13 @@ export function idsRecreadoresAsignados(solicitud) {
  * semanales y diarias con calcHours. La suma de los días de una fila
  * coincide con el total semanal de esa fila.
  */
-export function acumularHorasSemana(programadas) {
+export function acumularHorasSemana(programadas, horasDe = horasSolicitud) {
   const byRecreadorDay = {}
   const horasPorRecreador = {}
   const horasPorRecreadorDia = {}
 
   ;(programadas || []).forEach((s) => {
-    const hrs = horasSolicitud(s)
+    const hrs = horasDe(s)
     idsRecreadoresAsignados(s).forEach((recId) => {
       if (!byRecreadorDay[recId]) byRecreadorDay[recId] = {}
       if (!byRecreadorDay[recId][s.fecha_evento]) byRecreadorDay[recId][s.fecha_evento] = []

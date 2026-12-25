@@ -54,6 +54,7 @@ function CalendarDayLoader({
         onAsignar={onAsignar}
         onFinalizar={isRecreador ? onFinalizar : undefined}
         onCrearSolicitud={onCrearSolicitud}
+        mostrarJornadaRecreador={isAdmin || isRecreador}
       />
     </>
   )

@@ -111,6 +111,29 @@ describe('horas diarias por recreador', () => {
     assert.equal(byRecreadorDay[1]['2026-12-21'].length, 2)
     assert.equal(horasDelDia(byRecreadorDay[1]['2026-12-21']), horasPorRecreadorDia[1]['2026-12-21'])
   })
+
+  it('acumula con la jornada operativa del recreador cuando se inyecta el cálculo', () => {
+    const programadas = [
+      {
+        id: 1,
+        fecha_evento: '2026-12-21',
+        hora_inicio: '08:00',
+        hora_fin: '12:00',
+        hora_inicio_recreador: '09:00',
+        hora_fin_recreador: '12:00',
+        recreador_id: 1,
+      },
+    ]
+    const horasDe = (s) => {
+      const inicio = (s.hora_inicio_recreador || '').trim() || s.hora_inicio
+      const fin = (s.hora_fin_recreador || '').trim() || s.hora_fin
+      return calcHours(inicio, fin)
+    }
+    const { horasPorRecreador, horasPorRecreadorDia } = acumularHorasSemana(programadas, horasDe)
+    assert.equal(horasPorRecreadorDia[1]['2026-12-21'], 3)
+    assert.equal(horasPorRecreador[1], 3)
+    assert.equal(horasDelDia(programadas, horasDe), 3)
+  })
 })
 
 describe('umbrales de color de jornada diaria', () => {

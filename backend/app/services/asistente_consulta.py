@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.models.solicitud import Solicitud
 from app.models.user import User
-from app.services.horas_utils import calc_hours, rango_semana
+from app.services.horas_utils import calc_hours, calc_hours_recreador, rango_semana
 
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
          "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
@@ -407,10 +407,14 @@ def ejecutar(db: Session, user: User, f: Filtros) -> Dict[str, Any]:
                 claves = [s.categoria_origen or "(sin categoría)"]
             else:  # recreador
                 claves = [(r.full_name or r.username) for r in s.recreadores] or ["(sin asignar)"]
+            horas_grupo = (
+                calc_hours_recreador(s) if f.agrupar_por == "recreador"
+                else calc_hours(s.hora_inicio, s.hora_fin)
+            )
             for clave in claves:
                 g = grupos.setdefault(clave, {"n": 0, "horas": 0.0, "personas": set()})
                 g["n"] += 1
-                g["horas"] += calc_hours(s.hora_inicio, s.hora_fin)
+                g["horas"] += horas_grupo
                 g["personas"] |= {(r.full_name or r.username) for r in s.recreadores}
         filas = sorted(grupos.items(),
                        key=lambda kv: kv[1]["horas"] if f.agrupar_por == "dia" else kv[1]["n"],

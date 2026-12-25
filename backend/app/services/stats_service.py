@@ -7,6 +7,7 @@ from app.models.user import User
 from app.models.empresa import Empresa
 # Cálculo de horas centralizado (antes duplicado en este módulo y en horas_extra_service).
 from app.services.horas_utils import calc_hours as _calc_hours  # noqa: F401
+from app.services.horas_utils import horario_efectivo_recreador
 from app.services.solicitud_service import excluir_administrativas
 from app.core.estados import (
     ESTADO_CONGELADA,
@@ -68,10 +69,22 @@ def _suma_estados(conteos: Dict[str, int], estados) -> int:
     return sum(int(conteos.get(estado, 0)) for estado in estados)
 
 
-def _horas_de_query(query, estados=None) -> float:
+def _horas_de_query(query, estados=None, horario_recreador: bool = False) -> float:
     q = _agregable(query)
     if estados is not None:
         q = q.filter(Solicitud.estado.in_(list(estados)))
+    if horario_recreador:
+        filas = q.with_entities(
+            Solicitud.hora_inicio,
+            Solicitud.hora_fin,
+            Solicitud.hora_inicio_recreador,
+            Solicitud.hora_fin_recreador,
+        ).all()
+        total = 0.0
+        for hi, hf, hir, hfr in filas:
+            inicio, fin = horario_efectivo_recreador(hi, hf, hir, hfr)
+            total += _calc_hours(inicio, fin)
+        return total
     filas = q.with_entities(Solicitud.hora_inicio, Solicitud.hora_fin).all()
     return sum(_calc_hours(hi, hf) for hi, hf in filas)
 
@@ -134,7 +147,7 @@ def get_stats_recreador(
     filtered_q = _apply_filters(base_q, fecha_desde, fecha_hasta, tipo_servicio)
     conteos = _conteos_por(filtered_q, Solicitud.estado)
     tipo_count = _conteos_por(filtered_q, Solicitud.tipo_servicio)
-    horas_finalizadas = _horas_de_query(filtered_q, {"finalizado"})
+    horas_finalizadas = _horas_de_query(filtered_q, {"finalizado"}, horario_recreador=True)
 
     por_tipo = sorted(
         [{"tipo": k, "count": v} for k, v in tipo_count.items()],
@@ -164,7 +177,9 @@ def get_stats_recreador(
                 "ciudad": s.ciudad,
                 "observacion_final": s.observacion_final,
                 "fecha_finalizacion": s.fecha_finalizacion.isoformat() if s.fecha_finalizacion else None,
-                "horas": _calc_hours(s.hora_inicio, s.hora_fin),
+                "horas": _calc_hours(*horario_efectivo_recreador(
+                    s.hora_inicio, s.hora_fin, s.hora_inicio_recreador, s.hora_fin_recreador
+                )),
             }
             for s in finalizadas
         ],
@@ -635,6 +650,8 @@ def _filas_asignacion(db: Session, query):
             Solicitud.estado,
             Solicitud.hora_inicio,
             Solicitud.hora_fin,
+            Solicitud.hora_inicio_recreador,
+            Solicitud.hora_fin_recreador,
         )
         .join(Solicitud, Solicitud.id == asig.c.solicitud_id)
         .all()
@@ -643,7 +660,7 @@ def _filas_asignacion(db: Session, query):
 
 def _ranking_recreadores_admin(db: Session, query, recreador_id: Optional[int]) -> List[Dict[str, Any]]:
     recreadores_map: Dict[int, Dict] = {}
-    for rid, estado, hora_inicio, hora_fin in _filas_asignacion(db, query):
+    for rid, estado, hora_inicio, hora_fin, hora_inicio_recreador, hora_fin_recreador in _filas_asignacion(db, query):
         if not rid:
             continue
         if rid not in recreadores_map:
@@ -657,7 +674,10 @@ def _ranking_recreadores_admin(db: Session, query, recreador_id: Optional[int]) 
             }
         if estado == "finalizado":
             recreadores_map[rid]["finalizadas"] += 1
-            recreadores_map[rid]["horas"] += _calc_hours(hora_inicio, hora_fin)
+            inicio, fin = horario_efectivo_recreador(
+                hora_inicio, hora_fin, hora_inicio_recreador, hora_fin_recreador
+            )
+            recreadores_map[rid]["horas"] += _calc_hours(inicio, fin)
         elif estado == "programado":
             recreadores_map[rid]["programadas"] += 1
 
@@ -712,7 +732,7 @@ def _ranking_empresas_legacy(query) -> List[Dict[str, Any]]:
 
 def _ranking_recreadores(db: Session, query, recreador_id: Optional[int]) -> List[Dict[str, Any]]:
     recreadores_map: Dict[int, Dict[str, Any]] = {}
-    for rid, estado, hora_inicio, hora_fin in _filas_asignacion(db, query):
+    for rid, estado, hora_inicio, hora_fin, hora_inicio_recreador, hora_fin_recreador in _filas_asignacion(db, query):
         if not rid:
             continue
         if rid not in recreadores_map:
@@ -728,7 +748,10 @@ def _ranking_recreadores(db: Session, query, recreador_id: Optional[int]) -> Lis
         recreadores_map[rid]["total"] += 1
         if estado in ESTADOS_FINALIZADAS:
             recreadores_map[rid]["finalizadas"] += 1
-            recreadores_map[rid]["horas"] += _calc_hours(hora_inicio, hora_fin)
+            inicio, fin = horario_efectivo_recreador(
+                hora_inicio, hora_fin, hora_inicio_recreador, hora_fin_recreador
+            )
+            recreadores_map[rid]["horas"] += _calc_hours(inicio, fin)
         elif estado in ESTADOS_PROGRAMADAS:
             recreadores_map[rid]["programadas"] += 1
 

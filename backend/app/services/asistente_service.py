@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 from app.models.cotizacion import Cotizacion, Producto
 from app.models.solicitud import Solicitud
 from app.models.user import User
-from app.services.horas_utils import LIMITE_HORAS_SEMANALES, calc_hours, rango_semana
+from app.services.horas_utils import LIMITE_HORAS_SEMANALES, calc_hours, calc_hours_recreador, rango_semana
 
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
@@ -792,7 +792,7 @@ def _menos_carga(db: Session, user: User, pregunta: str) -> Dict[str, Any]:
         for r in s.recreadores:
             if r.id in conteo:
                 conteo[r.id] += 1
-                horas[r.id] += calc_hours(s.hora_inicio, s.hora_fin)
+                horas[r.id] += calc_hours_recreador(s)
     ordenados = sorted(recreadores, key=lambda u: (conteo[u.id], horas[u.id], _nombre(u)))
     items = [{"titulo": _nombre(u), "subtitulo": f"{conteo[u.id]} actividades · {round(horas[u.id], 1)} h",
               "meta": "Menor carga" if i == 0 else "", "estado": "libre" if conteo[u.id] == 0 else None}

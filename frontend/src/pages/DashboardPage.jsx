@@ -377,7 +377,7 @@ export default function DashboardPage() {
     return () => clearTimeout(t)
   }, [search])
 
-  const handleEstadoChange = async (id, estado, recreadorIds = null, tipoHoraExtra = null, horasExtra = null, motivo = null) => {
+  const handleEstadoChange = async (id, estado, recreadorIds = null, tipoHoraExtra = null, horasExtra = null, motivo = null, horario = null) => {
     try {
       const body = { estado }
       if (recreadorIds?.length) body.recreador_ids = recreadorIds
@@ -385,7 +385,13 @@ export default function DashboardPage() {
       // Clasificación del exceso por recreador: [{recreador_id, tipo, horas}]
       if (horasExtra?.length) body.horas_extra = horasExtra
       if (motivo) body.motivo = motivo
+      if (horario?.hora_inicio_recreador && horario?.hora_fin_recreador) {
+        body.hora_inicio_recreador = horario.hora_inicio_recreador
+        body.hora_fin_recreador = horario.hora_fin_recreador
+        if (horario.motivo_cambio_horario) body.motivo_cambio_horario = horario.motivo_cambio_horario
+      }
       await api.patch(`/solicitudes/${id}/estado`, body)
+      window.dispatchEvent(new Event('solicitudes:changed'))
       // El cambio puede sacar la fila del filtro actual: se recarga desde el servidor
       await refrescar()
       notify.success(`Estado actualizado: ${ESTADO_CONFIG[estado]?.label || estado}`)
@@ -821,6 +827,7 @@ export default function DashboardPage() {
       {detailTarget && (
         <SolicitudDetailModal
           solicitud={detailTarget}
+          mostrarJornadaRecreador={isAdmin || isRecreador}
           onClose={() => setDetailTarget(null)}
           onCambiarEstado={isAdmin && !rechazoReprogramacionPendiente(detailTarget)
             ? (sol) => { setDetailTarget(null); setEstadoTarget(sol) }

@@ -275,6 +275,8 @@ def _serial_solicitud(
         "fecha_legible": fecha_legible(sol.fecha_evento),
         "hora_inicio": sol.hora_inicio,
         "hora_fin": sol.hora_fin,
+        "hora_inicio_recreador": sol.hora_inicio_recreador,
+        "hora_fin_recreador": sol.hora_fin_recreador,
         "ciudad": sol.ciudad,
         "direccion": sol.direccion,
         "lugar": sol.direccion,

@@ -11,6 +11,7 @@ from app.models.hora_extra import HoraExtraManual
 from app.services.horas_utils import (
     to_minutes as _to_minutes,
     calc_hours,
+    horario_efectivo_de,
     horas_solapadas as _horas_solapadas,
     LIMITE_HORAS_SEMANALES,
 )
@@ -85,7 +86,8 @@ def get_horas_recreador(
             fecha_dt = datetime.strptime(s.fecha_evento, "%Y-%m-%d").date()
         except Exception:
             continue
-        clasif = clasificar_horas(fecha_dt, s.hora_inicio, s.hora_fin)
+        inicio_rec, fin_rec = horario_efectivo_de(s)
+        clasif = clasificar_horas(fecha_dt, inicio_rec, fin_rec)
         lugar = _lugar_solicitud(s)
         for categoria, horas in clasif.items():
             if horas <= 0:
@@ -95,8 +97,8 @@ def get_horas_recreador(
                 "origen": "solicitud",
                 "id": s.id,
                 "fecha": s.fecha_evento,
-                "hora_inicio": s.hora_inicio,
-                "hora_fin": s.hora_fin,
+                "hora_inicio": inicio_rec,
+                "hora_fin": fin_rec,
                 "empresa": s.empresa,
                 "lugar": lugar,
                 "categoria": categoria,
