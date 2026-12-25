@@ -103,7 +103,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
   return (
     <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={saving}>
       {({ requestClose }) => (
-      <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-lg max-h-[90dvh] animate-in fade-in zoom-in duration-200 overflow-hidden flex flex-col">
+      <div className="modal-panel relative bg-white rounded-md border border-ink-200 w-full max-w-full sm:max-w-lg max-h-[90dvh] animate-in fade-in zoom-in duration-200 overflow-hidden overflow-x-hidden flex flex-col">
         {/* Header */}
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-6 py-4 shrink-0">
           <div className="flex items-center justify-between">

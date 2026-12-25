@@ -285,6 +285,21 @@ def test_cotizador_recibe_vista_de_cotizaciones_sin_solicitudes_ajenas(client, d
     assert "Pendientes por aprobar" not in texto
 
 
+def test_bandeja_incluye_servicio_fecha_y_hora(client, db, mundo):
+    _sembrar(db, mundo)
+    data = _home(client, "admin")
+    items = (data.get("bandeja") or {}).get("items") or []
+    assert items, "La bandeja del admin debe listar pendientes"
+    con_solicitud = [i for i in items if i.get("solicitud_id")]
+    assert con_solicitud
+    muestra = con_solicitud[0]
+    assert muestra.get("tipo_servicio")
+    assert muestra.get("fecha_evento")
+    assert muestra.get("hora_inicio")
+    assert muestra["tipo_servicio"] in (muestra.get("detalle") or "")
+    assert muestra["hora_inicio"] in (muestra.get("detalle") or "")
+
+
 def test_payload_no_incluye_estado_congelada(client, db, mundo):
     _sembrar(db, mundo)
     for username in ("admin", "jefe", "promo1", "recre1", "cotiza", "gestor1"):

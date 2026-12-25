@@ -1023,6 +1023,18 @@ def _cargar_timeline(
     }
 
 
+def _detalle_bandeja(
+    tipo_servicio: Optional[str],
+    fecha_legible_valor: Optional[str],
+    hora_inicio: Optional[str],
+    fallback: Optional[str] = None,
+) -> str:
+    partes = [p for p in (tipo_servicio, fecha_legible_valor, hora_inicio) if p]
+    if partes:
+        return " · ".join(str(p) for p in partes)
+    return fallback or ""
+
+
 def _bandeja_desde_alertas(data: Dict[str, Any], perfil: str) -> Dict[str, Any]:
     items: List[Dict[str, Any]] = []
     for alerta in data.get("alertas") or []:
@@ -1042,10 +1054,18 @@ def _bandeja_desde_alertas(data: Dict[str, Any], perfil: str) -> Dict[str, Any]:
         detalle_items = alerta.get("items") or []
         if detalle_items:
             for det in detalle_items[:3]:
+                tipo = det.get("tipo_servicio")
+                fecha_txt = det.get("fecha_legible") or det.get("fecha_evento")
+                hora = det.get("hora_inicio")
                 items.append({
                     "id": f"{alerta['id']}-{det.get('id')}",
                     "titulo": det.get("empresa") or alerta.get("titulo"),
-                    "detalle": det.get("tipo_servicio") or alerta.get("detalle"),
+                    "detalle": _detalle_bandeja(tipo, fecha_txt, hora, alerta.get("detalle")),
+                    "tipo_servicio": tipo,
+                    "fecha_evento": det.get("fecha_evento"),
+                    "fecha_legible": det.get("fecha_legible"),
+                    "hora_inicio": hora,
+                    "hora_fin": det.get("hora_fin"),
                     "prioridad": prioridad,
                     "accion": accion,
                     "destino": alerta.get("destino") or {},
@@ -1066,10 +1086,23 @@ def _bandeja_desde_alertas(data: Dict[str, Any], perfil: str) -> Dict[str, Any]:
         for cot in (data.get("cotizaciones") or {}).get("items") or []:
             if len(items) >= LIMITE_BANDEJA:
                 break
+            fecha_tentativa = cot.get("fecha_tentativa")
+            fecha_txt = fecha_legible(fecha_tentativa) if fecha_tentativa else None
+            linea = cot.get("linea_label")
             items.append({
                 "id": f"cot-{cot['id']}",
                 "titulo": cot.get("empresa"),
-                "detalle": f"{cot.get('linea_label')} · {cot.get('pax')} PAX · {cot.get('dias_desde_radicacion')} d",
+                "detalle": _detalle_bandeja(
+                    linea,
+                    fecha_txt,
+                    None,
+                    f"{linea} · {cot.get('pax')} PAX · {cot.get('dias_desde_radicacion')} d",
+                ),
+                "tipo_servicio": linea,
+                "fecha_evento": fecha_tentativa,
+                "fecha_legible": fecha_txt,
+                "hora_inicio": None,
+                "hora_fin": None,
                 "prioridad": "Vence hoy" if cot.get("urgente") else "Pendiente",
                 "accion": "Responder",
                 "destino": {"tab": "cotizaciones"},

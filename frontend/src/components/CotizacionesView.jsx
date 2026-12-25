@@ -635,7 +635,7 @@ export default function CotizacionesView() {
           <form
             onSubmit={crear}
             data-testid="modal-nueva-cotizacion"
-            className="modal-card max-w-lg rounded-2xl bg-white shadow-xl"
+            className="modal-card modal-panel max-w-lg rounded-2xl bg-white shadow-xl overflow-x-hidden"
           >
             <div className="modal-card-header flex items-start justify-between gap-3 border-b border-[#E5E7EB] px-4 py-3 sm:px-6 sm:py-4">
               <h3 id="nueva-cotizacion" className="min-w-0 text-lg font-bold leading-snug">Nueva solicitud de cotización</h3>
