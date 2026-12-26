@@ -1,6 +1,7 @@
 import useAuth from '../hooks/useAuth'
 import { etiquetaCargoUsuario } from '../utils/userDirectory'
 import ThemeToggler from './ui/ThemeToggler'
+import NotificationBell from './NotificationBell'
 import logo from '../assets/logo-comfenalco.svg'
 
 export default function AppTopbar() {
@@ -14,18 +15,18 @@ export default function AppTopbar() {
         <img
           src={logo}
           alt="Comfenalco Tolima"
-          className="h-8 w-8 shrink-0 rounded bg-white p-0.5 object-contain"
+          className="h-8 w-8 shrink-0 rounded-md bg-white p-0.5 object-contain"
         />
         <div className="min-w-0">
           <p
-            className="truncate text-sm font-semibold leading-tight text-[var(--cf-text)]"
+            className="truncate text-sm font-semibold leading-tight text-white"
             data-testid="topbar-user-name"
             title={nombre}
           >
             {nombre}
           </p>
           <p
-            className="truncate text-xs leading-tight text-[var(--cf-muted)]"
+            className="truncate text-xs leading-tight text-slate-300"
             data-testid="topbar-user-cargo"
             title={cargo}
           >
@@ -33,7 +34,10 @@ export default function AppTopbar() {
           </p>
         </div>
       </div>
-      <ThemeToggler />
+      <div className="flex items-center gap-2 shrink-0">
+        <NotificationBell variant="desktop" />
+        <ThemeToggler />
+      </div>
     </div>
   )
 }

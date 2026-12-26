@@ -6,16 +6,9 @@ import ConfirmModal from './ui/ConfirmModal'
 import { getErrorMessage } from '../utils/apiError'
 import { notify } from '../utils/notify'
 import EmpresaPanel360 from './EmpresaPanel360'
-import useAuth from '../hooks/useAuth'
-import HexagonPattern from './ui/HexagonPattern'
+import { useVistaPanelOpcional } from '../contexts/VistaPanelContext'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
-
-function greeting() {
-  const h = new Date().getHours()
-  if (h < 12) return 'Buenos días'
-  if (h < 18) return 'Buenas tardes'
-  return 'Buenas noches'
-}
 
 const EmpresaModal = lazy(() => import('./EmpresaModal'))
 const SucursalModal = lazy(() => import('./SucursalModal'))
@@ -94,14 +87,16 @@ function BadgePerfil({ completo, oscuro = false }) {
 }
 
 export default function EmpresasView({ soloCrear = false }) {
-  const { user } = useAuth()
-  const nombre = user?.full_name?.split(' ')[0] || user?.username || ''
+  const panel = useVistaPanelOpcional()
   const [empresas, setEmpresas] = useState([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
   const [editando, setEditando] = useState(null)
   const [error, setError] = useState(null)
-  const [seleccionadaId, setSeleccionadaId] = useState(null)
+  const [seleccionadaId, setSeleccionadaId] = useState(() => {
+    const id = Number(panel?.estado.empresa)
+    return Number.isFinite(id) && id > 0 ? id : null
+  })
   const [detalleMovil, setDetalleMovil] = useState(false)
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState('todas')
@@ -109,7 +104,7 @@ export default function EmpresasView({ soloCrear = false }) {
   const [cambioEstado, setCambioEstado] = useState(null)
   const [guardandoEstado, setGuardandoEstado] = useState(false)
   const [copiado, setCopiado] = useState(false)
-  const [pestana, setPestana] = useState('resumen')
+  const [pestana, setPestana] = useState(() => panel?.estado.pestana || 'resumen')
 
   const fetchEmpresas = useCallback(async (preferId = null) => {
     setLoading(true)
@@ -118,7 +113,8 @@ export default function EmpresasView({ soloCrear = false }) {
       const { data } = await api.get('/empresas/')
       setEmpresas(data)
       setSeleccionadaId((actual) => {
-        const objetivo = preferId || actual
+        const desdeUrl = Number(panel?.estado.empresa)
+        const objetivo = preferId || actual || (Number.isFinite(desdeUrl) ? desdeUrl : null)
         if (objetivo && data.some((e) => e.id === objetivo)) return objetivo
         return data[0]?.id ?? null
       })
@@ -130,6 +126,13 @@ export default function EmpresasView({ soloCrear = false }) {
   }, [])
 
   useEffect(() => { fetchEmpresas() }, [fetchEmpresas])
+
+  useEffect(() => {
+    if (!panel || panel.tab !== 'empresas') return
+    const id = Number(panel.estado.empresa)
+    if (Number.isFinite(id) && id > 0) setSeleccionadaId(id)
+    if (panel.estado.pestana) setPestana(panel.estado.pestana)
+  }, [panel, panel?.tab, panel?.estado.empresa, panel?.estado.pestana])
 
   const conteos = useMemo(() => ({
     todas: empresas.length,
@@ -164,6 +167,16 @@ export default function EmpresasView({ soloCrear = false }) {
     setDetalleMovil(true)
     setCopiado(false)
     setPestana('resumen')
+    panel?.navegar({ vista: 'empresas', empresa: String(emp.id), pestana: 'resumen' })
+  }
+
+  const cambiarPestana = (siguiente) => {
+    setPestana(siguiente)
+    panel?.navegar({
+      vista: 'empresas',
+      empresa: seleccionadaId ? String(seleccionadaId) : '',
+      pestana: siguiente,
+    })
   }
 
   const copiarCelular = async (celular) => {
@@ -397,7 +410,7 @@ export default function EmpresasView({ soloCrear = false }) {
         empresa={seleccionada}
         sucursales={sucursales}
         pestana={pestana}
-        setPestana={setPestana}
+        setPestana={cambiarPestana}
         onNuevaSucursal={() => setSucursalModal({ empresa: seleccionada, sucursal: null })}
         onEditarSucursal={(suc) => setSucursalModal({ empresa: seleccionada, sucursal: suc })}
         onCambioEstado={(suc) => setCambioEstado({ empresa: seleccionada, sucursal: suc })}
@@ -410,30 +423,20 @@ export default function EmpresasView({ soloCrear = false }) {
 
   return (
     <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]" data-testid="empresas-panel">
-      <header
-        className="relative overflow-hidden text-white px-3 sm:px-6 pt-4 pb-12 sm:pt-6 sm:pb-16"
-        style={{ backgroundColor: '#0B1220' }}
-      >
-        <HexagonPattern />
-        <div className="relative z-10 max-w-[1600px] mx-auto">
-          <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm text-slate-300">{greeting()}, {nombre}</p>
-              <h1 className="text-xl sm:text-3xl font-bold tracking-tight mt-0.5 sm:mt-1">Empresas</h1>
-              <p className="text-[11px] sm:text-xs text-slate-400 mt-1 sm:mt-2 max-w-xl">
-                Consulta el directorio, sucursales y el perfil 360 de cada empresa afiliada.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={abrirCrear}
-              className="inline-flex items-center gap-1.5 self-start rounded-md bg-[#16A34A] hover:bg-[#1A6B3A] px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white"
-            >
-              + Registrar
-            </button>
-          </div>
-        </div>
-      </header>
+      <ExecutivePageHeader
+        title="Empresas"
+        subtitle="Consulta el directorio, sucursales y el perfil 360 de cada empresa afiliada."
+        maxWidthClass="max-w-[1600px]"
+        actions={(
+          <button
+            type="button"
+            onClick={abrirCrear}
+            className="inline-flex items-center gap-1.5 self-start rounded-md bg-[#16A34A] hover:bg-[#1A6B3A] px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white"
+          >
+            + Registrar
+          </button>
+        )}
+      />
 
       <div className="relative z-10 max-w-[1600px] mx-auto px-3 sm:px-6 -mt-8 sm:-mt-10 pb-24">
       {error && (

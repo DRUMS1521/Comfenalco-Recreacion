@@ -172,16 +172,27 @@ def asegurar_cotizaciones_eventos() -> None:
         jefe = db.query(User).filter(User.is_super_admin == True).first()  # noqa: E712
         if not jefe:
             jefe = db.query(User).filter(User.is_admin == True).first()  # noqa: E712
-        password_hash = get_password_hash(_password())
-        cotizador = _asegurar_usuario(
-            db, "andrea.armero", "Andrea Armero", "Persona de Cotizaciones",
-            password_hash=password_hash, is_cotizador=True,
-        )
-        promotor = _asegurar_usuario(
-            db, "jessica.barrios", "Jessica Barrios", "Promotor Comercial",
-            password_hash=password_hash, is_promotor=True,
-        )
+        password = _password()
+        if not password:
+            logger.warning(
+                "SEED_PASSWORD_DEFAULT vacía: se omite la creación de usuarios demo de cotizaciones."
+            )
+            cotizador = db.query(User).filter(User.username == "andrea.armero").first()
+            promotor = db.query(User).filter(User.username == "jessica.barrios").first()
+        else:
+            password_hash = get_password_hash(password)
+            cotizador = _asegurar_usuario(
+                db, "andrea.armero", "Andrea Armero", "Persona de Cotizaciones",
+                password_hash=password_hash, is_cotizador=True,
+            )
+            promotor = _asegurar_usuario(
+                db, "jessica.barrios", "Jessica Barrios", "Promotor Comercial",
+                password_hash=password_hash, is_promotor=True,
+            )
         db.commit()
+
+        if not cotizador or not promotor:
+            return
 
         if db.query(CotizacionEvento).count() > 0:
             return

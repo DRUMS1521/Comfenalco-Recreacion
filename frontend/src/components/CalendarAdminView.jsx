@@ -1,12 +1,15 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import api from '../services/api'
 import { formatHora } from '../utils/timeFormat'
-import { horarioRecreador, horasRecreador, jornadaRecreadorAjustada } from '../utils/horarioAjustado'
-import { calcHours, getMondayOfDate as getMondayOf, toYMD } from '../utils/hours'
+import { horarioRecreador, horasRecreador } from '../utils/horarioAjustado'
+import { nombreEmpresaSinNit } from '../utils/empresa'
+import { acumularHorasSemana, formatHours, getMondayOfDate as getMondayOf, toYMD } from '../utils/hours'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
+import DailyHoursHeader from './DailyHoursHeader'
+import WeekHeatmap from './WeekHeatmap'
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const DIAS_FULL   = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
@@ -17,22 +20,19 @@ const MESES_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Ag
 function EventCard({ sol, onClick }) {
   const jornada = horarioRecreador(sol)
   const dur = horasRecreador(sol)
+  const empresa = nombreEmpresaSinNit(sol.empresa)
   return (
     <button
       onClick={() => onClick(sol)}
-      className="w-full text-left bg-primary-800 hover:bg-primary-900 text-white rounded-md px-2 py-1.5 text-[11px] transition-colors mb-1 last:mb-0"
+      data-testid="cronograma-evento"
+      className="cronograma-evento-card w-full min-w-0 max-w-full overflow-hidden whitespace-normal break-words text-left bg-primary-800 hover:bg-primary-900 text-white rounded-md px-2 py-1.5 text-[11px] transition-colors mb-1 last:mb-0"
     >
-      <p className="font-bold truncate leading-tight">{sol.empresa}</p>
+      <p className="font-bold leading-tight line-clamp-2 break-words">{empresa}</p>
+      <p className="text-primary-300 truncate leading-tight text-[10px]">{sol.tipo_servicio}</p>
       <p className="text-primary-200 truncate leading-tight">
         {formatHora(jornada.inicio)}–{formatHora(jornada.fin)}
-        {dur > 0 && <span className="ml-1 text-primary-300">({dur % 1 === 0 ? dur : dur.toFixed(1)}h)</span>}
+        {dur > 0 && <span className="text-primary-300"> ({dur % 1 === 0 ? dur : dur.toFixed(1)}h)</span>}
       </p>
-      {jornadaRecreadorAjustada(sol) && (
-        <p className="text-primary-300 truncate leading-tight text-[10px]">
-          Evento {formatHora(sol.hora_inicio)}–{formatHora(sol.hora_fin)}
-        </p>
-      )}
-      <p className="text-primary-300 truncate leading-tight text-[10px]">{sol.tipo_servicio}</p>
     </button>
   )
 }
@@ -42,10 +42,25 @@ function EmptyCell() {
   return <div className="min-h-[52px]" />
 }
 
-export default function CalendarAdminView({ onVerDetalle }) {
-  const [weekStart, setWeekStart] = useState(() => getMondayOf(new Date()))
+function fechaADate(fecha) {
+  if (!fecha) return null
+  if (fecha instanceof Date) return fecha
+  const [y, m, d] = String(fecha).slice(0, 10).split('-').map(Number)
+  return new Date(y, (m || 1) - 1, d || 1)
+}
+
+export default function CalendarAdminView({ onVerDetalle, fecha, onFechaChange }) {
+  const [weekInterna, setWeekInterna] = useState(() => getMondayOf(new Date()))
+  const weekStart = fecha ? getMondayOf(fechaADate(fecha)) : weekInterna
+  const setWeekStart = (valor) => {
+    const siguiente = typeof valor === 'function' ? valor(weekStart) : valor
+    if (onFechaChange) onFechaChange(siguiente)
+    else setWeekInterna(siguiente)
+  }
   const [recreadores, setRecreadores] = useState([])
   const [loadingRec, setLoadingRec] = useState(true)
+  const [selectedDay, setSelectedDay] = useState(null)
+  const tableWrapRef = useRef(null)
 
   // Cargar lista de recreadores
   useEffect(() => {
@@ -65,41 +80,49 @@ export default function CalendarAdminView({ onVerDetalle }) {
   const prevWeek = () => {
     const d = new Date(weekStart)
     d.setDate(d.getDate() - 7)
+    setSelectedDay(null)
     setWeekStart(d)
   }
   const nextWeek = () => {
     const d = new Date(weekStart)
     d.setDate(d.getDate() + 7)
+    setSelectedDay(null)
     setWeekStart(d)
   }
-  const goToday = () => setWeekStart(getMondayOf(new Date()))
+  const goToday = () => {
+    setSelectedDay(null)
+    setWeekStart(getMondayOf(new Date()))
+  }
+
+  const scrollToDay = (ymd) => {
+    setSelectedDay(ymd)
+    const wrap = tableWrapRef.current
+    if (!wrap) return
+    const col = wrap.querySelector(`[data-day-col="${ymd}"]`)
+    const sticky = wrap.querySelector('[data-sticky-recreador]')
+    if (!col) return
+    const wrapRect = wrap.getBoundingClientRect()
+    const colRect = col.getBoundingClientRect()
+    const stickyWidth = sticky ? sticky.getBoundingClientRect().width : 0
+    const nextLeft = wrap.scrollLeft + (colRect.left - wrapRect.left) - stickyWidth
+    wrap.scrollTo({ left: Math.max(0, nextLeft), behavior: 'smooth' })
+  }
 
   // Solicitudes programadas de esta semana (se piden al servidor por rango:
   // antes se filtraban en el navegador sobre la lista completa)
   const weekDayStrings = weekDays.map(toYMD)
   const { solicitudes, cargando, error, recargar } = useSolicitudesRango(weekDayStrings[0], weekDayStrings[6])
   const programadas = solicitudes.filter(
-    (s) => s.estado === 'programado' && weekDayStrings.includes(s.fecha_evento)
+    (s) => (s.estado === 'programado' || s.estado === 'cancelacion por aprobar') && weekDayStrings.includes(s.fecha_evento)
   )
 
   // Índice: recreador_id → día → [solicitudes]
-  // Una solicitud aparece en la fila de CADA recreador asignado
-  const byRecreadorDay = {}
-  const horasPorRecreador = {}
-
-  programadas.forEach((s) => {
-    const ids = s.recreadores_asignados?.length
-      ? s.recreadores_asignados.map((r) => r.id)
-      : s.recreador_id ? [s.recreador_id] : []
-
-    ids.forEach((recId) => {
-      if (!byRecreadorDay[recId]) byRecreadorDay[recId] = {}
-      if (!byRecreadorDay[recId][s.fecha_evento]) byRecreadorDay[recId][s.fecha_evento] = []
-      byRecreadorDay[recId][s.fecha_evento].push(s)
-      const hrs = horasRecreador(s)
-      horasPorRecreador[recId] = (horasPorRecreador[recId] || 0) + hrs
-    })
-  })
+  // Una solicitud aparece en la fila de CADA recreador asignado.
+  // Las horas diarias y semanales usan la jornada operativa del recreador.
+  const { byRecreadorDay, horasPorRecreador, horasPorRecreadorDia } = acumularHorasSemana(
+    programadas,
+    horasRecreador,
+  )
 
   const LIMITE_HORAS = 42
 
@@ -168,21 +191,29 @@ export default function CalendarAdminView({ onVerDetalle }) {
           <p className="text-sm">No hay recreadores registrados</p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-ink-200">
-          <table className="w-full border-collapse min-w-[640px]">
+        <div ref={tableWrapRef} className="cronograma-semanal overflow-x-auto rounded-md" data-testid="cronograma-semanal">
+          <table className="cronograma-semanal-table">
+            <colgroup>
+              <col className="cronograma-col-recreador" />
+              {weekDays.map((day) => (
+                <col key={toYMD(day)} className="cronograma-col-dia" />
+              ))}
+            </colgroup>
             <thead>
-              <tr className="bg-ink-50">
+              <tr>
                 {/* Columna de recreadores */}
-                <th className="text-left px-3 py-2.5 text-xs font-bold text-ink-500 uppercase tracking-wider border-b border-ink-200 w-32 sticky left-0 bg-ink-50 z-10">
+                <th data-sticky-recreador className="cronograma-head-cell cronograma-recreador-cell text-left px-2 py-2.5 text-xs font-bold text-ink-500 uppercase tracking-wider sticky left-0 z-10">
                   Recreador
                 </th>
                 {/* Columnas de días */}
                 {weekDays.map((day, idx) => {
                   const ymd = toYMD(day)
                   const isHoy = ymd === today
+                  const isSelected = selectedDay === ymd
                   return (
                     <th key={ymd}
-                      className={`px-2 py-2 text-center border-b border-ink-200 min-w-[110px] ${isHoy ? 'bg-primary-50' : ''}`}>
+                      data-day-col={ymd}
+                      className={`cronograma-head-cell px-2 py-2 text-center ${isHoy ? 'is-hoy' : ''} ${isSelected ? 'cronograma-day-selected' : ''}`}>
                       <p className={`text-xs font-bold uppercase tracking-wide ${isHoy ? 'text-primary-800' : 'text-ink-500'}`}>
                         {DIAS_SEMANA[idx]}
                       </p>
@@ -200,17 +231,27 @@ export default function CalendarAdminView({ onVerDetalle }) {
                 const tareasPorDia = byRecreadorDay[rec.id] || {}
                 const tieneTareas = Object.keys(tareasPorDia).length > 0
                 const horas = horasPorRecreador[rec.id] || 0
-                const horasDisplay = horas % 1 === 0 ? horas : horas.toFixed(1)
+                const horasDisplay = formatHours(horas)
                 const pct = Math.min((horas / LIMITE_HORAS) * 100, 100)
                 const barColor = horas >= LIMITE_HORAS ? 'bg-red-500' : horas >= LIMITE_HORAS * 0.8 ? 'bg-yellow-400' : 'bg-green-500'
                 const textColor = horas >= LIMITE_HORAS ? 'text-red-600' : horas >= LIMITE_HORAS * 0.8 ? 'text-yellow-600' : 'text-ink-500'
+                const heatmapDays = weekDayStrings.map((ymd) => ({
+                  ymd,
+                  hours: horasPorRecreadorDia[rec.id]?.[ymd] || 0,
+                }))
+                const filaPar = rIdx % 2 === 0
                 return (
-                  <tr key={rec.id}
-                    className={`border-b border-ink-100 last:border-b-0 ${rIdx % 2 === 0 ? 'bg-white' : 'bg-ink-50'}`}>
+                  <tr
+                    key={rec.id}
+                    data-testid="cronograma-recreador-row"
+                    data-row-parity={filaPar ? 'even' : 'odd'}
+                    data-has-tareas={tieneTareas ? 'true' : 'false'}
+                    className={`cronograma-recreador-row ${filaPar ? 'is-even' : 'is-odd'} ${tieneTareas ? 'has-tareas' : 'no-tareas'}`}
+                  >
 
                     {/* Nombre del recreador */}
-                    <td className={`px-3 py-2 sticky left-0 z-10 border-r border-ink-100 ${rIdx % 2 === 0 ? 'bg-white' : 'bg-ink-50'}`}>
-                      <div className="flex items-center gap-2">
+                    <td data-sticky-recreador className="cronograma-recreador-cell px-2 py-2 sticky left-0 z-10">
+                      <div className="flex items-center gap-1.5">
                         <div className="w-7 h-7 rounded-full bg-primary-100 flex items-center justify-center shrink-0">
                           <span className="text-primary-700 text-xs font-bold">
                             {rec.full_name?.charAt(0) || rec.username.charAt(0).toUpperCase()}
@@ -223,7 +264,7 @@ export default function CalendarAdminView({ onVerDetalle }) {
                           {tieneTareas ? (
                             <>
                               <p className={`text-[10px] font-medium leading-tight ${textColor}`}>
-                                {horasDisplay} / {LIMITE_HORAS} hrs
+                                {horasDisplay} / {LIMITE_HORAS}h
                               </p>
                               <div className="w-full bg-ink-100 rounded-full h-1 mt-0.5">
                                 <div className={`h-1 rounded-full transition-all ${barColor}`} style={{ width: `${pct}%` }} />
@@ -234,21 +275,35 @@ export default function CalendarAdminView({ onVerDetalle }) {
                           )}
                         </div>
                       </div>
+                      <WeekHeatmap
+                        days={heatmapDays}
+                        selectedYmd={selectedDay}
+                        onSelectDay={scrollToDay}
+                      />
                     </td>
 
                     {/* Celda por cada día */}
                     {weekDays.map((day) => {
                       const ymd = toYMD(day)
                       const isHoy = ymd === today
+                      const isSelected = selectedDay === ymd
                       const eventos = tareasPorDia[ymd] || []
+                      const horasDia = horasPorRecreadorDia[rec.id]?.[ymd] || 0
                       return (
                         <td key={ymd}
-                          className={`px-1.5 py-1.5 align-top border-r border-ink-100 last:border-r-0 min-h-[52px] ${isHoy ? 'bg-primary-50/30' : ''}`}>
+                          data-day-col={ymd}
+                          data-empty={eventos.length === 0 ? 'true' : 'false'}
+                          className={`cronograma-day-cell px-1.5 py-1.5 align-top min-h-[52px] min-w-0 max-w-full overflow-hidden ${isHoy ? 'is-hoy' : ''} ${isSelected ? 'cronograma-day-selected' : ''}`}>
                           {eventos.length === 0
                             ? <EmptyCell />
-                            : eventos.map((ev) => (
-                                <EventCard key={ev.id} sol={ev} onClick={onVerDetalle} />
-                              ))
+                            : (
+                              <>
+                                <DailyHoursHeader hours={horasDia} eventCount={eventos.length} />
+                                {eventos.map((ev) => (
+                                  <EventCard key={ev.id} sol={ev} onClick={onVerDetalle} />
+                                ))}
+                              </>
+                            )
                           }
                         </td>
                       )
@@ -280,7 +335,7 @@ export default function CalendarAdminView({ onVerDetalle }) {
                 onClick={() => onVerDetalle(s)}
                 className="w-full text-left px-4 py-2.5 hover:bg-orange-100 transition flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-semibold text-orange-900">{s.empresa}</p>
+                  <p className="text-sm font-semibold text-orange-900">{nombreEmpresaSinNit(s.empresa)}</p>
                   <p className="text-xs text-orange-600">{s.fecha_evento} · {s.hora_servicio} · {s.tipo_servicio}</p>
                 </div>
                 <svg className="w-4 h-4 text-orange-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">

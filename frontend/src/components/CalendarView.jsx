@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatHora } from '../utils/timeFormat'
 import { toYMD } from '../utils/hours'
+import { nombreEmpresaSinNit } from '../utils/empresa'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
@@ -18,9 +19,10 @@ function parseLocalDate(dateStr) {
 
 /** Chip compacto por evento dentro de la celda del día */
 function EventChip({ evento, isAdmin, isSelected }) {
-  const empresa = evento.empresa.length > 12
-    ? evento.empresa.slice(0, 11) + '…'
-    : evento.empresa
+  const nombre = nombreEmpresaSinNit(evento.empresa)
+  const empresa = nombre.length > 12
+    ? nombre.slice(0, 11) + '…'
+    : nombre
 
   const recreador = evento.recreador_full_name
     ? evento.recreador_full_name.split(' ')[0]   // solo primer nombre
@@ -44,9 +46,25 @@ function EventChip({ evento, isAdmin, isSelected }) {
   )
 }
 
-export default function CalendarView({ isAdmin = false, onVerDetalle }) {
+function fechaADate(fecha) {
+  if (!fecha) return null
+  if (fecha instanceof Date) return fecha
+  const [y, m, d] = String(fecha).slice(0, 10).split('-').map(Number)
+  return new Date(y, (m || 1) - 1, d || 1)
+}
+
+export default function CalendarView({ isAdmin = false, onVerDetalle, fecha, onFechaChange }) {
   const today = new Date()
-  const [current, setCurrent] = useState({ year: today.getFullYear(), month: today.getMonth() })
+  const [currentInterno, setCurrentInterno] = useState({ year: today.getFullYear(), month: today.getMonth() })
+  const fechaDate = fechaADate(fecha)
+  const current = fechaDate
+    ? { year: fechaDate.getFullYear(), month: fechaDate.getMonth() }
+    : currentInterno
+  const setCurrent = (valor) => {
+    const siguiente = typeof valor === 'function' ? valor(current) : valor
+    if (onFechaChange) onFechaChange(new Date(siguiente.year, siguiente.month, 1))
+    else setCurrentInterno(siguiente)
+  }
   const [selected, setSelected] = useState(null)
 
   // Solo el mes visible (antes se recibía la lista completa de solicitudes)
@@ -54,7 +72,7 @@ export default function CalendarView({ isAdmin = false, onVerDetalle }) {
   const hasta = toYMD(new Date(current.year, current.month + 1, 0))
   const { solicitudes, cargando, error, recargar } = useSolicitudesRango(desde, hasta)
 
-  const programadas = solicitudes.filter((s) => s.estado === 'programado')
+  const programadas = solicitudes.filter((s) => s.estado === 'programado' || s.estado === 'cancelacion por aprobar')
 
   const prevMonth = () =>
     setCurrent(({ year, month }) =>
@@ -213,7 +231,7 @@ export default function CalendarView({ isAdmin = false, onVerDetalle }) {
                     <div className="flex-1 min-w-0 space-y-1.5">
                       {/* Empresa y servicio */}
                       <div>
-                        <p className="font-bold text-ink-800 text-sm">{s.empresa}</p>
+                        <p className="font-bold text-ink-800 text-sm">{nombreEmpresaSinNit(s.empresa)}</p>
                         <p className="text-primary-600 text-xs font-medium">{s.tipo_servicio}</p>
                       </div>
 

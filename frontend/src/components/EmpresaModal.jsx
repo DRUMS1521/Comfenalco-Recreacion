@@ -162,10 +162,10 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
       onClose={onClose}
       isDirty={isDirty}
       isSubmitting={loading}
-      className="items-end sm:items-center p-0 sm:p-4"
+      className="items-center p-4 sm:p-6"
     >
       {({ requestClose }) => (
-      <div className="modal-panel bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full max-w-full sm:max-w-2xl max-h-[95dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden">
+      <div className="modal-panel bg-white rounded-md border border-ink-200 w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden">
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 bg-white/10 rounded-md flex items-center justify-center shrink-0">
@@ -392,11 +392,11 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
             ))}
           </div>
 
-          <div className="flex gap-3 pt-2">
-            <button type="button" onClick={requestClose} className="btn-secondary flex-1">
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
+            <button type="button" onClick={requestClose} className="btn-secondary">
               Cancelar
             </button>
-            <button type="submit" disabled={loading} className="btn-primary flex-1">
+            <button type="submit" disabled={loading} className="btn-primary">
               {loading ? (
                 <ComfenalcoLoader size="sm" tone="onPrimary" />
               ) : (

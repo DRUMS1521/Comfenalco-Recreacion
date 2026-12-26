@@ -247,6 +247,9 @@ def solicitud_es_reprogramable(sol: Solicitud) -> bool:
     El botón no aparece en pendiente. Tras un rechazo, Recreación, Admin,
     Super Admin, Gestor, Jefe y Promotor pueden proponer otra fecha.
     """
+    from app.core.estados import ESTADO_CANCELACION_POR_APROBAR, ESTADO_CANCELADO
+    if sol.estado in {ESTADO_CANCELACION_POR_APROBAR, ESTADO_CANCELADO}:
+        return False
     if sol.estado in ESTADOS_REPROGRAMABLES:
         return True
     return rechazo_reprogramacion_pendiente(sol)
@@ -289,6 +292,7 @@ def solicitar_reprogramacion(
     db.refresh(sol)
 
     recreadores_previos = _snapshot_recreadores(sol)
+    ids_recreadores_previos = [r["id"] for r in recreadores_previos if r.get("id")]
     # Completa nombres del recreador primario si solo venía el id.
     if recreadores_previos and db is not None:
         ids = [r["id"] for r in recreadores_previos]
@@ -335,6 +339,22 @@ def solicitar_reprogramacion(
     registrar_evento(
         db, sol, actor, ACCION_REPROGRAMACION_SOLICITADA,
         anterior, estado_destino, data.motivo,
+        cambios={
+            "fecha_evento_anterior": snap.fecha_evento_anterior,
+            "hora_inicio_anterior": snap.hora_inicio_anterior,
+            "hora_fin_anterior": snap.hora_fin_anterior,
+            "tipo_servicio_anterior": snap.tipo_servicio_anterior,
+            "fecha_evento_nueva": snap.fecha_evento_nueva,
+            "hora_inicio_nueva": snap.hora_inicio_nueva,
+            "hora_fin_nueva": snap.hora_fin_nueva,
+            "tipo_servicio_nueva": snap.tipo_servicio_nueva,
+            "recreadores_anteriores": recreadores_previos,
+        },
+    )
+    from app.services.notificacion_service import notificar_reprogramacion_solicitada
+    notificar_reprogramacion_solicitada(
+        db, sol, actor, ids_recreadores_previos,
+        hacia_recreacion=estado_destino == ESTADO_REPROG_RECREACION,
     )
     db.commit()
     db.refresh(sol)
@@ -365,6 +385,8 @@ def aprobar_reprogramacion_gestor(
         db, sol, gestor, ACCION_REPROGRAMACION_APROBADA_GESTOR,
         anterior, ESTADO_REPROG_RECREACION,
     )
+    from app.services.notificacion_service import notificar_reprogramacion_aprobada_gestor
+    notificar_reprogramacion_aprobada_gestor(db, sol, gestor)
     db.commit()
     db.refresh(sol)
     return _enrich(sol, db=db)
@@ -430,6 +452,18 @@ def aprobar_reprogramacion_recreacion(
     )
     if not actualizada:
         raise LookupError("Solicitud no encontrada")
+    from app.services.notificacion_service import notificar_reprogramacion_decidida
+    from app.services.solicitud_service import get_solicitud_orm as _get
+    sol_final = _get(db, solicitud_id)
+    ids_nuevos = []
+    if sol_final:
+        ids_nuevos = [r.id for r in (sol_final.recreadores or [])]
+        if sol_final.recreador_id and sol_final.recreador_id not in ids_nuevos:
+            ids_nuevos.append(sol_final.recreador_id)
+        notificar_reprogramacion_decidida(
+            db, sol_final, admin, True, ids_nuevos,
+        )
+        db.commit()
     return actualizada
 
 
@@ -478,6 +512,19 @@ def _devolver_por_rechazo(
         ultima.rechazado_por_id = actor.id
         ultima.decidido_at = _ahora()
     registrar_evento(db, sol, actor, accion, anterior, ESTADO_POR_CORREGIR, motivo_visible)
+    from app.services.notificacion_service import notificar_reprogramacion_decidida
+    ids_aviso = []
+    if ultima:
+        try:
+            previos = json.loads(ultima.recreadores_anteriores or "[]")
+            ids_aviso = [r.get("id") for r in previos if r.get("id")]
+        except (TypeError, ValueError):
+            ids_aviso = []
+    if ultima and ultima.solicitado_por_id:
+        ids_aviso.append(ultima.solicitado_por_id)
+    notificar_reprogramacion_decidida(
+        db, sol, actor, False, ids_aviso, motivo_visible,
+    )
     db.commit()
     db.refresh(sol)
     return _enrich(sol, db=db)

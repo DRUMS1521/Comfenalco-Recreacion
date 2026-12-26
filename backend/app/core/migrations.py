@@ -26,6 +26,7 @@ _COLUMNAS = [
     ("users", "is_gestor", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
     ("users", "is_jefe_mercadeo", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
     ("users", "gestor_id", "INTEGER", "INTEGER"),
+    ("users", "token_version", "INTEGER NOT NULL DEFAULT 1", "INTEGER NOT NULL DEFAULT 1"),
     ("mcp_audit_logs", "token_id", "INTEGER", "INTEGER"),
     ("mcp_audit_logs", "role", "VARCHAR", "VARCHAR"),
     ("mcp_audit_logs", "user_id", "INTEGER", "INTEGER"),
@@ -55,6 +56,11 @@ _COLUMNAS = [
     ("solicitudes", "longitud", "FLOAT", "DOUBLE PRECISION"),
     ("solicitudes", "hora_inicio_recreador", "VARCHAR(10)", "VARCHAR(10)"),
     ("solicitudes", "hora_fin_recreador", "VARCHAR(10)", "VARCHAR(10)"),
+    ("solicitudes", "estado_previo_cancelacion", "VARCHAR", "VARCHAR"),
+    ("solicitudes", "motivo_cancelacion", "TEXT", "TEXT"),
+    ("solicitudes", "cancelacion_solicitada_por_id", "INTEGER", "INTEGER"),
+    ("solicitudes", "fecha_solicitud_cancelacion", "DATETIME", "TIMESTAMPTZ"),
+    ("solicitudes", "motivo_rechazo_cancelacion", "TEXT", "TEXT"),
 ]
 
 _INDICES = [
@@ -63,6 +69,7 @@ _INDICES = [
     ("ix_solicitudes_gestor_id", "solicitudes", "gestor_id"),
     ("ix_solicitudes_empresa_id", "solicitudes", "empresa_id"),
     ("ix_solicitudes_sucursal_id", "solicitudes", "sucursal_id"),
+    ("ix_solicitudes_cancelacion_solicitada_por_id", "solicitudes", "cancelacion_solicitada_por_id"),
     ("ix_empresa_sucursales_empresa_id", "empresa_sucursales", "empresa_id"),
     ("idx_solicitudes_user_id", "solicitudes", "user_id"),
     ("idx_solicitudes_recreador_id", "solicitudes", "recreador_id"),
@@ -287,6 +294,72 @@ def _ddl_mcp_tokens(dialecto: str) -> str:
     """
 
 
+def _ddl_solicitud_historial(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS solicitud_historial (
+            id SERIAL PRIMARY KEY,
+            solicitud_id INTEGER NOT NULL REFERENCES solicitudes(id),
+            accion VARCHAR NOT NULL,
+            usuario_id INTEGER REFERENCES users(id),
+            usuario_nombre VARCHAR,
+            usuario_rol VARCHAR,
+            estado_anterior VARCHAR,
+            estado_nuevo VARCHAR,
+            motivo TEXT,
+            cambios_json TEXT,
+            resumen TEXT,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS solicitud_historial (
+        id INTEGER PRIMARY KEY,
+        solicitud_id INTEGER NOT NULL,
+        accion VARCHAR NOT NULL,
+        usuario_id INTEGER,
+        usuario_nombre VARCHAR,
+        usuario_rol VARCHAR,
+        estado_anterior VARCHAR,
+        estado_nuevo VARCHAR,
+        motivo TEXT,
+        cambios_json TEXT,
+        resumen TEXT,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+    """
+
+
+def _ddl_notificaciones(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS notificaciones (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            tipo VARCHAR(40) NOT NULL,
+            titulo VARCHAR(200) NOT NULL,
+            mensaje TEXT NOT NULL,
+            solicitud_id INTEGER REFERENCES solicitudes(id),
+            url_destino VARCHAR(400),
+            leida BOOLEAN NOT NULL DEFAULT FALSE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS notificaciones (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        tipo VARCHAR(40) NOT NULL,
+        titulo VARCHAR(200) NOT NULL,
+        mensaje TEXT NOT NULL,
+        solicitud_id INTEGER,
+        url_destino VARCHAR(400),
+        leida BOOLEAN NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+    """
+
+
 def _ddl_idempotencia(dialecto: str) -> str:
     if dialecto.startswith("postgres"):
         return """
@@ -307,6 +380,148 @@ def _ddl_idempotencia(dialecto: str) -> str:
         solicitud_id INTEGER,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         UNIQUE (user_id, clave)
+    )
+    """
+
+
+def _ddl_destinos_turisticos(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS destinos_turisticos (
+            id SERIAL PRIMARY KEY,
+            slug VARCHAR NOT NULL UNIQUE,
+            nombre VARCHAR NOT NULL,
+            alias TEXT,
+            tipo VARCHAR NOT NULL DEFAULT 'Pasadía',
+            duracion VARCHAR,
+            ciudad_salida VARCHAR,
+            descripcion TEXT,
+            itinerario TEXT,
+            incluye TEXT,
+            tarifa_a DOUBLE PRECISION NOT NULL DEFAULT 0,
+            tarifa_b DOUBLE PRECISION NOT NULL DEFAULT 0,
+            tarifa_c DOUBLE PRECISION NOT NULL DEFAULT 0,
+            tarifa_e DOUBLE PRECISION NOT NULL DEFAULT 0,
+            tarifa_seguro_nino DOUBLE PRECISION NOT NULL DEFAULT 3700,
+            tarifas_provisionales BOOLEAN NOT NULL DEFAULT TRUE,
+            fuente_tarifas VARCHAR NOT NULL DEFAULT 'web_referencia',
+            publicado BOOLEAN NOT NULL DEFAULT TRUE,
+            activo BOOLEAN NOT NULL DEFAULT TRUE,
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            updated_at TIMESTAMPTZ DEFAULT NOW()
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS destinos_turisticos (
+        id INTEGER PRIMARY KEY,
+        slug VARCHAR NOT NULL UNIQUE,
+        nombre VARCHAR NOT NULL,
+        alias TEXT,
+        tipo VARCHAR NOT NULL DEFAULT 'Pasadía',
+        duracion VARCHAR,
+        ciudad_salida VARCHAR,
+        descripcion TEXT,
+        itinerario TEXT,
+        incluye TEXT,
+        tarifa_a FLOAT NOT NULL DEFAULT 0,
+        tarifa_b FLOAT NOT NULL DEFAULT 0,
+        tarifa_c FLOAT NOT NULL DEFAULT 0,
+        tarifa_e FLOAT NOT NULL DEFAULT 0,
+        tarifa_seguro_nino FLOAT NOT NULL DEFAULT 3700,
+        tarifas_provisionales BOOLEAN NOT NULL DEFAULT 1,
+        fuente_tarifas VARCHAR NOT NULL DEFAULT 'web_referencia',
+        publicado BOOLEAN NOT NULL DEFAULT 1,
+        activo BOOLEAN NOT NULL DEFAULT 1,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+    """
+
+
+def _ddl_cotizaciones_turismo(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS cotizaciones_turismo (
+            id SERIAL PRIMARY KEY,
+            numero VARCHAR UNIQUE,
+            destino_id INTEGER NOT NULL REFERENCES destinos_turisticos(id),
+            destino_nombre VARCHAR NOT NULL,
+            destino_tipo VARCHAR,
+            destino_descripcion TEXT,
+            destino_itinerario TEXT,
+            destino_incluye TEXT,
+            destino_duracion VARCHAR,
+            tipo_compra VARCHAR NOT NULL,
+            capacidad_bus INTEGER NOT NULL DEFAULT 40,
+            total_personas INTEGER NOT NULL,
+            pax_a INTEGER NOT NULL DEFAULT 0,
+            pax_b INTEGER NOT NULL DEFAULT 0,
+            pax_c INTEGER NOT NULL DEFAULT 0,
+            pax_e INTEGER NOT NULL DEFAULT 0,
+            ninos_menores_4 INTEGER NOT NULL DEFAULT 0,
+            tarifa_a DOUBLE PRECISION NOT NULL DEFAULT 0,
+            tarifa_b DOUBLE PRECISION NOT NULL DEFAULT 0,
+            tarifa_c DOUBLE PRECISION NOT NULL DEFAULT 0,
+            tarifa_e DOUBLE PRECISION NOT NULL DEFAULT 0,
+            tarifa_seguro_nino DOUBLE PRECISION NOT NULL DEFAULT 3700,
+            tarifas_provisionales BOOLEAN NOT NULL DEFAULT TRUE,
+            subtotal_a DOUBLE PRECISION DEFAULT 0,
+            subtotal_b DOUBLE PRECISION DEFAULT 0,
+            subtotal_c DOUBLE PRECISION DEFAULT 0,
+            subtotal_e DOUBLE PRECISION DEFAULT 0,
+            subtotal_seguro DOUBLE PRECISION DEFAULT 0,
+            total DOUBLE PRECISION DEFAULT 0,
+            cliente VARCHAR NOT NULL,
+            nombre_destinatario VARCHAR,
+            correo_destino VARCHAR,
+            envios TEXT,
+            estado VARCHAR DEFAULT 'generada',
+            observaciones TEXT,
+            creado_por_id INTEGER NOT NULL REFERENCES users(id),
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            updated_at TIMESTAMPTZ DEFAULT NOW()
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS cotizaciones_turismo (
+        id INTEGER PRIMARY KEY,
+        numero VARCHAR UNIQUE,
+        destino_id INTEGER NOT NULL,
+        destino_nombre VARCHAR NOT NULL,
+        destino_tipo VARCHAR,
+        destino_descripcion TEXT,
+        destino_itinerario TEXT,
+        destino_incluye TEXT,
+        destino_duracion VARCHAR,
+        tipo_compra VARCHAR NOT NULL,
+        capacidad_bus INTEGER NOT NULL DEFAULT 40,
+        total_personas INTEGER NOT NULL,
+        pax_a INTEGER NOT NULL DEFAULT 0,
+        pax_b INTEGER NOT NULL DEFAULT 0,
+        pax_c INTEGER NOT NULL DEFAULT 0,
+        pax_e INTEGER NOT NULL DEFAULT 0,
+        ninos_menores_4 INTEGER NOT NULL DEFAULT 0,
+        tarifa_a FLOAT NOT NULL DEFAULT 0,
+        tarifa_b FLOAT NOT NULL DEFAULT 0,
+        tarifa_c FLOAT NOT NULL DEFAULT 0,
+        tarifa_e FLOAT NOT NULL DEFAULT 0,
+        tarifa_seguro_nino FLOAT NOT NULL DEFAULT 3700,
+        tarifas_provisionales BOOLEAN NOT NULL DEFAULT 1,
+        subtotal_a FLOAT DEFAULT 0,
+        subtotal_b FLOAT DEFAULT 0,
+        subtotal_c FLOAT DEFAULT 0,
+        subtotal_e FLOAT DEFAULT 0,
+        subtotal_seguro FLOAT DEFAULT 0,
+        total FLOAT DEFAULT 0,
+        cliente VARCHAR NOT NULL,
+        nombre_destinatario VARCHAR,
+        correo_destino VARCHAR,
+        envios TEXT,
+        estado VARCHAR DEFAULT 'generada',
+        observaciones TEXT,
+        creado_por_id INTEGER NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
     """
 
@@ -374,6 +589,75 @@ def aplicar_migraciones(engine) -> dict:
         elif "solicitud_idempotencia" in tablas:
             resumen["omitidas"].append("solicitud_idempotencia (ya existe)")
 
+        if "notificaciones" not in tablas and "users" in tablas:
+            try:
+                conn.execute(text(_ddl_notificaciones(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("notificaciones")
+                logger.info("Tabla creada: notificaciones")
+                tablas.add("notificaciones")
+            except Exception as e:
+                resumen["errores"].append(f"notificaciones: {e}")
+                logger.error("No se pudo crear notificaciones: %s", e)
+        elif "notificaciones" in tablas:
+            resumen["omitidas"].append("notificaciones (ya existe)")
+
+        if "notificaciones" in tablas:
+            try:
+                existentes_idx = indices_de("notificaciones")
+            except Exception:
+                existentes_idx = set()
+            for nombre, columnas in (
+                ("ix_notificaciones_user_id", "user_id"),
+                ("ix_notificaciones_solicitud_id", "solicitud_id"),
+                ("ix_notificaciones_leida", "leida"),
+                ("ix_notificaciones_user_id_id", "user_id, id"),
+                ("ix_notificaciones_user_leida", "user_id, leida"),
+            ):
+                if nombre not in existentes_idx:
+                    try:
+                        conn.execute(text(
+                            f"CREATE INDEX IF NOT EXISTS {nombre} "
+                            f"ON notificaciones ({columnas})"
+                        ))
+                        conn.commit()
+                        resumen["aplicadas"].append(nombre)
+                    except Exception as e:
+                        resumen["errores"].append(f"{nombre}: {e}")
+
+        if "solicitud_historial" not in tablas and "solicitudes" in tablas:
+            try:
+                conn.execute(text(_ddl_solicitud_historial(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("solicitud_historial")
+                logger.info("Tabla creada: solicitud_historial")
+                tablas.add("solicitud_historial")
+            except Exception as e:
+                resumen["errores"].append(f"solicitud_historial: {e}")
+                logger.error("No se pudo crear solicitud_historial: %s", e)
+        elif "solicitud_historial" in tablas:
+            resumen["omitidas"].append("solicitud_historial (ya existe)")
+
+        if "solicitud_historial" in tablas:
+            try:
+                existentes_idx = indices_de("solicitud_historial")
+            except Exception:
+                existentes_idx = set()
+            for nombre, columna in (
+                ("ix_solicitud_historial_solicitud_id", "solicitud_id"),
+                ("ix_solicitud_historial_created_at", "created_at"),
+            ):
+                if nombre not in existentes_idx:
+                    try:
+                        conn.execute(text(
+                            f"CREATE INDEX IF NOT EXISTS {nombre} "
+                            f"ON solicitud_historial ({columna})"
+                        ))
+                        conn.commit()
+                        resumen["aplicadas"].append(nombre)
+                    except Exception as e:
+                        resumen["errores"].append(f"{nombre}: {e}")
+
         if "solicitud_eventos" not in tablas and "solicitudes" in tablas:
             try:
                 conn.execute(text(_ddl_eventos(dialecto)))
@@ -425,6 +709,32 @@ def aplicar_migraciones(engine) -> dict:
                 logger.error("No se pudo crear mcp_tokens: %s", e)
         elif "mcp_tokens" in tablas:
             resumen["omitidas"].append("mcp_tokens (ya existe)")
+
+        if "destinos_turisticos" not in tablas:
+            try:
+                conn.execute(text(_ddl_destinos_turisticos(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("destinos_turisticos")
+                logger.info("Tabla creada: destinos_turisticos")
+                tablas.add("destinos_turisticos")
+            except Exception as e:
+                resumen["errores"].append(f"destinos_turisticos: {e}")
+                logger.error("No se pudo crear destinos_turisticos: %s", e)
+        elif "destinos_turisticos" in tablas:
+            resumen["omitidas"].append("destinos_turisticos (ya existe)")
+
+        if "cotizaciones_turismo" not in tablas:
+            try:
+                conn.execute(text(_ddl_cotizaciones_turismo(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("cotizaciones_turismo")
+                logger.info("Tabla creada: cotizaciones_turismo")
+                tablas.add("cotizaciones_turismo")
+            except Exception as e:
+                resumen["errores"].append(f"cotizaciones_turismo: {e}")
+                logger.error("No se pudo crear cotizaciones_turismo: %s", e)
+        elif "cotizaciones_turismo" in tablas:
+            resumen["omitidas"].append("cotizaciones_turismo (ya existe)")
 
         if "mcp_tokens" in tablas:
             try:
@@ -536,6 +846,35 @@ def aplicar_migraciones(engine) -> dict:
             except Exception as e:  # ya no se silencia
                 resumen["errores"].append(f"{tabla}.{columna}: {e}")
                 logger.error("No se pudo crear %s.%s: %s", tabla, columna, e)
+
+        inspector = inspect(engine)
+        tablas = set(inspector.get_table_names())
+
+        # token_version: comprobación explícita (PRAGMA en SQLite / inspector).
+        if "users" in tablas:
+            existe_tv = False
+            try:
+                if dialecto.startswith("sqlite"):
+                    filas = conn.execute(text("PRAGMA table_info(users)")).fetchall()
+                    existe_tv = any(fila[1] == "token_version" for fila in filas)
+                else:
+                    existe_tv = "token_version" in columnas_de("users")
+            except Exception:
+                existe_tv = "token_version" in columnas_de("users")
+            if not existe_tv:
+                ddl_tv = (
+                    "ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1"
+                )
+                try:
+                    conn.execute(text(ddl_tv))
+                    conn.commit()
+                    resumen["aplicadas"].append("users.token_version")
+                    logger.info("Columna creada: %s", ddl_tv)
+                except Exception as e:
+                    resumen["errores"].append(f"users.token_version: {e}")
+                    logger.error("No se pudo crear users.token_version: %s", e)
+            else:
+                resumen["omitidas"].append("users.token_version (ya existe)")
 
         inspector = inspect(engine)
         tablas = set(inspector.get_table_names())

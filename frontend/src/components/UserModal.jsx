@@ -103,7 +103,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
   return (
     <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={saving}>
       {({ requestClose }) => (
-      <div className="modal-panel relative bg-white rounded-md border border-ink-200 w-full max-w-full sm:max-w-lg max-h-[90dvh] animate-in fade-in zoom-in duration-200 overflow-hidden overflow-x-hidden flex flex-col">
+      <div className="modal-panel relative bg-white rounded-md border border-ink-200 w-full max-w-lg max-h-[90dvh] animate-in fade-in zoom-in duration-200 overflow-hidden overflow-x-hidden flex flex-col">
         {/* Header */}
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-6 py-4 shrink-0">
           <div className="flex items-center justify-between">
@@ -133,9 +133,11 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-6 space-y-4" noValidate>
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden" noValidate>
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Nombre completo */}
-          <div>
+          <div className="sm:col-span-2">
             <label className="field-label">Nombre completo *</label>
             <input
               ref={nameRef}
@@ -164,7 +166,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
           )}
 
           {/* Email */}
-          <div>
+          <div className={isEdit ? 'sm:col-span-2' : ''}>
             <label className="field-label">Email *</label>
             <input
               type="text"
@@ -205,34 +207,36 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
               ))}
             </select>
             {errors.cargo && <p className="text-red-700 text-xs mt-1">{errors.cargo}</p>}
-            {form.cargo === 'Promotor Comercial' && (
-              <div className="mt-3">
-                <label className="field-label">Gestor Comercial asignado</label>
-                <select
-                  value={form.gestor_id}
-                  onChange={(e) => setForm({ ...form, gestor_id: e.target.value })}
-                  className="field-select"
-                >
-                  <option value="">Sin asignar</option>
-                  {gestores.map((g) => (
-                    <option key={g.id} value={g.id}>{g.full_name || g.username}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-            {cargoDesc && (
-              <div className="mt-2 flex items-start gap-2 border-l-2 border-primary-700 bg-primary-50 px-3 py-2">
-                <svg className="w-3.5 h-3.5 text-primary-800 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                    d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <p className="text-xs text-primary-800">{cargoDesc}</p>
-              </div>
-            )}
+          </div>
+          {form.cargo === 'Promotor Comercial' && (
+            <div className="sm:col-span-2">
+              <label className="field-label">Gestor Comercial asignado</label>
+              <select
+                value={form.gestor_id}
+                onChange={(e) => setForm({ ...form, gestor_id: e.target.value })}
+                className="field-select"
+              >
+                <option value="">Sin asignar</option>
+                {gestores.map((g) => (
+                  <option key={g.id} value={g.id}>{g.full_name || g.username}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          {cargoDesc && (
+            <div className="sm:col-span-2 flex items-start gap-2 border-l-2 border-primary-700 bg-primary-50 px-3 py-2">
+              <svg className="w-3.5 h-3.5 text-primary-800 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                  d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <p className="text-xs text-primary-800">{cargoDesc}</p>
+            </div>
+          )}
+          </div>
           </div>
 
-          {/* Actions */}
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div className="shrink-0 bg-[#F8FAFC] border-t border-[#E5E7EB] px-6 py-3">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
             <button type="button" onClick={requestClose} className="btn-secondary">
               Cancelar
             </button>
@@ -251,6 +255,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
                 </>
               )}
             </button>
+            </div>
           </div>
         </form>
       </div>

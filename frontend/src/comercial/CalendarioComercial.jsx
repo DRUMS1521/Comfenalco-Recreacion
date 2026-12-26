@@ -12,6 +12,7 @@ import { vistaInicialCalendario } from './calendarioVista'
 import CalendarDayView from '../components/CalendarDayView'
 import CalendarVistaTabs from '../components/CalendarVistaTabs'
 import { rangoCargaDia, ymdLocal } from '../components/calendar/calendarioDia'
+import { useVistaPanelOpcional } from '../contexts/VistaPanelContext'
 
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const DIAS_FULL = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
@@ -164,11 +165,30 @@ function TarjetaEvento({ evento, onOpen, compact = false }) {
 export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
   const hoy = new Date()
   hoy.setHours(0, 0, 0, 0)
-  const [vista, setVista] = useState(() => vistaInicialCalendario())
-  const [cursor, setCursor] = useState(() => {
+  const panel = useVistaPanelOpcional()
+  const [vistaInterna, setVistaInterna] = useState(() => vistaInicialCalendario())
+  const [cursorInterno, setCursorInterno] = useState(() => {
     const [y, m, d] = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }).split('-').map(Number)
     return new Date(y, m - 1, d)
   })
+  const vista = panel?.estado.vista === 'calendario' && panel.estado.modo
+    ? panel.estado.modo
+    : vistaInterna
+  const cursor = panel?.estado.vista === 'calendario' && panel.estado.fecha
+    ? (() => {
+      const [y, m, d] = panel.estado.fecha.split('-').map(Number)
+      return new Date(y, m - 1, d)
+    })()
+    : cursorInterno
+  const setVista = (siguiente) => {
+    if (panel) panel.navegar({ vista: 'calendario', modo: siguiente, fecha: ymd(cursor) })
+    else setVistaInterna(siguiente)
+  }
+  const setCursor = (valor) => {
+    const siguiente = typeof valor === 'function' ? valor(cursor) : valor
+    if (panel) panel.navegar({ vista: 'calendario', modo: vista, fecha: ymd(siguiente) }, { replace: true })
+    else setCursorInterno(siguiente)
+  }
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)

@@ -6,6 +6,7 @@ from app.models.user import User
 from app.schemas.auth import UserResponse, UserManageCreate, UserManageUpdate
 from app.services.auth_service import get_current_user
 from app.core.security import get_password_hash
+from app.services.auth_service import revocar_sesiones
 from app.core.roles import CARGO_GESTOR, CARGO_JEFE_MERCADEO, CARGO_PROMOTOR, es_gestor_comercial
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -136,6 +137,7 @@ def update_user(
         user.email = payload.email
     if payload.password:
         user.hashed_password = get_password_hash(payload.password)
+        revocar_sesiones(user)
     if payload.cargo is not None:
         user.cargo = payload.cargo
         roles = CARGO_ROLES.get(payload.cargo, {

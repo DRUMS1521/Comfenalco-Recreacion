@@ -176,7 +176,7 @@ export function MotivoModal({ title, info, onClose, onConfirm, confirmLabel = 'D
   return (
     <ModalOverlay onClose={onClose} isDirty={isDirty}>
       {({ requestClose }) => (
-      <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-lg max-h-[90dvh] overflow-hidden flex flex-col">
+      <div className="relative bg-white rounded-md border border-[#E5E7EB] w-full max-w-md max-h-[90dvh] overflow-hidden flex flex-col">
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 shrink-0">
           <h2 className="text-white font-bold">{title}</h2>
         </div>
@@ -206,7 +206,7 @@ export function MotivoModal({ title, info, onClose, onConfirm, confirmLabel = 'D
             />
             {error && <p className="text-red-700 text-xs mt-1">{error}</p>}
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
             <button type="button" onClick={requestClose} className="btn-secondary">Cancelar</button>
             <button type="submit" className="btn-danger">{confirmLabel}</button>
           </div>

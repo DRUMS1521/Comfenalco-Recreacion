@@ -71,10 +71,12 @@ export default function HoraExtraDetailModal({ fecha, registros = [], onClose })
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 px-5 py-4 border-t border-ink-100">
-          <button onClick={requestClose} className="btn-secondary w-full">
-            Cerrar
-          </button>
+        <div className="shrink-0 bg-[#F8FAFC] px-5 py-3 border-t border-[#E5E7EB]">
+          <div className="flex sm:justify-between">
+            <button onClick={requestClose} className="btn-secondary">
+              Cerrar
+            </button>
+          </div>
         </div>
       </div>
       )}

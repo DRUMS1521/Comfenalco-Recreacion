@@ -13,6 +13,7 @@ import { puedeReprogramarSolicitud } from './constants'
 import SolicitudDetailModal from '../components/SolicitudDetailModal'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
+import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 
 const EmpresasView = lazy(() => import('../components/EmpresasView'))
 const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
@@ -55,21 +56,37 @@ export default function JefeMercadeoView({ tab, setTab }) {
 
   const k = dash?.kpis || {}
 
+  if (tab === 'empresas') {
+    return (
+      <Suspense fallback={<LazyFallback label="Cargando empresas…" />}>
+        <EmpresasView soloCrear />
+      </Suspense>
+    )
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
+      <ExecutivePageHeader
+        title={tab === 'calendario' ? 'Calendario de mercadeo' : 'Estadísticas de Mercadeo'}
+        subtitle={tab === 'calendario'
+          ? 'Consulta el calendario comercial del área de mercadeo.'
+          : 'Visión estratégica de toda el área comercial · sin cotizaciones'}
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        actions={tab !== 'calendario' ? (
+          <button
+            type="button"
+            onClick={() => setShowEmpresa(true)}
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#16A34A] hover:bg-[#1A6B3A] px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white"
+          >
+            + Crear empresa
+          </button>
+        ) : null}
+      />
+      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-5 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
       {errorCarga && (
         <AlertBanner tone="error" title="No se pudieron cargar las estadísticas" onRetry={cargar}>
           {errorCarga}
         </AlertBanner>
-      )}
-      {tab !== 'calendario' && (
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold text-ink-900">Estadísticas de Mercadeo</h1>
-          <p className="text-sm text-ink-400 mt-0.5">Visión estratégica de toda el área comercial · sin cotizaciones</p>
-        </div>
-        <button onClick={() => setShowEmpresa(true)} className="btn-primary">+ Crear empresa</button>
-      </div>
       )}
 
       {mostrarPestanasJefeMercadeo(tab) && (
@@ -90,12 +107,6 @@ export default function JefeMercadeoView({ tab, setTab }) {
           </button>
         ))}
       </div>
-      )}
-
-      {tab === 'empresas' && (
-        <Suspense fallback={<LazyFallback label="Cargando empresas…" />}>
-          <EmpresasView soloCrear />
-        </Suspense>
       )}
 
       {tab === 'calendario' && (
@@ -235,13 +246,26 @@ export default function JefeMercadeoView({ tab, setTab }) {
                     {solicitudes.filter((s) => s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'por corregir'].includes(s.estado)).concat(
                       solicitudes.filter((s) => !(s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'por corregir'].includes(s.estado)))
                     ).slice(0, 12).map((s) => (
-                      <div key={s.id} className="w-full text-left border border-ink-100 rounded-md p-3 hover:bg-ink-50">
+                      <div
+                        key={s.id}
+                        className={`w-full text-left rounded-md p-3 ${
+                          ['en reprogramacion comercial', 'reprogramacion por aprobar'].includes(s.estado)
+                            ? 'border border-[#FDE68A] dark:border-amber-400/35 border-l-4 border-l-[#D97706] dark:border-l-amber-500 bg-[#FFFBEB] dark:bg-amber-500/15'
+                            : 'border border-ink-100 hover:bg-ink-50'
+                        }`}
+                      >
                         <button type="button" onClick={() => setDetalle(s)} className="w-full text-left">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="font-semibold text-ink-800">{s.empresa}</p>
-                            <EstadoBadge estado={s.estado} visible={s.estado_visible} />
+                            <p className={`font-semibold ${['en reprogramacion comercial', 'reprogramacion por aprobar'].includes(s.estado) ? 'text-[#78350F] dark:text-amber-200' : 'text-ink-800'}`}>{s.empresa}</p>
+                            {['en reprogramacion comercial', 'reprogramacion por aprobar'].includes(s.estado) ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#B45309] text-white">
+                                Por reprogramar
+                              </span>
+                            ) : (
+                              <EstadoBadge estado={s.estado} visible={s.estado_visible} />
+                            )}
                           </div>
-                          <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} · {s.promotor_nombre}</p>
+                          <p className={`text-xs mt-1 ${['en reprogramacion comercial', 'reprogramacion por aprobar'].includes(s.estado) ? 'text-[#92400E] dark:text-amber-300' : 'text-ink-500'}`}>{s.tipo_servicio} · {s.fecha_evento} · {s.promotor_nombre}</p>
                         </button>
                         {puedeReprogramarSolicitud(s) && (
                           <button className="btn-outline btn-sm mt-2" onClick={() => setReprogramar(s)}>Reprogramar</button>
@@ -258,6 +282,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
           )}
         </>
       )}
+      </div>
 
       {showEmpresa && (
         <Suspense fallback={<LazyFallback fullScreen label="Cargando formulario…" />}>

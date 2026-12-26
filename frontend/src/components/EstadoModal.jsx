@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { CalendarCheck, ChevronRight, Clock3, Trash2, Undo2, X } from 'lucide-react'
 import api from '../services/api'
 import { calcHours, LIMITE_HORAS } from '../utils/hours'
 import { formatHora } from '../utils/timeFormat'
@@ -13,6 +14,19 @@ import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
 import { formatFechaCorta, formatFechaLarga, formatSemanaRango } from '../comercial/fechas'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
+import {
+  ESTADOS_DESTINO,
+  destinoNuevoLabel,
+  destinoSeleccionable,
+  esEstadoActual,
+  etiquetaContinuarDestino,
+  etiquetaEstado,
+  hayDestinoNuevo,
+  notaContextual,
+  subtituloDestino,
+  subtituloModal,
+  tonoDestino,
+} from './estadoModalUi'
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    color: 'bg-[#B45309]', text: 'text-[#B45309]', bg: 'bg-[#FFFBEB] border-[#FDE68A]' },
@@ -22,7 +36,11 @@ const ESTADO_CONFIG = {
   'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', color: 'bg-[#1D4ED8]', text: 'text-[#1D4ED8]', bg: 'bg-[#EFF6FF] border-[#BFDBFE]' },
 }
 
-const ESTADOS = ['pendiente', 'programado', 'por corregir', 'eliminado']
+const ICONO_DESTINO = {
+  pendiente: Clock3,
+  programado: CalendarCheck,
+  'por corregir': Undo2,
+}
 
 function primerValor(...valores) {
   for (const v of valores) {
@@ -47,7 +65,7 @@ function FilaResumen({ label, value }) {
   if (!value) return null
   return (
     <div>
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{label}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
       <p className="text-sm text-slate-800 font-medium break-words">{value}</p>
     </div>
   )
@@ -62,9 +80,8 @@ const TIPOS_HORA_EXTRA = [
 
 
 export default function EstadoModal({ solicitud, onClose, onConfirm }) {
-  const [selected, setSelected]         = useState(
-    solicitud.estado === 'reprogramacion por aprobar' ? 'programado' : solicitud.estado
-  )
+  const [selected, setSelected]         = useState(null)
+  const [paso, setPaso]                 = useState('destino')
   // IDs seleccionados (multi-select)
   const [selectedIds, setSelectedIds]   = useState(
     solicitud.recreadores_asignados?.map((r) => r.id) ||
@@ -98,7 +115,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
   const [motivoHorario, setMotivoHorario] = useState('')
   const [horarioAbierto, setHorarioAbierto] = useState(false)
   const [initialSnapshot] = useState(() => ({
-    selected: solicitud.estado === 'reprogramacion por aprobar' ? 'programado' : solicitud.estado,
+    selected: null,
     selectedIds: solicitud.recreadores_asignados?.map((r) => r.id) ||
       (solicitud.recreador_id ? [solicitud.recreador_id] : []),
     motivo: '',
@@ -130,7 +147,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
   }
 
   useEffect(() => {
-    if (selected !== 'programado') return
+    if (selected !== 'programado' || paso !== 'detalle') return
     let cancelado = false
     setLoadingRec(true)
     api.get('/auth/recreadores')
@@ -165,7 +182,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
       .catch(() => {})
       .finally(() => { if (!cancelado) setLoadingRec(false) })
     return () => { cancelado = true }
-  }, [selected, solicitud.id, horaInicio, horaFin])
+  }, [selected, paso, solicitud.id, horaInicio, horaFin])
 
   const toggleRecreador = (id) => {
     setSelectedIds((prev) =>
@@ -272,11 +289,27 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
       horaFin: initialSnapshot.horaFin,
       motivoHorario: initialSnapshot.motivoHorario,
     },
-  ) || clasifTouched || confirming || showCountWarning
+  ) || clasifTouched || confirming || showCountWarning || paso === 'detalle'
 
   const selectedRecreadores = recreadores.filter((r) => selectedIds.includes(r.id))
   const cfg = ESTADO_CONFIG[selected]
   const fmt = (h) => (h % 1 === 0 ? String(h) : Number(h).toFixed(1))
+
+  const handleContinueDestino = () => {
+    if (!hayDestinoNuevo(selected, solicitud.estado)) return
+    if (selected === 'programado' || selected === 'por corregir') {
+      setPaso('detalle')
+      return
+    }
+    setConfirming(true)
+  }
+
+  const handleEliminar = () => {
+    setSelected('eliminado')
+    setPaso('destino')
+    setShowCountWarning(false)
+    setConfirming(true)
+  }
 
   const handleContinue = () => {
     if (needsRecreador && selectedIds.length < Number(solicitud.cantidad_recreadores)) {
@@ -326,53 +359,93 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
   return (
     <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={loading}>
       {({ requestClose }) => (
-      <div className="modal-panel bg-white rounded-md border border-ink-200 w-full max-w-full sm:max-w-md overflow-hidden overflow-x-hidden max-h-[90dvh] flex flex-col">
+      <div className="modal-panel estado-modal bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden overflow-x-hidden max-h-[90dvh] flex flex-col" data-testid="estado-modal">
         {/* Header */}
-        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-center justify-between shrink-0">
-          <div>
-            <h3 className="text-white font-bold text-base">Cambiar Estado</h3>
-            <p className="text-ink-300 text-xs mt-0.5 truncate max-w-[220px]">{solicitud.empresa}</p>
+        <div className="estado-modal-header shrink-0">
+          <div className="min-w-0">
+            <h3 className="estado-modal-title">Cambiar estado</h3>
+            <p className="estado-modal-sub">{subtituloModal(solicitud)}</p>
           </div>
-          <button onClick={requestClose} className="text-ink-300 hover:text-white p-2 sm:p-1 -m-1 rounded-md hover:bg-white/10 transition-colors">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
+          <button type="button" onClick={requestClose} className="estado-modal-close" aria-label="Cerrar">
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 p-5 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain">
-          {!confirming ? (
+        <div className="estado-modal-body flex-1 min-h-0 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain">
+          {!confirming && paso === 'destino' ? (
             <>
-              {/* Estado actual */}
-              <div>
-                <p className="text-xs text-ink-400 mb-1.5">Estado actual</p>
-                <div className={`flex items-center gap-2 px-3 py-2 rounded-lg border ${ESTADO_CONFIG[solicitud.estado]?.bg || 'bg-ink-50 border-ink-200'}`}>
-                  <span className={`w-2.5 h-2.5 rounded-full ${ESTADO_CONFIG[solicitud.estado]?.color || 'bg-ink-400'}`} />
-                  <span className={`text-sm font-semibold ${ESTADO_CONFIG[solicitud.estado]?.text || 'text-ink-700'}`}>
-                    {ESTADO_CONFIG[solicitud.estado]?.label || solicitud.estado}
+              <div className="estado-transicion" data-testid="estado-transicion">
+                <div className="estado-transicion-lado">
+                  <span className="estado-transicion-kicker">Actual</span>
+                  <span className={`estado-pill estado-pill--${tonoDestino(solicitud.estado)}`} data-testid="estado-actual-pill">
+                    {etiquetaEstado(solicitud.estado)}
+                  </span>
+                </div>
+                <span className="estado-transicion-flecha" aria-hidden="true">→</span>
+                <div className="estado-transicion-lado is-nuevo">
+                  <span className="estado-transicion-kicker">Nuevo</span>
+                  <span
+                    className={`estado-pill ${hayDestinoNuevo(selected, solicitud.estado) ? `estado-pill--${tonoDestino(selected)}` : 'estado-pill--neutro'}`}
+                    data-testid="estado-nuevo-pill"
+                  >
+                    {destinoNuevoLabel(selected, solicitud.estado)}
                   </span>
                 </div>
               </div>
 
-              {/* Selector de estado */}
               <div>
-                <p className="text-xs text-ink-400 mb-1.5">Nuevo estado</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {ESTADOS.map((e) => {
-                    const c = ESTADO_CONFIG[e]
-                    const isActive = selected === e
+                <p className="estado-destino-label">Selecciona destino</p>
+                <div className="estado-destino-grid">
+                  {ESTADOS_DESTINO.map((e) => {
+                    const Icono = ICONO_DESTINO[e]
+                    const actual = esEstadoActual(e, solicitud.estado)
+                    const seleccionable = destinoSeleccionable(e, solicitud.estado)
+                    const isActive = selected === e && hayDestinoNuevo(selected, solicitud.estado)
                     return (
-                      <button key={e} onClick={() => { setSelected(e); setConfirming(false) }}
-                        className={`flex items-center gap-2 px-3 py-2.5 rounded-md border text-sm font-medium transition-colors
-                          ${isActive ? `border-current ${c.bg} ${c.text}` : 'border-ink-200 text-ink-600 hover:border-ink-400 hover:bg-ink-50'}`}>
-                        <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${c.color}`} />
-                        {c.label}
+                      <button
+                        key={e}
+                        type="button"
+                        data-testid={`destino-${e.replace(' ', '-')}`}
+                        disabled={!seleccionable}
+                        onClick={() => { if (seleccionable) { setSelected(e); setConfirming(false) } }}
+                        className={`estado-destino-card tono-${tonoDestino(e)}${isActive ? ' is-selected' : ''}${actual ? ' is-actual' : ''}`}
+                      >
+                        <Icono className="estado-destino-icon" aria-hidden="true" />
+                        <span className="estado-destino-nombre">{etiquetaEstado(e)}</span>
+                        <span className="estado-destino-sub">{subtituloDestino(e, solicitud.estado)}</span>
                       </button>
                     )
                   })}
                 </div>
+                <p className="estado-nota" data-testid="nota-contextual">{notaContextual(selected, solicitud.estado)}</p>
               </div>
 
+              <button
+                type="button"
+                className="estado-eliminar"
+                data-testid="btn-eliminar-solicitud"
+                onClick={handleEliminar}
+              >
+                <Trash2 className="estado-eliminar-icon" aria-hidden="true" />
+                <span className="estado-eliminar-text">Eliminar solicitud</span>
+                <ChevronRight className="estado-eliminar-chevron" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                data-testid="btn-continuar-destino"
+                onClick={handleContinueDestino}
+                disabled={!hayDestinoNuevo(selected, solicitud.estado)}
+                className={`estado-continuar${hayDestinoNuevo(selected, solicitud.estado) ? ` tono-${tonoDestino(selected)}` : ''}`}
+              >
+                {etiquetaContinuarDestino(selected, solicitud.estado)}
+              </button>
+              <button type="button" data-testid="btn-cancelar-destino" onClick={requestClose} className="estado-cancelar">
+                Cancelar
+              </button>
+            </>
+          ) : !confirming ? (
+            <>
               {necesitaMotivo && (
                 <div>
                   <label className="field-label">Motivo de la devolución *</label>
@@ -699,11 +772,11 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                 </div>
               )}
 
-              <div className="flex gap-3 pt-1">
-                <button onClick={requestClose} className="btn-secondary flex-1">
-                  Cancelar
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between pt-1">
+                <button type="button" onClick={() => { setPaso('destino'); setConfirming(false) }} className="btn-secondary">
+                  Volver
                 </button>
-                <button onClick={handleContinue} disabled={!canProceed} className="btn-primary flex-1">
+                <button type="button" onClick={handleContinue} disabled={!canProceed} className="btn-primary">
                   Continuar
                 </button>
               </div>
@@ -718,12 +791,12 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                 La solicitud requiere {solicitud.cantidad_recreadores} recreador{solicitud.cantidad_recreadores !== 1 ? 'es' : ''} y solo has asignado {selectedIds.length}. ¿Deseas continuar de todas formas?
               </AlertBanner>
 
-              <div className="flex gap-3">
-                <button onClick={() => { setShowCountWarning(false); setConfirming(false) }} className="btn-secondary flex-1">
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <button onClick={() => { setShowCountWarning(false); setConfirming(false) }} className="btn-secondary">
                   Volver
                 </button>
                 <button onClick={() => { setShowCountWarning(false); setConfirming(true) }}
-                  className="btn flex-1 bg-amber-600 text-white border border-amber-600 hover:bg-amber-700 hover:border-amber-700">
+                  className="btn bg-amber-600 text-white border border-amber-600 hover:bg-amber-700 hover:border-amber-700">
                   Sí, continuar
                 </button>
               </div>
@@ -761,7 +834,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                   const celular = primerValor(solicitud.celular, solicitud.telefono, solicitud.telefono_email, suc?.celular, suc?.telefono, suc?.telefono_email)
                   const semana = semanaDesde && semanaHasta ? formatSemanaRango(semanaDesde, semanaHasta) : ''
                   return (
-                    <div className="mt-3 text-left rounded-md border border-slate-200 bg-white p-3 space-y-2.5">
+                    <div className="mt-3 text-left rounded-md border border-[#E5E7EB] bg-[#F8FAFC] p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <FilaResumen label="Empresa" value={solicitud.empresa} />
                       <FilaResumen label="Sucursal / Sede" value={sede} />
                       <FilaResumen label="Tipo de actividad" value={solicitud.tipo_servicio} />
@@ -857,11 +930,20 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                 )}
               </div>
 
-              <div className="flex gap-3">
-                <button onClick={() => { setConfirming(false); setShowCountWarning(false) }} disabled={loading} className="btn-secondary flex-1">
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirming(false)
+                    setShowCountWarning(false)
+                    if (selected === 'eliminado') setSelected(null)
+                  }}
+                  disabled={loading}
+                  className="btn-secondary"
+                >
                   Volver
                 </button>
-                <button onClick={handleConfirm} disabled={loading} className="btn-primary flex-1">
+                <button onClick={handleConfirm} disabled={loading} className="btn-primary">
                   {loading
                     ? <><ComfenalcoLoader size="sm" tone="onPrimary" />Guardando...</>
                     : 'Sí, confirmar'}

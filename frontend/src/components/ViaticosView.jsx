@@ -3,6 +3,7 @@ import api from '../services/api'
 import ViaticoDetailModal from './ViaticoDetailModal'
 import { SkeletonTable } from './ui/Skeleton'
 import { getErrorMessage } from '../utils/apiError'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 
 const PER_PAGE = 10
 
@@ -91,30 +92,23 @@ export default function ViaticosView() {
   ]
 
   return (
-    <>
-      <div className="flex items-center justify-between px-5 py-4 border-b border-ink-100">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-md bg-primary-800 text-white flex items-center justify-center shrink-0">
-            <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m-4 6h16a1 1 0 011 1v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a1 1 0 011-1z" />
-            </svg>
-          </div>
-          <div>
-            <h2 className="text-ink-800 font-bold text-base">Mis Viáticos</h2>
-            <p className="text-xs text-ink-400 mt-0.5">
-              {loading ? 'Cargando…' : `${viaticos.length} registro${viaticos.length !== 1 ? 's' : ''} en Argus`}
-            </p>
-          </div>
-        </div>
-        <button onClick={fetchViaticos} className="btn-secondary btn-sm">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-          Actualizar
-        </button>
-      </div>
+    <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
+      <ExecutivePageHeader
+        title="Mis Viáticos"
+        subtitle={loading ? 'Cargando…' : `${viaticos.length} registro${viaticos.length !== 1 ? 's' : ''} en Argus`}
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        actions={(
+          <button
+            type="button"
+            onClick={fetchViaticos}
+            className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 py-1.5 sm:px-3 text-[11px] sm:text-xs font-semibold uppercase tracking-wide hover:bg-white/15"
+          >
+            Actualizar
+          </button>
+        )}
+      />
+      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
+      <div className="card-corp overflow-hidden bg-white border-[#E5E7EB]">
 
       {!loading && !error && viaticos.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 px-5 py-4 bg-ink-50 border-b border-ink-100">
@@ -232,9 +226,12 @@ export default function ViaticosView() {
         </>
       )}
 
+      </div>
+      </div>
+
       {detalle && (
         <ViaticoDetailModal viatico={detalle} onClose={() => setDetalle(null)} />
       )}
-    </>
+    </div>
   )
 }

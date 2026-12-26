@@ -85,16 +85,21 @@
   /* En pantallas táctiles ningún control queda por debajo del mínimo cómodo
      (había paginación de 28 px, cierres de 24 px y campos de 34 px). */
   @media (max-width: 639px), (pointer: coarse) {
-    button:not([role='switch']),
-    [role='button'],
+    button:not([role='switch']):not(.week-heatmap-day),
+    [role='button']:not(.week-heatmap-day),
     a.btn,
     .btn {
       min-height: 40px;
     }
     /* botones de solo icono: también anchura mínima (eran 36x36) */
-    button:empty:not([role='switch']),
+    button:empty:not([role='switch']):not(.week-heatmap-day),
     button:has(> svg:only-child):not([role='switch']) {
       min-width: 40px;
+    }
+    /* El heatmap L–D cabe en la columna fija del recreador (~150 px). */
+    button.week-heatmap-day {
+      min-height: 0;
+      min-width: 0;
     }
     /* El switch "Incluir administrativas" debe conservar su píldora h-5 w-9. */
     [role='switch'] {
@@ -249,23 +254,26 @@
     /* z-[60]: por encima del rail del sidebar (z-50) y de la barra móvil (z-40),
        para que la atenuación cubra toda la pantalla, no solo el contenido. */
     @apply fixed inset-0 z-[60] flex items-center justify-center overflow-hidden;
-    padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
-    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
-    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
-    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    padding-top: max(1rem, env(safe-area-inset-top, 0px));
+    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+    padding-left: max(1rem, env(safe-area-inset-left, 0px));
     background: rgba(15, 23, 42, 0.42);
     animation: modalBackdropIn 0.38s ease-out both;
   }
   html.dark .modal-overlay {
     background: rgba(2, 6, 23, 0.62);
   }
-  /* El panel es el hijo que no es la capa de clic (algunos modales la incluyen). */
+  /* El panel es el hijo que no es la capa de clic (algunos modales la incluyen).
+     No fijar max-width aquí: esta regla es más específica que las utilidades
+     Tailwind (`max-w-md`, `sm:max-w-2xl`, …) y, si impone `max-width: 100%`,
+     estira todos los modales de borde a borde. El tope de ancho lo declara
+     cada panel; el overlay solo evita que se salgan del viewport. */
   .modal-overlay > div:not(.absolute) {
     animation: modalIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
-    max-width: 100%;
     min-width: 0;
     overflow-x: hidden;
-    max-height: min(90dvh, calc(100dvh - 1.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    max-height: min(90dvh, calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
   }
   .modal-overlay .grid > *,
   .modal-overlay label,
@@ -280,14 +288,20 @@
   .modal-panel,
   .modal-panel-body,
   .modal-card,
-  .modal-card-body {
+  .modal-card-body,
+  .modal-confirm {
     min-width: 0;
-    max-width: 100%;
     overflow-x: hidden;
+  }
+  .modal-panel,
+  .modal-card,
+  .modal-confirm {
+    width: 100%;
+    margin-inline: auto;
   }
   .modal-card {
     @apply w-full flex flex-col overflow-hidden;
-    max-height: min(90dvh, calc(100dvh - 1.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    max-height: min(90dvh, calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
   }
   .modal-card-header {
     @apply shrink-0;
@@ -300,7 +314,7 @@
   }
   @media (min-width: 640px) {
     .modal-overlay {
-      padding: 1rem;
+      padding: 1.5rem;
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
     }
@@ -506,6 +520,11 @@
   margin: 0 !important;
 }
 
+/* Tope de viewport con especificidad 0: no pisa max-w-md / max-w-3xl de cada panel. */
+:where(.modal-overlay > div:not(.absolute)) {
+  max-width: 100%;
+}
+
 /* Confirmaciones encima de otro modal (p. ej. cambios sin guardar). */
 .modal-overlay.modal-overlay-top {
   z-index: 70;
@@ -673,6 +692,13 @@
     justify-content: center;
     padding-left: 0;
     padding-right: 0;
+  }
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-submenu,
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-submenu-toggle {
+    display: none;
+  }
+  [data-sidebar]:not([data-expandido='true']):not(:has(:focus-visible)) .sidebar-item-row {
+    width: 72px;
   }
 }
 

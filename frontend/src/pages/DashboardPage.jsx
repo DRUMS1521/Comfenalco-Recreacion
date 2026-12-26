@@ -15,11 +15,15 @@ import LazyFallback from '../components/ui/LazyFallback'
 import AppTopbar from '../components/AppTopbar'
 import MobileBottomNav from '../components/MobileBottomNav'
 import { getErrorMessage } from '../utils/apiError'
+import { useVistaPanel } from '../contexts/VistaPanelContext'
+import { ymdLocal } from '../components/calendar/calendarioDia'
+import { hayFiltrosActivos as hayFiltrosSolicitudesActivos } from '../components/solicitudesFiltros'
+import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 
 // Diferidas: no hacen falta en /login ni en el primer paint del panel.
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
 const ViaticosView = lazy(() => import('../components/ViaticosView'))
-const CotizacionesView = lazy(() => import('../components/CotizacionesView'))
+const CotizacionesHub = lazy(() => import('../components/CotizacionesHub'))
 const McpAdminView = lazy(() => import('../components/McpAdminView'))
 const McpGuideView = lazy(() => import('../components/McpGuideView'))
 const ComercialApp = lazy(() => import('../comercial/ComercialApp'))
@@ -35,7 +39,9 @@ const PromotorDashboard = lazy(() => import('../components/PromotorDashboard'))
 const WelcomeModal = lazy(() => import('../components/WelcomeModal'))
 const ReprogramarModal = lazy(() => import('../comercial/ReprogramarModal'))
 const ReprogramacionReviewModal = lazy(() => import('../comercial/ReprogramacionReviewModal'))
+const CancelacionReviewModal = lazy(() => import('../comercial/CancelacionReviewModal'))
 const HomeDashboard = lazy(() => import('../components/HomeDashboard'))
+const HistorialSolicitudesView = lazy(() => import('../components/HistorialSolicitudesView'))
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    cls: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]' },
@@ -45,6 +51,8 @@ const ESTADO_CONFIG = {
   finalizado:      { label: 'Finalizado',   cls: 'bg-[#ECFDF5] text-[#166534] border-[#BBF7D0]' },
   'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
   'en reprogramacion comercial': { label: 'En reprogramación comercial', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
+  'cancelacion por aprobar': { label: 'Cancelación por aprobar', cls: 'bg-[#FFF5F5] text-[#881337] border-[#FECDD3]' },
+  cancelado: { label: 'Cancelada', cls: 'bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]' },
   'devuelta por recreacion': { label: 'Por Corregir', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]' },
 }
 
@@ -143,15 +151,19 @@ export default function DashboardPage() {
   const [eventosHoy, setEventosHoy] = useState([])
   const [loading, setLoading] = useState(true)
   const [errorCarga, setErrorCarga] = useState(null)
-  // Inicio es la ventana de entrada para todos los roles.
-  const [tab, setTab] = useState('home')
-  const [calView, setCalView] = useState('dia')
+  // La ventana activa vive en la URL para sobrevivir a F5 y a Atrás/Adelante.
+  const { tab, setTab, estado: vistaEstado, navegar } = useVistaPanel()
+  const calView = vistaEstado.modo || 'dia'
+  const calFecha = vistaEstado.fecha || ''
   const [estadoTarget, setEstadoTarget] = useState(null)
   const [detailTarget, setDetailTarget] = useState(null)
   const [finalizarTarget, setFinalizarTarget] = useState(null)
   const [recreadores, setRecreadores] = useState([])
-  const [diaSeleccionado, setDiaSeleccionado] = useState(() => toYMD(new Date()))
-  const [filtroEstado, setFiltroEstado] = useState('pendiente')
+  const [diaSeleccionado, setDiaSeleccionado] = useState(() => vistaEstado.dia || toYMD(new Date()))
+  const [filtroEstado, setFiltroEstado] = useState(() => {
+    if (vistaEstado.estado === 'todas') return null
+    return vistaEstado.estado || 'pendiente'
+  })
   const [showWelcome, setShowWelcome] = useState(false)
 
   // Admin list controls
@@ -160,7 +172,7 @@ export default function DashboardPage() {
   const [sortDir, setSortDir] = useState('asc')   // 'asc' | 'desc' por fecha_evento
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(PAGE_SIZE_DEFAULT)
-  const [tipoSolicitud, setTipoSolicitud] = useState('todas')
+  const [tipoSolicitud, setTipoSolicitud] = useState(() => vistaEstado.tipo || 'todas')
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState('')
   const [cargandoPagina, setCargandoPagina] = useState(false)
@@ -176,6 +188,9 @@ export default function DashboardPage() {
   const [rechazoReprog, setRechazoReprog] = useState(null)
   const [reprogramarTarget, setReprogramarTarget] = useState(null)
   const [revisionReprog, setRevisionReprog] = useState(null)
+  const [cancelaciones, setCancelaciones] = useState([])
+  const [revisionCancel, setRevisionCancel] = useState(null)
+  const [rechazoCancel, setRechazoCancel] = useState(null)
 
   const isRecreador = user?.is_recreador
   const isAdmin = user?.is_admin
@@ -229,6 +244,8 @@ export default function DashboardPage() {
           finalizadas_total: data.kpis.finalizadas_total,
           administrativas: data.kpis.administrativas,
           reprogramaciones_por_aprobar: data.kpis.reprogramaciones_por_aprobar,
+          cancelaciones_por_aprobar: data.kpis.cancelaciones_por_aprobar,
+          canceladas: data.kpis.canceladas,
           por_estado: {
             ...(prev.por_estado || {}),
             pendiente: data.kpis.pendientes,
@@ -236,6 +253,8 @@ export default function DashboardPage() {
             'por corregir': data.kpis.por_corregir,
             finalizado: data.kpis.finalizadas_total,
             'reprogramacion por aprobar': data.kpis.reprogramaciones_por_aprobar,
+            'cancelacion por aprobar': data.kpis.cancelaciones_por_aprobar,
+            cancelado: data.kpis.canceladas,
           },
         }))
       }
@@ -273,6 +292,16 @@ export default function DashboardPage() {
     }
   }, [isAdmin])
 
+  const fetchCancelaciones = useCallback(async () => {
+    if (!isAdmin) return
+    try {
+      const { data } = await api.get('/solicitudes/cancelaciones')
+      setCancelaciones(data || [])
+    } catch (e) {
+      console.error(e)
+    }
+  }, [isAdmin])
+
   /** Actividades programadas para hoy (banner del admin). */
   const fetchEventosHoy = useCallback(async () => {
     if (!isAdmin) return
@@ -292,15 +321,16 @@ export default function DashboardPage() {
   /** Recarga lo que el usuario está viendo ahora mismo. */
   const refrescar = useCallback(async () => {
     if (isAdmin) {
-      await Promise.all([fetchPagina(), fetchResumen(), fetchReprogramaciones()])
+      await Promise.all([fetchPagina(), fetchResumen(), fetchReprogramaciones(), fetchCancelaciones()])
       fetchEventosHoy()
     } else {
       await fetchListaCompleta(true)
     }
-  }, [isAdmin, fetchPagina, fetchResumen, fetchEventosHoy, fetchListaCompleta, fetchReprogramaciones])
+  }, [isAdmin, fetchPagina, fetchResumen, fetchEventosHoy, fetchListaCompleta, fetchReprogramaciones, fetchCancelaciones])
 
   useEffect(() => { fetchResumen() }, [fetchResumen])
   useEffect(() => { fetchReprogramaciones() }, [fetchReprogramaciones])
+  useEffect(() => { fetchCancelaciones() }, [fetchCancelaciones])
 
   // El admin pagina en el servidor; el resto de roles usan su lista completa
   // (los recreadores solo ven sus asignaciones, un conjunto pequeño).
@@ -318,11 +348,21 @@ export default function DashboardPage() {
   useEffect(() => { if (tab === 'lista') fetchEventosHoy() }, [tab, fetchEventosHoy])
 
   useEffect(() => {
+    if (tab !== 'lista') return
+    if (vistaEstado.estado === 'todas') setFiltroEstado(null)
+    else setFiltroEstado(vistaEstado.estado || 'pendiente')
+    setTipoSolicitud(vistaEstado.tipo || 'todas')
+    if (vistaEstado.dia) setDiaSeleccionado(vistaEstado.dia)
+  }, [tab, vistaEstado.estado, vistaEstado.tipo, vistaEstado.dia])
+
+  useEffect(() => {
+    // El resumen de hoy no debe tapar ni redirigir una ventana restaurada desde la URL.
+    if (tab !== 'home') return
     if (!sessionStorage.getItem('welcomeShown')) {
       sessionStorage.setItem('welcomeShown', '1')
       setShowWelcome(true)
     }
-  }, [])
+  }, [tab])
 
   useEffect(() => {
     if (user?.is_admin) {
@@ -338,9 +378,20 @@ export default function DashboardPage() {
     listaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const hayFiltrosActivos = Boolean(
-    search || tipoSolicitud !== 'todas' || fechaDesde || fechaHasta || (filtroEstado && filtroEstado !== 'pendiente')
-  )
+  const hayFiltrosActivos = hayFiltrosSolicitudesActivos({
+    search,
+    incluirAdmin,
+    fechaDesde,
+    fechaHasta,
+    filtroEstado,
+    sortDir,
+    tipoSolicitud,
+  })
+
+  const elegirDia = (ymd) => {
+    setDiaSeleccionado(ymd)
+    navegar({ vista: 'lista', dia: ymd }, { replace: true })
+  }
 
   const limpiarFiltros = () => {
     setSearch('')
@@ -350,25 +401,45 @@ export default function DashboardPage() {
     setFechaHasta('')
     setFiltroEstado('pendiente')
     setSortDir('asc')
+    setIncluirAdmin(false)
     setPage(1)
+    navegar({ vista: 'lista', estado: 'pendiente', tipo: 'todas' }, { replace: true })
   }
 
   const aplicarEstado = (estado) => {
     setTipoSolicitud('todas')
     setFiltroEstado(estado === 'todas' ? null : estado)
+    navegar({
+      vista: 'lista',
+      tipo: 'todas',
+      estado: estado === 'todas' ? 'todas' : (estado || 'pendiente'),
+    })
   }
 
   const cambiarTipoSolicitud = (chipKey) => {
     setTipoSolicitud(chipKey)
+    let siguienteEstado = filtroEstado
     if (chipKey === 'todas' && !filtroEstado) {
+      siguienteEstado = 'pendiente'
       setFiltroEstado('pendiente')
     }
     if (chipKey === 'por_programar' && filtroEstado && filtroEstado !== 'pendiente') {
+      siguienteEstado = null
       setFiltroEstado(null)
     }
     if (chipKey === 'por_reprogramar' && filtroEstado) {
+      siguienteEstado = null
       setFiltroEstado(null)
     }
+    if (chipKey === 'por_cancelar' && filtroEstado) {
+      siguienteEstado = null
+      setFiltroEstado(null)
+    }
+    navegar({
+      vista: 'lista',
+      tipo: chipKey,
+      estado: siguienteEstado == null ? 'todas' : siguienteEstado,
+    })
   }
 
   // La búsqueda se envía al servidor con un pequeño retardo (evita una petición por tecla)
@@ -411,13 +482,6 @@ export default function DashboardPage() {
     }
   }
 
-  const greeting = () => {
-    const h = new Date().getHours()
-    if (h < 12) return 'Buenos días'
-    if (h < 18) return 'Buenas tardes'
-    return 'Buenas noches'
-  }
-
   // Contadores para el admin: vienen del servidor (GROUP BY), no de la lista completa.
   const conteo = (estado) => resumen.por_estado?.[estado] || 0
 
@@ -431,26 +495,20 @@ export default function DashboardPage() {
       setShowSolicitudModal(true)
       return
     }
-    if (destino.calView) setCalView(destino.calView)
-    if (destino.vista === 'dia' || destino.vista === 'semana' || destino.vista === 'mes') {
-      setCalView(destino.vista)
+    const siguiente = {}
+    if (destino.tab) siguiente.vista = destino.tab
+    const modo = destino.calView
+      || (destino.vista === 'dia' || destino.vista === 'semana' || destino.vista === 'mes' ? destino.vista : null)
+    if (modo) {
+      siguiente.vista = siguiente.vista || 'calendario'
+      siguiente.modo = modo
     }
-    if (destino.tab) setTab(destino.tab)
-    if (destino.estado) aplicarEstado(destino.estado)
-  }
-
-  const PAGE_TITLES = {
-    home:         'Inicio',
-    lista:        isRecreador ? 'Mis Asignaciones' : isPromotor ? 'Mis Solicitudes' : 'Solicitudes',
-    calendario:   'Calendario',
-    estadisticas: 'Estadísticas',
-    empresas:     'Empresas',
-    usuarios:     'Gestión de Usuarios',
-    'horas-extra': isRecreador ? 'Mis Horas Extras' : 'Horas Extras y Recargos',
-    viaticos:     'Mis Viáticos',
-    cotizaciones: 'Cotizaciones',
-    'mcp-admin':  'MCP / IA',
-    'mcp-guia':   'Conectar mi IA',
+    if (destino.estado) {
+      siguiente.vista = siguiente.vista || 'lista'
+      siguiente.estado = destino.estado
+      siguiente.tipo = 'todas'
+    }
+    if (Object.keys(siguiente).length) navegar(siguiente)
   }
 
   const esComercial = user?.is_jefe_mercadeo || user?.is_gestor
@@ -466,12 +524,9 @@ export default function DashboardPage() {
 
   const vistaSolicitudesAdmin = tab === 'lista' && isAdmin
   const vistaHome = tab === 'home'
-  const vistaFullBleed = vistaSolicitudesAdmin || vistaHome
-    || tab === 'estadisticas' || tab === 'mcp-admin' || tab === 'mcp-guia' || tab === 'usuarios'
-    || tab === 'cotizaciones' || tab === 'empresas'
 
   return (
-    <div className="flex min-h-screen bg-[var(--cf-bg)]">
+    <div className="flex min-h-screen bg-[var(--cf-bg)]" data-testid="vista-activa" data-vista={tab}>
       <Sidebar
         tab={tab}
         setTab={setTab}
@@ -488,47 +543,14 @@ export default function DashboardPage() {
           desbordaba a lo ancho en móvil (969-1216 px en una pantalla de 390) */}
       <div className="flex-1 min-w-0 ml-0 pt-14 lg:ml-[72px] lg:pt-0">
         <AppTopbar />
-        <main className={`${tab === 'empresas' ? 'max-w-[1600px]' : vistaFullBleed ? 'max-w-none' : 'max-w-6xl 2xl:max-w-7xl'} mx-auto ${vistaFullBleed && tab !== 'cotizaciones' ? 'px-0 py-0' : 'px-4 sm:px-6 py-6 sm:py-8'} ${vistaSolicitudesAdmin ? '' : 'space-y-5'} pb-24`}>
+        <main className={`${tab === 'empresas' ? 'max-w-[1600px]' : 'max-w-none'} mx-auto px-0 py-0 ${vistaSolicitudesAdmin ? '' : 'space-y-0'} pb-24`}>
 
-          {/* Header de página */}
-          {tab !== 'empresas' && tab !== 'estadisticas' && tab !== 'mcp-admin' && tab !== 'mcp-guia' && tab !== 'usuarios' && tab !== 'cotizaciones' && !vistaSolicitudesAdmin && !vistaHome && (
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-ink-400 text-sm">{greeting()}, {user?.full_name?.split(' ')[0] || user?.username}</p>
-              <h1 className="text-2xl font-bold text-ink-900 mt-0.5">{PAGE_TITLES[tab]}</h1>
+          {errorCarga && !vistaSolicitudesAdmin && !vistaHome && tab !== 'lista' && (
+            <div className="px-3 sm:px-6 pt-4">
+              <AlertBanner tone="error" title="No se pudieron cargar las solicitudes" onRetry={refrescar}>
+                {errorCarga}
+              </AlertBanner>
             </div>
-            <button
-              onClick={refrescar}
-              className="btn-ghost text-xs uppercase tracking-wider font-semibold px-3 py-1.5"
-            >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-              Actualizar
-            </button>
-          </div>
-          )}
-
-          {/* KPIs de solicitudes: solo en la vista de Solicitudes (recreador) */}
-          {tab === 'lista' && !isPromotor && !isAdmin && (
-            <div className="grid grid-cols-2 gap-3">
-              {statsRecreador.map((s) => (
-                <div key={s.label} className="card-corp p-4 flex items-center gap-3">
-                  <span className={`w-2 h-8 rounded-sm shrink-0 ${s.dot}`} />
-                  <div>
-                    <p className="text-2xl font-bold text-ink-800 leading-none">{s.value}</p>
-                    <p className="text-xs text-ink-400 mt-0.5">{s.label}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {errorCarga && !vistaSolicitudesAdmin && !vistaHome && (
-            <AlertBanner tone="error" title="No se pudieron cargar las solicitudes" onRetry={refrescar}>
-              {errorCarga}
-            </AlertBanner>
           )}
 
           {/* Contenido principal */}
@@ -544,6 +566,10 @@ export default function DashboardPage() {
                 <EmpresasView />
               </Suspense>
             </div>
+          ) : tab === 'historial' && isAdmin ? (
+            <Suspense fallback={<LazyFallback label="Cargando historial…" />}>
+              <HistorialSolicitudesView vistaEstado={vistaEstado} navegar={navegar} />
+            </Suspense>
           ) : tab === 'mcp-admin' && isSuperAdmin ? (
             <div className="view-enter">
               <Suspense fallback={<LazyFallback label="Cargando MCP…" />}>
@@ -560,7 +586,6 @@ export default function DashboardPage() {
             <Suspense fallback={<LazyFallback label="Cargando solicitudes…" />}>
             <SolicitudesAdminView
               user={user}
-              greeting={greeting()}
               resumen={resumen}
               pagina={pagina}
               loading={loading}
@@ -598,22 +623,59 @@ export default function DashboardPage() {
               onReprogramar={setReprogramarTarget}
               onRevisarReprog={setRevisionReprog}
               onRechazarReprog={setRechazoReprog}
+              cancelaciones={cancelaciones}
+              onRevisarCancelacion={setRevisionCancel}
+              onRechazarCancelacion={setRechazoCancel}
               listaRef={listaRef}
             />
             </Suspense>
           ) : (
-          <div ref={listaRef} className="card-corp overflow-hidden bg-white border-[#E5E7EB]">
+          <div ref={listaRef} className={tab === 'lista' ? 'bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]' : ''}>
 
             {/* Tab: Lista */}
             {tab === 'lista' && (
               <>
                 {isPromotor ? (
-                  <div className="p-4 sm:p-6">
-                    <Suspense fallback={<LazyFallback label="Cargando solicitudes…" />}>
-                      <PromotorDashboard />
-                    </Suspense>
+                  <Suspense fallback={<LazyFallback label="Cargando solicitudes…" />}>
+                    <PromotorDashboard />
+                  </Suspense>
+                ) : (
+                <>
+                <ExecutivePageHeader
+                  title={isRecreador ? 'Mis Asignaciones' : 'Solicitudes'}
+                  subtitle={isRecreador ? 'Revisa tus actividades asignadas y márcalas como finalizadas.' : 'Consulta y da seguimiento a tus solicitudes de recreación.'}
+                  maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+                  actions={(
+                    <button
+                      type="button"
+                      onClick={refrescar}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 py-1.5 sm:px-3 text-[11px] sm:text-xs font-semibold uppercase tracking-wide hover:bg-white/15"
+                    >
+                      Actualizar
+                    </button>
+                  )}
+                />
+                <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-4 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
+                {tab === 'lista' && !isPromotor && !isAdmin && (
+                  <div className="grid grid-cols-2 gap-3">
+                    {statsRecreador.map((s) => (
+                      <div key={s.label} className="card-corp p-4 flex items-center gap-3">
+                        <span className={`w-2 h-8 rounded-sm shrink-0 ${s.dot}`} />
+                        <div>
+                          <p className="text-2xl font-bold text-ink-800 leading-none">{s.value}</p>
+                          <p className="text-xs text-ink-400 mt-0.5">{s.label}</p>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                ) : loading ? (
+                )}
+                {errorCarga && (
+                  <AlertBanner tone="error" title="No se pudieron cargar las solicitudes" onRetry={refrescar}>
+                    {errorCarga}
+                  </AlertBanner>
+                )}
+                <div className="card-corp overflow-hidden bg-white border-[#E5E7EB]">
+                {loading ? (
                   <SkeletonList rows={6} />
                 ) : isRecreador ? (
                   /* ───── Vista Recreador por día ───── */
@@ -625,16 +687,16 @@ export default function DashboardPage() {
                     const prevDia = () => {
                       const d = new Date(diaSeleccionado + 'T12:00:00')
                       d.setDate(d.getDate() - 1)
-                      setDiaSeleccionado(toYMD(d))
+                      elegirDia(toYMD(d))
                     }
                     const nextDia = () => {
                       const d = new Date(diaSeleccionado + 'T12:00:00')
                       d.setDate(d.getDate() + 1)
-                      setDiaSeleccionado(toYMD(d))
+                      elegirDia(toYMD(d))
                     }
 
                     const tareasDelDia = solicitudes.filter(
-                      (s) => s.fecha_evento === diaSeleccionado && s.estado !== 'eliminado'
+                      (s) => s.fecha_evento === diaSeleccionado && s.estado !== 'eliminado' && s.estado !== 'cancelado'
                     ).sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio))
 
                     return (
@@ -660,7 +722,7 @@ export default function DashboardPage() {
 
                           <div className="flex items-center gap-1">
                             {!esHoy && (
-                              <button onClick={() => setDiaSeleccionado(hoy)}
+                              <button onClick={() => elegirDia(hoy)}
                                 className="text-xs text-primary-800 hover:text-[#14532D] font-semibold uppercase tracking-wide px-2 py-1 rounded-md hover:bg-ink-100 transition-colors">
                                 Hoy
                               </button>
@@ -735,6 +797,10 @@ export default function DashboardPage() {
                     </div>
                   )
                 )}
+                </div>
+                </div>
+                </>
+                )}
               </>
             )}
 
@@ -751,7 +817,7 @@ export default function DashboardPage() {
             {tab === 'cotizaciones' && (isAdmin || isPromotor || isCotizador) && (
               <div className="view-enter">
                 <Suspense fallback={<LazyFallback label="Cargando cotizaciones…" />}>
-                  <CotizacionesView />
+                  <CotizacionesHub />
                 </Suspense>
               </div>
             )}
@@ -774,7 +840,7 @@ export default function DashboardPage() {
 
             {/* Tab: Horas Extras y Recargos */}
             {tab === 'horas-extra' && (
-              <div className="p-4 sm:p-6 view-enter">
+              <div className="view-enter">
                 <Suspense fallback={<LazyFallback label="Cargando horas extra…" />}>
                   {isAdmin
                     ? <HorasExtraAdminView />
@@ -786,12 +852,18 @@ export default function DashboardPage() {
 
             {/* Tab: Calendario */}
             {tab === 'calendario' && (
-              <div className="p-4 sm:p-6">
+              <div>
                 {/* Día es la pestaña inicial; Semana y Mes conservan las vistas existentes. */}
                 <Suspense fallback={<LazyFallback label="Cargando calendario…" />}>
                   <CalendarAgenda
                     vista={calView}
-                    onVistaChange={setCalView}
+                    onVistaChange={(modo) => navegar({ vista: 'calendario', modo, fecha: calFecha })}
+                    fecha={calFecha}
+                    onFechaChange={(fecha) => navegar({
+                      vista: 'calendario',
+                      modo: calView,
+                      fecha: ymdLocal(fecha),
+                    }, { replace: true })}
                     isAdmin={isAdmin}
                     isRecreador={isRecreador}
                     userId={user?.id}
@@ -830,12 +902,49 @@ export default function DashboardPage() {
           mostrarJornadaRecreador={isAdmin || isRecreador}
           onClose={() => setDetailTarget(null)}
           onCambiarEstado={isAdmin && !rechazoReprogramacionPendiente(detailTarget)
+            && detailTarget.estado !== 'cancelacion por aprobar'
+            && detailTarget.estado !== 'cancelado'
             ? (sol) => { setDetailTarget(null); setEstadoTarget(sol) }
             : null}
           onReprogramar={isAdmin && puedeReprogramarSolicitud(detailTarget)
             ? (sol) => { setDetailTarget(null); setReprogramarTarget(sol) }
             : null}
         />
+      )}
+
+      {revisionCancel && (
+        <Suspense fallback={null}>
+          <CancelacionReviewModal
+            solicitud={revisionCancel}
+            onClose={() => setRevisionCancel(null)}
+            onVerDetalle={(sol) => { setRevisionCancel(null); setDetailTarget(sol) }}
+            onRechazar={async (sol, motivo) => {
+              if (!motivo) {
+                setRevisionCancel(null)
+                setRechazoCancel(sol)
+                return
+              }
+              try {
+                await api.post(`/solicitudes/${sol.id}/cancelacion/rechazar`, { motivo })
+                notify.success('Cancelación rechazada. Se restauró el estado anterior')
+                setRevisionCancel(null)
+                await refrescar()
+              } catch (err) {
+                notify.apiError(err, 'No se pudo rechazar la cancelación')
+              }
+            }}
+            onAprobar={async (sol) => {
+              try {
+                await api.post(`/solicitudes/${sol.id}/cancelacion/aprobar`)
+                notify.success('Cancelación aprobada. La actividad quedó Cancelada')
+                setRevisionCancel(null)
+                await refrescar()
+              } catch (err) {
+                notify.apiError(err, 'No se pudo aprobar la cancelación')
+              }
+            }}
+          />
+        </Suspense>
       )}
 
       {revisionReprog && (
@@ -886,6 +995,25 @@ export default function DashboardPage() {
         <AsistenteChat onNavegar={setTab} />
       </Suspense>
 
+      {rechazoCancel && (
+        <MotivoModal
+          title="Rechazar cancelación"
+          info={`${rechazoCancel.empresa} · la actividad volverá a su estado anterior, con recreadores, fecha y horario intactos`}
+          confirmLabel="Rechazar cancelación"
+          onClose={() => setRechazoCancel(null)}
+          onConfirm={async (motivo) => {
+            try {
+              await api.post(`/solicitudes/${rechazoCancel.id}/cancelacion/rechazar`, { motivo })
+              notify.success('Cancelación rechazada. Se restauró el estado anterior')
+              setRechazoCancel(null)
+              await refrescar()
+            } catch (err) {
+              notify.apiError(err, 'No se pudo rechazar la cancelación')
+            }
+          }}
+        />
+      )}
+
       {rechazoReprog && (
         <MotivoModal
           title="Rechazar reprogramación"
@@ -923,9 +1051,9 @@ export default function DashboardPage() {
               }
               if (isRecreador) {
                 if (destino === 'hoy' || destino === 'programado') {
-                  setDiaSeleccionado(hoy)
+                  elegirDia(hoy)
                 } else if (destino === 'finalizar' && extra?.fecha_evento) {
-                  setDiaSeleccionado(extra.fecha_evento)
+                  elegirDia(extra.fecha_evento)
                 }
               }
             }}

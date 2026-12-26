@@ -24,6 +24,8 @@ const ESTADOS_FILTRO = [
   { value: 'por corregir', label: 'Por corregir' },
   { value: 'en reprogramacion comercial', label: 'En reprogramación comercial' },
   { value: 'reprogramacion por aprobar', label: 'Reprogramación por aprobar' },
+  { value: 'cancelacion por aprobar', label: 'Cancelación por aprobar' },
+  { value: 'cancelado', label: 'Cancelada' },
   { value: 'finalizado', label: 'Finalizado' },
 ]
 

@@ -9,9 +9,11 @@ import { rangoPeriodo, pct, iniciales } from './constants'
 import { Card, EstadoBadge, Kpi, MixBarras, MotivoModal } from './ui'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
+import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 import HistorialReprogramacion from './HistorialReprogramacion'
 import ReprogramarModal from './ReprogramarModal'
-import { puedeReprogramarSolicitud } from './constants'
+import CancelarModal from './CancelarModal'
+import { puedeReprogramarSolicitud, puedeCancelarSolicitud } from './constants'
 
 const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
 const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
@@ -27,6 +29,7 @@ export default function GestorComercialView({ tab }) {
   const [solucionar, setSolucionar] = useState(null)
   const [lista, setLista] = useState([])
   const [reprogramar, setReprogramar] = useState(null)
+  const [cancelar, setCancelar] = useState(null)
   const rango = rangoPeriodo(filtros.periodo)
 
   const cargar = useCallback(async () => {
@@ -57,6 +60,7 @@ export default function GestorComercialView({ tab }) {
   const equipo = catalogos?.gestor_actual
   const k = dash?.kpis || {}
   const reprogramables = lista.filter((s) => puedeReprogramarSolicitud(s))
+  const cancelables = lista.filter((s) => puedeCancelarSolicitud(s))
 
   const confirmar = async (id) => {
     try {
@@ -114,31 +118,38 @@ export default function GestorComercialView({ tab }) {
 
   if (tab === 'calendario') {
     return (
-      <div className="space-y-5">
-        {banner}
-        <Suspense fallback={<SkeletonWeekGrid />}>
-          <CalendarioComercial rol="gestor" titulo="Calendario completo" />
-        </Suspense>
+      <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
+        <ExecutivePageHeader
+          title="Calendario completo"
+          subtitle="Consulta el calendario de tu equipo comercial."
+          maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        />
+        <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-5 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
+          {banner}
+          <Suspense fallback={<SkeletonWeekGrid />}>
+            <CalendarioComercial rol="gestor" titulo="Calendario completo" />
+          </Suspense>
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="space-y-5">
+    <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
+      <ExecutivePageHeader
+        title={tab === 'estadisticas' ? 'Estadísticas de mi equipo' : 'Validación comercial'}
+        subtitle={tab === 'estadisticas'
+          ? 'Visión táctica de los promotores que coordinas.'
+          : 'Revisa las solicitudes de tus promotores antes de que lleguen a Recreación.'}
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+      />
+      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-5 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
       {banner}
       {errorCarga && (
         <AlertBanner tone="error" title="No se pudo cargar la validación" onRetry={cargar}>
           {errorCarga}
         </AlertBanner>
       )}
-      <div>
-        <h1 className="text-2xl font-bold text-ink-900">{tab === 'estadisticas' ? 'Estadísticas de mi equipo' : 'Validación comercial'}</h1>
-        <p className="text-sm text-ink-400 mt-0.5">
-          {tab === 'estadisticas'
-            ? 'Visión táctica de los promotores que coordinas.'
-            : 'Revisa las solicitudes de tus promotores antes de que lleguen a Recreación.'}
-        </p>
-      </div>
       <Filtros rol="gestor" filtros={filtros} setFiltros={setFiltros} catalogos={catalogos} />
       {loading ? <p className="text-sm text-ink-400">Cargando…</p> : (
         <>
@@ -169,15 +180,17 @@ export default function GestorComercialView({ tab }) {
                   </div>
                 ))}
 
-                <p className="text-[11px] uppercase tracking-wider text-[#14532D] font-semibold mt-4 mb-2">Reprogramaciones por aprobar ({cola.reprogramaciones?.length || 0})</p>
+                <p className="text-[11px] uppercase tracking-wider text-[#78350F] dark:text-amber-200 font-semibold mt-4 mb-2">Reprogramaciones por aprobar ({cola.reprogramaciones?.length || 0})</p>
                 {(cola.reprogramaciones || []).length === 0 && <p className="text-sm text-ink-400 mb-3">Sin reprogramaciones por validar</p>}
                 {(cola.reprogramaciones || []).map((s) => (
-                  <div key={s.id} className="border border-[#16A34A]/50 bg-[#FFFBEB] rounded-md p-3 mb-2">
+                  <div key={s.id} className="border border-[#FDE68A] dark:border-amber-400/35 border-l-4 border-l-[#D97706] dark:border-l-amber-500 bg-[#FFFBEB] dark:bg-amber-500/15 rounded-md p-3 mb-2">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold text-ink-800">{s.empresa}</p>
-                      <EstadoBadge estado={s.estado} />
+                      <p className="font-semibold text-[#78350F] dark:text-amber-200">{s.empresa}</p>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#B45309] text-white">
+                        Por reprogramar
+                      </span>
                     </div>
-                    <p className="text-xs text-ink-500 mt-1">{s.promotor_nombre}</p>
+                    <p className="text-xs text-[#92400E] dark:text-amber-300 mt-1">{s.promotor_nombre}</p>
                     <div className="mt-2"><HistorialReprogramacion items={s.reprogramaciones} compact /></div>
                     <div className="flex gap-2 mt-2">
                       <button className="btn-primary btn-sm" onClick={() => aprobarReprogramacion(s.id)}>Aprobar → Recreación</button>
@@ -240,7 +253,35 @@ export default function GestorComercialView({ tab }) {
                         </p>
                         <div className="mt-1"><EstadoBadge estado={s.estado} visible={s.estado_visible} /></div>
                       </div>
-                      <button className="btn-outline btn-sm shrink-0" onClick={() => setReprogramar(s)}>Reprogramar</button>
+                      <div className="flex flex-col gap-1 shrink-0">
+                        <button className="btn-outline btn-sm" onClick={() => setReprogramar(s)}>Reprogramar</button>
+                        {puedeCancelarSolicitud(s) && (
+                          <button className="btn-outline btn-sm" onClick={() => setCancelar(s)}>Solicitar cancelación</button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+
+          {tab !== 'estadisticas' && (
+            <Card title="Solicitudes que puedes cancelar" extra={`${cancelables.length}`}>
+              {cancelables.length === 0 ? (
+                <p className="text-sm text-ink-400">No hay actividades pendientes, programadas o por corregir para cancelar</p>
+              ) : (
+                <div className="space-y-2">
+                  {cancelables.map((s) => (
+                    <div key={s.id} className="border border-ink-100 rounded-md p-3 flex items-start justify-between gap-3">
+                      <div>
+                        <p className="font-semibold text-ink-800">{s.empresa}</p>
+                        <p className="text-xs text-ink-500 mt-0.5">
+                          {s.tipo_servicio} · {s.fecha_evento} {formatHora(s.hora_inicio)} · {s.promotor_nombre || s.user_full_name}
+                        </p>
+                        <div className="mt-1"><EstadoBadge estado={s.estado} visible={s.estado_visible} /></div>
+                      </div>
+                      <button className="btn-outline btn-sm shrink-0" onClick={() => setCancelar(s)}>Solicitar cancelación</button>
                     </div>
                   ))}
                 </div>
@@ -279,6 +320,7 @@ export default function GestorComercialView({ tab }) {
           </div>
         </>
       )}
+      </div>
 
       {motivo && (
         <MotivoModal
@@ -304,6 +346,13 @@ export default function GestorComercialView({ tab }) {
           solicitud={reprogramar}
           onClose={() => setReprogramar(null)}
           onSuccess={() => { setReprogramar(null); cargar() }}
+        />
+      )}
+      {cancelar && (
+        <CancelarModal
+          solicitud={cancelar}
+          onClose={() => setCancelar(null)}
+          onSuccess={() => { setCancelar(null); cargar() }}
         />
       )}
     </div>

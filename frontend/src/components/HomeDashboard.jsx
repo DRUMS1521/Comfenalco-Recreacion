@@ -11,6 +11,7 @@ import AlertBanner from './ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
 import { formatHora } from '../utils/timeFormat'
 import { buildGoogleMapsUrl } from '../utils/googleMaps'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 
 const KPI_TONES = {
   amber: 'bg-gradient-to-br from-amber-500 via-amber-500 to-orange-600 shadow-lg shadow-amber-500/20 dark:from-amber-600 dark:via-amber-700 dark:to-orange-800 dark:border-amber-400/35',
@@ -264,20 +265,16 @@ export default function HomeDashboard({ onNavigate }) {
   let mostroSiguiente = false
 
   return (
-    <div className="bg-[var(--cf-bg)] min-h-[calc(100vh-3.5rem)] overflow-x-hidden px-3 sm:px-6 py-4 sm:py-6 pb-32 lg:pb-10" data-testid="home-dashboard">
-      <div className="mx-auto w-full max-w-6xl 2xl:max-w-7xl space-y-4">
-        <header className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--cf-muted)]" data-testid="home-fecha-editorial">
-              {data?.fecha_editorial}
-            </p>
-            <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--cf-text)]">
-              {saludo}, {usuario.nombre_corto || usuario.nombre}
-            </h1>
-            <p className="mt-1 text-sm text-[var(--cf-muted)]">{data?.subtitulo_operativo || usuario.subtitulo}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-full border border-[var(--cf-border)] bg-[var(--cf-card)] p-0.5" data-testid="home-period">
+    <div className="bg-[var(--cf-bg)] min-h-[calc(100vh-3.5rem)] overflow-x-hidden pb-32 lg:pb-10" data-testid="home-dashboard">
+      <ExecutivePageHeader
+        kicker={<span data-testid="home-fecha-editorial">{data?.fecha_editorial}</span>}
+        title="Inicio"
+        subtitle={data?.subtitulo_operativo || usuario.subtitulo}
+        greeting={saludo}
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        actions={(
+          <>
+            <div className="inline-flex rounded-full border border-white/15 bg-white/5 p-0.5" data-testid="home-period">
               {PERIODOS.map((p) => (
                 <button
                   key={p.key}
@@ -285,8 +282,8 @@ export default function HomeDashboard({ onNavigate }) {
                   onClick={() => setPeriod(p.key)}
                   className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
                     period === p.key
-                      ? 'home-period-active bg-[#0B1220] text-white'
-                      : 'text-[var(--cf-muted)]'
+                      ? 'home-period-active bg-white text-[#0B1220]'
+                      : 'text-slate-200'
                   }`}
                 >
                   {p.label}
@@ -302,9 +299,10 @@ export default function HomeDashboard({ onNavigate }) {
                 {primaria.label}
               </button>
             )}
-          </div>
-        </header>
-
+          </>
+        )}
+      />
+      <div className="relative z-10 mx-auto w-full max-w-6xl 2xl:max-w-7xl space-y-4 px-3 sm:px-6 -mt-8 sm:-mt-10">
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3" data-testid="home-kpis">
           {kpis.map((kpi) => {
             const Icon = KPI_ICONS[kpi.tone] || CalendarDays

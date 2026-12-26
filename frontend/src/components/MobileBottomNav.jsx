@@ -60,7 +60,7 @@ export default function MobileBottomNav({
     >
       <div className="grid grid-cols-4">
         {items.map(({ key, label, icon: Icon }) => {
-          const activo = key !== 'mas' && tab === key
+          const activo = key !== 'mas' && (tab === key || (key === 'lista' && tab === 'historial'))
           return (
             <button
               key={key}

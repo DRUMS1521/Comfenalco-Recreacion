@@ -283,14 +283,15 @@ def test_backend_bloquea_fuera_de_ventana(client, mundo, monkeypatch):
 
 def test_busqueda_empresas_por_nit_y_nombre(client, mundo):
     h = login(client, "promo1")
-    por_nit = client.get("/empresas/", params={"q": "860.003"}, headers=h).json()
+    por_nit = client.get("/empresas/catalogo", params={"q": "860.003"}, headers=h).json()
     assert any(e["nombre"] == "Banco Agrario" for e in por_nit)
     assert all("Alpina" not in e["nombre"] for e in por_nit)
 
-    por_nit_plano = client.get("/empresas/", params={"q": "860003020"}, headers=h).json()
-    assert any(e["nit"] == "860.003.020-1" for e in por_nit_plano)
+    por_nit_plano = client.get("/empresas/catalogo", params={"q": "860003020"}, headers=h).json()
+    assert any(e["nombre"] == "Banco Agrario" for e in por_nit_plano)
+    assert all(set(e.keys()) <= {"id", "nombre"} for e in por_nit_plano)
 
-    por_nombre = client.get("/empresas/", params={"q": "alp"}, headers=h).json()
+    por_nombre = client.get("/empresas/catalogo", params={"q": "alp"}, headers=h).json()
     assert any(e["nombre"] == "Alpina S.A." for e in por_nombre)
     assert all("Banco" not in e["nombre"] for e in por_nombre)
 

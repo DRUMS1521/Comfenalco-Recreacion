@@ -37,7 +37,13 @@ from app.main import app  # noqa: E402
 from app.models.empresa import Empresa, EmpresaSucursal  # noqa: E402,F401
 from app.models.mcp_audit import McpAuditLog  # noqa: E402,F401
 from app.models.mcp_token import McpRoleConfig, McpToken  # noqa: E402,F401
-from app.models.solicitud import Solicitud, SolicitudIdempotencia, SolicitudReprogramacion  # noqa: E402,F401
+from app.models.solicitud import (  # noqa: E402,F401
+    Solicitud,
+    SolicitudHistorial,
+    SolicitudIdempotencia,
+    SolicitudReprogramacion,
+)
+from app.models.notificacion import Notificacion  # noqa: E402,F401
 from app.models.cotizacion_evento import (  # noqa: E402,F401
     CatalogoRubroEvento,
     CotizacionEvento,
@@ -45,6 +51,7 @@ from app.models.cotizacion_evento import (  # noqa: E402,F401
     CotizacionEventoItem,
     ParametroLaboralEvento,
 )
+from app.models.cotizacion_turismo import CotizacionTurismo, DestinoTuristico  # noqa: E402,F401
 from app.models.user import User  # noqa: E402
 
 
@@ -76,6 +83,14 @@ def db(engine):
         yield session
     finally:
         session.close()
+
+
+@pytest.fixture(autouse=True)
+def _reset_login_rate_limit():
+    from app.services.login_rate_limit import reset_rate_limit
+    reset_rate_limit()
+    yield
+    reset_rate_limit()
 
 
 @pytest.fixture()

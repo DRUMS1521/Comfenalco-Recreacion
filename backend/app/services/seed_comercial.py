@@ -11,7 +11,7 @@ import json
 import logging
 from datetime import date, datetime, timedelta, timezone
 
-from app.core.config import settings
+from app.core.config import password_semilla
 from app.core.database import SessionLocal
 from app.core.estados import (
     ACCION_CONFIRMADA,
@@ -37,8 +37,6 @@ from app.models.solicitud import Solicitud, SolicitudEvento, SolicitudReprograma
 from app.models.user import User
 
 logger = logging.getLogger("comfenalco.comercial")
-
-PASSWORD_FALLBACK = "comercial123"
 
 EQUIPO = [
     {
@@ -126,8 +124,8 @@ EMPRESAS = [
 ]
 
 
-def _password() -> str:
-    return settings.SEED_PASSWORD_DEFAULT or PASSWORD_FALLBACK
+def _password() -> str | None:
+    return password_semilla()
 
 
 def _buscar_usuario(db, username: str, email: str):
@@ -420,14 +418,28 @@ def _asegurar_demo_reprogramacion(db, users_by_name) -> None:
 def asegurar_equipo_comercial() -> None:
     db = SessionLocal()
     try:
-        password_hash = get_password_hash(_password())
+        password = _password()
+        if not password:
+            logger.warning(
+                "SEED_PASSWORD_DEFAULT vacía: se omite la creación de usuarios demo comerciales."
+            )
+        password_hash = get_password_hash(password) if password else None
         users_by_name = {}
         for data in EQUIPO:
-            users_by_name[data["username"]] = _upsert_user(db, data, password_hash)
+            if password_hash:
+                users_by_name[data["username"]] = _upsert_user(db, data, password_hash)
+            else:
+                existente = _buscar_usuario(db, data["username"], data["email"])
+                if existente:
+                    users_by_name[data["username"]] = _upsert_user(db, data, existente.hashed_password)
         db.flush()
         for data in EQUIPO:
             gestor_username = data.get("gestor_username")
-            if gestor_username:
+            if (
+                gestor_username
+                and data["username"] in users_by_name
+                and gestor_username in users_by_name
+            ):
                 users_by_name[data["username"]].gestor_id = users_by_name[gestor_username].id
 
         for nombre, nit in EMPRESAS:
@@ -441,8 +453,10 @@ def asegurar_equipo_comercial() -> None:
                 db.add(emp)
 
         db.flush()
-        _sembrar_demo(db, users_by_name)
-        _asegurar_demo_reprogramacion(db, users_by_name)
+        requeridos = ("promotor1", "carlos.mendez", "sofia.ruiz", "mateo.pardo", "carolina.vargas", "andres.morales")
+        if all(users_by_name.get(nombre) for nombre in requeridos):
+            _sembrar_demo(db, users_by_name)
+            _asegurar_demo_reprogramacion(db, users_by_name)
         db.commit()
     except IntegrityError:
         db.rollback()

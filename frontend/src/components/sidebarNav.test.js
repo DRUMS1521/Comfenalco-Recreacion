@@ -1,9 +1,11 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  SIDEBAR_GROUP_META,
   buildSidebarGroups,
   findGroupIdForTab,
   resolveSidebarAccess,
+  submenuDeItem,
   visibleNavKeys,
 } from './sidebarNav.js'
 
@@ -15,12 +17,24 @@ function groupIds(flags) {
   return buildSidebarGroups(flags).map((grupo) => grupo.id)
 }
 
+describe('acentos de grupo del sidebar', () => {
+  it('asigna un color propio a cada sección y reserva el verde para operación', () => {
+    assert.equal(SIDEBAR_GROUP_META.operacion.accent, 'emerald')
+    assert.equal(SIDEBAR_GROUP_META.comercial.accent, 'amber')
+    assert.equal(SIDEBAR_GROUP_META.control.accent, 'blue')
+    assert.equal(SIDEBAR_GROUP_META.sistema.accent, 'violet')
+    const accents = Object.values(SIDEBAR_GROUP_META).map((grupo) => grupo.accent)
+    assert.equal(new Set(accents).size, accents.length)
+  })
+})
+
 describe('permisos del sidebar por rol', () => {
   it('super admin ve operación, control, sistema, viáticos y el CTA de nueva solicitud', () => {
     const flags = { isAdmin: true, isSuperAdmin: true }
     assert.deepEqual(keysFor(flags, 817), [
       'home',
       'lista',
+      'historial',
       'calendario',
       'empresas',
       'cotizaciones',
@@ -37,6 +51,7 @@ describe('permisos del sidebar por rol', () => {
       .flatMap((g) => g.items)
       .find((item) => item.key === 'calendario')
     assert.equal(calendario.badge, 817)
+    assertHistorialComoSubmenu(flags)
   })
 
   it('admin de recreación no ve usuarios, MCP admin ni viáticos', () => {
@@ -44,6 +59,7 @@ describe('permisos del sidebar por rol', () => {
     assert.deepEqual(keysFor(flags), [
       'home',
       'lista',
+      'historial',
       'calendario',
       'empresas',
       'cotizaciones',
@@ -55,6 +71,7 @@ describe('permisos del sidebar por rol', () => {
     assert.ok(!keysFor(flags).includes('usuarios'))
     assert.ok(!keysFor(flags).includes('mcp-admin'))
     assert.ok(!keysFor(flags).includes('viaticos'))
+    assertHistorialComoSubmenu(flags)
   })
 
   it('recreador ve asignaciones, horas extras propias y no crea solicitudes', () => {
@@ -76,6 +93,8 @@ describe('permisos del sidebar por rol', () => {
     assert.equal(resolveSidebarAccess(flags).puedeNuevaSolicitud, false)
     assert.ok(!keysFor(flags).includes('empresas'))
     assert.ok(!keysFor(flags).includes('cotizaciones'))
+    assert.ok(!keysFor(flags).includes('historial'))
+    assert.deepEqual(submenuDeItem(buildSidebarGroups(flags), 'lista'), [])
   })
 
   it('promotor conserva mi gestión, calendario, cotizaciones y estadísticas', () => {
@@ -130,8 +149,49 @@ describe('permisos del sidebar por rol', () => {
     const groups = buildSidebarGroups({ isAdmin: true, isSuperAdmin: true })
     assert.equal(findGroupIdForTab(groups, 'home'), 'operacion')
     assert.equal(findGroupIdForTab(groups, 'lista'), 'operacion')
+    assert.equal(findGroupIdForTab(groups, 'historial'), 'operacion')
     assert.equal(findGroupIdForTab(groups, 'cotizaciones'), 'comercial')
     assert.equal(findGroupIdForTab(groups, 'viaticos'), 'control')
     assert.equal(findGroupIdForTab(groups, 'mcp-admin'), 'sistema')
+  })
+})
+
+function assertHistorialComoSubmenu(flags) {
+  const groups = buildSidebarGroups(flags)
+  const operacion = groups.find((grupo) => grupo.id === 'operacion')
+  assert.equal(operacion.items.length, 4)
+  assert.deepEqual(operacion.items.map((entrada) => entrada.key), [
+    'home',
+    'lista',
+    'calendario',
+    'empresas',
+  ])
+  assert.ok(!operacion.items.some((entrada) => entrada.key === 'historial'))
+  const solicitudes = operacion.items.find((entrada) => entrada.key === 'lista')
+  assert.equal(solicitudes.label, 'Solicitudes')
+  assert.deepEqual(submenuDeItem(groups, 'lista').map((hijo) => hijo.key), ['historial'])
+  assert.equal(submenuDeItem(groups, 'lista')[0].label, 'Historial')
+}
+
+describe('Historial como submenú de Solicitudes', () => {
+  it('super admin, jefe y secretaria de recreación ven Historial bajo Solicitudes', () => {
+    assertHistorialComoSubmenu({ isAdmin: true, isSuperAdmin: true })
+    assertHistorialComoSubmenu({ isAdmin: true })
+  })
+
+  it('los demás roles ven Solicitudes sin submenú ni Historial', () => {
+    for (const flags of [
+      { isRecreador: true },
+      { isPromotor: true },
+      { isGestor: true },
+      { isJefeMercadeo: true },
+      { isCotizador: true },
+    ]) {
+      const groups = buildSidebarGroups(flags)
+      assert.ok(!visibleNavKeys(groups).includes('historial'))
+      assert.deepEqual(submenuDeItem(groups, 'lista'), [])
+      const lista = groups.flatMap((grupo) => grupo.items).find((entrada) => entrada.key === 'lista')
+      if (lista) assert.equal(lista.children, undefined)
+    }
   })
 })

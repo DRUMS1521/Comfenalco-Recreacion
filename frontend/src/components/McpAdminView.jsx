@@ -3,6 +3,7 @@ import api from '../services/api'
 import AlertBanner from './ui/AlertBanner'
 import ModalOverlay from './ui/ModalOverlay'
 import { getErrorMessage } from '../utils/apiError'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 
 function fmtFecha(valor) {
   if (!valor) return '—'
@@ -86,28 +87,26 @@ export default function McpAdminView() {
 
   return (
     <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]" data-testid="mcp-admin">
-      <header className="bg-[#0F172A] text-white px-3 sm:px-6 pt-4 pb-12 sm:pt-6 sm:pb-16">
-        <div className="max-w-6xl 2xl:max-w-7xl mx-auto">
-          <p className="text-xs sm:text-sm text-slate-300">Administración exclusiva de Super Admin</p>
-          <h1 className="text-xl sm:text-3xl font-bold tracking-tight mt-1">MCP / IA</h1>
-          <p className="text-xs text-slate-400 mt-2">
-            Solo el Super Admin crea, rota o revoca tokens y habilita el acceso MCP por rol.
-          </p>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mt-5">
-            {[
-              { label: 'MCPs activos', value: kpis.mcps_activos ?? 0 },
-              { label: 'Roles habilitados', value: kpis.roles_habilitados ?? 0 },
-              { label: 'Llamadas totales', value: kpis.llamadas_totales ?? 0 },
-              { label: 'Servidor /mcp', value: kpis.servidor === 'activo' ? 'Activo' : 'Cerrado' },
-            ].map((k) => (
-              <div key={k.label} className="rounded-md border border-white/10 bg-white/5 px-3 py-2.5">
-                <p className="text-[10px] uppercase tracking-wider text-slate-400">{k.label}</p>
-                <p className="text-lg sm:text-2xl font-bold mt-0.5">{k.value}</p>
-              </div>
-            ))}
-          </div>
+      <ExecutivePageHeader
+        kicker="Administración exclusiva de Super Admin"
+        title="MCP / IA"
+        subtitle="Solo el Super Admin crea, rota o revoca tokens y habilita el acceso MCP por rol."
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+      >
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+          {[
+            { label: 'MCPs activos', value: kpis.mcps_activos ?? 0 },
+            { label: 'Roles habilitados', value: kpis.roles_habilitados ?? 0 },
+            { label: 'Llamadas totales', value: kpis.llamadas_totales ?? 0 },
+            { label: 'Servidor /mcp', value: kpis.servidor === 'activo' ? 'Activo' : 'Cerrado' },
+          ].map((k) => (
+            <div key={k.label} className="rounded-md border border-white/10 bg-white/5 px-3 py-2.5">
+              <p className="text-[10px] uppercase tracking-wider text-slate-400">{k.label}</p>
+              <p className="text-lg sm:text-2xl font-bold mt-0.5">{k.value}</p>
+            </div>
+          ))}
         </div>
-      </header>
+      </ExecutivePageHeader>
 
       <div className="max-w-6xl 2xl:max-w-7xl mx-auto px-3 sm:px-6 -mt-6 pb-10 space-y-4">
         {error && <AlertBanner type="error">{error}</AlertBanner>}
@@ -289,34 +288,46 @@ function CrearMcpModal({ usuarios, roles, onClose, onCreated, guardando }) {
 
   return (
     <ModalOverlay onClose={onClose} isSubmitting={guardando} labelledBy="crear-mcp-title">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-lg max-h-[90dvh] overflow-y-auto overflow-x-hidden p-5" onClick={(e) => e.stopPropagation()}>
-        <h2 id="crear-mcp-title" className="text-lg font-bold text-ink-900">Crear MCP</h2>
-        <p className="text-xs text-ink-500 mt-1">El token se mostrará una sola vez después de crearlo.</p>
-        <label className="block text-xs font-semibold text-ink-600 mt-4">Nombre</label>
-        <input className="field-input w-full mt-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="MCP Jennifer - Admin Recreación" />
-        <label className="block text-xs font-semibold text-ink-600 mt-3">Usuario</label>
-        <select className="field-input w-full mt-1" value={userId} onChange={(e) => setUserId(e.target.value)}>
-          <option value="">Selecciona un usuario</option>
-          {usuarios.filter((u) => u.is_active).map((u) => (
-            <option key={u.id} value={u.id}>{u.full_name || u.username} · {u.role_label}</option>
-          ))}
-        </select>
-        {usuario && (
-          <p className="text-xs text-ink-500 mt-2">
-            Rol del token: <strong>{usuario.role_label}</strong>
-            {roles.find((r) => r.role === usuario.role && !r.enabled) ? ' · este rol está deshabilitado; actívalo para que el token funcione.' : ''}
-          </p>
-        )}
-        <div className="flex justify-end gap-2 mt-5">
-          <button type="button" className="btn-ghost text-xs" onClick={onClose}>Cancelar</button>
-          <button
-            type="button"
-            className="btn-primary text-xs"
-            disabled={!name.trim() || !usuario || guardando}
-            onClick={() => onCreated({ name: name.trim(), role: usuario.role, user_id: usuario.id })}
-          >
-            Crear y mostrar token
-          </button>
+      <div className="bg-white rounded-md border border-[#E5E7EB] w-full max-w-lg max-h-[90dvh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="bg-[#0F172A] px-5 py-4 shrink-0">
+          <h2 id="crear-mcp-title" className="text-white font-bold text-lg">Crear MCP</h2>
+          <p className="text-slate-300 text-xs mt-0.5">El token se mostrará una sola vez después de crearlo.</p>
+        </div>
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Nombre</label>
+              <input className="field-input w-full mt-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="MCP Jennifer - Admin Recreación" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Usuario</label>
+              <select className="field-input w-full mt-1" value={userId} onChange={(e) => setUserId(e.target.value)}>
+                <option value="">Selecciona un usuario</option>
+                {usuarios.filter((u) => u.is_active).map((u) => (
+                  <option key={u.id} value={u.id}>{u.full_name || u.username} · {u.role_label}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          {usuario && (
+            <p className="text-xs text-ink-500 mt-3">
+              Rol del token: <strong>{usuario.role_label}</strong>
+              {roles.find((r) => r.role === usuario.role && !r.enabled) ? ' · este rol está deshabilitado; actívalo para que el token funcione.' : ''}
+            </p>
+          )}
+        </div>
+        <div className="shrink-0 bg-[#F8FAFC] border-t border-[#E5E7EB] px-5 py-3">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <button type="button" className="btn-secondary" onClick={onClose}>Cancelar</button>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={!name.trim() || !usuario || guardando}
+              onClick={() => onCreated({ name: name.trim(), role: usuario.role, user_id: usuario.id })}
+            >
+              Crear y mostrar token
+            </button>
+          </div>
         </div>
       </div>
     </ModalOverlay>
@@ -341,24 +352,30 @@ function TokenSecretoModal({ data, onClose }) {
 
   return (
     <ModalOverlay onClose={onClose} labelledBy="token-secreto-title">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-lg max-h-[90dvh] overflow-y-auto overflow-x-hidden p-5" onClick={(e) => e.stopPropagation()}>
-        <h2 id="token-secreto-title" className="text-lg font-bold text-ink-900">Token creado</h2>
-        <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 mt-3">
-          Copia este token ahora. No se volverá a mostrar.
-        </p>
-        <pre className="mt-3 bg-[#0F172A] text-slate-100 text-xs rounded-md p-3 overflow-x-auto" data-testid="mcp-token-once">
-          {data.token}
-        </pre>
-        <div className="flex flex-wrap gap-2 mt-3">
-          <button type="button" className="btn-primary text-xs" onClick={() => copiar(data.token).then(() => marcar('token'))}>
-            {copiado === 'token' ? 'Copiado' : 'Copiar token'}
-          </button>
-          <button type="button" className="btn-ghost text-xs" onClick={() => copiar(json).then(() => marcar('json'))}>
-            {copiado === 'json' ? 'JSON copiado' : 'Copiar JSON de conexión'}
-          </button>
+      <div className="bg-white rounded-md border border-[#E5E7EB] w-full max-w-lg max-h-[90dvh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="bg-[#0F172A] px-5 py-4 shrink-0">
+          <h2 id="token-secreto-title" className="text-white font-bold text-lg">Token creado</h2>
         </div>
-        <div className="flex justify-end mt-5">
-          <button type="button" className="btn-ghost text-xs" onClick={onClose}>Cerrar</button>
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-5">
+          <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 border-l-4 border-l-amber-500 rounded-md px-3 py-2">
+            Copia este token ahora. No se volverá a mostrar.
+          </p>
+          <pre className="mt-3 bg-[#0F172A] text-slate-100 text-xs rounded-md p-3 overflow-x-auto" data-testid="mcp-token-once">
+            {data.token}
+          </pre>
+          <div className="flex flex-wrap gap-2 mt-3">
+            <button type="button" className="btn-primary text-xs" onClick={() => copiar(data.token).then(() => marcar('token'))}>
+              {copiado === 'token' ? 'Copiado' : 'Copiar token'}
+            </button>
+            <button type="button" className="btn-secondary text-xs" onClick={() => copiar(json).then(() => marcar('json'))}>
+              {copiado === 'json' ? 'JSON copiado' : 'Copiar JSON de conexión'}
+            </button>
+          </div>
+        </div>
+        <div className="shrink-0 bg-[#F8FAFC] border-t border-[#E5E7EB] px-5 py-3">
+          <div className="flex sm:justify-between">
+            <button type="button" className="btn-secondary" onClick={onClose}>Cerrar</button>
+          </div>
         </div>
       </div>
     </ModalOverlay>

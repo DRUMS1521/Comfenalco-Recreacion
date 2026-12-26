@@ -7,6 +7,8 @@ import MapPicker from './MapPickerLazy'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
+import useAuth from '../hooks/useAuth'
+import { puedeVerDetalleEmpresas } from '../utils/empresa'
 
 const TIPOS_PUBLICO = ['Infantil', 'Adultos', 'Adulto Mayor', 'Mixto', 'Juvenil', 'Empresarial']
 const TIPOS_SERVICIO = [
@@ -83,6 +85,8 @@ function datosDeSede(empresa, sucursalId) {
 }
 
 export default function SolicitudModal({ onClose, onSuccess, solicitud = null, modo = 'crear' }) {
+  const { user } = useAuth()
+  const detalleEmpresas = puedeVerDetalleEmpresas(user)
   const [form, setForm] = useState(() => solicitud ? {
     empresa: solicitud.empresa || '',
     empresa_id: solicitud.empresa_id || null,
@@ -137,11 +141,25 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     const cargar = async () => {
       try {
         if (solicitud.empresa_id) {
-          const { data } = await api.get(`/empresas/${solicitud.empresa_id}`)
-          setEmpresaSel(data)
+          if (detalleEmpresas) {
+            const { data } = await api.get(`/empresas/${solicitud.empresa_id}`)
+            setEmpresaSel(data)
+          } else {
+            try {
+              const { data } = await api.get(`/empresas/catalogo/${solicitud.empresa_id}/sedes`)
+              setEmpresaSel({
+                id: solicitud.empresa_id,
+                nombre: solicitud.empresa || data?.nombre,
+                sucursales: data?.sucursales || [],
+              })
+            } catch {
+              setEmpresaSel({ id: solicitud.empresa_id, nombre: solicitud.empresa, sucursales: [] })
+            }
+          }
           return
         }
-        const { data } = await api.get('/empresas/', { params: { q: solicitud.empresa } })
+        const ruta = detalleEmpresas ? '/empresas/' : '/empresas/catalogo'
+        const { data } = await api.get(ruta, { params: { q: solicitud.empresa } })
         const exacta = (data || []).find((e) => e.nombre === solicitud.empresa)
         if (exacta) {
           setEmpresaSel(exacta)
@@ -153,22 +171,26 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
       }
     }
     cargar()
-  }, [solicitud])
+  }, [solicitud, detalleEmpresas])
 
   const sedes = useMemo(() => {
     if (!empresaSel) return []
     const principal = {
       id: 'principal',
-      label: `Sede principal · ${etiquetaSede(empresaSel.municipio, empresaSel.direccion, empresaSel.nombre)}`,
+      label: detalleEmpresas
+        ? `Sede principal · ${etiquetaSede(empresaSel.municipio, empresaSel.direccion, empresaSel.nombre)}`
+        : `Sede principal · ${empresaSel.nombre}`,
     }
     const extras = (empresaSel.sucursales || [])
       .filter((s) => s.activa || s.id === form.sucursal_id)
       .map((s) => ({
         id: String(s.id),
-        label: `${s.activa ? 'Sucursal' : 'Sucursal inactiva'} · ${etiquetaSede(s.municipio, s.direccion, `Sucursal ${s.id}`)}`,
+        label: detalleEmpresas
+          ? `${s.activa ? 'Sucursal' : 'Sucursal inactiva'} · ${etiquetaSede(s.municipio, s.direccion, `Sucursal ${s.id}`)}`
+          : (s.etiqueta || `${s.activa ? 'Sucursal' : 'Sucursal inactiva'} ${s.id}`),
       }))
     return [principal, ...extras]
-  }, [empresaSel, form.sucursal_id])
+  }, [empresaSel, form.sucursal_id, detalleEmpresas])
 
   const inputCls = (field) =>
     `field-input ${errors[field] ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`
@@ -265,10 +287,10 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
       onClose={onClose}
       isDirty={isDirty}
       isSubmitting={loading}
-      className="items-end sm:items-center p-0 sm:p-4"
+      className="items-center p-4 sm:p-6"
     >
       {({ requestClose }) => (
-      <div className="modal-panel bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full max-w-full sm:max-w-2xl max-h-[95dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden">
+      <div className="modal-panel bg-white rounded-md border border-ink-200 w-full max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden">
         {/* Header */}
         <div className="bg-ink-900 border-b-2 border-[#16A34A] rounded-t-md px-5 py-4 flex items-center justify-between shrink-0">
           <div>
@@ -305,19 +327,29 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                     setForm((prev) => ({ ...prev, empresa: nombre }))
                     if (errors.empresa) setErrors((prev) => ({ ...prev, empresa: undefined }))
                   }}
-                  onSelect={(empresa) => {
-                    setEmpresaSel(empresa)
+                  onSelect={async (empresa) => {
                     if (!empresa) {
+                      setEmpresaSel(null)
                       setForm((prev) => ({ ...prev, empresa_id: null, sucursal_id: null }))
                       return
                     }
+                    let detalle = empresa
+                    if (!detalleEmpresas && empresa.id) {
+                      try {
+                        const { data } = await api.get(`/empresas/catalogo/${empresa.id}/sedes`)
+                        detalle = { ...empresa, sucursales: data?.sucursales || [] }
+                      } catch {
+                        detalle = { ...empresa, sucursales: [] }
+                      }
+                    }
+                    setEmpresaSel(detalle)
                     setForm((prev) => ({
                       ...prev,
                       empresa: empresa.nombre,
                       empresa_id: empresa.id,
                       sucursal_id: null,
                     }))
-                    aplicarSede(empresa, null)
+                    if (detalleEmpresas) aplicarSede(detalle, null)
                     if (errors.empresa) setErrors((prev) => ({ ...prev, empresa: undefined }))
                   }}
                 />
@@ -341,9 +373,11 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                     ))}
                   </select>
                   <p className="text-xs text-primary-800 mt-1">
-                    {(empresaSel.sucursales_activas_count || 0) > 0
-                      ? `Esta empresa tiene ${empresaSel.sucursales_activas_count} sucursal${empresaSel.sucursales_activas_count !== 1 ? 'es' : ''} activa${empresaSel.sucursales_activas_count !== 1 ? 's' : ''}. Elige la sede de la solicitud.`
-                      : 'Elige la sede principal o una sucursal para autocompletar ubicación, contacto y el pin del mapa.'}
+                    {detalleEmpresas
+                      ? ((empresaSel.sucursales_activas_count || 0) > 0
+                        ? `Esta empresa tiene ${empresaSel.sucursales_activas_count} sucursal${empresaSel.sucursales_activas_count !== 1 ? 'es' : ''} activa${empresaSel.sucursales_activas_count !== 1 ? 's' : ''}. Elige la sede de la solicitud.`
+                        : 'Elige la sede principal o una sucursal para autocompletar ubicación, contacto y el pin del mapa.')
+                      : 'Elige la sede de la solicitud y completa ciudad, dirección y contacto.'}
                     {' '}Puedes editar dirección y pin si el evento es en otro punto.
                   </p>
                 </Field>
@@ -472,11 +506,11 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
           )}
 
           {/* Actions */}
-          <div className="flex gap-3 pt-4">
-            <button type="button" onClick={requestClose} disabled={loading} className="btn-secondary flex-1">
+          <div className="flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <button type="button" onClick={requestClose} disabled={loading} className="btn-secondary">
               Cancelar
             </button>
-            <button type="submit" disabled={loading} className="btn-primary flex-1">
+            <button type="submit" disabled={loading} className="btn-primary">
               {loading ? (
                 <><ComfenalcoLoader size="sm" tone="onPrimary" />Enviando...</>
               ) : modo === 'corregir' ? 'Reenviar al Gestor' : modo === 'solucionar' ? 'Reenviar a Recreación' : 'Enviar Solicitud'}

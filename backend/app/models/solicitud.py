@@ -69,6 +69,14 @@ class Solicitud(Base):
     aprobada_primer_intento = Column(Boolean, nullable=True)
     motivo_reprogramacion = Column(Text, nullable=True)
     motivo_congelacion = Column(Text, nullable=True)
+    # Circuito de cancelación: se guarda el estado exacto para restaurarlo
+    # si Recreación rechaza. Las columnas son nullable para no romper
+    # instalaciones existentes (migración idempotente al arrancar).
+    estado_previo_cancelacion = Column(String, nullable=True)
+    motivo_cancelacion = Column(Text, nullable=True)
+    cancelacion_solicitada_por_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    fecha_solicitud_cancelacion = Column(DateTime(timezone=True), nullable=True)
+    motivo_rechazo_cancelacion = Column(Text, nullable=True)
     # Sede usada al radicar: empresa registrada y, si aplica, una sucursal.
     # Nullable para no romper solicitudes históricas ni el resto de flujos.
     empresa_id = Column(Integer, ForeignKey("empresas.id"), nullable=True, index=True)
@@ -159,6 +167,30 @@ class SolicitudReprogramacion(Base):
     rechazado_por_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     decidido_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class SolicitudHistorial(Base):
+    """Bitácora inmutable del ciclo de vida de una solicitud.
+
+    Cada fila es un hecho ya ocurrido: no se actualiza ni se borra desde la API.
+    `usuario_nombre` y `usuario_rol` se copian al escribir para que el historial
+    siga siendo legible aunque el usuario cambie de cargo o se desactive.
+    """
+
+    __tablename__ = "solicitud_historial"
+
+    id = Column(Integer, primary_key=True, index=True)
+    solicitud_id = Column(Integer, ForeignKey("solicitudes.id"), nullable=False, index=True)
+    accion = Column(String, nullable=False)
+    usuario_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    usuario_nombre = Column(String, nullable=True)
+    usuario_rol = Column(String, nullable=True)
+    estado_anterior = Column(String, nullable=True)
+    estado_nuevo = Column(String, nullable=True)
+    motivo = Column(Text, nullable=True)
+    cambios_json = Column(Text, nullable=True)
+    resumen = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, index=True)
 
 
 class SolicitudIdempotencia(Base):

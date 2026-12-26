@@ -203,17 +203,27 @@ def seed():
             return
 
         if not db.query(User).filter(User.username == "bairon.rojas").first():
-            db.add(User(
-                username="bairon.rojas",
-                email="bairon.rojas@comfenalcotolima.com",
-                hashed_password=get_password_hash("recreador123"),
-                full_name="Bairon Rojas",
-                empresa="Comfenalco Tolima",
-                cargo="Recreador",
-                is_active=True, is_admin=False, is_recreador=True, is_promotor=False,
-            ))
-            db.commit()
-            print("✓ Usuario nuevo creado: bairon.rojas / recreador123")
+            password = (
+                os.environ.get("SEED_PASSWORD_DEFAULT")
+                or os.environ.get("SEED_USERS_PASSWORD")
+                or ""
+            ).strip()
+            if not password:
+                print(
+                    "SEED_PASSWORD_DEFAULT vacía: se omite la creación del usuario demo bairon.rojas."
+                )
+            else:
+                db.add(User(
+                    username="bairon.rojas",
+                    email="bairon.rojas@comfenalcotolima.com",
+                    hashed_password=get_password_hash(password),
+                    full_name="Bairon Rojas",
+                    empresa="Comfenalco Tolima",
+                    cargo="Recreador",
+                    is_active=True, is_admin=False, is_recreador=True, is_promotor=False,
+                ))
+                db.commit()
+                print("✓ Usuario nuevo creado: bairon.rojas")
 
         creados, sin_fecha, nombres_no_encontrados = 0, [], set()
 

@@ -1,4 +1,8 @@
-"""Script para crear/actualizar usuarios iniciales en la base de datos."""
+"""Script para crear/actualizar usuarios iniciales en la base de datos.
+
+Las contraseñas no viven en el código: hay que definir SEED_PASSWORD_DEFAULT
+(o SEED_USERS_PASSWORD) en el entorno. El script no imprime claves.
+"""
 import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -15,7 +19,6 @@ USUARIOS = [
     {
         "username": "adriana.barbosa",
         "email": "adriana.barbosa@comfenalcotolima.com",
-        "password": "adriana123",
         "full_name": "Adriana Barbosa",
         "empresa": "Comfenalco Tolima",
         "cargo": "Jefe de Recreación",
@@ -28,7 +31,6 @@ USUARIOS = [
     {
         "username": "jennifer",
         "email": "jennifer@comfenalcotolima.com",
-        "password": "admin123",
         "full_name": "Jennifer",
         "empresa": "Comfenalco Tolima",
         "cargo": "Secretaria de Recreación",
@@ -41,7 +43,6 @@ USUARIOS = [
     {
         "username": "promotor1",
         "email": "promotor1@comfenalcotolima.com",
-        "password": "promotor123",
         "full_name": "Laura Gómez",
         "empresa": "Comfenalco Tolima",
         "cargo": "Promotor Comercial",
@@ -54,7 +55,6 @@ USUARIOS = [
     {
         "username": "gabriel.vaquiro",
         "email": "gabriel.vaquiro@comfenalcotolima.com",
-        "password": "recreador123",
         "full_name": "Gabriel Vaquiro",
         "empresa": "Comfenalco Tolima",
         "cargo": "Recreador",
@@ -64,7 +64,6 @@ USUARIOS = [
     {
         "username": "andres.garcia",
         "email": "andres.garcia@comfenalcotolima.com",
-        "password": "recreador123",
         "full_name": "Andres Garcia",
         "empresa": "Comfenalco Tolima",
         "cargo": "Recreador",
@@ -74,7 +73,6 @@ USUARIOS = [
     {
         "username": "sebastian.leguizamon",
         "email": "sebastian.leguizamon@comfenalcotolima.com",
-        "password": "recreador123",
         "full_name": "Sebastian Leguizamon",
         "empresa": "Comfenalco Tolima",
         "cargo": "Recreador",
@@ -84,7 +82,6 @@ USUARIOS = [
     {
         "username": "dalma.suarez",
         "email": "dalma.suarez@comfenalcotolima.com",
-        "password": "recreador123",
         "full_name": "Dalma Suarez",
         "empresa": "Comfenalco Tolima",
         "cargo": "Recreador",
@@ -94,7 +91,6 @@ USUARIOS = [
     {
         "username": "johny.fandino",
         "email": "johny.fandino@comfenalcotolima.com",
-        "password": "recreador123",
         "full_name": "Johny Fandiño Guia",
         "empresa": "Comfenalco Tolima",
         "cargo": "Recreador",
@@ -104,7 +100,6 @@ USUARIOS = [
     {
         "username": "mercedes.leal",
         "email": "mercedes.leal@comfenalcotolima.com",
-        "password": "recreador123",
         "full_name": "Mercedes Leal",
         "empresa": "Comfenalco Tolima",
         "cargo": "Recreador",
@@ -114,7 +109,6 @@ USUARIOS = [
     {
         "username": "nestor.villa",
         "email": "nestor.villa@comfenalcotolima.com",
-        "password": "recreador123",
         "full_name": "Nestor Villa",
         "empresa": "Comfenalco Tolima",
         "cargo": "Recreador",
@@ -124,7 +118,6 @@ USUARIOS = [
     {
         "username": "angie.rojas",
         "email": "angie.rojas@comfenalcotolima.com",
-        "password": "recreador123",
         "full_name": "Angie Rojas",
         "empresa": "Comfenalco Tolima",
         "cargo": "Recreador",
@@ -134,7 +127,6 @@ USUARIOS = [
     {
         "username": "camilo.pena",
         "email": "camilo.pena@comfenalcotolima.com",
-        "password": "recreador123",
         "full_name": "Camilo Peña",
         "empresa": "Comfenalco Tolima",
         "cargo": "Recreador",
@@ -144,7 +136,6 @@ USUARIOS = [
     {
         "username": "issa.paez",
         "email": "issa.paez@comfenalcotolima.com",
-        "password": "recreador123",
         "full_name": "Issa Paez",
         "empresa": "Comfenalco Tolima",
         "cargo": "Recreador",
@@ -154,7 +145,6 @@ USUARIOS = [
     {
         "username": "juan.daniel",
         "email": "juan.daniel@comfenalcotolima.com",
-        "password": "recreador123",
         "full_name": "Juan Daniel",
         "empresa": "Comfenalco Tolima",
         "cargo": "Recreador",
@@ -164,7 +154,6 @@ USUARIOS = [
     {
         "username": "mauricio.arias",
         "email": "mauricio.arias@comfenalcotolima.com",
-        "password": "recreador123",
         "full_name": "Mauricio Arias",
         "empresa": "Comfenalco Tolima",
         "cargo": "Recreador",
@@ -174,7 +163,6 @@ USUARIOS = [
     {
         "username": "daniel.rincon",
         "email": "daniel.rincon@comfenalcotolima.com",
-        "password": "recreador123",
         "full_name": "Daniel Rincon",
         "empresa": "Comfenalco Tolima",
         "cargo": "Recreador",
@@ -184,7 +172,6 @@ USUARIOS = [
     {
         "username": "daniel.ruiz",
         "email": "daniel.ruiz@comfenalcotolima.com",
-        "password": "recreador123",
         "full_name": "Daniel Ruiz",
         "empresa": "Comfenalco Tolima",
         "cargo": "Recreador",
@@ -194,7 +181,6 @@ USUARIOS = [
     {
         "username": "brayan.botero",
         "email": "brayan.botero@comfenalcotolima.com",
-        "password": "recreador123",
         "full_name": "Brayan Botero",
         "empresa": "Comfenalco Tolima",
         "cargo": "Recreador",
@@ -208,7 +194,28 @@ RENAMES = {
     "admin": "jennifer",
 }
 
+
+def _password_desde_entorno() -> str:
+    password = (
+        os.environ.get("SEED_USERS_PASSWORD")
+        or os.environ.get("SEED_PASSWORD_DEFAULT")
+        or ""
+    ).strip()
+    if not password:
+        print(
+            "Define SEED_PASSWORD_DEFAULT o SEED_USERS_PASSWORD en el entorno "
+            "antes de ejecutar seed_users.py. No hay contraseñas en el código."
+        )
+        sys.exit(1)
+    if len(password) < 6:
+        print("La contraseña de sembrado debe tener mínimo 6 caracteres.")
+        sys.exit(1)
+    return password
+
+
 def seed():
+    password = _password_desde_entorno()
+    password_hash = get_password_hash(password)
     db = SessionLocal()
     try:
         # Renombrar usuarios legados
@@ -231,7 +238,7 @@ def seed():
                 user = User(
                     username=u["username"],
                     email=u["email"],
-                    hashed_password=get_password_hash(u["password"]),
+                    hashed_password=password_hash,
                     full_name=u["full_name"],
                     empresa=u["empresa"],
                     cargo=u.get("cargo"),
@@ -243,7 +250,7 @@ def seed():
                 )
                 db.add(user)
                 rol = u.get("cargo") or ("empresa" if not any([u["is_admin"], u["is_recreador"], u.get("is_promotor")]) else "")
-                print(f"✓ [{rol}] {u['username']} / {u['password']}")
+                print(f"✓ [{rol}] {u['username']}")
             else:
                 # Actualizar cargo e is_super_admin si faltan
                 changed = False

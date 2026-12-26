@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import AlertBanner from './ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
+import { useVistaPanelOpcional } from '../contexts/VistaPanelContext'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 
 const TABS = [
   { key: 'grok', label: 'Grok Bot' },
@@ -38,10 +40,20 @@ function copiar(texto, setCopiado) {
 }
 
 export default function McpGuideView() {
+  const panel = useVistaPanelOpcional()
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
-  const [tab, setTab] = useState('grok')
+  const [tab, setTab] = useState(() => panel?.estado.guia || 'grok')
   const [copiado, setCopiado] = useState(false)
+
+  useEffect(() => {
+    if (panel?.tab === 'mcp-guia' && panel.estado.guia) setTab(panel.estado.guia)
+  }, [panel, panel?.tab, panel?.estado.guia])
+
+  const elegirGuia = (siguiente) => {
+    setTab(siguiente)
+    panel?.navegar({ vista: 'mcp-guia', guia: siguiente })
+  }
 
   useEffect(() => {
     let vivo = true
@@ -72,18 +84,17 @@ export default function McpGuideView() {
 
   return (
     <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]" data-testid="mcp-guide">
-      <header className="bg-[#0F172A] text-white px-3 sm:px-6 pt-4 pb-10 sm:pt-6 sm:pb-14">
-        <div className="max-w-6xl 2xl:max-w-7xl mx-auto">
-          <p className="text-xs sm:text-sm text-slate-300">Conexión con tu cliente de IA</p>
-          <div className="flex flex-wrap items-center gap-2 mt-1">
-            <h1 className="text-xl sm:text-3xl font-bold tracking-tight">Conectar mi IA (MCP)</h1>
-            <span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-slate-100">
-              {data.role_label}
-            </span>
-          </div>
-          <p className="text-xs text-slate-400 mt-2">{data.alcance}</p>
-        </div>
-      </header>
+      <ExecutivePageHeader
+        kicker="Conexión con tu cliente de IA"
+        title="Conectar mi IA (MCP)"
+        subtitle={data.alcance}
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        titleAddon={(
+          <span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-slate-100">
+            {data.role_label}
+          </span>
+        )}
+      />
 
       <div className="max-w-6xl 2xl:max-w-7xl mx-auto px-3 sm:px-6 -mt-6 pb-10 space-y-4">
         <div className={`card-corp p-4 sm:p-5 border-l-4 ${activo ? 'border-l-[#16A34A]' : 'border-l-[#D97706]'}`}>
@@ -125,7 +136,7 @@ export default function McpGuideView() {
               <button
                 key={t.key}
                 type="button"
-                onClick={() => setTab(t.key)}
+                onClick={() => elegirGuia(t.key)}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
                   tab === t.key ? 'bg-[#1A6B3A] text-white' : 'bg-ink-50 text-ink-600 hover:bg-ink-100'
                 }`}

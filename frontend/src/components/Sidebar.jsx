@@ -3,6 +3,11 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import useAuth from '../hooks/useAuth'
 import ThemeToggler from './ui/ThemeToggler'
+import HexagonPattern from './ui/HexagonPattern'
+import NotificationBell from './NotificationBell'
+import CambiarMiClaveModal from './CambiarMiClaveModal'
+import { cambiarPasswordRequest } from '../services/auth'
+import { notify } from '../utils/notify'
 import logo from '../assets/logo-comfenalco.svg'
 import { Home } from 'lucide-react'
 import { etiquetaCargoUsuario } from '../utils/userDirectory'
@@ -11,6 +16,7 @@ import {
   findGroupIdForTab,
   focoEnCampoEditable,
   hayModalBloqueante,
+  itemContieneTab,
   readGroupOpenState,
   resolveSidebarAccess,
   writeGroupOpenState,
@@ -68,6 +74,12 @@ const NAV_ICONS = {
     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
         d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+    </svg>
+  ),
+  historial: (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+        d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
     </svg>
   ),
   lista: (
@@ -128,8 +140,20 @@ const NAV_ICONS = {
 
 const ACCENT_DOT = {
   emerald: 'bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.7)]',
+  amber: 'bg-[#F59E0B] shadow-[0_0_8px_rgba(245,158,11,0.7)]',
   blue: 'bg-[#60A5FA] shadow-[0_0_8px_rgba(96,165,250,0.65)]',
   violet: 'bg-[#A78BFA] shadow-[0_0_8px_rgba(167,139,250,0.65)]',
+}
+
+const ACCENT_RGB = {
+  emerald: [34, 197, 94],
+  amber: [245, 158, 11],
+  blue: [96, 165, 250],
+  violet: [167, 139, 250],
+}
+
+function rgbDeAcento(accent) {
+  return ACCENT_RGB[accent] || ACCENT_RGB.emerald
 }
 
 function RailTooltip({ tooltip }) {
@@ -169,14 +193,20 @@ export default function Sidebar({
   badgeCount = 0,
   onNuevaSolicitud,
 }) {
-  const { user, logout } = useAuth()
+  const { user, logout, actualizarSesion } = useAuth()
+  const [claveAbierta, setClaveAbierta] = useState(false)
+  const [guardandoClave, setGuardandoClave] = useState(false)
   const navigate = useNavigate()
   const [abierto, setAbierto] = useState(false)
   const [railExpandido, setRailExpandido] = useState(false)
   const [gruposAbiertos, setGruposAbiertos] = useState(() =>
     readGroupOpenState(typeof localStorage !== 'undefined' ? localStorage : null),
   )
+  const [submenusAbiertos, setSubmenusAbiertos] = useState(() => (
+    tab === 'lista' || tab === 'historial' ? { lista: true } : {}
+  ))
   const [tooltip, setTooltip] = useState(null)
+  const [acentoHexRgb, setAcentoHexRgb] = useState(ACCENT_RGB.emerald)
   const [esEscritorio, setEsEscritorio] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true,
   )
@@ -231,8 +261,17 @@ export default function Sidebar({
 
   const irA = (key, e, tooltipInfo) => {
     contraerRailTrasClic(e, tooltipInfo)
+    if (key === 'lista' || key === 'historial') {
+      setSubmenusAbiertos((prev) => ({ ...prev, lista: true }))
+    }
     setTab(key)
     setAbierto(false)
+  }
+
+  const alternarSubmenu = (key, e) => {
+    e.stopPropagation()
+    soltarFocoSiEsPuntero(e)
+    setSubmenusAbiertos((prev) => ({ ...prev, [key]: !prev[key] }))
   }
 
   const nuevaSolicitud = (e) => {
@@ -270,13 +309,17 @@ export default function Sidebar({
 
   useEffect(() => {
     const groupId = findGroupIdForTab(grupos, tab)
-    if (!groupId) return
-    setGruposAbiertos((prev) => {
-      if (prev[groupId] !== false) return prev
-      const next = { ...prev, [groupId]: true }
-      writeGroupOpenState(typeof localStorage !== 'undefined' ? localStorage : null, next)
-      return next
-    })
+    if (groupId) {
+      setGruposAbiertos((prev) => {
+        if (prev[groupId] !== false) return prev
+        const next = { ...prev, [groupId]: true }
+        writeGroupOpenState(typeof localStorage !== 'undefined' ? localStorage : null, next)
+        return next
+      })
+    }
+    if (tab === 'lista' || tab === 'historial') {
+      setSubmenusAbiertos((prev) => (prev.lista ? prev : { ...prev, lista: true }))
+    }
   }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -352,6 +395,7 @@ export default function Sidebar({
           </p>
         </div>
       </div>
+      <NotificationBell variant="mobile" />
       <ThemeToggler className="shrink-0" />
       <div
         className="w-9 h-9 rounded-full bg-[#1A6B3A] flex items-center justify-center shrink-0
@@ -371,16 +415,17 @@ export default function Sidebar({
       />
     )}
 
-    <div
+    <aside
       data-sidebar
       data-expandido={railExpandido ? 'true' : undefined}
       onMouseEnter={() => setRailExpandido(true)}
       onMouseLeave={() => {
         setRailExpandido(false)
         ocultarTooltip()
+        setAcentoHexRgb(ACCENT_RGB.emerald)
       }}
       className={`group fixed left-0 top-0 h-screen z-50 flex flex-col w-[272px]
-        bg-[#0B1220] border-r border-white/[0.08] shadow-[10px_0_30px_-12px_rgba(0,0,0,0.55)]
+        overflow-hidden bg-[#0B1220] border-r border-white/[0.08] shadow-[10px_0_30px_-12px_rgba(0,0,0,0.55)]
         transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
         ${abierto ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
         lg:transition-[clip-path]
@@ -388,7 +433,28 @@ export default function Sidebar({
         motion-reduce:transition-none`}
       aria-hidden={!abierto ? undefined : false}>
 
-      <div className="flex items-center gap-3 px-3.5 py-3 lg:py-3 border-b border-white/[0.08] shrink-0">
+      <div
+        className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+        aria-hidden="true"
+        data-testid="sidebar-hex-layer"
+      >
+        <HexagonPattern
+          interactive
+          layout="fill"
+          scale={0.84}
+          intensity={0.92}
+          baseOpacity={0}
+          showBaseGrid={false}
+          glowOpacity={0.68}
+          accentRgb={acentoHexRgb}
+        />
+      </div>
+
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+      <div
+        className="flex items-center gap-3 px-3.5 py-3 lg:py-3 border-b border-white/[0.08] shrink-0"
+        onMouseEnter={() => setAcentoHexRgb(ACCENT_RGB.emerald)}
+      >
         <div className="w-10 h-10 bg-white rounded-md flex items-center justify-center shrink-0 p-1">
           <img src={logo} alt="Comfenalco Tolima" className="w-full h-full object-contain" />
         </div>
@@ -398,7 +464,10 @@ export default function Sidebar({
         </div>
       </div>
 
-      <div className="flex items-center gap-3 px-3.5 py-3 border-b border-white/[0.08] shrink-0">
+      <div
+        className="flex items-center gap-3 px-3.5 py-3 border-b border-white/[0.08] shrink-0"
+        onMouseEnter={() => setAcentoHexRgb(ACCENT_RGB.emerald)}
+      >
         <div className="w-10 h-10 bg-[#1A6B3A] rounded-full flex items-center justify-center shrink-0
           text-white font-bold text-sm ring-1 ring-[#16A34A]/40">
           {getInitials(user?.full_name || user?.username)}
@@ -415,7 +484,10 @@ export default function Sidebar({
       </div>
 
       {puedeNuevaSolicitud && (
-        <div className="sidebar-cta-wrap px-2.5 pt-2.5 shrink-0">
+        <div
+          className="sidebar-cta-wrap px-2.5 pt-2.5 shrink-0"
+          onMouseEnter={() => setAcentoHexRgb(ACCENT_RGB.emerald)}
+        >
           <button
             type="button"
             data-sidebar-cta
@@ -452,9 +524,15 @@ export default function Sidebar({
       <nav className="sidebar-nav flex-1 min-h-0 px-2 py-2 overflow-y-auto overflow-x-hidden scroll-area-sidebar">
         {grupos.map((grupo, indice) => {
           const abiertoGrupo = gruposAbiertos[grupo.id] !== false
-          const contieneActivo = grupo.items.some((entrada) => entrada.key === tab)
+          const contieneActivo = grupo.items.some((entrada) => itemContieneTab(entrada, tab))
           return (
-            <div key={grupo.id} className={indice > 0 ? 'mt-2' : ''} data-sidebar-group={grupo.id}>
+            <div
+              key={grupo.id}
+              className={indice > 0 ? 'mt-2' : ''}
+              data-sidebar-group={grupo.id}
+              data-sidebar-accent={grupo.accent}
+              onMouseEnter={() => setAcentoHexRgb(rgbDeAcento(grupo.accent))}
+            >
               <button
                 type="button"
                 data-sidebar-group-toggle={grupo.id}
@@ -474,7 +552,7 @@ export default function Sidebar({
                   {grupo.items.length}
                 </span>
                 {!abiertoGrupo && contieneActivo && (
-                  <span className="sidebar-label opacity-100 lg:opacity-0 w-1.5 h-1.5 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.8)]" />
+                  <span className={`sidebar-label opacity-100 lg:opacity-0 w-1.5 h-1.5 rounded-full ${ACCENT_DOT[grupo.accent]}`} />
                 )}
                 <svg
                   className={`sidebar-label opacity-100 lg:opacity-0 w-3.5 h-3.5 text-slate-500 transition-transform duration-200 ${
@@ -493,63 +571,139 @@ export default function Sidebar({
                 }`}
               >
                 <div className="overflow-hidden space-y-0.5 pt-0.5">
-                  {grupo.items.map(({ key, label, badge, live }) => {
+                  {grupo.items.map(({ key, label, badge, live, children }) => {
+                    const hijos = children || []
+                    const tieneSubmenu = hijos.length > 0
+                    const hijoActivo = hijos.some((hijo) => hijo.key === tab)
                     const activo = tab === key
+                    const ramaActiva = hijoActivo
+                    const submenuAbierto = tieneSubmenu && Boolean(submenusAbiertos[key]) && !railColapsadoEscritorio
+                    const activoVisual = activo || (ramaActiva && railColapsadoEscritorio)
                     return (
-                      <button
-                        type="button"
-                        key={key}
-                        data-sidebar-item={key}
-                        aria-label={label}
-                        aria-current={activo ? 'page' : undefined}
-                        onClick={(e) => irA(key, e, { label, group: grupo.label })}
-                        onMouseEnter={(e) => mostrarTooltipSiColapsado(e, label, grupo.label)}
-                        onMouseLeave={ocultarTooltip}
-                        className={`sidebar-item relative w-full flex items-center gap-3 px-2 py-2 rounded-lg
-                          transition-all duration-150
-                          focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/70 ${
-                          activo
-                            ? 'bg-[#16A34A]/15 text-white font-bold border border-[#22C55E]/35 shadow-[inset_3px_0_0_#22C55E,0_0_16px_rgba(34,197,94,0.18)]'
-                            : 'border border-transparent text-slate-300 hover:bg-white/[0.06] hover:text-white'
-                        }`}
-                      >
-                        <div className="relative w-6 h-6 shrink-0 flex items-center justify-center sidebar-item-icon transition-transform duration-150">
-                          {NAV_ICONS[key]}
-                          {live && (
-                            <span className="lg:hidden absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.9)]" />
-                          )}
-                          {live && railColapsadoEscritorio && (
-                            <span className="hidden lg:block absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.9)]" />
-                          )}
-                          {badge && railColapsadoEscritorio && (
-                            <span className="hidden lg:flex absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full
-                              bg-[#16A34A] text-white text-[9px] font-bold items-center justify-center">
-                              {badge > 99 ? '99+' : badge}
+                      <div key={key} data-sidebar-branch={tieneSubmenu ? key : undefined}>
+                        <div className={`sidebar-item-row relative flex items-stretch ${
+                          ramaActiva && !railColapsadoEscritorio ? 'rounded-lg bg-[#16A34A]/[0.06]' : ''
+                        }`}>
+                          <button
+                            type="button"
+                            data-sidebar-item={key}
+                            aria-label={label}
+                            aria-current={activo ? 'page' : undefined}
+                            aria-expanded={tieneSubmenu ? Boolean(submenusAbiertos[key]) : undefined}
+                            onClick={(e) => irA(key, e, { label, group: grupo.label })}
+                            onMouseEnter={(e) => mostrarTooltipSiColapsado(e, label, grupo.label)}
+                            onMouseLeave={ocultarTooltip}
+                            className={`sidebar-item relative min-w-0 flex-1 flex items-center gap-3 px-2 py-2 rounded-lg
+                              transition-all duration-150
+                              focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/70 ${
+                              activoVisual
+                                ? 'bg-[#16A34A]/15 text-white font-bold border border-[#22C55E]/35 shadow-[inset_3px_0_0_#22C55E,0_0_16px_rgba(34,197,94,0.18)]'
+                                : ramaActiva
+                                  ? 'border border-[#22C55E]/20 text-white bg-transparent shadow-[inset_3px_0_0_rgba(34,197,94,0.55)]'
+                                  : 'border border-transparent text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                            }`}
+                          >
+                            <div className="relative w-6 h-6 shrink-0 flex items-center justify-center sidebar-item-icon transition-transform duration-150">
+                              {NAV_ICONS[key]}
+                              {live && (
+                                <span className="lg:hidden absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.9)]" />
+                              )}
+                              {live && railColapsadoEscritorio && (
+                                <span className="hidden lg:block absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.9)]" />
+                              )}
+                              {badge && railColapsadoEscritorio && (
+                                <span className="hidden lg:flex absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full
+                                  bg-[#16A34A] text-white text-[9px] font-bold items-center justify-center">
+                                  {badge > 99 ? '99+' : badge}
+                                </span>
+                              )}
+                            </div>
+                            <span className={`text-sm whitespace-nowrap opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75 flex-1 min-w-0 text-left ${
+                              activoVisual || ramaActiva ? 'font-bold text-white' : 'font-medium'
+                            }`}>
+                              {label}
                             </span>
+                            {live && (
+                              <span className="sidebar-label opacity-100 lg:opacity-0 transition-opacity duration-200 lg:delay-75
+                                shrink-0 inline-flex items-center gap-1 rounded-full border border-[#22C55E]/30 bg-[#16A34A]/15
+                                px-1.5 py-0.5 text-[10px] font-semibold text-[#86EFAC]">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse" />
+                                Activo
+                              </span>
+                            )}
+                            {badge && (
+                              <span className="shrink-0 min-w-[1.35rem] h-5 px-1.5 rounded-full
+                                bg-[#16A34A] text-white text-[10px] font-bold
+                                flex items-center justify-center
+                                opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75">
+                                {badge}
+                              </span>
+                            )}
+                          </button>
+                          {tieneSubmenu && (
+                            <button
+                              type="button"
+                              data-sidebar-submenu-toggle={key}
+                              aria-label={submenusAbiertos[key] ? `Ocultar submenú de ${label}` : `Mostrar submenú de ${label}`}
+                              aria-expanded={Boolean(submenusAbiertos[key])}
+                              onClick={(e) => alternarSubmenu(key, e)}
+                              className="sidebar-submenu-toggle sidebar-label opacity-100 lg:opacity-0 shrink-0 w-8
+                                flex items-center justify-center rounded-lg text-slate-400
+                                hover:bg-white/[0.06] hover:text-white transition-colors duration-150
+                                focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/70"
+                            >
+                              <svg
+                                className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                                  submenusAbiertos[key] ? 'rotate-0' : '-rotate-90'
+                                }`}
+                                fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"
+                              >
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                              </svg>
+                            </button>
                           )}
                         </div>
-                        <span className={`text-sm whitespace-nowrap opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75 flex-1 min-w-0 text-left ${
-                          activo ? 'font-bold text-white' : 'font-medium'
-                        }`}>
-                          {label}
-                        </span>
-                        {live && (
-                          <span className="sidebar-label opacity-100 lg:opacity-0 transition-opacity duration-200 lg:delay-75
-                            shrink-0 inline-flex items-center gap-1 rounded-full border border-[#22C55E]/30 bg-[#16A34A]/15
-                            px-1.5 py-0.5 text-[10px] font-semibold text-[#86EFAC]">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse" />
-                            Activo
-                          </span>
+                        {submenuAbierto && (
+                          <div
+                            className="sidebar-submenu relative ml-3.5 mt-0.5 mb-0.5 pl-3"
+                            data-sidebar-submenu={key}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="absolute left-1.5 top-1 bottom-1 w-px bg-white/15"
+                            />
+                            {hijos.map((hijo) => {
+                              const hijoSeleccionado = tab === hijo.key
+                              return (
+                                <button
+                                  type="button"
+                                  key={hijo.key}
+                                  data-sidebar-item={hijo.key}
+                                  aria-label={hijo.label}
+                                  aria-current={hijoSeleccionado ? 'page' : undefined}
+                                  onClick={(e) => irA(hijo.key, e, { label: hijo.label, group: label })}
+                                  className={`sidebar-subitem relative w-full flex items-center gap-2 px-2 py-1.5 rounded-md
+                                    transition-all duration-150
+                                    focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/70 ${
+                                    hijoSeleccionado
+                                      ? 'bg-[#16A34A]/15 text-white font-semibold border border-[#22C55E]/35 shadow-[inset_2px_0_0_#22C55E]'
+                                      : 'border border-transparent text-slate-400 hover:bg-white/[0.06] hover:text-white'
+                                  }`}
+                                >
+                                  <span className="w-4 h-4 shrink-0 flex items-center justify-center text-current">
+                                    {NAV_ICONS[hijo.key]}
+                                  </span>
+                                  <span className={`text-[12.5px] whitespace-nowrap ${
+                                    hijoSeleccionado ? 'font-semibold text-white' : 'font-medium'
+                                  }`}>
+                                    {hijo.label}
+                                  </span>
+                                </button>
+                              )
+                            })}
+                          </div>
                         )}
-                        {badge && (
-                          <span className="shrink-0 min-w-[1.35rem] h-5 px-1.5 rounded-full
-                            bg-[#16A34A] text-white text-[10px] font-bold
-                            flex items-center justify-center
-                            opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75">
-                            {badge}
-                          </span>
-                        )}
-                      </button>
+                      </div>
                     )
                   })}
                 </div>
@@ -559,7 +713,33 @@ export default function Sidebar({
         })}
       </nav>
 
-      <div className="px-2 py-2.5 border-t border-white/[0.08] shrink-0 bg-[#0B1220] relative z-10">
+      <div
+        className="px-2 py-2.5 border-t border-white/[0.08] shrink-0 bg-[#0B1220]/80 relative z-10"
+        onMouseEnter={() => setAcentoHexRgb(ACCENT_RGB.emerald)}
+      >
+        <button
+          type="button"
+          data-sidebar-cambiar-clave
+          aria-label="Cambiar mi clave"
+          onClick={(e) => {
+            contraerRailTrasClic(e, { label: 'Cambiar mi clave', group: 'Sesión' })
+            setClaveAbierta(true)
+          }}
+          onMouseEnter={(e) => mostrarTooltipSiColapsado(e, 'Cambiar mi clave', 'Sesión')}
+          onMouseLeave={ocultarTooltip}
+          className="sidebar-item w-full flex items-center gap-3 px-2 py-2.5 rounded-lg border border-transparent
+            text-slate-400 hover:bg-white/[0.06] hover:text-white transition-all duration-150"
+        >
+          <div className="w-6 h-6 shrink-0 flex items-center justify-center sidebar-item-icon">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+          <span className="text-sm font-medium whitespace-nowrap opacity-100 lg:opacity-0 sidebar-label transition-opacity duration-200 lg:delay-75">
+            Cambiar mi clave
+          </span>
+        </button>
         <button
           type="button"
           data-sidebar-logout
@@ -581,8 +761,28 @@ export default function Sidebar({
           </span>
         </button>
       </div>
-    </div>
+      </div>
+    </aside>
     <RailTooltip tooltip={esEscritorio && !railExpandido ? tooltip : null} />
+    {claveAbierta && (
+      <CambiarMiClaveModal
+        saving={guardandoClave}
+        onClose={() => setClaveAbierta(false)}
+        onSave={async ({ password_actual, password_nueva }) => {
+          setGuardandoClave(true)
+          try {
+            const { data } = await cambiarPasswordRequest(password_actual, password_nueva)
+            actualizarSesion({ ...user, ...data })
+            notify.success('Contraseña actualizada')
+            setClaveAbierta(false)
+          } catch (err) {
+            notify.apiError(err, 'No se pudo actualizar la contraseña')
+          } finally {
+            setGuardandoClave(false)
+          }
+        }}
+      />
+    )}
     </>
   )
 }

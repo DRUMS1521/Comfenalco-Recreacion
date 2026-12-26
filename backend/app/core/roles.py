@@ -43,6 +43,75 @@ def es_rol_comercial(user: Optional[User]) -> bool:
     return es_jefe_mercadeo(user) or es_gestor_comercial(user) or es_promotor_comercial(user)
 
 
+def etiqueta_rol_usuario(user: Optional[User]) -> Optional[str]:
+    """Cargo visible para bitácoras. Prioriza `cargo` y cae al flag de rol."""
+    if not user:
+        return None
+    cargo = (user.cargo or "").strip()
+    if cargo:
+        return cargo
+    if user.is_super_admin:
+        return "Super Admin"
+    if user.is_admin:
+        return CARGO_JEFE_RECREACION
+    if es_jefe_mercadeo(user):
+        return CARGO_JEFE_MERCADEO
+    if es_gestor_comercial(user):
+        return CARGO_GESTOR
+    if bool(getattr(user, "is_cotizador", False)):
+        return CARGO_COTIZADOR
+    if es_promotor_comercial(user):
+        return CARGO_PROMOTOR
+    if user.is_recreador:
+        return CARGO_RECREADOR
+    return "Usuario"
+
+
+def puede_ver_historial_solicitudes(user: Optional[User]) -> bool:
+    """Historial de auditoría: Super Admin, Jefe y Secretaria de Recreación.
+
+    En este sistema esos tres cargos operan con `is_admin=True`. El resto de
+    roles (recreador, promotor, gestor, jefe de mercadeo, cotizaciones) queda
+    fuera.
+    """
+    if not user:
+        return False
+    return bool(user.is_admin or user.is_super_admin)
+
+
+def es_recreador(user: Optional[User]) -> bool:
+    if not user:
+        return False
+    if user.is_admin or user.is_super_admin:
+        return False
+    return bool(user.is_recreador) or user.cargo == CARGO_RECREADOR
+
+
+def puede_ver_empresas_sensibles(user: Optional[User]) -> bool:
+    """Panel completo de empresas: Recreación (admin/super admin) y Jefe de Mercadeo."""
+    if not user:
+        return False
+    return bool(user.is_admin or user.is_super_admin or es_jefe_mercadeo(user))
+
+
+def puede_ver_catalogo_empresas(user: Optional[User]) -> bool:
+    """Selector mínimo (id, nombre) para roles comerciales y cotizaciones.
+
+    El recreador no accede a ningún endpoint de /empresas.
+    """
+    if not user or es_recreador(user):
+        return False
+    if puede_ver_empresas_sensibles(user):
+        return True
+    return bool(
+        user.is_promotor
+        or user.is_cotizador
+        or es_gestor_comercial(user)
+        or es_promotor_comercial(user)
+        or es_rol_comercial(user)
+    )
+
+
 def puede_cotizar_usuario(user: Optional[User]) -> bool:
     if not user:
         return False

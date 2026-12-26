@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import useAuth from '../hooks/useAuth'
+import { useVistaPanelOpcional } from '../contexts/VistaPanelContext'
 import { notify } from '../utils/notify'
 import ModalOverlay from './ui/ModalOverlay'
 import { SkeletonTable } from './ui/Skeleton'
-import HexagonPattern from './ui/HexagonPattern'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 
 const money = (n) => (n == null || n === '' ? '—' : `$ ${Number(n).toLocaleString('es-CO', { maximumFractionDigits: 0 })}`)
 const moneyExact = (n) => (n == null ? '—' : `$ ${Number(n).toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`)
@@ -99,16 +100,17 @@ function CerrarModalBtn({ onClick, label = 'Cerrar' }) {
   )
 }
 
-export default function CotizacionesView() {
+export default function CotizacionesView({ cotizacionInicialId = null, busquedaInicial = '', onVolver } = {}) {
   const { user } = useAuth()
+  const panel = useVistaPanelOpcional()
   const interno = Boolean(user?.is_admin || user?.is_super_admin || user?.is_cotizador)
   const jefatura = Boolean(user?.is_admin || user?.is_super_admin)
 
   const [lista, setLista] = useState({ items: [], total: 0, por_estado: {}, por_linea: {}, aprobadas_valor: 0, en_vobo: 0 })
-  const [estado, setEstado] = useState('todas')
-  const [linea, setLinea] = useState('todas')
-  const [q, setQ] = useState('')
-  const [selId, setSelId] = useState(null)
+  const [estado, setEstado] = useState(() => panel?.estado.estado || 'todas')
+  const [linea, setLinea] = useState(() => panel?.estado.linea || 'todas')
+  const [q, setQ] = useState(busquedaInicial || '')
+  const [selId, setSelId] = useState(cotizacionInicialId || null)
   const [detalle, setDetalle] = useState(null)
   const [vista, setVista] = useState(interno ? 'pyg' : 'final')
   const [cargando, setCargando] = useState(true)
@@ -132,13 +134,14 @@ export default function CotizacionesView() {
         params: { estado: estado === 'todas' ? undefined : estado, linea: linea === 'todas' ? undefined : linea, q: q || undefined },
       })
       setLista(data)
-      if (!selId && data.items?.[0]) setSelId(data.items[0].id)
+      if (cotizacionInicialId) setSelId(cotizacionInicialId)
+      else if (!selId && data.items?.[0]) setSelId(data.items[0].id)
     } catch (e) {
       notify.apiError(e, 'No se pudieron cargar las cotizaciones')
     } finally {
       setCargando(false)
     }
-  }, [estado, linea, q, selId])
+  }, [estado, linea, q, selId, cotizacionInicialId])
 
   const cargarDetalle = useCallback(async (id) => {
     if (!id) { setDetalle(null); return }
@@ -157,6 +160,22 @@ export default function CotizacionesView() {
   }, [interno])
 
   useEffect(() => { cargarLista() }, [estado, linea]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!panel || panel.tab !== 'cotizaciones') return
+    setEstado(panel.estado.estado || 'todas')
+    setLinea(panel.estado.linea || 'todas')
+  }, [panel, panel?.tab, panel?.estado.estado, panel?.estado.linea])
+
+  const elegirEstado = (siguiente) => {
+    setEstado(siguiente)
+    panel?.navegar({ vista: 'cotizaciones', estado: siguiente, linea })
+  }
+
+  const elegirLinea = (siguiente) => {
+    setLinea(siguiente)
+    panel?.navegar({ vista: 'cotizaciones', estado, linea: siguiente })
+  }
   useEffect(() => { cargarDetalle(selId) }, [selId, cargarDetalle])
 
   const seleccionada = useMemo(
@@ -291,27 +310,35 @@ export default function CotizacionesView() {
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-[#F8FAFC] text-[#0F172A] pb-28">
-      <div className="page-banner page-banner-cotizaciones relative overflow-hidden mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <HexagonPattern />
-        <div className="relative z-10">
-          <h1 className="text-2xl font-bold tracking-tight">Cotizaciones</h1>
-          <p className="text-sm text-slate-500">
-            {lista.total} cotizaciones
-            {interno && lista.aprobadas_valor ? ` · ${money(lista.aprobadas_valor)} aprobadas` : ''}
-            {interno && lista.en_vobo ? ` · ${lista.en_vobo} esperan tu VoBo` : ''}
-          </p>
-        </div>
-        <button onClick={() => setModalNueva(true)} className="relative z-10 rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532D]">
-          + Nueva cotización
-        </button>
-      </div>
+      <ExecutivePageHeader
+        title="Cotizaciones"
+        subtitle={`${lista.total} cotizaciones${interno && lista.aprobadas_valor ? ` · ${money(lista.aprobadas_valor)} aprobadas` : ''}${interno && lista.en_vobo ? ` · ${lista.en_vobo} esperan tu VoBo` : ''}`}
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        actions={(
+          <>
+            {onVolver && (
+              <button
+                type="button"
+                onClick={onVolver}
+                className="inline-flex items-center rounded-md border border-white/15 bg-white/10 px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold hover:bg-white/15"
+              >
+                ← Volver a Cotizaciones
+              </button>
+            )}
+            <button onClick={() => setModalNueva(true)} className="rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532D]">
+              + Nueva cotización
+            </button>
+          </>
+        )}
+      />
 
+      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl px-3 sm:px-6 -mt-8 sm:-mt-10">
       <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-1 border-b border-[#E5E7EB]">
           {TABS.map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setEstado(tab.id)}
+              onClick={() => elegirEstado(tab.id)}
               className={`px-3 py-2 text-sm font-semibold ${estado === tab.id ? 'border-b-2 border-[#1A6B3A] text-[#1A6B3A]' : 'text-slate-500'}`}
             >
               {tab.label} {tab.id === 'todas' ? lista.total : (lista.por_estado?.[tab.id] ?? '')}
@@ -322,7 +349,7 @@ export default function CotizacionesView() {
           {['todas', 'eventos', 'turismo'].map((id) => (
             <button
               key={id}
-              onClick={() => setLinea(id)}
+              onClick={() => elegirLinea(id)}
               className={`rounded-full px-3 py-1 text-xs font-semibold ${linea === id ? 'bg-[#1A6B3A] text-white' : 'border border-[#E5E7EB] bg-white text-slate-600'}`}
             >
               {id === 'todas' ? 'Todas' : id === 'eventos' ? `Eventos ${lista.por_linea?.eventos || 0}` : `Turismo ${lista.por_linea?.turismo || 0}`}
@@ -628,6 +655,7 @@ export default function CotizacionesView() {
           </div>
         </section>
       )}
+      </div>
 
       {modalNueva && (
         <ModalOverlay onClose={() => setModalNueva(false)} labelledBy="nueva-cotizacion">
@@ -660,7 +688,7 @@ export default function CotizacionesView() {
                 <Campo label="Requerimientos"><textarea className={inputCls} rows={3} value={form.requerimientos} onChange={(e) => setForm({ ...form, requerimientos: e.target.value })} /></Campo>
               </div>
             </div>
-            <div className="modal-card-footer flex justify-end gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:px-6">
+            <div className="modal-card-footer flex flex-col-reverse gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <button type="button" onClick={requestClose} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
               <button type="submit" className="rounded-lg bg-[#1A6B3A] px-3 py-2 text-sm font-semibold text-white">Radicar</button>
             </div>
@@ -682,7 +710,7 @@ export default function CotizacionesView() {
                 <textarea required className={inputCls} rows={4} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
               </Campo>
             </div>
-            <div className="modal-card-footer flex justify-end gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:px-6">
+            <div className="modal-card-footer flex flex-col-reverse gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <button type="button" onClick={requestClose} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
               <button type="submit" className="rounded-lg bg-orange-600 px-3 py-2 text-sm font-semibold text-white">Devolver</button>
             </div>
@@ -731,7 +759,7 @@ export default function CotizacionesView() {
                 ))}
               </div>
             </div>
-            <div className="modal-card-footer flex justify-end gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:px-6">
+            <div className="modal-card-footer flex flex-col-reverse gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <button type="button" onClick={requestClose} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
               <button type="button" onClick={calcularStaff} className="rounded-lg bg-[#1A6B3A] px-3 py-2 text-sm font-semibold text-white">Inyectar jornada</button>
             </div>

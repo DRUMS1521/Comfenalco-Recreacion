@@ -6,6 +6,7 @@ import HoraExtraManualModal from './HoraExtraManualModal'
 import { SkeletonTable } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 
 const MESES_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
@@ -72,7 +73,18 @@ export default function HorasExtraAdminView() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
+      <ExecutivePageHeader
+        title="Horas Extras y Recargos"
+        subtitle="Consulta y registra las horas extra y recargos del equipo de recreación."
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        actions={(
+          <button onClick={() => setModalRegistro(null)} className="inline-flex items-center gap-1.5 rounded-md bg-[#16A34A] hover:bg-[#1A6B3A] px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white">
+            Nuevo registro
+          </button>
+        )}
+      />
+      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-4 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
       {error && (
         <AlertBanner tone="error" title="No se pudieron cargar las horas extra" onRetry={fetchAll}>
           {error}
@@ -96,12 +108,6 @@ export default function HorasExtraAdminView() {
             Esta semana
           </button>
         </div>
-        <button onClick={() => setModalRegistro(null)} className="btn-primary btn-sm w-full sm:w-auto justify-center">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-          </svg>
-          Nuevo registro
-        </button>
       </div>
 
       {/* Tabla informativa: recreadores x horas por categoría */}
@@ -183,6 +189,8 @@ export default function HorasExtraAdminView() {
             ))}
           </div>
         )}
+      </div>
+
       </div>
 
       {modalRegistro !== undefined && (

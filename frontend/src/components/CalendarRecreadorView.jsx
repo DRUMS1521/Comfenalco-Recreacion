@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { formatHora } from '../utils/timeFormat'
-import { calcHours, getMondayOfDate as getMondayOf, toYMD, LIMITE_HORAS } from '../utils/hours'
-import { horarioRecreador, horasRecreador, textoJornadaOperativa } from '../utils/horarioAjustado'
+import { getMondayOfDate as getMondayOf, horasDelDia, toYMD, LIMITE_HORAS } from '../utils/hours'
+import { horarioRecreador, horasRecreador } from '../utils/horarioAjustado'
+import { nombreEmpresaSinNit } from '../utils/empresa'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
+import DailyHoursHeader from './DailyHoursHeader'
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MESES      = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
@@ -17,6 +19,7 @@ function fmt(h) {
 function EventCard({ sol, today, onClick, onFinalizar }) {
   const jornada = horarioRecreador(sol)
   const dur = horasRecreador(sol)
+  const empresa = nombreEmpresaSinNit(sol.empresa)
   const companeros = sol.recreadores_asignados?.length > 1 ? sol.recreadores_asignados : []
   const esFinalizada = sol.estado === 'finalizado'
   const puedeFinalizarse = sol.estado === 'programado' && (() => {
@@ -26,24 +29,19 @@ function EventCard({ sol, today, onClick, onFinalizar }) {
   })()
 
   return (
-    <div className={`w-full text-left rounded-md px-3 py-2.5 text-[12px]
+    <div className={`cronograma-evento-card w-full min-w-0 max-w-full overflow-hidden whitespace-normal break-words text-left rounded-md px-3 py-2.5 text-[12px]
       ${esFinalizada
         ? 'bg-primary-700 text-white'
         : 'bg-primary-800 text-white'}`}
     >
-      <button onClick={() => onClick(sol)} className="w-full text-left">
-        <p className="font-bold truncate leading-tight text-sm">{sol.empresa}</p>
-        <p className={`truncate leading-tight mt-0.5 ${esFinalizada ? 'text-emerald-200' : 'text-primary-200'}`}>
-          {formatHora(jornada.inicio)}–{formatHora(jornada.fin)}
-          {dur > 0 && <span className={`ml-1 ${esFinalizada ? 'text-emerald-300' : 'text-primary-300'}`}>({fmt(dur)}h)</span>}
-        </p>
-        {textoJornadaOperativa(sol) && (
-          <p className={`truncate leading-tight text-[10px] ${esFinalizada ? 'text-emerald-300' : 'text-primary-300'}`}>
-            {textoJornadaOperativa(sol)}
-          </p>
-        )}
+      <button onClick={() => onClick(sol)} className="w-full min-w-0 max-w-full overflow-hidden text-left">
+        <p className="font-bold leading-tight text-sm line-clamp-2 break-words">{empresa}</p>
         <p className={`truncate leading-tight text-[11px] ${esFinalizada ? 'text-emerald-300' : 'text-primary-300'}`}>
           {sol.tipo_servicio}
+        </p>
+        <p className={`truncate leading-tight mt-0.5 ${esFinalizada ? 'text-emerald-200' : 'text-primary-200'}`}>
+          {formatHora(jornada.inicio)}–{formatHora(jornada.fin)}
+          {dur > 0 && <span className={esFinalizada ? 'text-emerald-300' : 'text-primary-300'}> ({fmt(dur)}h)</span>}
         </p>
         {companeros.length > 0 && !esFinalizada && (
           <div className="mt-1.5 flex items-center gap-1 bg-primary-700/50 rounded-md px-2 py-1">
@@ -83,8 +81,21 @@ function EventCard({ sol, today, onClick, onFinalizar }) {
   )
 }
 
-export default function CalendarRecreadorView({ userId, onVerDetalle, onFinalizar }) {
-  const [weekStart, setWeekStart] = useState(() => getMondayOf(new Date()))
+function fechaADate(fecha) {
+  if (!fecha) return null
+  if (fecha instanceof Date) return fecha
+  const [y, m, d] = String(fecha).slice(0, 10).split('-').map(Number)
+  return new Date(y, (m || 1) - 1, d || 1)
+}
+
+export default function CalendarRecreadorView({ userId, onVerDetalle, onFinalizar, fecha, onFechaChange }) {
+  const [weekInterna, setWeekInterna] = useState(() => getMondayOf(new Date()))
+  const weekStart = fecha ? getMondayOf(fechaADate(fecha)) : weekInterna
+  const setWeekStart = (valor) => {
+    const siguiente = typeof valor === 'function' ? valor(weekStart) : valor
+    if (onFechaChange) onFechaChange(siguiente)
+    else setWeekInterna(siguiente)
+  }
 
   const weekDays = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(weekStart)
@@ -107,11 +118,12 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
 
   // Mostrar programadas y finalizadas de la semana
   const misTareas = solicitudes.filter(
-    (s) => (s.estado === 'programado' || s.estado === 'finalizado') && weekDayStrings.includes(s.fecha_evento)
+    (s) => (s.estado === 'programado' || s.estado === 'finalizado' || s.estado === 'cancelacion por aprobar') && weekDayStrings.includes(s.fecha_evento)
   )
 
-  // Horas de programadas (para el límite semanal)
-  const tareasProgramadas = misTareas.filter((s) => s.estado === 'programado')
+  // Horas de programadas (para el límite semanal). La cancelación pendiente
+  // sigue ocupando cupo hasta que Recreación apruebe.
+  const tareasProgramadas = misTareas.filter((s) => s.estado === 'programado' || s.estado === 'cancelacion por aprobar')
   const totalHoras = tareasProgramadas.reduce((sum, s) => sum + horasRecreador(s), 0)
   const pct       = Math.min((totalHoras / LIMITE_HORAS) * 100, 100)
   const barColor  = totalHoras >= LIMITE_HORAS ? 'bg-red-500' : totalHoras >= LIMITE_HORAS * 0.8 ? 'bg-yellow-400' : 'bg-green-500'
@@ -136,7 +148,7 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
   ).length
 
   return (
-    <div className="space-y-4">
+    <div className="cronograma-recreador-vista space-y-4">
       {error && (
         <AlertBanner tone="error" title="No se pudo cargar el calendario" onRetry={recargar}>
           {error}
@@ -210,14 +222,14 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
 
       {/* Grilla de 7 días: en pantallas estrechas se desplaza en horizontal para
           que las tarjetas sigan siendo legibles (7 columnas en 390 px = 55 px) */}
-      <div className="overflow-x-auto scroll-area -mx-1 px-1">
-      <div className="grid grid-cols-7 gap-1.5 min-w-[620px]">
+      <div className="overflow-x-auto scroll-area -mx-1 px-1" data-testid="cronograma-recreador">
+      <div className="cronograma-recreador-grid">
         {/* Cabeceras */}
         {weekDays.map((day, idx) => {
           const ymd   = toYMD(day)
           const isHoy = ymd === today
           return (
-            <div key={ymd} className="text-center">
+            <div key={`head-${ymd}`} className="cronograma-recreador-col text-center min-w-0">
               <p className={`text-[10px] font-bold uppercase tracking-wide ${isHoy ? 'text-primary-800' : 'text-ink-400'}`}>
                 {DIAS_SEMANA[idx]}
               </p>
@@ -235,19 +247,17 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
           const isHoy  = ymd === today
           const isPast = ymd < today
           const tareas = byDay[ymd] || []
-          const hDay   = tareas.filter(s => s.estado === 'programado').reduce((sum, s) => sum + horasRecreador(s), 0)
+          const programadasDia = tareas.filter(s => s.estado === 'programado' || s.estado === 'cancelacion por aprobar')
+          const hDay   = horasDelDia(programadasDia, horasRecreador)
 
           return (
             <div key={ymd}
-              className={`min-h-[100px] rounded-md p-1.5 flex flex-col gap-1.5 border
+              data-day-col={ymd}
+              className={`cronograma-recreador-col min-h-[100px] min-w-0 max-w-full overflow-hidden rounded-md p-1.5 flex flex-col gap-1.5 border
                 ${isHoy ? 'border-[#16A34A] bg-primary-50/40'
                   : isPast ? 'border-ink-100 bg-ink-50'
                   : 'border-ink-100 bg-ink-50'}`}>
-              {tareas.filter(s => s.estado === 'programado').length > 0 && (
-                <p className={`text-[10px] font-semibold text-center ${isHoy ? 'text-primary-800' : 'text-ink-400'}`}>
-                  {fmt(hDay)}h
-                </p>
-              )}
+              <DailyHoursHeader hours={hDay} eventCount={programadasDia.length} />
               {tareas.map((t) => (
                 <EventCard
                   key={t.id}

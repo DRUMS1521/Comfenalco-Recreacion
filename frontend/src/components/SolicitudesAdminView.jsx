@@ -1,11 +1,20 @@
+import { useState } from 'react'
+import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react'
 import { formatHora } from '../utils/timeFormat'
 import { textoJornadaOperativa } from '../utils/horarioAjustado'
 import { formatFechaCorta } from '../comercial/fechas'
 import { puedeReprogramarSolicitud, rechazoReprogramacionPendiente } from '../comercial/constants'
 import ReprogramacionPendienteCard from '../comercial/ReprogramacionPendienteCard'
+import CancelacionPendienteCard from '../comercial/CancelacionPendienteCard'
 import { SkeletonList } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
-import HexagonPattern from './ui/HexagonPattern'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
+import {
+  contarFiltrosActivos,
+  etiquetaBotonFiltros,
+  panelFiltrosInicial,
+  togglePanelFiltros,
+} from './solicitudesFiltros'
 
 const PAGE_SIZES = [20, 50, 100]
 
@@ -18,6 +27,8 @@ const ESTADO_PILL = {
   eliminado: { label: 'Eliminado', dot: 'bg-[#DC2626]', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]' },
   'reprogramacion por aprobar': { label: 'Reprogramación', dot: 'bg-[#2563EB]', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
   'en reprogramacion comercial': { label: 'Reprog. comercial', dot: 'bg-[#2563EB]', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
+  'cancelacion por aprobar': { label: 'Cancelación por aprobar', dot: 'bg-[#BE123C]', cls: 'bg-[#FFF5F5] text-[#881337] border-[#FECDD3]' },
+  cancelado: { label: 'Cancelada', dot: 'bg-[#334155]', cls: 'bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]' },
 }
 
 function ymdLocal(d = new Date()) {
@@ -31,11 +42,6 @@ function mananaLocal() {
   const d = new Date()
   d.setDate(d.getDate() + 1)
   return ymdLocal(d)
-}
-
-function nombreLimpio(user) {
-  const raw = String(user?.full_name || user?.username || '').trim().replace(/\s+/g, ' ')
-  return raw.split(' ')[0] || ''
 }
 
 function inicialesEmpresa(nombre) {
@@ -178,11 +184,11 @@ function EmpresaServicio({ sol }) {
 }
 
 function claseTarjetaEstado(estado) {
-  if (estado === 'por corregir' || estado === 'devuelta por recreacion' || estado === 'eliminado') {
+  if (estado === 'por corregir' || estado === 'devuelta por recreacion' || estado === 'eliminado' || estado === 'cancelado') {
     return 'solicitud-card solicitud-card--corregir'
   }
   if (estado === 'pendiente') return 'solicitud-card solicitud-card--pendiente'
-  if (estado === 'programado' || estado === 'reprogramacion por aprobar' || estado === 'en reprogramacion comercial') {
+  if (estado === 'programado' || estado === 'reprogramacion por aprobar' || estado === 'en reprogramacion comercial' || estado === 'cancelacion por aprobar') {
     return 'solicitud-card solicitud-card--programada'
   }
   if (estado === 'finalizado') return 'solicitud-card solicitud-card--finalizada'
@@ -196,6 +202,8 @@ function AccionesSolicitud({
   onReprogramar,
   onRevisarReprog,
   onRechazarReprog,
+  onRevisarCancelacion,
+  onRechazarCancelacion,
   compact = false,
 }) {
   const btn = compact
@@ -219,6 +227,20 @@ function AccionesSolicitud({
         )}
         {onRevisarReprog && (
           <button type="button" className={primary} onClick={() => onRevisarReprog(sol)}>Revisar</button>
+        )}
+      </div>
+    )
+  }
+
+  if (sol.estado === 'cancelacion por aprobar') {
+    return (
+      <div className={layout}>
+        <button type="button" className={ghost} onClick={() => onVerDetalle(sol)}>Ver detalle</button>
+        {onRechazarCancelacion && (
+          <button type="button" className={danger} onClick={() => onRechazarCancelacion(sol)}>Rechazar</button>
+        )}
+        {onRevisarCancelacion && (
+          <button type="button" className={primary} onClick={() => onRevisarCancelacion(sol)}>Revisar</button>
         )}
       </div>
     )
@@ -254,6 +276,8 @@ function TarjetaMovil({
   onReprogramar,
   onRevisarReprog,
   onRechazarReprog,
+  onRevisarCancelacion,
+  onRechazarCancelacion,
 }) {
   if (tipoSolicitud === 'por_reprogramar' && sol.estado === 'reprogramacion por aprobar') {
     return (
@@ -261,6 +285,15 @@ function TarjetaMovil({
         solicitud={sol}
         onRevisar={onRevisarReprog}
         onRechazar={onRechazarReprog}
+      />
+    )
+  }
+  if ((tipoSolicitud === 'por_cancelar' || sol.estado === 'cancelacion por aprobar') && sol.estado === 'cancelacion por aprobar') {
+    return (
+      <CancelacionPendienteCard
+        solicitud={sol}
+        onRevisar={onRevisarCancelacion}
+        onRechazar={onRechazarCancelacion}
       />
     )
   }
@@ -292,6 +325,8 @@ function TarjetaMovil({
           onReprogramar={onReprogramar}
           onRevisarReprog={onRevisarReprog}
           onRechazarReprog={onRechazarReprog}
+          onRevisarCancelacion={onRevisarCancelacion}
+          onRechazarCancelacion={onRechazarCancelacion}
         />
       </div>
     </article>
@@ -300,7 +335,6 @@ function TarjetaMovil({
 
 export default function SolicitudesAdminView({
   user,
-  greeting,
   resumen,
   pagina,
   loading,
@@ -338,9 +372,21 @@ export default function SolicitudesAdminView({
   onReprogramar,
   onRevisarReprog,
   onRechazarReprog,
+  cancelaciones = [],
+  onRevisarCancelacion,
+  onRechazarCancelacion,
   listaRef,
 }) {
-  const nombre = nombreLimpio(user)
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(panelFiltrosInicial)
+  const filtrosActivos = contarFiltrosActivos({
+    search,
+    incluirAdmin,
+    fechaDesde,
+    fechaHasta,
+    filtroEstado,
+    sortDir,
+    tipoSolicitud,
+  })
   const items = pagina.items || []
   const totalPages = pagina.total_pages ?? pagina.pages ?? 0
   const totalResultados = pagina.total || 0
@@ -353,6 +399,7 @@ export default function SolicitudesAdminView({
   const finalizadasSemana = resumen.finalizadas_semana || 0
   const finalizadasTotal = resumen.finalizadas_total ?? resumen.por_estado?.finalizado ?? 0
   const reprogramaciones = resumen.reprogramaciones_por_aprobar ?? resumen.por_estado?.['reprogramacion por aprobar'] ?? 0
+  const cancelacionesCount = resumen.cancelaciones_por_aprobar ?? resumen.por_estado?.['cancelacion por aprobar'] ?? cancelaciones.length ?? 0
   const totalSolicitudes = resumen.total ?? 0
 
   const kpis = [
@@ -413,46 +460,37 @@ export default function SolicitudesAdminView({
     { key: 'todas', label: 'Solicitudes', count: totalSolicitudes },
     { key: 'por_programar', label: 'Por programar', count: pendientes },
     { key: 'por_reprogramar', label: 'Por reprogramar', count: reprogramaciones },
+    { key: 'por_cancelar', label: 'Por cancelar', count: cancelacionesCount },
   ]
 
   return (
     <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)] overflow-x-hidden" data-testid="solicitudes-panel">
-      <header
-        className="relative overflow-hidden text-white px-3 sm:px-6 pt-3 pb-12 sm:pt-6 sm:pb-20"
-        style={{ backgroundColor: '#0B1220' }}
-      >
-        <HexagonPattern />
-        <div className="relative z-10 max-w-6xl 2xl:max-w-7xl mx-auto">
-          <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm text-slate-300">{greeting}, {nombre}</p>
-              <h1 className="text-xl sm:text-3xl font-bold tracking-tight mt-0.5 sm:mt-1">Solicitudes</h1>
-              <p className="text-[11px] sm:text-xs text-slate-400 mt-1 sm:mt-2 max-w-xl">
-                Aprueba, programa y asigna recreadores a cada actividad solicitada.
-              </p>
-            </div>
-            <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2">
+      <ExecutivePageHeader
+        title="Solicitudes"
+        subtitle="Aprueba, programa y asigna recreadores a cada actividad solicitada."
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        actions={(
+          <>
+            <button
+              type="button"
+              onClick={onRefresh}
+              className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 py-1.5 sm:px-3 text-[11px] sm:text-xs font-semibold uppercase tracking-wide hover:bg-white/15"
+            >
+              Actualizar
+            </button>
+            {puedeCrearSolicitud && (
               <button
                 type="button"
-                onClick={onRefresh}
-                className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 py-1.5 sm:px-3 text-[11px] sm:text-xs font-semibold uppercase tracking-wide hover:bg-white/15"
+                onClick={onNuevaSolicitud}
+                data-testid="btn-nueva-solicitud"
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#16A34A] hover:bg-[#1A6B3A] px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white"
               >
-                Actualizar
+                + Nueva Solicitud
               </button>
-              {puedeCrearSolicitud && (
-                <button
-                  type="button"
-                  onClick={onNuevaSolicitud}
-                  data-testid="btn-nueva-solicitud"
-                  className="inline-flex items-center gap-1.5 rounded-md bg-[#16A34A] hover:bg-[#1A6B3A] px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white"
-                >
-                  + Nueva Solicitud
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </header>
+            )}
+          </>
+        )}
+      />
 
       <div className="relative z-10 max-w-6xl 2xl:max-w-7xl mx-auto px-3 sm:px-6 -mt-9 sm:-mt-12 pb-16 space-y-2.5 sm:space-y-4">
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3" data-testid="solicitudes-kpis">
@@ -553,6 +591,41 @@ export default function SolicitudesAdminView({
           </div>
         )}
 
+        {cancelaciones.length > 0 && (
+          <div
+            className="bg-[#FFF5F5] border border-[#FECDD3] border-l-4 border-l-[#E11D48] rounded-xl px-3 sm:px-4 py-3 space-y-2 dark:bg-[#3F1219] dark:border-[#9F1239]/45 dark:border-l-[#E11D48]"
+            data-testid="cola-cancelaciones"
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <p className="text-sm font-semibold text-[#881337] dark:text-[#FECDD3]">Cancelaciones por aprobar</p>
+                <p className="text-xs text-[#9F1239] mt-0.5 dark:text-[#FDA4AF]">
+                  {cancelaciones.length === 1
+                    ? 'Hay 1 solicitud de cancelación pendiente de Recreación'
+                    : `Hay ${cancelaciones.length} solicitudes de cancelación pendientes de Recreación`}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="text-[11px] font-semibold text-[#1A6B3A] hover:underline"
+                onClick={() => onCambiarTipo('por_cancelar')}
+              >
+                Ver cola
+              </button>
+            </div>
+            <div className="space-y-2">
+              {cancelaciones.slice(0, 3).map((sol) => (
+                <CancelacionPendienteCard
+                  key={sol.id}
+                  solicitud={sol}
+                  onRevisar={onRevisarCancelacion}
+                  onRechazar={onRechazarCancelacion}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
         {errorCarga && (
           <AlertBanner tone="error" title="No se pudieron cargar las solicitudes" onRetry={onRefresh}>
             {errorCarga}
@@ -560,7 +633,7 @@ export default function SolicitudesAdminView({
         )}
 
         <section ref={listaRef} className="bg-white border border-[#E5E7EB] rounded-xl overflow-hidden" data-testid="solicitudes-lista">
-          <div className="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-[#E5E7EB] space-y-2.5 sm:space-y-3" data-testid="solicitudes-filtros">
+          <div className="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-[#E5E7EB] space-y-2.5" data-testid="solicitudes-filtros">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-1.5 flex-wrap" role="tablist" aria-label="Colas de solicitudes">
                 {tabs.map((tab) => {
@@ -583,9 +656,53 @@ export default function SolicitudesAdminView({
                   )
                 })}
               </div>
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
+                <button
+                  type="button"
+                  data-testid="btn-filtros-busqueda"
+                  aria-expanded={filtrosAbiertos}
+                  aria-controls="solicitudes-filtros-panel"
+                  aria-label={etiquetaBotonFiltros(filtrosActivos)}
+                  onClick={() => setFiltrosAbiertos((abierto) => togglePanelFiltros(abierto))}
+                  className="solicitudes-filtros-toggle inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold"
+                >
+                  <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Filtros y búsqueda</span>
+                  {filtrosActivos > 0 && (
+                    <span className="solicitudes-filtros-badge" data-testid="filtros-activos-badge">
+                      {filtrosActivos}
+                    </span>
+                  )}
+                  <ChevronDown
+                    className={`solicitudes-filtros-chevron h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
+                      filtrosAbiertos ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {filtrosActivos > 0 && (
+                  <button
+                    type="button"
+                    data-testid="btn-limpiar-filtros"
+                    onClick={limpiarFiltros}
+                    className="solicitudes-filtros-limpiar text-xs font-semibold"
+                  >
+                    Limpiar
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div
+              id="solicitudes-filtros-panel"
+              data-testid="solicitudes-filtros-panel"
+              hidden={!filtrosAbiertos}
+              className={filtrosAbiertos ? 'space-y-2.5 pt-1' : undefined}
+            >
               {resumen.administrativas > 0 && (
                 <label
-                  className="inline-flex items-center gap-2 text-xs text-[#475569] cursor-pointer select-none shrink-0"
+                  className="inline-flex items-center gap-2 text-xs text-[#475569] cursor-pointer select-none"
                   title="Las tareas administrativas del cronograma migrado se ocultan por defecto"
                 >
                   <button
@@ -601,82 +718,94 @@ export default function SolicitudesAdminView({
                   Incluir administrativas ({resumen.administrativas})
                 </label>
               )}
-            </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-12 gap-2">
-              <div className="relative col-span-2 lg:col-span-4 min-w-0">
-                <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94A3B8]"
-                  fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Buscar empresa, ciudad, servicio..."
-                  className="field-input pl-8 py-2 text-xs bg-white border-[#E5E7EB] w-full"
-                />
+              <div className="grid grid-cols-2 lg:grid-cols-12 gap-2">
+                <div className="relative col-span-2 lg:col-span-4 min-w-0">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94A3B8]" aria-hidden="true" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Buscar empresa, ciudad, servicio..."
+                    data-testid="solicitudes-buscar"
+                    className="field-input pl-8 pr-9 py-2 text-xs bg-white border-[#E5E7EB] w-full"
+                  />
+                  {search ? (
+                    <button
+                      type="button"
+                      data-testid="btn-limpiar-busqueda"
+                      aria-label="Limpiar búsqueda"
+                      onClick={() => setSearch('')}
+                      className="solicitudes-buscar-limpiar absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded-md"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+                <label className="min-w-0 lg:col-span-2">
+                  <span className="solicitudes-filtro-fecha-label">Desde</span>
+                  <input
+                    type="date"
+                    value={fechaDesde}
+                    onChange={(e) => setFechaDesde(e.target.value)}
+                    aria-label="Desde"
+                    data-testid="solicitudes-fecha-desde"
+                    className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-full"
+                  />
+                </label>
+                <label className="min-w-0 lg:col-span-2">
+                  <span className="solicitudes-filtro-fecha-label">Hasta</span>
+                  <input
+                    type="date"
+                    value={fechaHasta}
+                    onChange={(e) => setFechaHasta(e.target.value)}
+                    aria-label="Hasta"
+                    data-testid="solicitudes-fecha-hasta"
+                    className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-full"
+                  />
+                </label>
+                <label className="min-w-0 lg:col-span-2">
+                  <span className="sr-only">Estado</span>
+                  <select
+                    value={filtroEstado || 'todas'}
+                    onChange={(e) => aplicarEstado(e.target.value)}
+                    aria-label="Estado"
+                    className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-full"
+                  >
+                    <option value="pendiente">Pendientes</option>
+                    <option value="programado">Programadas</option>
+                    <option value="finalizado">Finalizadas</option>
+                    <option value="por corregir">Por corregir</option>
+                    <option value="cancelacion por aprobar">Cancelación por aprobar</option>
+                    <option value="cancelado">Cancelada</option>
+                    <option value="todas">Todas</option>
+                  </select>
+                </label>
+                <label className="min-w-0 lg:col-span-2">
+                  <span className="sr-only">Orden</span>
+                  <select
+                    value={sortDir}
+                    onChange={(e) => setSortDir(e.target.value)}
+                    aria-label="Orden"
+                    className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-full"
+                  >
+                    <option value="asc">Más antigua primero</option>
+                    <option value="desc">Más reciente primero</option>
+                  </select>
+                </label>
               </div>
-              <label className="min-w-0 lg:col-span-2">
-                <span className="sr-only">Desde</span>
-                <input
-                  type="date"
-                  value={fechaDesde}
-                  onChange={(e) => setFechaDesde(e.target.value)}
-                  aria-label="Desde"
-                  className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-full"
-                />
-              </label>
-              <label className="min-w-0 lg:col-span-2">
-                <span className="sr-only">Hasta</span>
-                <input
-                  type="date"
-                  value={fechaHasta}
-                  onChange={(e) => setFechaHasta(e.target.value)}
-                  aria-label="Hasta"
-                  className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-full"
-                />
-              </label>
-              <label className="min-w-0 lg:col-span-2">
-                <span className="sr-only">Estado</span>
-                <select
-                  value={filtroEstado || 'todas'}
-                  onChange={(e) => aplicarEstado(e.target.value)}
-                  aria-label="Estado"
-                  className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-full"
-                >
-                  <option value="pendiente">Pendientes</option>
-                  <option value="programado">Programadas</option>
-                  <option value="finalizado">Finalizadas</option>
-                  <option value="por corregir">Por corregir</option>
-                  <option value="todas">Todas</option>
-                </select>
-              </label>
-              <label className="min-w-0 lg:col-span-2">
-                <span className="sr-only">Orden</span>
-                <select
-                  value={sortDir}
-                  onChange={(e) => setSortDir(e.target.value)}
-                  aria-label="Orden"
-                  className="field-input py-2 text-xs bg-white border-[#E5E7EB] w-full"
-                >
-                  <option value="asc">Más antigua primero</option>
-                  <option value="desc">Más reciente primero</option>
-                </select>
-              </label>
+              {(hayFiltrosActivos || filtrosActivos > 0) && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={limpiarFiltros}
+                    className="solicitudes-filtros-limpiar text-xs font-semibold"
+                  >
+                    Limpiar filtros
+                  </button>
+                </div>
+              )}
             </div>
-            {hayFiltrosActivos && (
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={limpiarFiltros}
-                  className="text-xs font-semibold text-[#1A6B3A] hover:underline"
-                >
-                  Limpiar filtros
-                </button>
-              </div>
-            )}
           </div>
 
           {loading ? (
@@ -711,11 +840,21 @@ export default function SolicitudesAdminView({
                     {items.map((sol) => (
                       tipoSolicitud === 'por_reprogramar' && sol.estado === 'reprogramacion por aprobar' ? (
                         <tr key={sol.id}>
-                          <td colSpan={6} className="px-3 py-2 bg-[#F8FAFC]">
+                          <td colSpan={6} className="px-3 py-2 bg-[#FFFBEB] dark:bg-amber-500/10">
                             <ReprogramacionPendienteCard
                               solicitud={sol}
                               onRevisar={onRevisarReprog}
                               onRechazar={onRechazarReprog}
+                            />
+                          </td>
+                        </tr>
+                      ) : tipoSolicitud === 'por_cancelar' && sol.estado === 'cancelacion por aprobar' ? (
+                        <tr key={sol.id}>
+                          <td colSpan={6} className="px-3 py-2 bg-[#F8FAFC]">
+                            <CancelacionPendienteCard
+                              solicitud={sol}
+                              onRevisar={onRevisarCancelacion}
+                              onRechazar={onRechazarCancelacion}
                             />
                           </td>
                         </tr>
@@ -743,6 +882,8 @@ export default function SolicitudesAdminView({
                               onReprogramar={onReprogramar}
                               onRevisarReprog={onRevisarReprog}
                               onRechazarReprog={onRechazarReprog}
+                              onRevisarCancelacion={onRevisarCancelacion}
+                              onRechazarCancelacion={onRechazarCancelacion}
                             />
                           </td>
                         </tr>
@@ -763,6 +904,8 @@ export default function SolicitudesAdminView({
                     onReprogramar={onReprogramar}
                     onRevisarReprog={onRevisarReprog}
                     onRechazarReprog={onRechazarReprog}
+                    onRevisarCancelacion={onRevisarCancelacion}
+                    onRechazarCancelacion={onRechazarCancelacion}
                   />
                 ))}
               </div>
