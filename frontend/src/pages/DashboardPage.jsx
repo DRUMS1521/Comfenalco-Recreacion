@@ -39,6 +39,7 @@ const PromotorDashboard = lazy(() => import('../components/PromotorDashboard'))
 const WelcomeModal = lazy(() => import('../components/WelcomeModal'))
 const ReprogramarModal = lazy(() => import('../comercial/ReprogramarModal'))
 const ReprogramacionReviewModal = lazy(() => import('../comercial/ReprogramacionReviewModal'))
+const CancelacionReviewModal = lazy(() => import('../comercial/CancelacionReviewModal'))
 const HomeDashboard = lazy(() => import('../components/HomeDashboard'))
 const HistorialSolicitudesView = lazy(() => import('../components/HistorialSolicitudesView'))
 
@@ -50,6 +51,8 @@ const ESTADO_CONFIG = {
   finalizado:      { label: 'Finalizado',   cls: 'bg-[#ECFDF5] text-[#166534] border-[#BBF7D0]' },
   'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
   'en reprogramacion comercial': { label: 'En reprogramación comercial', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
+  'cancelacion por aprobar': { label: 'Cancelación por aprobar', cls: 'bg-[#FFF5F5] text-[#881337] border-[#FECDD3]' },
+  cancelado: { label: 'Cancelada', cls: 'bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]' },
   'devuelta por recreacion': { label: 'Por Corregir', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]' },
 }
 
@@ -185,6 +188,9 @@ export default function DashboardPage() {
   const [rechazoReprog, setRechazoReprog] = useState(null)
   const [reprogramarTarget, setReprogramarTarget] = useState(null)
   const [revisionReprog, setRevisionReprog] = useState(null)
+  const [cancelaciones, setCancelaciones] = useState([])
+  const [revisionCancel, setRevisionCancel] = useState(null)
+  const [rechazoCancel, setRechazoCancel] = useState(null)
 
   const isRecreador = user?.is_recreador
   const isAdmin = user?.is_admin
@@ -238,6 +244,8 @@ export default function DashboardPage() {
           finalizadas_total: data.kpis.finalizadas_total,
           administrativas: data.kpis.administrativas,
           reprogramaciones_por_aprobar: data.kpis.reprogramaciones_por_aprobar,
+          cancelaciones_por_aprobar: data.kpis.cancelaciones_por_aprobar,
+          canceladas: data.kpis.canceladas,
           por_estado: {
             ...(prev.por_estado || {}),
             pendiente: data.kpis.pendientes,
@@ -245,6 +253,8 @@ export default function DashboardPage() {
             'por corregir': data.kpis.por_corregir,
             finalizado: data.kpis.finalizadas_total,
             'reprogramacion por aprobar': data.kpis.reprogramaciones_por_aprobar,
+            'cancelacion por aprobar': data.kpis.cancelaciones_por_aprobar,
+            cancelado: data.kpis.canceladas,
           },
         }))
       }
@@ -282,6 +292,16 @@ export default function DashboardPage() {
     }
   }, [isAdmin])
 
+  const fetchCancelaciones = useCallback(async () => {
+    if (!isAdmin) return
+    try {
+      const { data } = await api.get('/solicitudes/cancelaciones')
+      setCancelaciones(data || [])
+    } catch (e) {
+      console.error(e)
+    }
+  }, [isAdmin])
+
   /** Actividades programadas para hoy (banner del admin). */
   const fetchEventosHoy = useCallback(async () => {
     if (!isAdmin) return
@@ -301,15 +321,16 @@ export default function DashboardPage() {
   /** Recarga lo que el usuario está viendo ahora mismo. */
   const refrescar = useCallback(async () => {
     if (isAdmin) {
-      await Promise.all([fetchPagina(), fetchResumen(), fetchReprogramaciones()])
+      await Promise.all([fetchPagina(), fetchResumen(), fetchReprogramaciones(), fetchCancelaciones()])
       fetchEventosHoy()
     } else {
       await fetchListaCompleta(true)
     }
-  }, [isAdmin, fetchPagina, fetchResumen, fetchEventosHoy, fetchListaCompleta, fetchReprogramaciones])
+  }, [isAdmin, fetchPagina, fetchResumen, fetchEventosHoy, fetchListaCompleta, fetchReprogramaciones, fetchCancelaciones])
 
   useEffect(() => { fetchResumen() }, [fetchResumen])
   useEffect(() => { fetchReprogramaciones() }, [fetchReprogramaciones])
+  useEffect(() => { fetchCancelaciones() }, [fetchCancelaciones])
 
   // El admin pagina en el servidor; el resto de roles usan su lista completa
   // (los recreadores solo ven sus asignaciones, un conjunto pequeño).
@@ -407,6 +428,10 @@ export default function DashboardPage() {
       setFiltroEstado(null)
     }
     if (chipKey === 'por_reprogramar' && filtroEstado) {
+      siguienteEstado = null
+      setFiltroEstado(null)
+    }
+    if (chipKey === 'por_cancelar' && filtroEstado) {
       siguienteEstado = null
       setFiltroEstado(null)
     }
@@ -598,6 +623,9 @@ export default function DashboardPage() {
               onReprogramar={setReprogramarTarget}
               onRevisarReprog={setRevisionReprog}
               onRechazarReprog={setRechazoReprog}
+              cancelaciones={cancelaciones}
+              onRevisarCancelacion={setRevisionCancel}
+              onRechazarCancelacion={setRechazoCancel}
               listaRef={listaRef}
             />
             </Suspense>
@@ -668,7 +696,7 @@ export default function DashboardPage() {
                     }
 
                     const tareasDelDia = solicitudes.filter(
-                      (s) => s.fecha_evento === diaSeleccionado && s.estado !== 'eliminado'
+                      (s) => s.fecha_evento === diaSeleccionado && s.estado !== 'eliminado' && s.estado !== 'cancelado'
                     ).sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio))
 
                     return (
@@ -874,12 +902,49 @@ export default function DashboardPage() {
           mostrarJornadaRecreador={isAdmin || isRecreador}
           onClose={() => setDetailTarget(null)}
           onCambiarEstado={isAdmin && !rechazoReprogramacionPendiente(detailTarget)
+            && detailTarget.estado !== 'cancelacion por aprobar'
+            && detailTarget.estado !== 'cancelado'
             ? (sol) => { setDetailTarget(null); setEstadoTarget(sol) }
             : null}
           onReprogramar={isAdmin && puedeReprogramarSolicitud(detailTarget)
             ? (sol) => { setDetailTarget(null); setReprogramarTarget(sol) }
             : null}
         />
+      )}
+
+      {revisionCancel && (
+        <Suspense fallback={null}>
+          <CancelacionReviewModal
+            solicitud={revisionCancel}
+            onClose={() => setRevisionCancel(null)}
+            onVerDetalle={(sol) => { setRevisionCancel(null); setDetailTarget(sol) }}
+            onRechazar={async (sol, motivo) => {
+              if (!motivo) {
+                setRevisionCancel(null)
+                setRechazoCancel(sol)
+                return
+              }
+              try {
+                await api.post(`/solicitudes/${sol.id}/cancelacion/rechazar`, { motivo })
+                notify.success('Cancelación rechazada. Se restauró el estado anterior')
+                setRevisionCancel(null)
+                await refrescar()
+              } catch (err) {
+                notify.apiError(err, 'No se pudo rechazar la cancelación')
+              }
+            }}
+            onAprobar={async (sol) => {
+              try {
+                await api.post(`/solicitudes/${sol.id}/cancelacion/aprobar`)
+                notify.success('Cancelación aprobada. La actividad quedó Cancelada')
+                setRevisionCancel(null)
+                await refrescar()
+              } catch (err) {
+                notify.apiError(err, 'No se pudo aprobar la cancelación')
+              }
+            }}
+          />
+        </Suspense>
       )}
 
       {revisionReprog && (
@@ -929,6 +994,25 @@ export default function DashboardPage() {
       <Suspense fallback={null}>
         <AsistenteChat onNavegar={setTab} />
       </Suspense>
+
+      {rechazoCancel && (
+        <MotivoModal
+          title="Rechazar cancelación"
+          info={`${rechazoCancel.empresa} · la actividad volverá a su estado anterior, con recreadores, fecha y horario intactos`}
+          confirmLabel="Rechazar cancelación"
+          onClose={() => setRechazoCancel(null)}
+          onConfirm={async (motivo) => {
+            try {
+              await api.post(`/solicitudes/${rechazoCancel.id}/cancelacion/rechazar`, { motivo })
+              notify.success('Cancelación rechazada. Se restauró el estado anterior')
+              setRechazoCancel(null)
+              await refrescar()
+            } catch (err) {
+              notify.apiError(err, 'No se pudo rechazar la cancelación')
+            }
+          }}
+        />
+      )}
 
       {rechazoReprog && (
         <MotivoModal

@@ -32,6 +32,8 @@ from app.services.solicitud_service import (
 from app.models.user import User
 from app.core.config import settings
 from app.core.estados import (
+    ESTADO_CANCELACION_POR_APROBAR,
+    ESTADO_CANCELADO,
     ESTADO_POR_CORREGIR,
     ESTADO_PROGRAMADO,
     ESTADO_REPROG_RECREACION,
@@ -42,6 +44,11 @@ from app.services.reprogramacion_service import (
     listar_reprogramaciones_recreacion,
     rechazar_reprogramacion_recreacion,
     rechazo_reprogramacion_pendiente,
+)
+from app.services.cancelacion_service import (
+    aprobar_cancelacion,
+    listar_cancelaciones_recreacion,
+    rechazar_cancelacion,
 )
 from app.core.roles import es_rol_comercial
 from app.services.comercial_service import (
@@ -175,6 +182,16 @@ def bandeja_reprogramaciones(
     if not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Solo Recreación ve esta bandeja")
     return listar_reprogramaciones_recreacion(db)
+
+
+@router.get("/cancelaciones")
+def bandeja_cancelaciones(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Solo Recreación ve esta bandeja")
+    return listar_cancelaciones_recreacion(db)
 
 
 @router.get("/resumen", response_model=ResumenSolicitudes)
@@ -333,6 +350,11 @@ def cambiar_estado(
             status_code=400,
             detail="Esta solicitud está por corregir tras un rechazo de reprogramación; define una nueva fecha",
         )
+    if actual.estado in {ESTADO_CANCELACION_POR_APROBAR, ESTADO_CANCELADO}:
+        raise HTTPException(
+            status_code=400,
+            detail="Esta solicitud está en el circuito de cancelación; usa aprobar o rechazar cancelación",
+        )
     if actual.estado == ESTADO_REPROG_RECREACION and data.estado == ESTADO_PROGRAMADO:
         try:
             return aprobar_reprogramacion_recreacion(
@@ -387,6 +409,39 @@ def cambiar_estado(
     if not sol:
         raise HTTPException(status_code=404, detail="Solicitud no encontrada")
     return sol
+
+
+@router.post("/{solicitud_id}/cancelacion/aprobar", response_model=SolicitudResponse)
+def recreacion_aprueba_cancelacion(
+    solicitud_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return aprobar_cancelacion(db, solicitud_id, current_user)
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/{solicitud_id}/cancelacion/rechazar", response_model=SolicitudResponse)
+def recreacion_rechaza_cancelacion(
+    solicitud_id: int,
+    data: MotivoRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return rechazar_cancelacion(db, solicitud_id, current_user, data.motivo)
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.post("/{solicitud_id}/reprogramacion/aprobar", response_model=SolicitudResponse)

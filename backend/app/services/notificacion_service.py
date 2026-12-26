@@ -89,6 +89,14 @@ def secretarias(db: Session) -> List[User]:
     return usuarios_por_rol(db, es_secretaria_recreacion)
 
 
+def secretarios_recreacion(db: Session) -> List[User]:
+    """Secretario de Recreación: is_admin o is_super_admin activos."""
+    return [
+        u for u in _usuarios_activos(db)
+        if u.is_admin or u.is_super_admin
+    ]
+
+
 def jefes_recreacion(db: Session) -> List[User]:
     return usuarios_por_rol(db, es_jefe_recreacion)
 
@@ -634,6 +642,99 @@ def notificar_reprogramacion_decidida(
             db, gestores_de(db, sol) + jefes_mercadeo(db) + jefes_recreacion(db) + super_admins(db),
             tipo="devuelta",
             titulo=f"Reprogramación rechazada #{sol.id}",
+            mensaje=mensaje_rec,
+            solicitud_id=sol.id,
+            actor_id=actor_id,
+        )
+
+
+def notificar_cancelacion_solicitada(
+    db: Session,
+    sol: Solicitud,
+    actor: Optional[User],
+) -> None:
+    actor_id = _actor_id(actor)
+    resumen = resumen_solicitud(sol)
+    motivo = (sol.motivo_cancelacion or "").strip() or "—"
+    notificar_usuarios(
+        db, secretarios_recreacion(db),
+        tipo="cancelacion",
+        titulo=f"Cancelación por aprobar #{sol.id}",
+        mensaje=f"{resumen}. Se pidió cancelar la actividad. Motivo: {motivo}",
+        solicitud_id=sol.id,
+        actor_id=actor_id,
+        url_destino="/dashboard?vista=lista&tipo=por_cancelar",
+    )
+    if actor and es_promotor_comercial(actor):
+        notificar_usuarios(
+            db, gestores_de(db, sol),
+            tipo="cancelacion",
+            titulo=f"Tu promotor pidió cancelar #{sol.id}",
+            mensaje=f"{resumen}. El Promotor solicitó cancelar la actividad. Motivo: {motivo}",
+            solicitud_id=sol.id,
+            actor_id=actor_id,
+        )
+
+
+def notificar_cancelacion_decidida(
+    db: Session,
+    sol: Solicitud,
+    actor: Optional[User],
+    aprobada: bool,
+    ids_recreadores_aviso: Sequence[int],
+    motivo: Optional[str] = None,
+) -> None:
+    actor_id = _actor_id(actor)
+    resumen = resumen_solicitud(sol)
+    if aprobada:
+        titulo = f"Cancelación aprobada #{sol.id}"
+        mensaje = f"{resumen}. Recreación aprobó la cancelación. La actividad quedó cancelada y la agenda se liberó."
+        mensaje_rec = f"{resumen}. La actividad fue cancelada y tu agenda quedó libre."
+    else:
+        motivo_txt = (motivo or "").strip() or "—"
+        titulo = f"Cancelación rechazada #{sol.id}"
+        mensaje = f"{resumen}. Recreación rechazó la cancelación. Motivo: {motivo_txt}"
+        mensaje_rec = mensaje
+
+    solicitante = None
+    if sol.cancelacion_solicitada_por_id:
+        solicitante = db.query(User).filter(User.id == sol.cancelacion_solicitada_por_id).first()
+    if solicitante:
+        notificar_usuarios(
+            db, [solicitante],
+            tipo="cancelacion",
+            titulo=titulo,
+            mensaje=mensaje,
+            solicitud_id=sol.id,
+            actor_id=actor_id,
+        )
+    creador = _creador(db, sol)
+    if creador and (not solicitante or creador.id != solicitante.id):
+        notificar_usuarios(
+            db, [creador],
+            tipo="cancelacion",
+            titulo=titulo,
+            mensaje=mensaje,
+            solicitud_id=sol.id,
+            actor_id=actor_id,
+        )
+    gestores = gestores_de(db, sol)
+    if solicitante:
+        gestores = [g for g in gestores if g.id != solicitante.id]
+    if gestores:
+        notificar_usuarios(
+            db, gestores,
+            tipo="cancelacion",
+            titulo=titulo,
+            mensaje=mensaje,
+            solicitud_id=sol.id,
+            actor_id=actor_id,
+        )
+    if ids_recreadores_aviso:
+        notificar_usuarios(
+            db, recreadores_de(db, ids_recreadores_aviso),
+            tipo="cancelacion",
+            titulo=titulo,
             mensaje=mensaje_rec,
             solicitud_id=sol.id,
             actor_id=actor_id,

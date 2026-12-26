@@ -13,9 +13,12 @@ from app.models.user import User
 from app.models.hora_extra import HorasExtraClasificada
 from app.schemas.solicitud import SolicitudCreate, SolicitudResponse, RecreadorInfo, ReprogramacionOut
 from app.core.estados import (
+    ESTADO_CANCELACION_POR_APROBAR,
+    ESTADO_CANCELADO,
     ESTADO_POR_CORREGIR,
     ESTADO_REPROG_COMERCIAL,
     ESTADO_REPROG_RECREACION,
+    ESTADOS_HORAS_RECREADOR,
     PREFIJO_RECHAZO_REPROGRAMACION,
     ACCION_REPROGRAMACION_SOLICITADA,
     ACCION_REPROGRAMACION_APROBADA_GESTOR,
@@ -39,10 +42,14 @@ from app.services.horas_utils import (
 PAGE_SIZE_DEFAULT = 20
 PAGE_SIZE_MAX = 100
 PAGE_SIZES_PERMITIDOS = (10, 20, 50, 100)
-TIPOS_SOLICITUD = ("todas", "nuevas", "reprogramaciones", "por_programar", "por_reprogramar")
+TIPOS_SOLICITUD = (
+    "todas", "nuevas", "reprogramaciones", "por_programar", "por_reprogramar",
+    "por_cancelar", "cancelaciones",
+)
 ALIAS_TIPO_SOLICITUD = {
     "nuevas": "por_programar",
     "reprogramaciones": "por_reprogramar",
+    "cancelaciones": "por_cancelar",
 }
 ACCIONES_REPROGRAMACION = (
     ACCION_REPROGRAMACION_SOLICITADA,
@@ -62,6 +69,8 @@ def _users_map(db: Session, solicitudes: List[Solicitud]) -> Dict[int, User]:
         for item in (sol.reprogramaciones or []):
             if item.solicitado_por_id:
                 ids.add(item.solicitado_por_id)
+        if getattr(sol, "cancelacion_solicitada_por_id", None):
+            ids.add(sol.cancelacion_solicitada_por_id)
     if not ids:
         return {}
     return {u.id: u for u in db.query(User).filter(User.id.in_(ids)).all()}
@@ -114,6 +123,14 @@ def _enrich(
                 out.solicitado_por_nombre = actor.full_name or actor.username
         reprogramaciones.append(out)
     data.reprogramaciones = reprogramaciones
+
+    solicitante_id = getattr(sol, "cancelacion_solicitada_por_id", None)
+    if solicitante_id:
+        actor = users.get(solicitante_id) if users else None
+        if actor is None and db is not None:
+            actor = db.query(User).filter(User.id == solicitante_id).first()
+        if actor:
+            data.cancelacion_solicitada_por_nombre = actor.full_name or actor.username
 
     return data
 
@@ -325,6 +342,11 @@ def _clause_por_reprogramar():
     )
 
 
+def _clause_por_cancelar():
+    """Cola de Recreación: cancelaciones pendientes de aprobar o rechazar."""
+    return Solicitud.estado == ESTADO_CANCELACION_POR_APROBAR
+
+
 def _clause_es_reprogramacion():
     """Solicitud ligada a una reprogramación: pendiente de aprobar, ya
     reprogramada (hay snapshot o evento) o rechazada (queda por corregir)."""
@@ -353,7 +375,7 @@ def _normalizar_tipo_solicitud(tipo_solicitud: Optional[str]) -> str:
     valor = (tipo_solicitud or "todas").strip().lower() or "todas"
     if valor not in TIPOS_SOLICITUD:
         raise ValueError(
-            "tipo_solicitud debe ser todas, por_programar o por_reprogramar"
+            "tipo_solicitud debe ser todas, por_programar, por_reprogramar o por_cancelar"
         )
     return ALIAS_TIPO_SOLICITUD.get(valor, valor)
 
@@ -392,6 +414,8 @@ def _apply_filters(
         )
     elif tipo == "por_reprogramar":
         query = query.filter(_clause_por_reprogramar())
+    elif tipo == "por_cancelar":
+        query = query.filter(_clause_por_cancelar())
     elif estado:
         query = query.filter(Solicitud.estado == estado)
     fecha_desde = _validar_fecha(fecha_desde, "fecha_desde")
@@ -577,6 +601,8 @@ def get_resumen_solicitudes(
         "por_corregir": por_corregir,
         "finalizadas_total": por_estado.get("finalizado", 0),
         "reprogramaciones_por_aprobar": por_estado.get("reprogramacion por aprobar", 0),
+        "cancelaciones_por_aprobar": por_estado.get("cancelacion por aprobar", 0),
+        "canceladas": por_estado.get("cancelado", 0),
     }
 
 
@@ -603,6 +629,8 @@ def get_kpis_solicitudes(
         "finalizadas_total": resumen["finalizadas_total"],
         "administrativas": resumen["administrativas"],
         "reprogramaciones_por_aprobar": resumen["reprogramaciones_por_aprobar"],
+        "cancelaciones_por_aprobar": resumen["cancelaciones_por_aprobar"],
+        "canceladas": resumen["canceladas"],
         "semana_desde": resumen["semana_desde"],
         "semana_hasta": resumen["semana_hasta"],
     }
@@ -825,7 +853,7 @@ def validar_asignacion(
         otras = (
             db.query(Solicitud)
             .filter(
-                Solicitud.estado == "programado",
+                Solicitud.estado.in_(list(ESTADOS_HORAS_RECREADOR)),
                 Solicitud.id != sol.id,
                 Solicitud.fecha_evento >= desde,
                 Solicitud.fecha_evento <= hasta,
@@ -902,6 +930,17 @@ def update_solicitud_estado(
 
     if (hora_inicio_recreador or hora_fin_recreador) and estado != "programado":
         raise ValueError("El horario del recreador solo se puede ajustar al asignar")
+
+    if sol.estado in {ESTADO_CANCELACION_POR_APROBAR, ESTADO_CANCELADO}:
+        raise ValueError(
+            "Esta solicitud está en el circuito de cancelación; "
+            "usa aprobar o rechazar cancelación"
+        )
+    if estado in {ESTADO_CANCELACION_POR_APROBAR, ESTADO_CANCELADO}:
+        raise ValueError(
+            "La cancelación se solicita y se decide con el flujo de cancelación, "
+            "no con el cambio de estado"
+        )
 
     estado_anterior = sol.estado
     recreadores_antes = [r.full_name or r.username for r in (sol.recreadores or [])]

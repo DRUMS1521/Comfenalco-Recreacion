@@ -9,6 +9,8 @@ ESTADO_ELIMINADO = "eliminado"
 ESTADO_FINALIZADO = "finalizado"
 ESTADO_REPROG_COMERCIAL = "en reprogramacion comercial"
 ESTADO_REPROG_RECREACION = "reprogramacion por aprobar"
+ESTADO_CANCELACION_POR_APROBAR = "cancelacion por aprobar"
+ESTADO_CANCELADO = "cancelado"
 # Valor legado: ya no es un estado operativo. La migración lo pasa a "por corregir".
 ESTADO_CONGELADA = "congelada"
 
@@ -21,6 +23,8 @@ ESTADOS_RECREACION = [
     ESTADO_ELIMINADO,
     ESTADO_FINALIZADO,
     ESTADO_REPROG_RECREACION,
+    ESTADO_CANCELACION_POR_APROBAR,
+    ESTADO_CANCELADO,
 ]
 
 ESTADOS_COMERCIALES = [
@@ -33,6 +37,8 @@ ESTADOS_COMERCIALES = [
     ESTADO_FINALIZADO,
     ESTADO_REPROG_COMERCIAL,
     ESTADO_REPROG_RECREACION,
+    ESTADO_CANCELACION_POR_APROBAR,
+    ESTADO_CANCELADO,
 ]
 
 # Recreación no opera estas solicitudes: siguen en el circuito comercial.
@@ -50,6 +56,8 @@ ESTADOS_VALIDADOS_COMERCIALMENTE = {
     ESTADO_DEVUELTA_RECREACION,
     ESTADO_REPROG_COMERCIAL,
     ESTADO_REPROG_RECREACION,
+    ESTADO_CANCELACION_POR_APROBAR,
+    ESTADO_CANCELADO,
 }
 
 # Reprogramar aplica a actividades ya asignadas. Tras un rechazo de
@@ -60,9 +68,33 @@ ESTADOS_REPROGRAMABLES = {
 }
 
 # En la agenda del recreador solo cuentan asignaciones vigentes.
+# Mientras Recreación decide una cancelación, la actividad sigue ocupando
+# agenda y horas. Al aprobar, `cancelado` sale de este conjunto y libera el cupo.
 ESTADOS_AGENDA_RECREADOR = {
     ESTADO_PROGRAMADO,
     ESTADO_FINALIZADO,
+    ESTADO_CANCELACION_POR_APROBAR,
+}
+
+# Horas semanales y conflictos de asignación: la cancelación pendiente
+# todavía ocupa al recreador; `cancelado` ya no.
+ESTADOS_HORAS_RECREADOR = {
+    ESTADO_PROGRAMADO,
+    ESTADO_CANCELACION_POR_APROBAR,
+}
+
+# Estados sobre los que Gestor o Promotor pueden pedir cancelación.
+# `devuelta por recreacion` se muestra en UI como «Por corregir».
+ESTADOS_CANCELABLES = {
+    ESTADO_PENDIENTE,
+    ESTADO_PROGRAMADO,
+    ESTADO_POR_CORREGIR,
+    ESTADO_DEVUELTA_RECREACION,
+}
+
+ESTADOS_REPROGRAMACION_PENDIENTE = {
+    ESTADO_REPROG_COMERCIAL,
+    ESTADO_REPROG_RECREACION,
 }
 
 ETIQUETAS_ESTADO = {
@@ -75,6 +107,8 @@ ETIQUETAS_ESTADO = {
     ESTADO_FINALIZADO: "Finalizado",
     ESTADO_REPROG_COMERCIAL: "En reprogramación comercial",
     ESTADO_REPROG_RECREACION: "Reprogramación por aprobar",
+    ESTADO_CANCELACION_POR_APROBAR: "Cancelación por aprobar",
+    ESTADO_CANCELADO: "Cancelada",
     ESTADO_CONGELADA: "Por corregir",
 }
 
@@ -102,3 +136,6 @@ ACCION_REPROGRAMACION_RECHAZADA_GESTOR = "reprogramacion_rechazada_gestor"
 ACCION_REPROGRAMACION_APROBADA_RECREACION = "reprogramacion_aprobada_recreacion"
 ACCION_REPROGRAMACION_RECHAZADA_RECREACION = "reprogramacion_rechazada_recreacion"
 ACCION_HORARIO_RECREADOR_AJUSTADO = "horario_recreador_ajustado"
+ACCION_CANCELACION_SOLICITADA = "cancelacion_solicitada"
+ACCION_CANCELACION_APROBADA_RECREACION = "cancelacion_aprobada_recreacion"
+ACCION_CANCELACION_RECHAZADA_RECREACION = "cancelacion_rechazada_recreacion"
