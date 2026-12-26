@@ -287,10 +287,10 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
       onClose={onClose}
       isDirty={isDirty}
       isSubmitting={loading}
-      className="items-end sm:items-center p-0 sm:p-4"
+      className="items-center p-4 sm:p-6"
     >
       {({ requestClose }) => (
-      <div className="modal-panel bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full max-w-full sm:max-w-2xl max-h-[95dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden">
+      <div className="modal-panel bg-white rounded-md border border-ink-200 w-full max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden">
         {/* Header */}
         <div className="bg-ink-900 border-b-2 border-[#16A34A] rounded-t-md px-5 py-4 flex items-center justify-between shrink-0">
           <div>

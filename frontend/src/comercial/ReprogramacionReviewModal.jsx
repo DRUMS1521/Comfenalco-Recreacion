@@ -134,9 +134,9 @@ export default function ReprogramacionReviewModal({
   const motivo = ultima?.motivo || s.motivo_reprogramacion
 
   return (
-    <ModalOverlay onClose={onClose} className="items-end sm:items-center p-0 sm:p-4">
+    <ModalOverlay onClose={onClose} className="items-center p-4 sm:p-6">
       {({ requestClose }) => (
-      <div className="bg-white rounded-t-md sm:rounded-md w-full sm:max-w-3xl max-h-[95dvh] flex flex-col overflow-hidden shadow-xl">
+      <div className="modal-panel bg-white rounded-md w-full max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden shadow-xl">
         <div className="bg-[#111827] px-5 py-4 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#27a060] text-white">

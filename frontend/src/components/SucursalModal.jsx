@@ -83,10 +83,10 @@ export default function SucursalModal({ empresa, sucursal = null, onClose, onSuc
       onClose={onClose}
       isDirty={isDirty}
       isSubmitting={loading}
-      className="items-end sm:items-center p-0 sm:p-4"
+      className="items-center p-4 sm:p-6"
     >
       {({ requestClose }) => (
-      <div className="bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full sm:max-w-xl max-h-[95dvh] overflow-hidden flex flex-col">
+      <div className="modal-panel bg-white rounded-md border border-ink-200 w-full max-w-xl max-h-[90dvh] overflow-hidden flex flex-col">
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-center justify-between shrink-0">
           <div className="min-w-0">
             <h2 className="text-white font-bold text-base leading-tight">
