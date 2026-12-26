@@ -181,12 +181,24 @@ function dentroDelRect(rect, clientX, clientY) {
   return clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom
 }
 
+function acotarOpacidad(valor, fallback = 1) {
+  const n = Number(valor)
+  if (!Number.isFinite(n)) return fallback
+  return Math.min(1, Math.max(0, n))
+}
+
+function opacidadReposo(celda, intensity, baseOpacity) {
+  return (0.42 + celda.bias * 0.38) * intensity * baseOpacity
+}
+
 export default function HexagonPattern({
   className = '',
   interactive = true,
   layout = 'header',
   scale = 1,
   intensity = 1,
+  baseOpacity = 1,
+  glowOpacity = 1,
 }) {
   const svgRef = useRef(null)
   const glowRef = useRef(null)
@@ -194,15 +206,21 @@ export default function HexagonPattern({
   const celdasRef = useRef(CELDAS)
   const viewRef = useRef({ w: VIEW_W, h: VIEW_H })
   const intensityRef = useRef(intensity)
+  const baseOpacityRef = useRef(acotarOpacidad(baseOpacity))
+  const glowOpacityRef = useRef(acotarOpacidad(glowOpacity))
   const fill = layout === 'fill'
   const [mallaFill, setMallaFill] = useState(() => (fill ? mallaFillInicial(scale) : null))
 
   const celdas = fill ? mallaFill.celdas : CELDAS
   const viewW = fill ? mallaFill.viewW : VIEW_W
   const viewH = fill ? mallaFill.viewH : VIEW_H
+  const base = acotarOpacidad(baseOpacity)
+  const glowFuerza = acotarOpacidad(glowOpacity)
   celdasRef.current = celdas
   viewRef.current = { w: viewW, h: viewH }
   intensityRef.current = intensity
+  baseOpacityRef.current = base
+  glowOpacityRef.current = glowFuerza
 
   useEffect(() => {
     if (!fill) return undefined
@@ -251,13 +269,14 @@ export default function HexagonPattern({
 
     const pintarEstatico = () => {
       const fuerza = intensityRef.current
+      const reposo = baseOpacityRef.current
       celdasRef.current.forEach((celda, i) => {
         const el = polyRefs.current[i]
         if (!el) return
         el.setAttribute('fill', 'none')
         el.removeAttribute('stroke')
         el.setAttribute('stroke-width', String(REST_STROKE_WIDTH))
-        el.style.opacity = String((0.42 + celda.bias * 0.38) * fuerza)
+        el.style.opacity = String(opacidadReposo(celda, fuerza, reposo))
       })
       if (glow) glow.style.opacity = '0'
     }
@@ -265,8 +284,12 @@ export default function HexagonPattern({
     const aplicar = (ahora) => {
       trail = trail.filter((p) => ahora - p.t < TRAIL_MS)
       const fuerza = intensityRef.current
+      const reposo = baseOpacityRef.current
+      const halo = glowOpacityRef.current
       const radio = 78 * (fill ? Math.max(0.7, scale) : 1)
       const radioEstela = 70 * (fill ? Math.max(0.7, scale) : 1)
+      const rellenoHover = 0.28 * fuerza * halo
+      const realceBorde = 0.28 * (0.42 + 0.58 * halo)
 
       celdasRef.current.forEach((celda, i) => {
         const el = polyRefs.current[i]
@@ -283,7 +306,7 @@ export default function HexagonPattern({
           const v = Math.exp(-(d * d) / (2 * radioEstela * radioEstela)) * ((1 - age) ** 1.45)
           if (v > target) target = v
         }
-        const restOpacity = (0.42 + celda.bias * 0.38) * fuerza
+        const restOpacity = opacidadReposo(celda, fuerza, reposo)
         if (target < 0.02) {
           el.setAttribute('fill', 'none')
           el.removeAttribute('stroke')
@@ -291,16 +314,16 @@ export default function HexagonPattern({
           el.style.opacity = String(restOpacity)
           return
         }
-        el.setAttribute('fill', `rgba(34, 197, 94, ${(0.28 * target * fuerza).toFixed(3)})`)
+        el.setAttribute('fill', `rgba(34, 197, 94, ${(rellenoHover * target).toFixed(3)})`)
         el.setAttribute('stroke', `rgba(52, 211, 153, ${(0.42 + 0.5 * target).toFixed(3)})`)
         el.setAttribute('stroke-width', (REST_STROKE_WIDTH + 0.7 * target).toFixed(2))
-        el.style.opacity = String(Math.min(1, restOpacity + 0.28 * target))
+        el.style.opacity = String(Math.min(1, restOpacity + realceBorde * target))
       })
 
       if (glow) {
         if (pointer.activo) {
           const rect = svg.getBoundingClientRect()
-          glow.style.opacity = '1'
+          glow.style.opacity = String(halo)
           glow.style.transform = `translate(${pointer.clientX - rect.left}px, ${pointer.clientY - rect.top}px)`
         } else {
           glow.style.opacity = '0'
@@ -386,7 +409,7 @@ export default function HexagonPattern({
             fill="none"
             strokeWidth={REST_STROKE_WIDTH}
             strokeLinejoin="round"
-            style={{ opacity: (0.42 + celda.bias * 0.38) * intensity }}
+            style={{ opacity: opacidadReposo(celda, intensity, base) }}
           />
         ))}
       </svg>
@@ -395,6 +418,7 @@ export default function HexagonPattern({
           ref={glowRef}
           className="hexagon-pattern-glow pointer-events-none absolute left-0 top-0 z-[1]"
           aria-hidden="true"
+          data-hex-glow-opacity={glowFuerza}
           style={fill ? {
             width: glowSize,
             height: glowSize,
