@@ -68,10 +68,42 @@ html.dark .theme-toggler {
     top: 0;
     z-index: 30;
     min-width: 0;
-    background: color-mix(in srgb, var(--cf-card) 88%, transparent);
-    border-bottom: 1px solid var(--cf-border);
-    backdrop-filter: blur(10px);
+    background: #0B1220;
+    color: #F8FAFC;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
   }
+}
+
+.app-topbar .theme-toggler,
+.app-topbar .notif-bell-btn,
+[data-testid="app-header-mobile"] .theme-toggler {
+  color: #F8FAFC;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+}
+.app-topbar .theme-toggler:hover,
+.app-topbar .notif-bell-btn:hover,
+[data-testid="app-header-mobile"] .theme-toggler:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(52, 211, 153, 0.45);
+}
+.app-topbar .theme-toggler-moon,
+[data-testid="app-header-mobile"] .theme-toggler-moon {
+  color: #F8FAFC;
+}
+.app-topbar .notif-bell-badge {
+  box-shadow: 0 0 0 2px #0B1220;
+}
+html.dark .app-topbar .theme-toggler,
+html.dark .app-topbar .notif-bell-btn,
+html.dark [data-testid="app-header-mobile"] .theme-toggler {
+  color: #F8FAFC;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+html.dark .app-topbar .notif-bell-badge {
+  box-shadow: 0 0 0 2px #0B1220;
 }
 
 /* Loader 3x3 */
