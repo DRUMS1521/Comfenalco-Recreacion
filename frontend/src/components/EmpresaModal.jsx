@@ -392,11 +392,11 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
             ))}
           </div>
 
-          <div className="flex gap-3 pt-2">
-            <button type="button" onClick={requestClose} className="btn-secondary flex-1">
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
+            <button type="button" onClick={requestClose} className="btn-secondary">
               Cancelar
             </button>
-            <button type="submit" disabled={loading} className="btn-primary flex-1">
+            <button type="submit" disabled={loading} className="btn-primary">
               {loading ? (
                 <ComfenalcoLoader size="sm" tone="onPrimary" />
               ) : (

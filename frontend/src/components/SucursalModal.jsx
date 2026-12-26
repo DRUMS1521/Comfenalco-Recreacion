@@ -101,7 +101,8 @@ export default function SucursalModal({ empresa, sucursal = null, onClose, onSuc
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 min-h-0 px-5 py-5 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain" noValidate>
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden" noValidate>
+          <div className="flex-1 min-h-0 px-5 py-5 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain">
           <div>
             <label className="field-label">Dirección <span className="text-red-700">*</span></label>
             <input
@@ -124,46 +125,51 @@ export default function SucursalModal({ empresa, sucursal = null, onClose, onSuc
               onCoordsChange={(latitud, longitud) => setForm((f) => ({ ...f, latitud, longitud }))}
             />
           </div>
-          <div>
-            <label className="field-label">Municipio <span className="text-red-700">*</span></label>
-            <MunicipioSelect
-              value={form.municipio}
-              error={errors.municipio}
-              onChange={(municipio) => {
-                setForm((f) => ({ ...f, municipio }))
-                if (errors.municipio) setErrors((er) => ({ ...er, municipio: '' }))
-              }}
-            />
-            <FieldMessage error={errors.municipio} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="field-label">Municipio <span className="text-red-700">*</span></label>
+              <MunicipioSelect
+                value={form.municipio}
+                error={errors.municipio}
+                onChange={(municipio) => {
+                  setForm((f) => ({ ...f, municipio }))
+                  if (errors.municipio) setErrors((er) => ({ ...er, municipio: '' }))
+                }}
+              />
+              <FieldMessage error={errors.municipio} />
+            </div>
+            <div>
+              <label className="field-label">Celular <span className="text-red-700">*</span></label>
+              <input
+                type="text"
+                name="celular"
+                value={form.celular}
+                onChange={handleChange}
+                placeholder="3001234567"
+                className={fieldErrorCls(!!errors.celular)}
+              />
+              <FieldMessage error={errors.celular} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="field-label">Persona de contacto <span className="text-red-700">*</span></label>
+              <input
+                type="text"
+                name="persona_contacto"
+                value={form.persona_contacto}
+                onChange={handleChange}
+                className={fieldErrorCls(!!errors.persona_contacto)}
+              />
+              <FieldMessage error={errors.persona_contacto} />
+            </div>
           </div>
-          <div>
-            <label className="field-label">Persona de contacto <span className="text-red-700">*</span></label>
-            <input
-              type="text"
-              name="persona_contacto"
-              value={form.persona_contacto}
-              onChange={handleChange}
-              className={fieldErrorCls(!!errors.persona_contacto)}
-            />
-            <FieldMessage error={errors.persona_contacto} />
           </div>
-          <div>
-            <label className="field-label">Celular <span className="text-red-700">*</span></label>
-            <input
-              type="text"
-              name="celular"
-              value={form.celular}
-              onChange={handleChange}
-              placeholder="3001234567"
-              className={fieldErrorCls(!!errors.celular)}
-            />
-            <FieldMessage error={errors.celular} />
-          </div>
-          <div className="flex gap-3 pt-2">
-            <button type="button" onClick={requestClose} className="btn-secondary flex-1">Cancelar</button>
-            <button type="submit" disabled={loading} className="btn-primary flex-1">
-              {loading ? 'Guardando…' : editando ? 'Guardar cambios' : 'Crear sucursal'}
-            </button>
+          <div className="shrink-0 bg-[#F8FAFC] border-t border-[#E5E7EB] px-5 py-3">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <button type="button" onClick={requestClose} className="btn-secondary">Cancelar</button>
+              <button type="submit" disabled={loading} className="btn-primary">
+                {loading ? 'Guardando…' : editando ? 'Guardar cambios' : 'Crear sucursal'}
+              </button>
+            </div>
           </div>
         </form>
       </div>

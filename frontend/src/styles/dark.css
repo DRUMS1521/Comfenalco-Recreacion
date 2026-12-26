@@ -140,6 +140,10 @@ html.dark .text-\[\#1D4ED8\] { color: #93C5FD !important; }
 html.dark .text-\[\#1E40AF\] { color: #93C5FD !important; }
 html.dark .text-\[\#2563EB\] { color: #60A5FA !important; }
 html.dark .text-\[\#B45309\] { color: #FCD34D !important; }
+html.dark .text-\[\#78350F\] { color: #FDE68A !important; }
+html.dark .text-\[\#92400E\] { color: #FCD34D !important; }
+html.dark .bg-\[\#B45309\] { background-color: #B45309 !important; }
+html.dark .border-l-\[\#D97706\] { border-left-color: #D97706 !important; }
 html.dark .text-\[\#B91C1C\] { color: #FCA5A5 !important; }
 html.dark .text-\[\#C2410C\] { color: #FDBA74 !important; }
 html.dark .text-\[\#3F6212\] { color: #BEF264 !important; }
@@ -262,6 +266,9 @@ html.dark .modal-overlay .bg-\[\#F8FAFC\],
 html.dark .modal-overlay .bg-slate-50,
 html.dark .modal-overlay .bg-ink-50 {
   background-color: #111827 !important;
+}
+html.dark .modal-overlay .bg-\[\#FFFBEB\] {
+  background-color: rgba(251,191,36,0.14) !important;
 }
 html.dark .modal-overlay .time-picker,
 html.dark .time-picker {

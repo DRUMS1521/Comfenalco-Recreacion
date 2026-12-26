@@ -8,6 +8,7 @@ import HistorialReprogramacion from './HistorialReprogramacion'
 import useAuth from '../hooks/useAuth'
 import ModalOverlay from '../components/ui/ModalOverlay'
 import { isFormDirty } from '../components/ui/useModalDismiss'
+import { formatHora } from '../utils/timeFormat'
 import {
   MENSAJE_SIN_CAMBIO,
   resumenProgramacionActual,
@@ -129,8 +130,8 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
       className="items-center p-4 sm:p-6"
     >
       {({ requestClose }) => (
-      <div className="modal-panel bg-white rounded-md border border-ink-200 w-full max-w-xl max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden">
-        <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4 flex items-start justify-between gap-3 shrink-0">
+      <div className="modal-panel bg-white rounded-md border border-[#E5E7EB] w-full max-w-xl max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden" data-testid="reprogramar-modal">
+        <div className="bg-[#0F172A] border-b-2 border-[#1A6B3A] px-5 py-4 flex items-start justify-between gap-3 shrink-0">
           <div>
             <h2 className="text-white font-bold">Reprogramar solicitud</h2>
             <p className="text-ink-300 text-xs mt-0.5">
@@ -139,7 +140,8 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
           </div>
           <button onClick={requestClose} className="text-ink-300 hover:text-white p-2">✕</button>
         </div>
-        <form onSubmit={submit} className="modal-panel-body flex-1 min-h-0 min-w-0 max-w-full p-5 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain" noValidate>
+        <form onSubmit={submit} className="modal-panel-body flex-1 min-h-0 min-w-0 max-w-full flex flex-col overflow-hidden" noValidate>
+        <div className="flex-1 min-h-0 p-5 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain">
           {recreacion ? (
             <AlertBanner tone="success" title="Sin bloqueo de jornada laboral">
               <p>
@@ -168,11 +170,24 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
             </p>
           )}
 
-          <div className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2">
-            <p className="text-xs leading-relaxed text-[#111827]">
-              <span className="font-semibold text-[#1A6B3A]">Programación actual: </span>
-              {resumenProgramacionActual(solicitud)}
-            </p>
+          <div className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Programación actual</p>
+            <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <p className="text-[11px] uppercase tracking-wide text-slate-500">Fecha</p>
+                <p className="text-sm font-medium text-[#111827]">{solicitud.fecha_evento || '—'}</p>
+              </div>
+              <div>
+                <p className="text-[11px] uppercase tracking-wide text-slate-500">Horario</p>
+                <p className="text-sm font-medium text-[#111827]">
+                  {formatHora(solicitud.hora_inicio) || '—'}{solicitud.hora_fin ? ` – ${formatHora(solicitud.hora_fin)}` : ''}
+                </p>
+              </div>
+              <div className="sm:col-span-2">
+                <p className="text-[11px] uppercase tracking-wide text-slate-500">Actividad</p>
+                <p className="text-sm font-medium text-[#111827]">{solicitud.tipo_servicio || resumenProgramacionActual(solicitud)}</p>
+              </div>
+            </div>
           </div>
 
           <div className="grid min-w-0 max-w-full grid-cols-1 sm:grid-cols-2 gap-3">
@@ -251,12 +266,15 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
           )}
 
           <HistorialReprogramacion items={solicitud.reprogramaciones} compact />
+        </div>
 
-          <div className="flex gap-2 pt-1">
-            <button type="button" onClick={requestClose} className="btn-secondary flex-1">Cerrar</button>
-            <button type="submit" disabled={enviarDeshabilitado} className="btn-primary flex-1">
-              {loading ? 'Enviando…' : recreacion ? 'Guardar y reasignar' : 'Enviar reprogramación'}
-            </button>
+          <div className="shrink-0 bg-[#F8FAFC] border-t border-[#E5E7EB] px-5 py-3">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <button type="button" onClick={requestClose} className="btn-secondary">Cerrar</button>
+              <button type="submit" disabled={enviarDeshabilitado} className="btn-primary">
+                {loading ? 'Enviando…' : recreacion ? 'Guardar y reasignar' : 'Enviar reprogramación'}
+              </button>
+            </div>
           </div>
         </form>
       </div>

@@ -13,21 +13,28 @@ export default function ReprogramacionPendienteCard({
     && ultima.fecha_evento_anterior !== ultima.fecha_evento_nueva
     ? `${formatFechaCorta(ultima.fecha_evento_anterior)} → ${formatFechaCorta(ultima.fecha_evento_nueva)}`
     : (ultima?.fecha_evento_nueva ? formatFechaCorta(ultima.fecha_evento_nueva) : null)
+  const motivo = ultima?.motivo || s.motivo_reprogramacion
 
   return (
-    <article className="bg-white border border-slate-200 rounded-md px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+    <article
+      data-testid="reprogramacion-pendiente-card"
+      className="bg-[#FFFBEB] dark:bg-amber-500/15 border border-[#FDE68A] dark:border-amber-400/35 border-l-4 border-l-[#D97706] dark:border-l-amber-500 rounded-md px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3"
+    >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
-          <h3 className="font-semibold text-slate-900 text-sm">{s.empresa}</h3>
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#27a060] text-white">
+          <h3 className="font-semibold text-[#78350F] dark:text-amber-200 text-sm">{s.empresa}</h3>
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#B45309] text-white">
             Reprogramación por aprobar
           </span>
         </div>
-        <p className="text-xs text-slate-500 mt-1">
+        <p className="text-xs text-[#92400E] dark:text-amber-300 mt-1">
           {resumenFecha ? `Cambio de fecha: ${resumenFecha}` : 'Cambio de programación'}
           {pedidoPor ? ` · Pedido por ${pedidoPor}` : ''}
           {cuando ? ` · ${cuando}` : ''}
         </p>
+        {motivo && (
+          <p className="text-xs text-[#92400E] dark:text-amber-300 mt-1">{motivo}</p>
+        )}
       </div>
       <div className="flex flex-wrap gap-2 sm:justify-end">
         {onRechazar && (

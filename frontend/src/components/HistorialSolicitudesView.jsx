@@ -145,7 +145,7 @@ function HistorialModal({ solicitudId, onClose }) {
       {({ requestClose }) => (
         <div
           data-testid="historial-modal"
-          className="bg-white rounded-xl border border-[#E5E7EB] w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden"
+          className="bg-white rounded-xl border border-[#E5E7EB] w-full max-w-xl max-h-[90dvh] flex flex-col overflow-hidden"
         >
           <div className="shrink-0 px-4 sm:px-5 py-4 border-b border-[#E5E7EB] bg-[#0F172A]">
             <div className="flex items-start justify-between gap-3">
@@ -272,6 +272,13 @@ function HistorialModal({ solicitudId, onClose }) {
                 ))}
               </ol>
             )}
+          </div>
+          <div className="shrink-0 bg-[#F8FAFC] border-t border-[#E5E7EB] px-4 sm:px-5 py-3">
+            <div className="flex sm:justify-between">
+              <button type="button" onClick={requestClose} className="btn-secondary">
+                Cerrar
+              </button>
+            </div>
           </div>
         </div>
       )}

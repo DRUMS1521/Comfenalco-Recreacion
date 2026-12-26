@@ -180,15 +180,17 @@ export default function GestorComercialView({ tab }) {
                   </div>
                 ))}
 
-                <p className="text-[11px] uppercase tracking-wider text-[#14532D] font-semibold mt-4 mb-2">Reprogramaciones por aprobar ({cola.reprogramaciones?.length || 0})</p>
+                <p className="text-[11px] uppercase tracking-wider text-[#78350F] dark:text-amber-200 font-semibold mt-4 mb-2">Reprogramaciones por aprobar ({cola.reprogramaciones?.length || 0})</p>
                 {(cola.reprogramaciones || []).length === 0 && <p className="text-sm text-ink-400 mb-3">Sin reprogramaciones por validar</p>}
                 {(cola.reprogramaciones || []).map((s) => (
-                  <div key={s.id} className="border border-[#16A34A]/50 bg-[#FFFBEB] rounded-md p-3 mb-2">
+                  <div key={s.id} className="border border-[#FDE68A] dark:border-amber-400/35 border-l-4 border-l-[#D97706] dark:border-l-amber-500 bg-[#FFFBEB] dark:bg-amber-500/15 rounded-md p-3 mb-2">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold text-ink-800">{s.empresa}</p>
-                      <EstadoBadge estado={s.estado} />
+                      <p className="font-semibold text-[#78350F] dark:text-amber-200">{s.empresa}</p>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#B45309] text-white">
+                        Por reprogramar
+                      </span>
                     </div>
-                    <p className="text-xs text-ink-500 mt-1">{s.promotor_nombre}</p>
+                    <p className="text-xs text-[#92400E] dark:text-amber-300 mt-1">{s.promotor_nombre}</p>
                     <div className="mt-2"><HistorialReprogramacion items={s.reprogramaciones} compact /></div>
                     <div className="flex gap-2 mt-2">
                       <button className="btn-primary btn-sm" onClick={() => aprobarReprogramacion(s.id)}>Aprobar → Recreación</button>

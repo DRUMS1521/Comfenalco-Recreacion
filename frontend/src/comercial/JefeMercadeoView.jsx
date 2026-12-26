@@ -246,13 +246,26 @@ export default function JefeMercadeoView({ tab, setTab }) {
                     {solicitudes.filter((s) => s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'por corregir'].includes(s.estado)).concat(
                       solicitudes.filter((s) => !(s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'por corregir'].includes(s.estado)))
                     ).slice(0, 12).map((s) => (
-                      <div key={s.id} className="w-full text-left border border-ink-100 rounded-md p-3 hover:bg-ink-50">
+                      <div
+                        key={s.id}
+                        className={`w-full text-left rounded-md p-3 ${
+                          ['en reprogramacion comercial', 'reprogramacion por aprobar'].includes(s.estado)
+                            ? 'border border-[#FDE68A] dark:border-amber-400/35 border-l-4 border-l-[#D97706] dark:border-l-amber-500 bg-[#FFFBEB] dark:bg-amber-500/15'
+                            : 'border border-ink-100 hover:bg-ink-50'
+                        }`}
+                      >
                         <button type="button" onClick={() => setDetalle(s)} className="w-full text-left">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="font-semibold text-ink-800">{s.empresa}</p>
-                            <EstadoBadge estado={s.estado} visible={s.estado_visible} />
+                            <p className={`font-semibold ${['en reprogramacion comercial', 'reprogramacion por aprobar'].includes(s.estado) ? 'text-[#78350F] dark:text-amber-200' : 'text-ink-800'}`}>{s.empresa}</p>
+                            {['en reprogramacion comercial', 'reprogramacion por aprobar'].includes(s.estado) ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#B45309] text-white">
+                                Por reprogramar
+                              </span>
+                            ) : (
+                              <EstadoBadge estado={s.estado} visible={s.estado_visible} />
+                            )}
                           </div>
-                          <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} · {s.promotor_nombre}</p>
+                          <p className={`text-xs mt-1 ${['en reprogramacion comercial', 'reprogramacion por aprobar'].includes(s.estado) ? 'text-[#92400E] dark:text-amber-300' : 'text-ink-500'}`}>{s.tipo_servicio} · {s.fecha_evento} · {s.promotor_nombre}</p>
                         </button>
                         {puedeReprogramarSolicitud(s) && (
                           <button className="btn-outline btn-sm mt-2" onClick={() => setReprogramar(s)}>Reprogramar</button>

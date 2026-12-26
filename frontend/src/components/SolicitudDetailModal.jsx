@@ -20,8 +20,8 @@ const ESTADO_CONFIG = {
 function Row({ label, value, full }) {
   if (!value) return null
   return (
-    <div className={full ? 'col-span-2' : ''}>
-      <p className="text-xs font-semibold text-ink-400 uppercase tracking-wide mb-0.5">{label}</p>
+    <div className={full ? 'sm:col-span-2' : ''}>
+      <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide mb-0.5">{label}</p>
       <p className="text-sm text-ink-800 font-medium break-words">{value}</p>
     </div>
   )
@@ -36,7 +36,7 @@ function Section({ title, children, action }) {
         {action && <span className="shrink-0">{action}</span>}
         <span className="flex-1 border-t border-ink-100" />
       </h4>
-      <div className="grid grid-cols-2 gap-x-6 gap-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
         {children}
       </div>
     </div>
@@ -46,7 +46,7 @@ function Section({ title, children, action }) {
 function Avatar({ name, username, subtitle }) {
   const initial = name?.charAt(0) || username?.charAt(0)?.toUpperCase() || '?'
   return (
-    <div className="flex items-center gap-3 col-span-2">
+    <div className="flex items-center gap-3 sm:col-span-2">
       <div className="w-10 h-10 rounded-full bg-primary-800 flex items-center justify-center shrink-0">
         <span className="text-white font-bold text-base">{initial}</span>
       </div>
@@ -83,9 +83,9 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
   return (
     <ModalOverlay onClose={onClose}>
       {({ requestClose }) => (
-      <div className="bg-white rounded-md border border-ink-200 w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-md border border-[#E5E7EB] w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden" data-testid="solicitud-detail-modal">
         {/* Header */}
-        <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 flex items-start justify-between gap-3 shrink-0">
+        <div className="bg-[#0F172A] border-b-2 border-[#1A6B3A] px-5 py-4 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-white font-bold text-base truncate">{sol.empresa}</h2>
@@ -112,11 +112,11 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
               ? `${formatHora(sol.hora_inicio)} – ${formatHora(sol.hora_fin)}${calcDuration(sol.hora_inicio, sol.hora_fin) ? ` (${calcDuration(sol.hora_inicio, sol.hora_fin)})` : ''}`
               : formatHora(sol.hora_inicio) || '—'} />
             {mostrarJornadaRecreador && textoJornadaOperativa(sol) && (
-              <p className="col-span-2 text-xs text-ink-500">{textoJornadaOperativa(sol)}</p>
+              <p className="sm:col-span-2 text-xs text-ink-500">{textoJornadaOperativa(sol)}</p>
             )}
             <Row label="Ciudad" value={sol.ciudad} />
             <Row label="Dirección" value={sol.direccion} full />
-            <div className="col-span-2">
+            <div className="sm:col-span-2">
               <AbrirEnGoogleMaps
                 latitud={sol.latitud}
                 longitud={sol.longitud}
@@ -157,14 +157,16 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
                 </button>
               )}
             >
-              {sol.recreadores_asignados.map((r) => (
-                <Avatar
-                  key={r.id}
-                  name={r.full_name}
-                  username={r.username}
-                  subtitle={`@${r.username}`}
-                />
-              ))}
+              <div className="sm:col-span-2 flex flex-wrap gap-1.5">
+                {sol.recreadores_asignados.map((r) => (
+                  <span
+                    key={r.id}
+                    className="inline-flex items-center rounded-full border border-[#BBF7D0] bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-semibold text-[#166534]"
+                  >
+                    {r.full_name || r.username}
+                  </span>
+                ))}
+              </div>
             </Section>
           )}
 
@@ -176,7 +178,7 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
                 const tipo = { diurnas: 'Diurnas', dominicales: 'Dominicales', festivas: 'Festivas' }[h.tipo] || h.tipo
                 return (
                   <div key={`${h.recreador_id}-${h.tipo}-${i}`}
-                    className="col-span-2 flex items-center justify-between gap-3 bg-orange-50 border-l-2 border-orange-400 px-3 py-2">
+                    className="sm:col-span-2 flex items-center justify-between gap-3 bg-orange-50 border-l-2 border-orange-400 px-3 py-2">
                     <span className="text-sm text-ink-800">
                       {rec?.full_name || rec?.username || `#${h.recreador_id}`}
                     </span>
@@ -219,25 +221,29 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 px-5 py-4 border-t border-ink-100 flex gap-3">
-          <button onClick={requestClose} className="btn-secondary flex-1">
-            Cerrar
-          </button>
-          {onReprogramar && (
-            <button onClick={() => { onClose(); onReprogramar(sol) }} className="btn-outline flex-1">
-              Reprogramar
+        <div className="shrink-0 px-5 py-3 border-t border-[#E5E7EB] bg-[#F8FAFC]">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <button onClick={requestClose} className="btn-secondary">
+              Cerrar
             </button>
-          )}
-          {onSolicitarCancelacion && (
-            <button onClick={() => { onClose(); onSolicitarCancelacion(sol) }} className="btn-outline flex-1">
-              Solicitar cancelación
-            </button>
-          )}
-          {onCambiarEstado && (
-            <button onClick={() => { onClose(); onCambiarEstado(sol) }} className="btn-primary flex-1">
-              Cambiar Estado
-            </button>
-          )}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              {onReprogramar && (
+                <button onClick={() => { onClose(); onReprogramar(sol) }} className="btn-outline">
+                  Reprogramar
+                </button>
+              )}
+              {onSolicitarCancelacion && (
+                <button onClick={() => { onClose(); onSolicitarCancelacion(sol) }} className="btn-outline">
+                  Solicitar cancelación
+                </button>
+              )}
+              {onCambiarEstado && (
+                <button onClick={() => { onClose(); onCambiarEstado(sol) }} className="btn-primary">
+                  Cambiar Estado
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
       )}

@@ -688,7 +688,7 @@ export default function CotizacionesView({ cotizacionInicialId = null, busquedaI
                 <Campo label="Requerimientos"><textarea className={inputCls} rows={3} value={form.requerimientos} onChange={(e) => setForm({ ...form, requerimientos: e.target.value })} /></Campo>
               </div>
             </div>
-            <div className="modal-card-footer flex justify-end gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:px-6">
+            <div className="modal-card-footer flex flex-col-reverse gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <button type="button" onClick={requestClose} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
               <button type="submit" className="rounded-lg bg-[#1A6B3A] px-3 py-2 text-sm font-semibold text-white">Radicar</button>
             </div>
@@ -710,7 +710,7 @@ export default function CotizacionesView({ cotizacionInicialId = null, busquedaI
                 <textarea required className={inputCls} rows={4} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
               </Campo>
             </div>
-            <div className="modal-card-footer flex justify-end gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:px-6">
+            <div className="modal-card-footer flex flex-col-reverse gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <button type="button" onClick={requestClose} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
               <button type="submit" className="rounded-lg bg-orange-600 px-3 py-2 text-sm font-semibold text-white">Devolver</button>
             </div>
@@ -759,7 +759,7 @@ export default function CotizacionesView({ cotizacionInicialId = null, busquedaI
                 ))}
               </div>
             </div>
-            <div className="modal-card-footer flex justify-end gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:px-6">
+            <div className="modal-card-footer flex flex-col-reverse gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <button type="button" onClick={requestClose} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
               <button type="button" onClick={calcularStaff} className="rounded-lg bg-[#1A6B3A] px-3 py-2 text-sm font-semibold text-white">Inyectar jornada</button>
             </div>

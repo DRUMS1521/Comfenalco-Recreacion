@@ -83,11 +83,12 @@ export default function FinalizarModal({ solicitud, onClose, onConfirm }) {
         </div>
 
         {/* Acciones */}
-        <div className="px-6 pb-6 pt-3 flex gap-3 shrink-0">
-          <button onClick={requestClose} className="btn-secondary flex-1">
+        <div className="shrink-0 bg-[#F8FAFC] border-t border-[#E5E7EB] px-6 py-3">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <button onClick={requestClose} className="btn-secondary">
             Cancelar
           </button>
-          <button onClick={handleSubmit} disabled={loading} className="btn-primary flex-1">
+          <button onClick={handleSubmit} disabled={loading} className="btn-primary">
             {loading ? (
               <ComfenalcoLoader size="sm" tone="onPrimary" />
             ) : (
@@ -98,6 +99,7 @@ export default function FinalizarModal({ solicitud, onClose, onConfirm }) {
             )}
             Marcar como finalizada
           </button>
+          </div>
         </div>
       </div>
       )}

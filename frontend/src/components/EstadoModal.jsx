@@ -65,7 +65,7 @@ function FilaResumen({ label, value }) {
   if (!value) return null
   return (
     <div>
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{label}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
       <p className="text-sm text-slate-800 font-medium break-words">{value}</p>
     </div>
   )
@@ -772,11 +772,11 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                 </div>
               )}
 
-              <div className="flex gap-3 pt-1">
-                <button type="button" onClick={() => { setPaso('destino'); setConfirming(false) }} className="btn-secondary flex-1">
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between pt-1">
+                <button type="button" onClick={() => { setPaso('destino'); setConfirming(false) }} className="btn-secondary">
                   Volver
                 </button>
-                <button type="button" onClick={handleContinue} disabled={!canProceed} className="btn-primary flex-1">
+                <button type="button" onClick={handleContinue} disabled={!canProceed} className="btn-primary">
                   Continuar
                 </button>
               </div>
@@ -791,12 +791,12 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                 La solicitud requiere {solicitud.cantidad_recreadores} recreador{solicitud.cantidad_recreadores !== 1 ? 'es' : ''} y solo has asignado {selectedIds.length}. ¿Deseas continuar de todas formas?
               </AlertBanner>
 
-              <div className="flex gap-3">
-                <button onClick={() => { setShowCountWarning(false); setConfirming(false) }} className="btn-secondary flex-1">
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <button onClick={() => { setShowCountWarning(false); setConfirming(false) }} className="btn-secondary">
                   Volver
                 </button>
                 <button onClick={() => { setShowCountWarning(false); setConfirming(true) }}
-                  className="btn flex-1 bg-amber-600 text-white border border-amber-600 hover:bg-amber-700 hover:border-amber-700">
+                  className="btn bg-amber-600 text-white border border-amber-600 hover:bg-amber-700 hover:border-amber-700">
                   Sí, continuar
                 </button>
               </div>
@@ -834,7 +834,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                   const celular = primerValor(solicitud.celular, solicitud.telefono, solicitud.telefono_email, suc?.celular, suc?.telefono, suc?.telefono_email)
                   const semana = semanaDesde && semanaHasta ? formatSemanaRango(semanaDesde, semanaHasta) : ''
                   return (
-                    <div className="mt-3 text-left rounded-md border border-slate-200 bg-white p-3 space-y-2.5">
+                    <div className="mt-3 text-left rounded-md border border-[#E5E7EB] bg-[#F8FAFC] p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <FilaResumen label="Empresa" value={solicitud.empresa} />
                       <FilaResumen label="Sucursal / Sede" value={sede} />
                       <FilaResumen label="Tipo de actividad" value={solicitud.tipo_servicio} />
@@ -930,7 +930,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                 )}
               </div>
 
-              <div className="flex gap-3">
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <button
                   type="button"
                   onClick={() => {
@@ -939,11 +939,11 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                     if (selected === 'eliminado') setSelected(null)
                   }}
                   disabled={loading}
-                  className="btn-secondary flex-1"
+                  className="btn-secondary"
                 >
                   Volver
                 </button>
-                <button onClick={handleConfirm} disabled={loading} className="btn-primary flex-1">
+                <button onClick={handleConfirm} disabled={loading} className="btn-primary">
                   {loading
                     ? <><ComfenalcoLoader size="sm" tone="onPrimary" />Guardando...</>
                     : 'Sí, confirmar'}

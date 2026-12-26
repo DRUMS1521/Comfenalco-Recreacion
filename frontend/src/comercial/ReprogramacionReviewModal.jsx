@@ -66,7 +66,7 @@ function Comparativa3B({ item }) {
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-3 items-stretch">
-      <div className="rounded-md bg-slate-100 border border-slate-200 p-3 space-y-2.5">
+      <div className="rounded-md bg-[#F8FAFC] border border-[#E5E7EB] p-3 space-y-2.5">
         <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Antes</p>
         <FilaAntes icono={ICONOS.cal} tachado={cambioFecha}>
           {formatFechaLarga(item.fecha_evento_anterior)}
@@ -136,10 +136,13 @@ export default function ReprogramacionReviewModal({
   return (
     <ModalOverlay onClose={onClose} className="items-center p-4 sm:p-6">
       {({ requestClose }) => (
-      <div className="modal-panel bg-white rounded-md w-full max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden shadow-xl">
-        <div className="bg-[#111827] px-5 py-4 flex items-start justify-between gap-3 shrink-0">
+      <div
+        className="modal-panel bg-white rounded-md w-full max-w-xl max-h-[90dvh] flex flex-col overflow-hidden shadow-xl"
+        data-testid="reprogramacion-review-modal"
+      >
+        <div className="bg-[#0F172A] px-5 py-4 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#27a060] text-white">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#B45309] text-white">
               Reprogramación por aprobar
             </span>
             <h2 className="text-white font-bold text-lg mt-2 truncate">{s.empresa}</h2>
@@ -155,17 +158,39 @@ export default function ReprogramacionReviewModal({
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 p-5 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain bg-white">
+        <div className="flex-1 min-h-0 px-5 py-4 space-y-3 overflow-y-auto overflow-x-hidden overscroll-contain bg-white">
           {motivo && (
-            <div className="flex items-start gap-2 rounded-md bg-blue-50 border border-blue-200 text-blue-900 px-3 py-2.5">
-              <svg className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M12 18a9 9 0 110-18 9 9 0 010 18z" />
-              </svg>
-              <p className="text-sm">{motivo}</p>
+            <div className="rounded-md border border-[#FDE68A] dark:border-amber-400/35 border-l-4 border-l-[#D97706] dark:border-l-amber-500 bg-[#FFFBEB] dark:bg-amber-500/15 px-3 py-2.5">
+              <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#78350F] dark:text-amber-200">
+                <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M12 18a9 9 0 110-18 9 9 0 010 18z" />
+                </svg>
+                Motivo de la reprogramación
+              </p>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#92400E] dark:text-amber-300">{motivo}</p>
             </div>
           )}
 
           <Comparativa3B item={ultima} />
+
+          <div className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Recreadores anteriores</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {nombres.length ? nombres.map((nombre) => (
+                <span
+                  key={nombre}
+                  className="inline-flex items-center rounded-full border border-[#BBF7D0] bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-semibold text-[#166534]"
+                >
+                  {nombre}
+                </span>
+              )) : (
+                <span className="text-sm text-[#64748B]">Sin recreador previo</span>
+              )}
+            </div>
+            <p className="mt-2 text-[11px] leading-relaxed text-[#64748B]">
+              Al aprobar, se libera la agenda anterior y hay que reasignar recreadores.
+            </p>
+          </div>
 
           {previas.length > 0 && (
             <div>
@@ -191,28 +216,31 @@ export default function ReprogramacionReviewModal({
           )}
         </div>
 
-        <div className="bg-slate-50 border-t border-slate-200 px-5 py-4 space-y-3">
-          <div className="rounded-md bg-white border border-slate-200 px-3 py-2 text-sm text-slate-700">
-            {nombres.length ? `Anterior: ${nombres.join(', ')}` : 'Sin recreador previo'}
-          </div>
-          <div className="flex flex-wrap gap-2 sm:justify-end">
-            <button type="button" className="btn-secondary btn-sm" onClick={() => onVerDetalle(s)}>
+        <div className="bg-[#F8FAFC] border-t border-[#E5E7EB] px-5 py-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <button
+              type="button"
+              className="text-sm font-semibold text-[#1A6B3A] hover:underline text-left"
+              onClick={() => onVerDetalle(s)}
+            >
               Ver detalle
             </button>
-            <button
-              type="button"
-              className="btn-sm inline-flex items-center justify-center px-3 py-2 rounded-md border border-red-200 text-red-700 bg-white hover:bg-red-50 text-[11px] font-semibold"
-              onClick={() => onRechazar(s)}
-            >
-              Rechazar
-            </button>
-            <button
-              type="button"
-              className="btn-sm inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-md bg-[#1a6b3a] text-white hover:bg-[#165830] text-[11px] font-semibold uppercase tracking-wider"
-              onClick={() => onAprobar(s)}
-            >
-              Aprobar y reasignar
-            </button>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                className="inline-flex items-center justify-center px-3 py-2 rounded-md border border-red-200 text-red-700 bg-white hover:bg-red-50 text-[11px] font-semibold"
+                onClick={() => onRechazar(s)}
+              >
+                Rechazar
+              </button>
+              <button
+                type="button"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-md bg-[#1A6B3A] text-white hover:bg-[#14532D] text-[11px] font-semibold uppercase tracking-wider"
+                onClick={() => onAprobar(s)}
+              >
+                Aprobar y reasignar
+              </button>
+            </div>
           </div>
         </div>
       </div>
