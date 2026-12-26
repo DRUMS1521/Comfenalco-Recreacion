@@ -4,7 +4,7 @@ export const SIDEBAR_GROUPS_STORAGE_KEY = 'comfenalco.sidebar.groups'
 
 export const SIDEBAR_GROUP_META = {
   operacion: { id: 'operacion', label: 'OPERACIÓN', accent: 'emerald' },
-  comercial: { id: 'comercial', label: 'COMERCIAL', accent: 'emerald' },
+  comercial: { id: 'comercial', label: 'COMERCIAL', accent: 'amber' },
   control: { id: 'control', label: 'CONTROL Y EQUIPO', accent: 'blue' },
   sistema: { id: 'sistema', label: 'SISTEMA E IA', accent: 'violet' },
 }

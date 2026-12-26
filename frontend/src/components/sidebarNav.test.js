@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  SIDEBAR_GROUP_META,
   buildSidebarGroups,
   findGroupIdForTab,
   resolveSidebarAccess,
@@ -15,6 +16,17 @@ function keysFor(flags, badgeCount = 0) {
 function groupIds(flags) {
   return buildSidebarGroups(flags).map((grupo) => grupo.id)
 }
+
+describe('acentos de grupo del sidebar', () => {
+  it('asigna un color propio a cada sección y reserva el verde para operación', () => {
+    assert.equal(SIDEBAR_GROUP_META.operacion.accent, 'emerald')
+    assert.equal(SIDEBAR_GROUP_META.comercial.accent, 'amber')
+    assert.equal(SIDEBAR_GROUP_META.control.accent, 'blue')
+    assert.equal(SIDEBAR_GROUP_META.sistema.accent, 'violet')
+    const accents = Object.values(SIDEBAR_GROUP_META).map((grupo) => grupo.accent)
+    assert.equal(new Set(accents).size, accents.length)
+  })
+})
 
 describe('permisos del sidebar por rol', () => {
   it('super admin ve operación, control, sistema, viáticos y el CTA de nueva solicitud', () => {
