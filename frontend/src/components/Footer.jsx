@@ -2,7 +2,9 @@ import { useLocation } from 'react-router-dom'
 
 export default function Footer() {
   const { pathname } = useLocation()
-  const publico = pathname === '/login' || pathname === '/'
+  if (pathname === '/login') return null
+
+  const publico = pathname === '/'
 
   return (
     <footer

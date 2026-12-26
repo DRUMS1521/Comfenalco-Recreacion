@@ -2,17 +2,41 @@ import { useEffect, useRef } from 'react'
 
 const CELL = 42
 
+const VARIANTES = {
+  light: {
+    restFill: 'rgba(22,163,74,0)',
+    restStroke: 'var(--grid-stroke)',
+    litRgb: '34,197,94',
+    strokeRgb: '22,163,74',
+    fillMax: 0.28,
+    strokeBase: 0.16,
+    strokeGain: 0.5,
+    glow: 'radial-gradient(circle, rgba(34, 197, 94, 0.16) 0%, rgba(34, 197, 94, 0) 68%)',
+  },
+  dark: {
+    restFill: 'rgba(52,211,153,0.07)',
+    restStroke: 'rgba(52,211,153,0.16)',
+    litRgb: '52,211,153',
+    strokeRgb: '16,185,129',
+    fillMax: 0.42,
+    strokeBase: 0.22,
+    strokeGain: 0.55,
+    glow: 'radial-gradient(circle, rgba(52, 211, 153, 0.28) 0%, rgba(16, 185, 129, 0.08) 42%, rgba(16, 185, 129, 0) 70%)',
+  },
+}
+
 function prefiereMenosMovimiento() {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
 }
 
 function esTactil() {
-  return window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768
+  return Boolean(window.matchMedia?.('(pointer: coarse)').matches) || window.innerWidth < 768
 }
 
-export default function InteractiveGrid() {
+export default function InteractiveGrid({ variant = 'light', scope = 'viewport' }) {
   const svgRef = useRef(null)
   const glowRef = useRef(null)
+  const paleta = VARIANTES[variant] || VARIANTES.light
 
   useEffect(() => {
     const svg = svgRef.current
@@ -27,11 +51,12 @@ export default function InteractiveGrid() {
     let pointer = { x: -999, y: -999, activo: false }
     let width = 0
     let height = 0
+    let disposed = false
 
     const pintarEstatico = () => {
       cells.forEach((c) => {
-        c.el.setAttribute('fill', 'rgba(22,163,74,0)')
-        c.el.setAttribute('stroke', 'var(--grid-stroke)')
+        c.el.setAttribute('fill', paleta.restFill)
+        c.el.setAttribute('stroke', paleta.restStroke)
       })
     }
 
@@ -48,7 +73,7 @@ export default function InteractiveGrid() {
         for (let c = 0; c < cols; c += 1) {
           const x = c * CELL
           const y = r * CELL
-          html += `<rect class="ig-cell" x="${x + 1.5}" y="${y + 1.5}" width="${CELL - 3}" height="${CELL - 3}" rx="8" fill="rgba(22,163,74,0)" stroke="var(--grid-stroke)" stroke-width="1.2"/>`
+          html += `<rect class="ig-cell" x="${x + 1.5}" y="${y + 1.5}" width="${CELL - 3}" height="${CELL - 3}" rx="8" fill="${paleta.restFill}" stroke="${paleta.restStroke}" stroke-width="1.2"/>`
           cells.push({ x: x + CELL / 2, y: y + CELL / 2, el: null, seed: (c * 7 + r * 13) % 17 })
         }
       }
@@ -84,20 +109,24 @@ export default function InteractiveGrid() {
           const pulso = 0.045 + 0.035 * Math.sin(t * 0.9 + c.seed)
           target = Math.max(target, pulso)
         }
-        const fill = (0.28 * target).toFixed(3)
-        c.el.setAttribute('fill', `rgba(34,197,94,${fill})`)
+        const fill = (paleta.fillMax * target).toFixed(3)
+        const restAlpha = variant === 'dark' ? 0.07 : 0
+        const mixed = Math.max(restAlpha, Number(fill)).toFixed(3)
+        c.el.setAttribute('fill', `rgba(${paleta.litRgb},${mixed})`)
         c.el.setAttribute(
           'stroke',
           target > 0.06
-            ? `rgba(22,163,74,${(0.16 + 0.5 * target).toFixed(3)})`
-            : 'var(--grid-stroke)',
+            ? `rgba(${paleta.strokeRgb},${(paleta.strokeBase + paleta.strokeGain * target).toFixed(3)})`
+            : paleta.restStroke,
         )
       })
 
       if (glow) {
         if (pointer.activo && !tactil) {
+          const gx = Math.min(Math.max(pointer.x, 0), width)
+          const gy = Math.min(Math.max(pointer.y, 0), height)
           glow.style.opacity = '1'
-          glow.style.transform = `translate(${pointer.x}px, ${pointer.y}px)`
+          glow.style.transform = `translate(${gx}px, ${gy}px)`
         } else {
           glow.style.opacity = tactil ? '0.55' : '0'
         }
@@ -105,6 +134,7 @@ export default function InteractiveGrid() {
     }
 
     const loop = (ahora) => {
+      if (disposed) return
       aplicar(ahora)
       raf = requestAnimationFrame(loop)
     }
@@ -113,6 +143,7 @@ export default function InteractiveGrid() {
       const rect = svg.getBoundingClientRect()
       pointer = { x: e.clientX - rect.left, y: e.clientY - rect.top, activo: true }
       trail.push({ x: pointer.x, y: pointer.y, t: performance.now() })
+      if (trail.length > 48) trail.shift()
     }
     const onLeave = () => {
       pointer = { ...pointer, activo: false }
@@ -122,23 +153,33 @@ export default function InteractiveGrid() {
     if (reducido) pintarEstatico()
     else raf = requestAnimationFrame(loop)
 
-    const parent = svg.parentElement
-    parent?.addEventListener('pointermove', onMove)
-    parent?.addEventListener('pointerleave', onLeave)
+    window.addEventListener('pointermove', onMove, { passive: true })
+    document.documentElement.addEventListener('pointerleave', onLeave)
+    window.addEventListener('blur', onLeave)
     window.addEventListener('resize', construir)
 
     return () => {
+      disposed = true
       cancelAnimationFrame(raf)
-      parent?.removeEventListener('pointermove', onMove)
-      parent?.removeEventListener('pointerleave', onLeave)
+      window.removeEventListener('pointermove', onMove)
+      document.documentElement.removeEventListener('pointerleave', onLeave)
+      window.removeEventListener('blur', onLeave)
       window.removeEventListener('resize', construir)
     }
-  }, [])
+  }, [paleta, variant])
 
   return (
-    <div className="interactive-grid" aria-hidden="true">
+    <div
+      className={`interactive-grid interactive-grid--${variant} interactive-grid--${scope}`}
+      aria-hidden="true"
+      data-testid="interactive-grid"
+    >
       <svg ref={svgRef} className="interactive-grid-svg" />
-      <div ref={glowRef} className="interactive-grid-glow" />
+      <div
+        ref={glowRef}
+        className="interactive-grid-glow"
+        style={{ background: paleta.glow }}
+      />
     </div>
   )
 }
