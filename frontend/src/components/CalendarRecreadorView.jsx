@@ -7,6 +7,7 @@ import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
 import DailyHoursHeader from './DailyHoursHeader'
+import { estiloTarjetaTipo } from '../comercial/constants'
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MESES      = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
@@ -28,28 +29,30 @@ function EventCard({ sol, today, onClick, onFinalizar }) {
     return ahora > finEvento
   })()
 
+  const estilo = estiloTarjetaTipo(sol.tipo_servicio)
   return (
-    <div className={`cronograma-evento-card w-full min-w-0 max-w-full overflow-hidden whitespace-normal break-words text-left rounded-md px-3 py-2.5 text-[12px]
-      ${esFinalizada
-        ? 'bg-primary-700 text-white'
-        : 'bg-primary-800 text-white'}`}
+    <div
+      data-testid="cronograma-evento"
+      data-tipo={sol.tipo_servicio || ''}
+      className={`cronograma-evento-card w-full min-w-0 max-w-full overflow-hidden whitespace-normal break-words text-left rounded-md px-3 py-2.5 text-[12px] ${esFinalizada ? 'opacity-90' : ''}`}
+      style={estilo}
     >
       <button onClick={() => onClick(sol)} className="w-full min-w-0 max-w-full overflow-hidden text-left">
         <p className="font-bold leading-tight text-sm line-clamp-2 break-words">{empresa}</p>
-        <p className={`truncate leading-tight text-[11px] ${esFinalizada ? 'text-emerald-300' : 'text-primary-300'}`}>
+        <p className="truncate leading-tight text-[11px] opacity-80">
           {sol.tipo_servicio}
         </p>
-        <p className={`truncate leading-tight mt-0.5 ${esFinalizada ? 'text-emerald-200' : 'text-primary-200'}`}>
+        <p className="truncate leading-tight mt-0.5 opacity-90">
           {formatHora(jornada.inicio)}–{formatHora(jornada.fin)}
-          {dur > 0 && <span className={esFinalizada ? 'text-emerald-300' : 'text-primary-300'}> ({fmt(dur)}h)</span>}
+          {dur > 0 && <span className="opacity-80"> ({fmt(dur)}h)</span>}
         </p>
         {companeros.length > 0 && !esFinalizada && (
-          <div className="mt-1.5 flex items-center gap-1 bg-primary-700/50 rounded-md px-2 py-1">
-            <svg className="w-3 h-3 text-primary-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="mt-1.5 flex items-center gap-1 rounded-md px-2 py-1 bg-black/15">
+            <svg className="w-3 h-3 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                 d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
             </svg>
-            <p className="text-primary-200 text-[10px] truncate">
+            <p className="text-[10px] truncate opacity-90">
               Con: {companeros.map((r) => r.full_name?.split(' ')[0] || r.username).join(', ')}
             </p>
           </div>
@@ -57,19 +60,19 @@ function EventCard({ sol, today, onClick, onFinalizar }) {
       </button>
 
       {esFinalizada && (
-        <div className="mt-1.5 flex items-center gap-1 bg-emerald-700/40 rounded-md px-2 py-1">
-          <svg className="w-3 h-3 text-emerald-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="mt-1.5 flex items-center gap-1 rounded-md px-2 py-1 bg-black/15">
+          <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
-          <p className="text-emerald-200 text-[10px]">Finalizada</p>
+          <p className="text-[10px]">Finalizada</p>
         </div>
       )}
 
       {puedeFinalizarse && (
         <button
           onClick={(e) => { e.stopPropagation(); onFinalizar(sol) }}
-          className="mt-1.5 w-full flex items-center justify-center gap-1 bg-emerald-500 hover:bg-emerald-400
-            rounded-md px-2 py-1.5 text-[11px] font-bold text-white transition"
+          className="mt-1.5 w-full flex items-center justify-center gap-1 bg-white hover:bg-slate-100
+            rounded-md px-2 py-1.5 text-[11px] font-bold text-[#14532D] transition"
         >
           <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />

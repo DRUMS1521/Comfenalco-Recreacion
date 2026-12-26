@@ -20,6 +20,7 @@ import {
   ymdBogota,
   ymdLocal,
 } from './calendar/calendarioDia'
+import { colorTipo } from '../comercial/constants'
 
 function BandaRecreadores({ evento, puedeAsignar, onAsignar, onVerDetalle }) {
   const cobertura = coberturaRecreadores(evento)
@@ -143,7 +144,9 @@ function TarjetaTimeline({
       </div>
       <article
         data-testid="tarjeta-evento-dia"
-        className={`mb-3 min-w-0 rounded-xl border p-3 ${cardCls}`}
+        data-tipo={evento.tipo_servicio || ''}
+        className={`mb-3 min-w-0 rounded-xl border p-3 border-l-4 ${cardCls}`}
+        style={{ borderLeftColor: colorTipo(evento.tipo_servicio) }}
       >
         <button
           type="button"

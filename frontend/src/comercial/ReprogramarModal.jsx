@@ -14,17 +14,7 @@ import {
   resumenProgramacionActual,
   validarReprogramacion,
 } from './reprogramacionValidacion'
-
-const TIPOS_SERVICIO = [
-  'Pausa Activa',
-  'Cardio Rumba',
-  'Recreación Corporativa',
-  'Carrera de Observación',
-  'Dance Ball Fit',
-  'Rumba Kids',
-  'Rumba Dorada',
-  'Otro',
-]
+import { opcionesTipoServicio } from './constants'
 
 function esRecreacion(user) {
   return Boolean(user?.is_admin || user?.is_super_admin)
@@ -213,10 +203,7 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
                 onBlur={() => marcar('tipo_servicio')}
               >
                 <option value="">Selecciona la actividad</option>
-                {TIPOS_SERVICIO.map((t) => <option key={t} value={t}>{t}</option>)}
-                {form.tipo_servicio && !TIPOS_SERVICIO.includes(form.tipo_servicio) && (
-                  <option value={form.tipo_servicio}>{form.tipo_servicio}</option>
-                )}
+                {opcionesTipoServicio(form.tipo_servicio).map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
               <FieldMessage error={mostrarError('tipo_servicio') ? validacion.errors.tipo_servicio : ''} />
             </div>

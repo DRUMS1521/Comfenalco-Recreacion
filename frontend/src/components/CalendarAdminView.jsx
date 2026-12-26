@@ -10,6 +10,7 @@ import AlertBanner from './ui/AlertBanner'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
 import DailyHoursHeader from './DailyHoursHeader'
 import WeekHeatmap from './WeekHeatmap'
+import { estiloTarjetaTipo } from '../comercial/constants'
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const DIAS_FULL   = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
@@ -21,17 +22,20 @@ function EventCard({ sol, onClick }) {
   const jornada = horarioRecreador(sol)
   const dur = horasRecreador(sol)
   const empresa = nombreEmpresaSinNit(sol.empresa)
+  const estilo = estiloTarjetaTipo(sol.tipo_servicio)
   return (
     <button
       onClick={() => onClick(sol)}
       data-testid="cronograma-evento"
-      className="cronograma-evento-card w-full min-w-0 max-w-full overflow-hidden whitespace-normal break-words text-left bg-primary-800 hover:bg-primary-900 text-white rounded-md px-2 py-1.5 text-[11px] transition-colors mb-1 last:mb-0"
+      data-tipo={sol.tipo_servicio || ''}
+      className="cronograma-evento-card w-full min-w-0 max-w-full overflow-hidden whitespace-normal break-words text-left rounded-md px-2 py-1.5 text-[11px] transition-[filter] hover:brightness-110 mb-1 last:mb-0"
+      style={estilo}
     >
       <p className="font-bold leading-tight line-clamp-2 break-words">{empresa}</p>
-      <p className="text-primary-300 truncate leading-tight text-[10px]">{sol.tipo_servicio}</p>
-      <p className="text-primary-200 truncate leading-tight">
+      <p className="truncate leading-tight text-[10px] opacity-80">{sol.tipo_servicio}</p>
+      <p className="truncate leading-tight opacity-90">
         {formatHora(jornada.inicio)}–{formatHora(jornada.fin)}
-        {dur > 0 && <span className="text-primary-300"> ({dur % 1 === 0 ? dur : dur.toFixed(1)}h)</span>}
+        {dur > 0 && <span className="opacity-80"> ({dur % 1 === 0 ? dur : dur.toFixed(1)}h)</span>}
       </p>
     </button>
   )
