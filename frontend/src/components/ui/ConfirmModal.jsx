@@ -27,7 +27,7 @@ export default function ConfirmModal({
       data-modal-overlay=""
       {...overlayProps}
     >
-      <div className="relative bg-white rounded-md border border-[#E5E7EB] w-full max-w-md max-h-[90dvh] overflow-hidden flex flex-col">
+      <div className="modal-confirm relative bg-white rounded-md border border-[#E5E7EB] w-full max-w-md max-h-[90dvh] overflow-hidden flex flex-col">
         <div className="bg-[#111827] border-b-2 border-[#1A6B3A] px-5 py-4 shrink-0">
           <h2 id="confirm-modal-title" className="text-white font-bold">{title}</h2>
         </div>

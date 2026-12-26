@@ -359,7 +359,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
   return (
     <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={loading}>
       {({ requestClose }) => (
-      <div className="modal-panel estado-modal bg-white rounded-md border border-ink-200 w-full max-w-full sm:max-w-md overflow-hidden overflow-x-hidden max-h-[90dvh] flex flex-col" data-testid="estado-modal">
+      <div className="modal-panel estado-modal bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden overflow-x-hidden max-h-[90dvh] flex flex-col" data-testid="estado-modal">
         {/* Header */}
         <div className="estado-modal-header shrink-0">
           <div className="min-w-0">

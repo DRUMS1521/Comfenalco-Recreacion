@@ -126,10 +126,10 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
       onClose={onClose}
       isDirty={isDirty}
       isSubmitting={loading}
-      className="items-end sm:items-center p-0 sm:p-4"
+      className="items-center p-4 sm:p-6"
     >
       {({ requestClose }) => (
-      <div className="modal-panel bg-white rounded-t-md sm:rounded-md border border-ink-200 w-full max-w-full sm:max-w-xl max-h-[95dvh] flex flex-col overflow-hidden overflow-x-hidden">
+      <div className="modal-panel bg-white rounded-md border border-ink-200 w-full max-w-xl max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden">
         <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4 flex items-start justify-between gap-3 shrink-0">
           <div>
             <h2 className="text-white font-bold">Reprogramar solicitud</h2>

@@ -173,16 +173,24 @@ export default function MapPicker({
     mapa.on('click', (e) => aplicarPin(e.latlng.lat, e.latlng.lng, { reverse: true }))
     mapaRef.current = mapa
     if (pinFijo) aplicarPin(latitud, longitud, { reverse: false })
-    programarTimeout(() => {
+    const invalidar = () => {
       if (!montadoRef.current || !mapaDisponible(mapaRef.current)) return
       try {
         mapa.invalidateSize()
       } catch {
         // El mapa se desmontó mientras el modal se cerraba.
       }
-    }, 180)
+    }
+    programarTimeout(invalidar, 80)
+    programarTimeout(invalidar, 220)
+    programarTimeout(invalidar, 480)
+    const observer = typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => invalidar())
+      : null
+    if (observer && mapaEl.current) observer.observe(mapaEl.current)
     return () => {
       montadoRef.current = false
+      observer?.disconnect()
       abortRef.current?.abort()
       limpiarTimeouts()
       destruirMapa(mapa)
@@ -283,8 +291,8 @@ export default function MapPicker({
           {buscando ? 'Buscando…' : 'Buscar en el mapa'}
         </button>
       </div>
-      <div className="w-full h-52 sm:h-60 rounded-md border border-ink-200 overflow-hidden z-0">
-        <div ref={mapaEl} className="w-full h-full" />
+      <div className="w-full min-w-0 max-w-full h-52 sm:h-60 rounded-md border border-ink-200 overflow-hidden z-0">
+        <div ref={mapaEl} className="w-full h-full min-h-[13rem]" />
       </div>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <p className="text-xs text-ink-500">
