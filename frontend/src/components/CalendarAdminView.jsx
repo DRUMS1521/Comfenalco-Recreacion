@@ -10,7 +10,7 @@ import AlertBanner from './ui/AlertBanner'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
 import DailyHoursHeader from './DailyHoursHeader'
 import WeekHeatmap from './WeekHeatmap'
-import { estiloCalendario, origenCalendario } from '../comercial/constants'
+import { TEXTO_SECUNDARIO_CALENDARIO, estiloCalendario, origenCalendario } from '../comercial/constants'
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const DIAS_FULL   = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
@@ -29,16 +29,22 @@ function EventCard({ sol, onClick }) {
       onClick={() => onClick(sol)}
       data-testid="cronograma-evento"
       data-origen={origen || 'normal'}
-      className={`cronograma-evento-card w-full min-w-0 max-w-full overflow-hidden whitespace-normal break-words text-left rounded-md px-2 py-1.5 text-[11px] transition-colors mb-1 last:mb-0 ${
-        estilo ? '' : 'bg-primary-800 hover:bg-primary-900 text-white'
+      className={`cronograma-evento-card w-full min-w-0 max-w-full overflow-hidden whitespace-normal break-words text-left rounded-md border px-2 py-1.5 text-[11px] transition-colors mb-1 last:mb-0 ${
+        estilo ? 'text-white' : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#CBD5E1]'
       }`}
       style={estilo || undefined}
     >
       <p className="font-bold leading-tight line-clamp-2 break-words">{empresa}</p>
-      <p className={`truncate leading-tight text-[10px] ${estilo ? 'opacity-80' : 'text-primary-300'}`}>{sol.tipo_servicio}</p>
-      <p className={`truncate leading-tight ${estilo ? 'opacity-90' : 'text-primary-200'}`}>
+      <p
+        className={`truncate leading-tight text-[10px] ${estilo ? '' : 'text-ink-500'}`}
+        style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
+      >{sol.tipo_servicio}</p>
+      <p
+        className={`truncate leading-tight ${estilo ? '' : 'text-ink-600'}`}
+        style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
+      >
         {formatHora(jornada.inicio)}–{formatHora(jornada.fin)}
-        {dur > 0 && <span className={estilo ? 'opacity-80' : 'text-primary-300'}> ({dur % 1 === 0 ? dur : dur.toFixed(1)}h)</span>}
+        {dur > 0 && <span> ({dur % 1 === 0 ? dur : dur.toFixed(1)}h)</span>}
       </p>
     </button>
   )

@@ -109,14 +109,51 @@ export function textoSobreTipo(tipo) {
   return contrasteOscuro >= contrasteBlanco ? '#0F172A' : '#FFFFFF'
 }
 
-export const COLOR_CALENDARIO_TURISMO = '#F472B6'
-export const BORDE_CALENDARIO_TURISMO = '#DB2777'
-export const TEXTO_CALENDARIO_TURISMO = '#2A0312'
-export const COLOR_CALENDARIO_PERMISO = '#FACC15'
-export const TEXTO_CALENDARIO_PERMISO = '#422006'
-export const COLOR_CALENDARIO_MUNICIPIO = '#5EEAD4'
-export const BORDE_CALENDARIO_MUNICIPIO = '#14B8A6'
-export const TEXTO_CALENDARIO_MUNICIPIO = '#0F3D3E'
+export const TEXTO_CALENDARIO_ORIGEN = '#FFFFFF'
+export const TEXTO_SECUNDARIO_CALENDARIO = 'rgba(255, 255, 255, 0.92)'
+export const BORDE_CALENDARIO_ORIGEN = 'rgba(255, 255, 255, 0.22)'
+
+export const GRADIENTE_CALENDARIO_PERMISO = 'linear-gradient(135deg, #F59E0B 0%, #EA580C 100%)'
+export const GRADIENTE_CALENDARIO_TURISMO = 'linear-gradient(135deg, #E11D48 0%, #BE185D 100%)'
+export const GRADIENTE_CALENDARIO_MUNICIPIO = 'linear-gradient(135deg, #0D9488 0%, #0F766E 100%)'
+
+export const ACENTO_CALENDARIO_PERMISO = '#EA580C'
+export const ACENTO_CALENDARIO_TURISMO = '#BE185D'
+export const ACENTO_CALENDARIO_MUNICIPIO = '#0F766E'
+
+export const ETIQUETA_CALENDARIO = {
+  permiso: 'PERMISO',
+  turismo: 'TURISMO',
+  municipio: 'MUNICIPIO',
+}
+
+const ESTILOS_ORIGEN = {
+  permiso: {
+    background: GRADIENTE_CALENDARIO_PERMISO,
+    color: TEXTO_CALENDARIO_ORIGEN,
+    borderColor: BORDE_CALENDARIO_ORIGEN,
+    boxShadow: '0 8px 18px rgba(234, 88, 12, 0.20)',
+  },
+  turismo: {
+    background: GRADIENTE_CALENDARIO_TURISMO,
+    color: TEXTO_CALENDARIO_ORIGEN,
+    borderColor: BORDE_CALENDARIO_ORIGEN,
+    boxShadow: '0 8px 18px rgba(190, 24, 93, 0.20)',
+  },
+  municipio: {
+    background: GRADIENTE_CALENDARIO_MUNICIPIO,
+    color: TEXTO_CALENDARIO_ORIGEN,
+    borderColor: BORDE_CALENDARIO_ORIGEN,
+    boxShadow: '0 8px 18px rgba(15, 118, 110, 0.20)',
+  },
+}
+
+export function acentoCalendario(origen) {
+  if (origen === 'permiso') return ACENTO_CALENDARIO_PERMISO
+  if (origen === 'turismo') return ACENTO_CALENDARIO_TURISMO
+  if (origen === 'municipio') return ACENTO_CALENDARIO_MUNICIPIO
+  return '#1A6B3A'
+}
 
 function normalizarOrigen(valor) {
   return String(valor || '')
@@ -170,28 +207,7 @@ export function origenCalendario(evento) {
 
 export function estiloCalendario(evento) {
   const origen = origenCalendario(evento)
-  if (origen === 'permiso') {
-    return {
-      backgroundColor: COLOR_CALENDARIO_PERMISO,
-      color: TEXTO_CALENDARIO_PERMISO,
-      borderColor: '#CA8A04',
-    }
-  }
-  if (origen === 'turismo') {
-    return {
-      backgroundColor: COLOR_CALENDARIO_TURISMO,
-      color: TEXTO_CALENDARIO_TURISMO,
-      borderColor: BORDE_CALENDARIO_TURISMO,
-    }
-  }
-  if (origen === 'municipio') {
-    return {
-      backgroundColor: COLOR_CALENDARIO_MUNICIPIO,
-      color: TEXTO_CALENDARIO_MUNICIPIO,
-      borderColor: BORDE_CALENDARIO_MUNICIPIO,
-    }
-  }
-  return null
+  return ESTILOS_ORIGEN[origen] || null
 }
 
 export function opcionesTipoServicio(actual) {

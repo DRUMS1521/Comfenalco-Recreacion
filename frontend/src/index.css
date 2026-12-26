@@ -5,6 +5,15 @@
 @tailwind components;
 @tailwind utilities;
 
+.cal-badge-origen {
+  background-color: rgba(255, 255, 255, 0.2);
+  color: #FFFFFF;
+}
+.cal-caja-clara {
+  background-color: #FFFFFF;
+  color: #0F172A;
+}
+
 @layer base {
   html {
     /* 'Inter' se declaraba aquí pero no se cargaba en ningún sitio (sin <link> ni

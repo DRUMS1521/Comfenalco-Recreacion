@@ -4,14 +4,15 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  BORDE_CALENDARIO_MUNICIPIO,
-  BORDE_CALENDARIO_TURISMO,
-  COLOR_CALENDARIO_MUNICIPIO,
-  COLOR_CALENDARIO_PERMISO,
-  COLOR_CALENDARIO_TURISMO,
-  TEXTO_CALENDARIO_MUNICIPIO,
-  TEXTO_CALENDARIO_PERMISO,
-  TEXTO_CALENDARIO_TURISMO,
+  ACENTO_CALENDARIO_MUNICIPIO,
+  ACENTO_CALENDARIO_PERMISO,
+  ACENTO_CALENDARIO_TURISMO,
+  BORDE_CALENDARIO_ORIGEN,
+  ETIQUETA_CALENDARIO,
+  GRADIENTE_CALENDARIO_MUNICIPIO,
+  GRADIENTE_CALENDARIO_PERMISO,
+  GRADIENTE_CALENDARIO_TURISMO,
+  TEXTO_CALENDARIO_ORIGEN,
   estiloCalendario,
   origenCalendario,
 } from './constants.js'
@@ -25,17 +26,21 @@ describe('reglas de color del calendario', () => {
     assert.equal(estiloCalendario(evento), null)
   })
 
-  it('pinta el permiso de amarillo con texto oscuro', () => {
+  it('pinta el permiso con el gradiente ámbar y texto blanco', () => {
     const evento = { tipo_servicio: 'Permiso', empresa: 'Permiso', ciudad: 'Ibagué', observaciones: 'PERMISO PERSONAL' }
     assert.equal(origenCalendario(evento), 'permiso')
+    assert.equal(GRADIENTE_CALENDARIO_PERMISO, 'linear-gradient(135deg, #F59E0B 0%, #EA580C 100%)')
+    assert.equal(ACENTO_CALENDARIO_PERMISO, '#EA580C')
+    assert.equal(ETIQUETA_CALENDARIO.permiso, 'PERMISO')
     assert.deepEqual(estiloCalendario(evento), {
-      backgroundColor: COLOR_CALENDARIO_PERMISO,
-      color: TEXTO_CALENDARIO_PERMISO,
-      borderColor: '#CA8A04',
+      background: GRADIENTE_CALENDARIO_PERMISO,
+      color: TEXTO_CALENDARIO_ORIGEN,
+      borderColor: BORDE_CALENDARIO_ORIGEN,
+      boxShadow: '0 8px 18px rgba(234, 88, 12, 0.20)',
     })
   })
 
-  it('pinta Turismo de rosado vivo, distinto del aguamarina', () => {
+  it('pinta Turismo con el gradiente rosa y texto blanco', () => {
     const evento = {
       empresa: 'Comfenalco Tolima - Turismo',
       contacto: 'Turismo Comfenalco Tolima',
@@ -43,30 +48,28 @@ describe('reglas de color del calendario', () => {
       tipo_servicio: 'Pasadía',
     }
     assert.equal(origenCalendario(evento), 'turismo')
-    assert.equal(COLOR_CALENDARIO_TURISMO, '#F472B6')
-    assert.equal(BORDE_CALENDARIO_TURISMO, '#DB2777')
-    assert.equal(TEXTO_CALENDARIO_TURISMO, '#2A0312')
-    const estilo = estiloCalendario(evento)
-    assert.deepEqual(estilo, {
-      backgroundColor: COLOR_CALENDARIO_TURISMO,
-      color: TEXTO_CALENDARIO_TURISMO,
-      borderColor: BORDE_CALENDARIO_TURISMO,
+    assert.equal(GRADIENTE_CALENDARIO_TURISMO, 'linear-gradient(135deg, #E11D48 0%, #BE185D 100%)')
+    assert.equal(ACENTO_CALENDARIO_TURISMO, '#BE185D')
+    assert.equal(ETIQUETA_CALENDARIO.turismo, 'TURISMO')
+    assert.deepEqual(estiloCalendario(evento), {
+      background: GRADIENTE_CALENDARIO_TURISMO,
+      color: TEXTO_CALENDARIO_ORIGEN,
+      borderColor: BORDE_CALENDARIO_ORIGEN,
+      boxShadow: '0 8px 18px rgba(190, 24, 93, 0.20)',
     })
-    assert.notEqual(estilo.backgroundColor, COLOR_CALENDARIO_MUNICIPIO)
-    assert.notEqual(estilo.backgroundColor, COLOR_CALENDARIO_PERMISO)
   })
 
-  it('pinta de aguamarina el viaje a un municipio distinto de Ibagué', () => {
+  it('pinta el viaje a municipio con el gradiente verde azulado', () => {
     const evento = { empresa: 'Banco Agrario', ciudad: 'Melgar', tipo_servicio: 'Pausa Activa' }
     assert.equal(origenCalendario(evento), 'municipio')
-    assert.equal(COLOR_CALENDARIO_MUNICIPIO, '#5EEAD4')
-    assert.equal(BORDE_CALENDARIO_MUNICIPIO, '#14B8A6')
-    assert.equal(TEXTO_CALENDARIO_MUNICIPIO, '#0F3D3E')
-    assert.notEqual(COLOR_CALENDARIO_MUNICIPIO, '#1A6B3A')
+    assert.equal(GRADIENTE_CALENDARIO_MUNICIPIO, 'linear-gradient(135deg, #0D9488 0%, #0F766E 100%)')
+    assert.equal(ACENTO_CALENDARIO_MUNICIPIO, '#0F766E')
+    assert.equal(ETIQUETA_CALENDARIO.municipio, 'MUNICIPIO')
     assert.deepEqual(estiloCalendario(evento), {
-      backgroundColor: COLOR_CALENDARIO_MUNICIPIO,
-      color: TEXTO_CALENDARIO_MUNICIPIO,
-      borderColor: BORDE_CALENDARIO_MUNICIPIO,
+      background: GRADIENTE_CALENDARIO_MUNICIPIO,
+      color: TEXTO_CALENDARIO_ORIGEN,
+      borderColor: BORDE_CALENDARIO_ORIGEN,
+      boxShadow: '0 8px 18px rgba(15, 118, 110, 0.20)',
     })
   })
 
@@ -82,7 +85,7 @@ describe('reglas de color del calendario', () => {
     }), 'turismo')
   })
 
-  it('los calendarios usan la regla y ya no pintan por tipo', () => {
+  it('los calendarios usan el gradiente y la tarjeta normal queda blanca', () => {
     const archivos = [
       'components/CalendarAdminView.jsx',
       'components/CalendarRecreadorView.jsx',
@@ -93,15 +96,20 @@ describe('reglas de color del calendario', () => {
     for (const archivo of archivos) {
       const fuente = readFileSync(join(raiz, archivo), 'utf8')
       assert.match(fuente, /estiloCalendario/)
+      assert.match(fuente, /#E2E8F0/)
       assert.doesNotMatch(fuente, /estiloTarjetaTipo/)
+      assert.doesNotMatch(fuente, /#FACC15|#F472B6|#5EEAD4/)
     }
+    const dia = readFileSync(join(raiz, 'components/CalendarDayView.jsx'), 'utf8')
+    assert.match(dia, /cal-badge-origen/)
+    assert.match(dia, /cal-caja-clara/)
+    assert.match(dia, /ETIQUETA_CALENDARIO/)
   })
 
-  it('en modo oscuro el texto de las tarjetas claras sigue oscuro', () => {
+  it('en modo oscuro las cajas blancas del gradiente siguen claras', () => {
     const css = readFileSync(join(raiz, 'styles/dark.css'), 'utf8')
-    assert.match(css, /\[data-origen="turismo"\] \.text-\\\[\\#0F172A\\\]/)
-    assert.match(css, /\[data-origen="municipio"\] \.text-\\\[\\#0F172A\\\]/)
-    assert.match(css, /\[data-origen="municipio"\] \.text-\\\[\\#166534\\\]/)
-    assert.match(css, /\[data-origen="municipio"\] \.bg-\\\[\\#ECFDF5\\\]/)
+    assert.match(css, /\[data-origen="turismo"\] \.cal-caja-clara/)
+    assert.match(css, /\[data-origen="permiso"\] \.cal-badge-origen/)
+    assert.match(css, /background-color: #FFFFFF !important/)
   })
 })
