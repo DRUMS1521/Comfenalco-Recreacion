@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import useAuth from '../hooks/useAuth'
 import ThemeToggler from './ui/ThemeToggler'
+import HexagonPattern from './ui/HexagonPattern'
 import NotificationBell from './NotificationBell'
 import CambiarMiClaveModal from './CambiarMiClaveModal'
 import { cambiarPasswordRequest } from '../services/auth'
@@ -401,7 +402,7 @@ export default function Sidebar({
       />
     )}
 
-    <div
+    <aside
       data-sidebar
       data-expandido={railExpandido ? 'true' : undefined}
       onMouseEnter={() => setRailExpandido(true)}
@@ -410,7 +411,7 @@ export default function Sidebar({
         ocultarTooltip()
       }}
       className={`group fixed left-0 top-0 h-screen z-50 flex flex-col w-[272px]
-        bg-[#0B1220] border-r border-white/[0.08] shadow-[10px_0_30px_-12px_rgba(0,0,0,0.55)]
+        overflow-hidden bg-[#0B1220] border-r border-white/[0.08] shadow-[10px_0_30px_-12px_rgba(0,0,0,0.55)]
         transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
         ${abierto ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
         lg:transition-[clip-path]
@@ -418,6 +419,15 @@ export default function Sidebar({
         motion-reduce:transition-none`}
       aria-hidden={!abierto ? undefined : false}>
 
+      <div
+        className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+        aria-hidden="true"
+        data-testid="sidebar-hex-layer"
+      >
+        <HexagonPattern interactive layout="fill" scale={0.84} intensity={0.78} />
+      </div>
+
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-3 px-3.5 py-3 lg:py-3 border-b border-white/[0.08] shrink-0">
         <div className="w-10 h-10 bg-white rounded-md flex items-center justify-center shrink-0 p-1">
           <img src={logo} alt="Comfenalco Tolima" className="w-full h-full object-contain" />
@@ -665,7 +675,7 @@ export default function Sidebar({
         })}
       </nav>
 
-      <div className="px-2 py-2.5 border-t border-white/[0.08] shrink-0 bg-[#0B1220] relative z-10">
+      <div className="px-2 py-2.5 border-t border-white/[0.08] shrink-0 bg-[#0B1220]/80 relative z-10">
         <button
           type="button"
           data-sidebar-cambiar-clave
@@ -710,7 +720,8 @@ export default function Sidebar({
           </span>
         </button>
       </div>
-    </div>
+      </div>
+    </aside>
     <RailTooltip tooltip={esEscritorio && !railExpandido ? tooltip : null} />
     {claveAbierta && (
       <CambiarMiClaveModal

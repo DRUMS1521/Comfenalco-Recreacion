@@ -21,6 +21,11 @@ describe('HexagonPattern', () => {
     mockMatchMedia()
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 1)
     vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    global.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
   })
 
   afterEach(() => {
@@ -69,5 +74,26 @@ describe('HexagonPattern', () => {
     )
 
     expect(addSpy).not.toHaveBeenCalledWith('pointermove', expect.any(Function), { passive: true })
+  })
+
+  it('en layout fill observa el contenedor con ResizeObserver', () => {
+    const observe = vi.fn()
+    const disconnect = vi.fn()
+    global.ResizeObserver = class {
+      observe = observe
+      unobserve() {}
+      disconnect = disconnect
+    }
+
+    const { unmount, getByTestId } = render(
+      <div data-sidebar style={{ position: 'relative', width: 272, height: 640 }}>
+        <HexagonPattern interactive layout="fill" scale={0.84} intensity={0.78} />
+      </div>,
+    )
+
+    expect(getByTestId('hexagon-pattern')).toHaveAttribute('data-hex-layout', 'fill')
+    expect(observe).toHaveBeenCalled()
+    unmount()
+    expect(disconnect).toHaveBeenCalled()
   })
 })
