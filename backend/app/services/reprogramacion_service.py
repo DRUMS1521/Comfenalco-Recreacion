@@ -247,6 +247,9 @@ def solicitud_es_reprogramable(sol: Solicitud) -> bool:
     El botón no aparece en pendiente. Tras un rechazo, Recreación, Admin,
     Super Admin, Gestor, Jefe y Promotor pueden proponer otra fecha.
     """
+    from app.core.estados import ESTADO_CANCELACION_POR_APROBAR, ESTADO_CANCELADO
+    if sol.estado in {ESTADO_CANCELACION_POR_APROBAR, ESTADO_CANCELADO}:
+        return False
     if sol.estado in ESTADOS_REPROGRAMABLES:
         return True
     return rechazo_reprogramacion_pendiente(sol)

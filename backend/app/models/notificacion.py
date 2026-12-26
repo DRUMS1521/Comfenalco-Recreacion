@@ -10,6 +10,7 @@ TIPOS_NOTIFICACION = (
     "reasignacion",
     "cambio_horario",
     "reprogramacion",
+    "cancelacion",
     "devuelta",
     "corregida",
     "finalizada",

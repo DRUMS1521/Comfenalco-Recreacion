@@ -118,11 +118,12 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
 
   // Mostrar programadas y finalizadas de la semana
   const misTareas = solicitudes.filter(
-    (s) => (s.estado === 'programado' || s.estado === 'finalizado') && weekDayStrings.includes(s.fecha_evento)
+    (s) => (s.estado === 'programado' || s.estado === 'finalizado' || s.estado === 'cancelacion por aprobar') && weekDayStrings.includes(s.fecha_evento)
   )
 
-  // Horas de programadas (para el límite semanal)
-  const tareasProgramadas = misTareas.filter((s) => s.estado === 'programado')
+  // Horas de programadas (para el límite semanal). La cancelación pendiente
+  // sigue ocupando cupo hasta que Recreación apruebe.
+  const tareasProgramadas = misTareas.filter((s) => s.estado === 'programado' || s.estado === 'cancelacion por aprobar')
   const totalHoras = tareasProgramadas.reduce((sum, s) => sum + horasRecreador(s), 0)
   const pct       = Math.min((totalHoras / LIMITE_HORAS) * 100, 100)
   const barColor  = totalHoras >= LIMITE_HORAS ? 'bg-red-500' : totalHoras >= LIMITE_HORAS * 0.8 ? 'bg-yellow-400' : 'bg-green-500'
@@ -246,7 +247,7 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
           const isHoy  = ymd === today
           const isPast = ymd < today
           const tareas = byDay[ymd] || []
-          const programadasDia = tareas.filter(s => s.estado === 'programado')
+          const programadasDia = tareas.filter(s => s.estado === 'programado' || s.estado === 'cancelacion por aprobar')
           const hDay   = horasDelDia(programadasDia, horasRecreador)
 
           return (

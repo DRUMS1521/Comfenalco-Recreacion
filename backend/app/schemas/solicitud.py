@@ -13,6 +13,8 @@ ESTADOS_VALIDOS = [
     "devuelta por recreacion",
     "en reprogramacion comercial",
     "reprogramacion por aprobar",
+    "cancelacion por aprobar",
+    "cancelado",
     "congelada",
 ]
 
@@ -335,6 +337,12 @@ class SolicitudResponse(BaseModel):
     aprobada_primer_intento: Optional[bool] = None
     motivo_reprogramacion: Optional[str] = None
     motivo_congelacion: Optional[str] = None
+    estado_previo_cancelacion: Optional[str] = None
+    motivo_cancelacion: Optional[str] = None
+    cancelacion_solicitada_por_id: Optional[int] = None
+    cancelacion_solicitada_por_nombre: Optional[str] = None
+    fecha_solicitud_cancelacion: Optional[datetime] = None
+    motivo_rechazo_cancelacion: Optional[str] = None
     empresa_id: Optional[int] = None
     sucursal_id: Optional[int] = None
     latitud: Optional[float] = None
@@ -367,6 +375,8 @@ class KpisSolicitudes(BaseModel):
     finalizadas_total: int = 0
     administrativas: int = 0
     reprogramaciones_por_aprobar: int = 0
+    cancelaciones_por_aprobar: int = 0
+    canceladas: int = 0
     semana_desde: Optional[str] = None
     semana_hasta: Optional[str] = None
 
@@ -397,6 +407,8 @@ class ResumenSolicitudes(BaseModel):
     por_corregir: int = 0
     finalizadas_total: int = 0
     reprogramaciones_por_aprobar: int = 0
+    cancelaciones_por_aprobar: int = 0
+    canceladas: int = 0
 
 
 class ConflictoHorario(BaseModel):

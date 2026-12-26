@@ -25,6 +25,7 @@ from app.services.reprogramacion_service import (
     rechazar_reprogramacion_gestor,
     solicitar_reprogramacion,
 )
+from app.services.cancelacion_service import solicitar_cancelacion
 
 router = APIRouter(prefix="/comercial", tags=["comercial"])
 
@@ -236,6 +237,19 @@ def ventana_reprogramacion(
 @router.get("/reprogramacion/config")
 def config_reprogramacion(current_user: User = Depends(get_current_user)):
     return config_publica()
+
+
+@router.post("/solicitudes/{solicitud_id}/cancelar", response_model=SolicitudResponse)
+def cancelar(
+    solicitud_id: int,
+    data: MotivoRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return solicitar_cancelacion(db, solicitud_id, current_user, data.motivo)
+    except (PermissionError, LookupError, ValueError) as e:
+        _http(e)
 
 
 @router.post("/solicitudes/{solicitud_id}/reprogramar", response_model=SolicitudResponse)

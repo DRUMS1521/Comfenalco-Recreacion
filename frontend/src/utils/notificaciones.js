@@ -8,6 +8,7 @@ const ACENTOS = {
   reasignacion: 'ambar',
   cambio_horario: 'ambar',
   reprogramacion: 'ambar',
+  cancelacion: 'coral',
   devuelta: 'coral',
   corregida: 'verde',
   finalizada: 'azul',

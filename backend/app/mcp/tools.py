@@ -514,6 +514,8 @@ def get_estadisticas(
         "programado": 0,
         "por_corregir": 0,
         "finalizado": 0,
+        "cancelado": 0,
+        "cancelacion por aprobar": 0,
     }
     extras: Dict[str, int] = {}
     tipo_count: Dict[str, int] = {}
@@ -528,6 +530,10 @@ def get_estadisticas(
         elif sol.estado == ESTADO_FINALIZADO:
             por_estado["finalizado"] += 1
             horas_finalizadas += calc_hours_recreador(sol)
+        elif sol.estado == "cancelado":
+            por_estado["cancelado"] += 1
+        elif sol.estado == "cancelacion por aprobar":
+            por_estado["cancelacion por aprobar"] += 1
         else:
             extras[sol.estado or "sin_estado"] = extras.get(sol.estado or "sin_estado", 0) + 1
         tipo_count[sol.tipo_servicio] = tipo_count.get(sol.tipo_servicio, 0) + 1

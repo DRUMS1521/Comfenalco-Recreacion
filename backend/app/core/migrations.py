@@ -56,6 +56,11 @@ _COLUMNAS = [
     ("solicitudes", "longitud", "FLOAT", "DOUBLE PRECISION"),
     ("solicitudes", "hora_inicio_recreador", "VARCHAR(10)", "VARCHAR(10)"),
     ("solicitudes", "hora_fin_recreador", "VARCHAR(10)", "VARCHAR(10)"),
+    ("solicitudes", "estado_previo_cancelacion", "VARCHAR", "VARCHAR"),
+    ("solicitudes", "motivo_cancelacion", "TEXT", "TEXT"),
+    ("solicitudes", "cancelacion_solicitada_por_id", "INTEGER", "INTEGER"),
+    ("solicitudes", "fecha_solicitud_cancelacion", "DATETIME", "TIMESTAMPTZ"),
+    ("solicitudes", "motivo_rechazo_cancelacion", "TEXT", "TEXT"),
 ]
 
 _INDICES = [
@@ -64,6 +69,7 @@ _INDICES = [
     ("ix_solicitudes_gestor_id", "solicitudes", "gestor_id"),
     ("ix_solicitudes_empresa_id", "solicitudes", "empresa_id"),
     ("ix_solicitudes_sucursal_id", "solicitudes", "sucursal_id"),
+    ("ix_solicitudes_cancelacion_solicitada_por_id", "solicitudes", "cancelacion_solicitada_por_id"),
     ("ix_empresa_sucursales_empresa_id", "empresa_sucursales", "empresa_id"),
     ("idx_solicitudes_user_id", "solicitudes", "user_id"),
     ("idx_solicitudes_recreador_id", "solicitudes", "recreador_id"),
