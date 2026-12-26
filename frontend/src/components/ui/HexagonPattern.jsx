@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const R = 28
 const W = Math.sqrt(3) * R
@@ -7,17 +7,19 @@ const VIEW_W = 980
 const VIEW_H = 220
 const TRAIL_MS = 850
 const REST_STROKE_WIDTH = 1.35
+const FILL_VIEW_W = 272
+const FILL_VIEW_H = 800
 
-function puntosHex(cx, cy) {
+function puntosHex(cx, cy, radio = R) {
   const pts = []
   for (let i = 0; i < 6; i += 1) {
     const a = (Math.PI / 180) * (60 * i - 30)
-    pts.push(`${(cx + R * 0.92 * Math.cos(a)).toFixed(1)},${(cy + R * 0.92 * Math.sin(a)).toFixed(1)}`)
+    pts.push(`${(cx + radio * 0.92 * Math.cos(a)).toFixed(1)},${(cy + radio * 0.92 * Math.sin(a)).toFixed(1)}`)
   }
   return pts.join(' ')
 }
 
-const CELDAS = (() => {
+function generarCeldasHeader() {
   const list = []
   for (let row = -1; row < 8; row += 1) {
     for (let col = -1; col < 28; col += 1) {
@@ -33,7 +35,40 @@ const CELDAS = (() => {
     }
   }
   return list
-})()
+}
+
+const CELDAS = generarCeldasHeader()
+
+function generarCeldasFill(viewW, viewH, scale) {
+  const radio = R * scale
+  const ancho = Math.sqrt(3) * radio
+  const alto = 1.5 * radio
+  const cols = Math.ceil(viewW / ancho) + 3
+  const rows = Math.ceil(viewH / alto) + 3
+  const list = []
+  for (let row = -1; row < rows; row += 1) {
+    for (let col = -1; col < cols; col += 1) {
+      const cx = col * ancho + (row % 2 ? ancho / 2 : 0) + 10
+      const cy = row * alto + 10
+      list.push({
+        key: `${row}-${col}`,
+        cx,
+        cy,
+        points: puntosHex(cx, cy, radio),
+        bias: 0.42 + 0.18 * Math.min(1, Math.max(0, cy / Math.max(1, viewH))),
+      })
+    }
+  }
+  return list
+}
+
+function mallaFillInicial(scale) {
+  return {
+    viewW: FILL_VIEW_W,
+    viewH: FILL_VIEW_H,
+    celdas: generarCeldasFill(FILL_VIEW_W, FILL_VIEW_H, scale),
+  }
+}
 
 function prefiereMenosMovimiento() {
   return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
@@ -43,13 +78,93 @@ function esTactil() {
   return Boolean(window.matchMedia?.('(pointer: coarse)').matches)
 }
 
-function clienteAViewBox(svg, clientX, clientY) {
+function parseInset(clip, rect) {
+  const match = String(clip || '').match(/inset\((.+)\)/)
+  if (!match) return null
+  const raw = match[1].split(/\s+round\s+/)[0].trim().split(/\s+/)
+  const valores = raw.map((parte) => {
+    if (parte.endsWith('%')) return (parseFloat(parte) / 100)
+    return parseFloat(parte)
+  })
+  if (valores.some((n) => Number.isNaN(n))) return null
+  let top
+  let right
+  let bottom
+  let left
+  if (valores.length === 1) {
+    top = right = bottom = left = valores[0]
+  } else if (valores.length === 2) {
+    top = bottom = valores[0]
+    right = left = valores[1]
+  } else if (valores.length === 3) {
+    top = valores[0]
+    right = left = valores[1]
+    bottom = valores[2]
+  } else {
+    top = valores[0]
+    right = valores[1]
+    bottom = valores[2]
+    left = valores[3]
+  }
+  const px = (valor, total) => (valor > 0 && valor <= 1 && String(clip).includes('%') ? valor * total : valor)
+  return {
+    left: rect.left + px(left, rect.width),
+    top: rect.top + px(top, rect.height),
+    right: rect.right - px(right, rect.width),
+    bottom: rect.bottom - px(bottom, rect.height),
+  }
+}
+
+function rectVisible(svg) {
+  const base = svg.getBoundingClientRect()
+  let left = base.left
+  let top = base.top
+  let right = base.right
+  let bottom = base.bottom
+  let node = svg.parentElement
+  while (node && node !== document.documentElement) {
+    const style = window.getComputedStyle(node)
+    const recorte = parseInset(style.clipPath || style.webkitClipPath, node.getBoundingClientRect())
+    if (recorte) {
+      left = Math.max(left, recorte.left)
+      top = Math.max(top, recorte.top)
+      right = Math.min(right, recorte.right)
+      bottom = Math.min(bottom, recorte.bottom)
+    }
+    const overflow = `${style.overflow} ${style.overflowX} ${style.overflowY}`
+    if (/(hidden|clip|scroll|auto)/.test(overflow)) {
+      const caja = node.getBoundingClientRect()
+      left = Math.max(left, caja.left)
+      top = Math.max(top, caja.top)
+      right = Math.min(right, caja.right)
+      bottom = Math.min(bottom, caja.bottom)
+    }
+    node = node.parentElement
+  }
+  return {
+    left,
+    top,
+    right,
+    bottom,
+    width: Math.max(0, right - left),
+    height: Math.max(0, bottom - top),
+  }
+}
+
+function clienteAViewBox(svg, clientX, clientY, viewW, viewH, fill) {
   const rect = svg.getBoundingClientRect()
   const vb = svg.viewBox?.baseVal
-  const vbW = vb?.width || VIEW_W
-  const vbH = vb?.height || VIEW_H
+  const vbW = vb?.width || viewW
+  const vbH = vb?.height || viewH
   const width = Math.max(1, rect.width)
   const height = Math.max(1, rect.height)
+  if (fill) {
+    return {
+      x: ((clientX - rect.left) / width) * vbW,
+      y: ((clientY - rect.top) / height) * vbH,
+      rect,
+    }
+  }
   const scale = Math.max(width / vbW, height / vbH)
   const renderedW = vbW * scale
   const renderedH = vbH * scale
@@ -66,10 +181,59 @@ function dentroDelRect(rect, clientX, clientY) {
   return clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom
 }
 
-export default function HexagonPattern({ className = '', interactive = true }) {
+export default function HexagonPattern({
+  className = '',
+  interactive = true,
+  layout = 'header',
+  scale = 1,
+  intensity = 1,
+}) {
   const svgRef = useRef(null)
   const glowRef = useRef(null)
   const polyRefs = useRef([])
+  const celdasRef = useRef(CELDAS)
+  const viewRef = useRef({ w: VIEW_W, h: VIEW_H })
+  const intensityRef = useRef(intensity)
+  const fill = layout === 'fill'
+  const [mallaFill, setMallaFill] = useState(() => (fill ? mallaFillInicial(scale) : null))
+
+  const celdas = fill ? mallaFill.celdas : CELDAS
+  const viewW = fill ? mallaFill.viewW : VIEW_W
+  const viewH = fill ? mallaFill.viewH : VIEW_H
+  celdasRef.current = celdas
+  viewRef.current = { w: viewW, h: viewH }
+  intensityRef.current = intensity
+
+  useEffect(() => {
+    if (!fill) return undefined
+    const svg = svgRef.current
+    if (!svg) return undefined
+
+    const sincronizar = () => {
+      const rect = svg.getBoundingClientRect()
+      const nextW = Math.max(1, Math.round(rect.width) || FILL_VIEW_W)
+      const nextH = Math.max(1, Math.round(rect.height) || FILL_VIEW_H)
+      setMallaFill((prev) => {
+        if (prev && prev.viewW === nextW && prev.viewH === nextH) return prev
+        return {
+          viewW: nextW,
+          viewH: nextH,
+          celdas: generarCeldasFill(nextW, nextH, scale),
+        }
+      })
+    }
+
+    sincronizar()
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', sincronizar)
+      return () => window.removeEventListener('resize', sincronizar)
+    }
+    const observer = new ResizeObserver(sincronizar)
+    observer.observe(svg)
+    const sidebar = svg.closest('[data-sidebar]')
+    if (sidebar) observer.observe(sidebar)
+    return () => observer.disconnect()
+  }, [fill, scale])
 
   useEffect(() => {
     if (!interactive) return undefined
@@ -86,36 +250,40 @@ export default function HexagonPattern({ className = '', interactive = true }) {
     let disposed = false
 
     const pintarEstatico = () => {
-      CELDAS.forEach((celda, i) => {
+      const fuerza = intensityRef.current
+      celdasRef.current.forEach((celda, i) => {
         const el = polyRefs.current[i]
         if (!el) return
         el.setAttribute('fill', 'none')
         el.removeAttribute('stroke')
         el.setAttribute('stroke-width', String(REST_STROKE_WIDTH))
-        el.style.opacity = String(0.42 + celda.bias * 0.38)
+        el.style.opacity = String((0.42 + celda.bias * 0.38) * fuerza)
       })
       if (glow) glow.style.opacity = '0'
     }
 
     const aplicar = (ahora) => {
       trail = trail.filter((p) => ahora - p.t < TRAIL_MS)
+      const fuerza = intensityRef.current
+      const radio = 78 * (fill ? Math.max(0.7, scale) : 1)
+      const radioEstela = 70 * (fill ? Math.max(0.7, scale) : 1)
 
-      CELDAS.forEach((celda, i) => {
+      celdasRef.current.forEach((celda, i) => {
         const el = polyRefs.current[i]
         if (!el) return
         let target = 0
         if (pointer.activo) {
           const d0 = Math.hypot(celda.cx - pointer.x, celda.cy - pointer.y)
-          target = Math.max(target, Math.exp(-(d0 * d0) / (2 * 78 * 78)))
+          target = Math.max(target, Math.exp(-(d0 * d0) / (2 * radio * radio)))
         }
         for (let t = trail.length - 1; t >= 0; t -= 1) {
           const p = trail[t]
           const age = (ahora - p.t) / TRAIL_MS
           const d = Math.hypot(celda.cx - p.x, celda.cy - p.y)
-          const v = Math.exp(-(d * d) / (2 * 70 * 70)) * ((1 - age) ** 1.45)
+          const v = Math.exp(-(d * d) / (2 * radioEstela * radioEstela)) * ((1 - age) ** 1.45)
           if (v > target) target = v
         }
-        const restOpacity = 0.42 + celda.bias * 0.38
+        const restOpacity = (0.42 + celda.bias * 0.38) * fuerza
         if (target < 0.02) {
           el.setAttribute('fill', 'none')
           el.removeAttribute('stroke')
@@ -123,7 +291,7 @@ export default function HexagonPattern({ className = '', interactive = true }) {
           el.style.opacity = String(restOpacity)
           return
         }
-        el.setAttribute('fill', `rgba(34, 197, 94, ${(0.28 * target).toFixed(3)})`)
+        el.setAttribute('fill', `rgba(34, 197, 94, ${(0.28 * target * fuerza).toFixed(3)})`)
         el.setAttribute('stroke', `rgba(52, 211, 153, ${(0.42 + 0.5 * target).toFixed(3)})`)
         el.setAttribute('stroke-width', (REST_STROKE_WIDTH + 0.7 * target).toFixed(2))
         el.style.opacity = String(Math.min(1, restOpacity + 0.28 * target))
@@ -156,8 +324,9 @@ export default function HexagonPattern({ className = '', interactive = true }) {
     }
 
     const onMove = (e) => {
-      const mapped = clienteAViewBox(svg, e.clientX, e.clientY)
-      if (!dentroDelRect(mapped.rect, e.clientX, e.clientY)) {
+      const visible = rectVisible(svg)
+      const mapped = clienteAViewBox(svg, e.clientX, e.clientY, viewRef.current.w, viewRef.current.h, fill)
+      if (!dentroDelRect(visible, e.clientX, e.clientY)) {
         if (pointer.activo) {
           pointer = { ...pointer, activo: false }
           asegurarLoop()
@@ -194,19 +363,22 @@ export default function HexagonPattern({ className = '', interactive = true }) {
       document.documentElement.removeEventListener('pointerleave', onLeave)
       window.removeEventListener('blur', onLeave)
     }
-  }, [interactive])
+  }, [interactive, fill, scale])
+
+  const glowSize = fill ? Math.round(132 * Math.max(0.75, scale)) : 180
 
   return (
     <>
       <svg
         ref={svgRef}
         className={`hexagon-pattern pointer-events-none absolute inset-0 h-full w-full ${interactive ? 'hexagon-pattern--interactive' : ''} ${className}`}
-        viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-        preserveAspectRatio="xMidYMid slice"
+        viewBox={`0 0 ${viewW} ${viewH}`}
+        preserveAspectRatio={fill ? 'none' : 'xMidYMid slice'}
         aria-hidden="true"
         data-testid="hexagon-pattern"
+        data-hex-layout={layout}
       >
-        {CELDAS.map((celda, i) => (
+        {celdas.map((celda, i) => (
           <polygon
             key={celda.key}
             ref={(el) => { polyRefs.current[i] = el }}
@@ -214,7 +386,7 @@ export default function HexagonPattern({ className = '', interactive = true }) {
             fill="none"
             strokeWidth={REST_STROKE_WIDTH}
             strokeLinejoin="round"
-            style={{ opacity: 0.42 + celda.bias * 0.38 }}
+            style={{ opacity: (0.42 + celda.bias * 0.38) * intensity }}
           />
         ))}
       </svg>
@@ -223,6 +395,12 @@ export default function HexagonPattern({ className = '', interactive = true }) {
           ref={glowRef}
           className="hexagon-pattern-glow pointer-events-none absolute left-0 top-0 z-[1]"
           aria-hidden="true"
+          style={fill ? {
+            width: glowSize,
+            height: glowSize,
+            marginLeft: -glowSize / 2,
+            marginTop: -glowSize / 2,
+          } : undefined}
         />
       )}
     </>
