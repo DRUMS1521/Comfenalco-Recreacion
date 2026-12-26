@@ -506,11 +506,11 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
           )}
 
           {/* Actions */}
-          <div className="flex gap-3 pt-4">
-            <button type="button" onClick={requestClose} disabled={loading} className="btn-secondary flex-1">
+          <div className="flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <button type="button" onClick={requestClose} disabled={loading} className="btn-secondary">
               Cancelar
             </button>
-            <button type="submit" disabled={loading} className="btn-primary flex-1">
+            <button type="submit" disabled={loading} className="btn-primary">
               {loading ? (
                 <><ComfenalcoLoader size="sm" tone="onPrimary" />Enviando...</>
               ) : modo === 'corregir' ? 'Reenviar al Gestor' : modo === 'solucionar' ? 'Reenviar a Recreación' : 'Enviar Solicitud'}

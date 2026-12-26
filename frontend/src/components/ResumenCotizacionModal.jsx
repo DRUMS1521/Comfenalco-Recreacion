@@ -149,7 +149,7 @@ export default function ResumenCotizacionModal({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-5">
+          <div className="flex flex-col gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <button
               type="button"
               data-testid="btn-cerrar-resumen"
@@ -158,6 +158,7 @@ export default function ResumenCotizacionModal({
             >
               Cerrar
             </button>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             {esTurismo && onVerPdf && (
               <button
                 type="button"
@@ -176,6 +177,7 @@ export default function ResumenCotizacionModal({
             >
               Ir a la cotización →
             </button>
+            </div>
           </div>
         </div>
       )}

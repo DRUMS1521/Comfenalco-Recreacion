@@ -97,7 +97,7 @@ export default function CambiarMiClaveModal({ onClose, onSave, saving }) {
               />
               {errors.confirm && <p className="text-red-700 text-xs mt-1">{errors.confirm}</p>}
             </div>
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between pt-2">
               <button type="button" onClick={requestClose} className="btn-secondary">
                 Cancelar
               </button>

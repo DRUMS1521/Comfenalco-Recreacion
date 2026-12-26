@@ -615,7 +615,7 @@ export default function CotizadorTurismoView({ onVolver, cotizacionInicialId = n
                   <input required type="email" className={inputCls} value={envio.correo_destino} onChange={(e) => setEnvio({ ...envio, correo_destino: e.target.value })} />
                 </label>
               </div>
-              <div className="flex justify-end gap-2 border-t border-[#E5E7EB] px-4 py-3">
+              <div className="flex flex-col-reverse gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <button type="button" onClick={requestClose} className="btn-secondary">Cancelar</button>
                 <button type="submit" className="btn-primary">Enviar / Registrar</button>
               </div>

@@ -93,7 +93,7 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
   return (
     <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={saving}>
       {({ requestClose }) => (
-      <div className="relative bg-white rounded-md border border-ink-200 w-full max-w-md max-h-[90dvh] overflow-hidden flex flex-col">
+      <div className="relative bg-white rounded-md border border-[#E5E7EB] w-full max-w-lg max-h-[90dvh] overflow-hidden flex flex-col">
         {/* Header */}
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-5 py-4 shrink-0">
           <h2 className="text-white font-bold text-base">
@@ -123,6 +123,7 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
             </div>
           )}
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="field-label">Fecha *</label>
             <input
@@ -144,6 +145,7 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
               className={`field-input ${errors.empresa ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
             />
             {errors.empresa && <p className="text-red-700 text-xs mt-1">{errors.empresa}</p>}
+          </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -191,11 +193,11 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
           </div>
 
           {/* Actions */}
-          <div className="flex gap-3 pt-2">
-            <button type="button" onClick={requestClose} disabled={saving} className="btn-secondary flex-1">
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
+            <button type="button" onClick={requestClose} disabled={saving} className="btn-secondary">
               Cancelar
             </button>
-            <button type="submit" disabled={saving} className="btn-primary flex-1">
+            <button type="submit" disabled={saving} className="btn-primary">
               {saving ? (
                 <><ComfenalcoLoader size="sm" tone="onPrimary" />Guardando...</>
               ) : isEdit ? 'Guardar cambios' : 'Crear registro'}
