@@ -160,7 +160,14 @@ export default function PromotorComercialView({ tab }) {
                       </thead>
                       <tbody>
                         {lista.map((s) => (
-                          <tr key={s.id} className="border-b border-ink-50 align-top">
+                          <tr
+                            key={s.id}
+                            className={`border-b align-top ${
+                              ['en reprogramacion comercial', 'reprogramacion por aprobar'].includes(s.estado)
+                                ? 'border-[#FDE68A] bg-[#FFFBEB] dark:bg-amber-500/15'
+                                : 'border-ink-50'
+                            }`}
+                          >
                             <td className="py-2 text-ink-400">{s.id}</td>
                             <td className="py-2 font-semibold text-ink-800">
                               <button className="text-left hover:underline" onClick={() => setDetalle(s)}>{s.empresa}</button>

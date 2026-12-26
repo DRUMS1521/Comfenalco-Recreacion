@@ -766,7 +766,7 @@ export default function SolicitudesAdminView({
                     {items.map((sol) => (
                       tipoSolicitud === 'por_reprogramar' && sol.estado === 'reprogramacion por aprobar' ? (
                         <tr key={sol.id}>
-                          <td colSpan={6} className="px-3 py-2 bg-[#F8FAFC]">
+                          <td colSpan={6} className="px-3 py-2 bg-[#FFFBEB] dark:bg-amber-500/10">
                             <ReprogramacionPendienteCard
                               solicitud={sol}
                               onRevisar={onRevisarReprog}

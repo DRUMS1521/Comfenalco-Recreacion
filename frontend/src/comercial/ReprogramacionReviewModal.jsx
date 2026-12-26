@@ -142,7 +142,7 @@ export default function ReprogramacionReviewModal({
       >
         <div className="bg-[#0F172A] px-5 py-4 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#1A6B3A] text-white">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#B45309] text-white">
               Reprogramación por aprobar
             </span>
             <h2 className="text-white font-bold text-lg mt-2 truncate">{s.empresa}</h2>
@@ -160,14 +160,14 @@ export default function ReprogramacionReviewModal({
 
         <div className="flex-1 min-h-0 px-5 py-4 space-y-3 overflow-y-auto overflow-x-hidden overscroll-contain bg-white">
           {motivo && (
-            <div className="rounded-md border border-[#BFDBFE] border-l-4 border-l-[#3B82F6] bg-[#EFF6FF] px-3 py-2.5">
-              <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#1D4ED8]">
+            <div className="rounded-md border border-[#FDE68A] dark:border-amber-400/35 border-l-4 border-l-[#D97706] dark:border-l-amber-500 bg-[#FFFBEB] dark:bg-amber-500/15 px-3 py-2.5">
+              <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#78350F] dark:text-amber-200">
                 <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M12 18a9 9 0 110-18 9 9 0 010 18z" />
                 </svg>
                 Motivo de la reprogramación
               </p>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#111827]">{motivo}</p>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#92400E] dark:text-amber-300">{motivo}</p>
             </div>
           )}
 

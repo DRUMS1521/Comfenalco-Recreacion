@@ -7,8 +7,8 @@ export const ESTADOS = {
   'en revision del gestor': { label: 'Por corregir', corto: 'Por corregir', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]', chip: 'bg-[#B91C1C] text-white', color: '#B91C1C' },
   finalizado: { label: 'Finalizada', corto: 'Finalizada', cls: 'bg-[#ECFDF5] text-[#166534] border-[#BBF7D0]', chip: 'bg-[#1A6B3A] text-white', color: '#1A6B3A' },
   interno: { label: 'Interno', corto: 'Interno', cls: 'bg-ink-100 text-ink-700 border-ink-200', chip: 'bg-ink-700 text-white', color: '#374151' },
-  'en reprogramacion comercial': { label: 'En reprogramación comercial', corto: 'Reprogramación', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]', chip: 'bg-[#1D4ED8] text-white', color: '#1D4ED8' },
-  'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', corto: 'Reprog. Recreación', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]', chip: 'bg-[#1D4ED8] text-white', color: '#1D4ED8' },
+  'en reprogramacion comercial': { label: 'En reprogramación comercial', corto: 'Reprogramación', cls: 'bg-[#FFFBEB] text-[#78350F] border-[#FDE68A]', chip: 'bg-[#B45309] text-white', color: '#D97706' },
+  'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', corto: 'Reprog. Recreación', cls: 'bg-[#FFFBEB] text-[#78350F] border-[#FDE68A]', chip: 'bg-[#B45309] text-white', color: '#D97706' },
 }
 
 export const ESTADOS_FILTRO = [
