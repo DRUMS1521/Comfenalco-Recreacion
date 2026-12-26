@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import HexagonPattern from './HexagonPattern'
+import HexagonPattern, { interpolarRgb, normalizarRgb } from './HexagonPattern'
 
 function mockMatchMedia({ reduced = false, coarse = false } = {}) {
   window.matchMedia = vi.fn((query) => ({
@@ -161,6 +161,30 @@ describe('HexagonPattern', () => {
       expect(poligono.style.stroke).toBe('none')
     })
     expect(container.querySelector('.hexagon-pattern-glow')).toHaveAttribute('data-hex-glow-opacity', '0.68')
+  })
+
+  it('interpola el RGB del halo hacia el acento destino', () => {
+    expect(normalizarRgb([245, 158, 11])).toEqual([245, 158, 11])
+    expect(interpolarRgb([34, 197, 94], [245, 158, 11], 0.5)).toEqual([139.5, 177.5, 52.5])
+    expect(interpolarRgb([34, 197, 94], [96, 165, 250], 1)).toEqual([96, 165, 250])
+  })
+
+  it('expone el acento por defecto en esmeralda y acepta otro RGB', () => {
+    const { getByTestId, rerender } = render(
+      <div style={{ position: 'relative', height: 180 }}>
+        <HexagonPattern interactive />
+      </div>,
+    )
+
+    expect(getByTestId('hexagon-pattern')).toHaveAttribute('data-hex-accent-rgb', '34, 197, 94')
+
+    rerender(
+      <div style={{ position: 'relative', height: 180 }}>
+        <HexagonPattern interactive accentRgb={[245, 158, 11]} />
+      </div>,
+    )
+
+    expect(getByTestId('hexagon-pattern')).toHaveAttribute('data-hex-accent-rgb', '245, 158, 11')
   })
 
   it('oculta la reja de reposo con showBaseGrid false', () => {

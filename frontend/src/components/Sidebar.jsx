@@ -140,8 +140,20 @@ const NAV_ICONS = {
 
 const ACCENT_DOT = {
   emerald: 'bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.7)]',
+  amber: 'bg-[#F59E0B] shadow-[0_0_8px_rgba(245,158,11,0.7)]',
   blue: 'bg-[#60A5FA] shadow-[0_0_8px_rgba(96,165,250,0.65)]',
   violet: 'bg-[#A78BFA] shadow-[0_0_8px_rgba(167,139,250,0.65)]',
+}
+
+const ACCENT_RGB = {
+  emerald: [34, 197, 94],
+  amber: [245, 158, 11],
+  blue: [96, 165, 250],
+  violet: [167, 139, 250],
+}
+
+function rgbDeAcento(accent) {
+  return ACCENT_RGB[accent] || ACCENT_RGB.emerald
 }
 
 function RailTooltip({ tooltip }) {
@@ -194,6 +206,7 @@ export default function Sidebar({
     tab === 'lista' || tab === 'historial' ? { lista: true } : {}
   ))
   const [tooltip, setTooltip] = useState(null)
+  const [acentoHexRgb, setAcentoHexRgb] = useState(ACCENT_RGB.emerald)
   const [esEscritorio, setEsEscritorio] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true,
   )
@@ -409,6 +422,7 @@ export default function Sidebar({
       onMouseLeave={() => {
         setRailExpandido(false)
         ocultarTooltip()
+        setAcentoHexRgb(ACCENT_RGB.emerald)
       }}
       className={`group fixed left-0 top-0 h-screen z-50 flex flex-col w-[272px]
         overflow-hidden bg-[#0B1220] border-r border-white/[0.08] shadow-[10px_0_30px_-12px_rgba(0,0,0,0.55)]
@@ -432,11 +446,15 @@ export default function Sidebar({
           baseOpacity={0}
           showBaseGrid={false}
           glowOpacity={0.68}
+          accentRgb={acentoHexRgb}
         />
       </div>
 
       <div className="relative z-10 flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-3 px-3.5 py-3 lg:py-3 border-b border-white/[0.08] shrink-0">
+      <div
+        className="flex items-center gap-3 px-3.5 py-3 lg:py-3 border-b border-white/[0.08] shrink-0"
+        onMouseEnter={() => setAcentoHexRgb(ACCENT_RGB.emerald)}
+      >
         <div className="w-10 h-10 bg-white rounded-md flex items-center justify-center shrink-0 p-1">
           <img src={logo} alt="Comfenalco Tolima" className="w-full h-full object-contain" />
         </div>
@@ -446,7 +464,10 @@ export default function Sidebar({
         </div>
       </div>
 
-      <div className="flex items-center gap-3 px-3.5 py-3 border-b border-white/[0.08] shrink-0">
+      <div
+        className="flex items-center gap-3 px-3.5 py-3 border-b border-white/[0.08] shrink-0"
+        onMouseEnter={() => setAcentoHexRgb(ACCENT_RGB.emerald)}
+      >
         <div className="w-10 h-10 bg-[#1A6B3A] rounded-full flex items-center justify-center shrink-0
           text-white font-bold text-sm ring-1 ring-[#16A34A]/40">
           {getInitials(user?.full_name || user?.username)}
@@ -463,7 +484,10 @@ export default function Sidebar({
       </div>
 
       {puedeNuevaSolicitud && (
-        <div className="sidebar-cta-wrap px-2.5 pt-2.5 shrink-0">
+        <div
+          className="sidebar-cta-wrap px-2.5 pt-2.5 shrink-0"
+          onMouseEnter={() => setAcentoHexRgb(ACCENT_RGB.emerald)}
+        >
           <button
             type="button"
             data-sidebar-cta
@@ -502,7 +526,13 @@ export default function Sidebar({
           const abiertoGrupo = gruposAbiertos[grupo.id] !== false
           const contieneActivo = grupo.items.some((entrada) => itemContieneTab(entrada, tab))
           return (
-            <div key={grupo.id} className={indice > 0 ? 'mt-2' : ''} data-sidebar-group={grupo.id}>
+            <div
+              key={grupo.id}
+              className={indice > 0 ? 'mt-2' : ''}
+              data-sidebar-group={grupo.id}
+              data-sidebar-accent={grupo.accent}
+              onMouseEnter={() => setAcentoHexRgb(rgbDeAcento(grupo.accent))}
+            >
               <button
                 type="button"
                 data-sidebar-group-toggle={grupo.id}
@@ -522,7 +552,7 @@ export default function Sidebar({
                   {grupo.items.length}
                 </span>
                 {!abiertoGrupo && contieneActivo && (
-                  <span className="sidebar-label opacity-100 lg:opacity-0 w-1.5 h-1.5 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.8)]" />
+                  <span className={`sidebar-label opacity-100 lg:opacity-0 w-1.5 h-1.5 rounded-full ${ACCENT_DOT[grupo.accent]}`} />
                 )}
                 <svg
                   className={`sidebar-label opacity-100 lg:opacity-0 w-3.5 h-3.5 text-slate-500 transition-transform duration-200 ${
@@ -683,7 +713,10 @@ export default function Sidebar({
         })}
       </nav>
 
-      <div className="px-2 py-2.5 border-t border-white/[0.08] shrink-0 bg-[#0B1220]/80 relative z-10">
+      <div
+        className="px-2 py-2.5 border-t border-white/[0.08] shrink-0 bg-[#0B1220]/80 relative z-10"
+        onMouseEnter={() => setAcentoHexRgb(ACCENT_RGB.emerald)}
+      >
         <button
           type="button"
           data-sidebar-cambiar-clave

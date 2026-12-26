@@ -187,6 +187,50 @@ function acotarOpacidad(valor, fallback = 1) {
   return Math.min(1, Math.max(0, n))
 }
 
+export const HEX_FILL_RGB_DEFAULT = [34, 197, 94]
+const HEX_STROKE_RGB_DEFAULT = [52, 211, 153]
+const COLOR_LERP = 0.16
+
+export function normalizarRgb(valor, fallback = HEX_FILL_RGB_DEFAULT) {
+  if (!Array.isArray(valor) || valor.length < 3) return [...fallback]
+  return [0, 1, 2].map((i) => {
+    const n = Number(valor[i])
+    if (!Number.isFinite(n)) return fallback[i]
+    return Math.min(255, Math.max(0, n))
+  })
+}
+
+export function interpolarRgb(actual, objetivo, t = COLOR_LERP) {
+  const origen = normalizarRgb(actual)
+  const destino = normalizarRgb(objetivo)
+  const k = Math.min(1, Math.max(0, Number(t) || 0))
+  return origen.map((canal, i) => canal + (destino[i] - canal) * k)
+}
+
+export function rgbCasiIgual(a, b, tolerancia = 0.8) {
+  const izquierda = normalizarRgb(a)
+  const derecha = normalizarRgb(b)
+  return izquierda.every((canal, i) => Math.abs(canal - derecha[i]) <= tolerancia)
+}
+
+function rgbCss(rgb) {
+  return normalizarRgb(rgb).map((canal) => Math.round(canal)).join(', ')
+}
+
+function strokeDesdeFill(fillRgb) {
+  const fill = normalizarRgb(fillRgb)
+  if (rgbCasiIgual(fill, HEX_FILL_RGB_DEFAULT, 0.51)) return [...HEX_STROKE_RGB_DEFAULT]
+  return fill.map((canal) => canal + (255 - canal) * 0.34)
+}
+
+function pintarGlow(glow, fillRgb, strokeRgb) {
+  if (!glow) return
+  const fill = rgbCss(fillRgb)
+  const stroke = rgbCss(strokeRgb)
+  glow.style.background = `radial-gradient(circle, rgba(${stroke}, 0.28) 0%, rgba(${fill}, 0.1) 42%, rgba(${fill}, 0) 70%)`
+  glow.setAttribute('data-hex-glow-rgb', fill)
+}
+
 function opacidadReposo(celda, intensity, baseOpacity) {
   return (0.42 + celda.bias * 0.38) * intensity * baseOpacity
 }
@@ -210,6 +254,7 @@ export default function HexagonPattern({
   baseOpacity = 1,
   glowOpacity = 1,
   showBaseGrid = true,
+  accentRgb = HEX_FILL_RGB_DEFAULT,
 }) {
   const svgRef = useRef(null)
   const glowRef = useRef(null)
@@ -219,6 +264,8 @@ export default function HexagonPattern({
   const intensityRef = useRef(intensity)
   const baseOpacityRef = useRef(showBaseGrid ? acotarOpacidad(baseOpacity) : 0)
   const glowOpacityRef = useRef(acotarOpacidad(glowOpacity))
+  const accentRgbRef = useRef(normalizarRgb(accentRgb))
+  const asegurarLoopRef = useRef(() => {})
   const fill = layout === 'fill'
   const [mallaFill, setMallaFill] = useState(() => (fill ? mallaFillInicial(scale) : null))
 
@@ -232,6 +279,11 @@ export default function HexagonPattern({
   intensityRef.current = intensity
   baseOpacityRef.current = base
   glowOpacityRef.current = glowFuerza
+  accentRgbRef.current = normalizarRgb(accentRgb)
+
+  useEffect(() => {
+    asegurarLoopRef.current()
+  }, [accentRgb])
 
   useEffect(() => {
     if (!fill) return undefined
@@ -276,6 +328,8 @@ export default function HexagonPattern({
     let raf = 0
     let trail = []
     let pointer = { x: -999, y: -999, clientX: 0, clientY: 0, activo: false }
+    let fillActual = [...HEX_FILL_RGB_DEFAULT]
+    let strokeActual = [...HEX_STROKE_RGB_DEFAULT]
     let disposed = false
 
     const pintarEstatico = () => {
@@ -285,6 +339,7 @@ export default function HexagonPattern({
         pintarCeldaReposo(polyRefs.current[i], opacidadReposo(celda, fuerza, reposo))
       })
       if (glow) glow.style.opacity = '0'
+      pintarGlow(glow, fillActual, strokeActual)
     }
 
     const aplicar = (ahora) => {
@@ -296,6 +351,12 @@ export default function HexagonPattern({
       const radioEstela = 70 * (fill ? Math.max(0.7, scale) : 1)
       const rellenoHover = 0.28 * fuerza * halo
       const realceBorde = 0.28 * (0.42 + 0.58 * halo)
+      const fillObjetivo = accentRgbRef.current
+      const strokeObjetivo = strokeDesdeFill(fillObjetivo)
+      fillActual = interpolarRgb(fillActual, fillObjetivo)
+      strokeActual = interpolarRgb(strokeActual, strokeObjetivo)
+      const fillCss = rgbCss(fillActual)
+      const strokeCss = rgbCss(strokeActual)
 
       celdasRef.current.forEach((celda, i) => {
         const el = polyRefs.current[i]
@@ -318,13 +379,14 @@ export default function HexagonPattern({
           return
         }
         el.style.stroke = ''
-        el.setAttribute('fill', `rgba(34, 197, 94, ${(rellenoHover * target).toFixed(3)})`)
-        el.setAttribute('stroke', `rgba(52, 211, 153, ${(0.42 + 0.5 * target).toFixed(3)})`)
+        el.setAttribute('fill', `rgba(${fillCss}, ${(rellenoHover * target).toFixed(3)})`)
+        el.setAttribute('stroke', `rgba(${strokeCss}, ${(0.42 + 0.5 * target).toFixed(3)})`)
         el.setAttribute('stroke-width', (REST_STROKE_WIDTH + 0.7 * target).toFixed(2))
         el.style.opacity = String(Math.min(1, restOpacity + realceBorde * target))
       })
 
       if (glow) {
+        pintarGlow(glow, fillActual, strokeActual)
         if (pointer.activo) {
           const rect = svg.getBoundingClientRect()
           glow.style.opacity = String(halo)
@@ -335,10 +397,15 @@ export default function HexagonPattern({
       }
     }
 
+    const colorPendiente = () => (
+      !rgbCasiIgual(fillActual, accentRgbRef.current)
+      || !rgbCasiIgual(strokeActual, strokeDesdeFill(accentRgbRef.current))
+    )
+
     const loop = (ahora) => {
       if (disposed) return
       aplicar(ahora)
-      if (!pointer.activo && trail.length === 0) {
+      if (!pointer.activo && trail.length === 0 && !colorPendiente()) {
         raf = 0
         pintarEstatico()
         return
@@ -349,6 +416,7 @@ export default function HexagonPattern({
     const asegurarLoop = () => {
       if (!raf && !disposed) raf = requestAnimationFrame(loop)
     }
+    asegurarLoopRef.current = asegurarLoop
 
     const onMove = (e) => {
       const visible = rectVisible(svg)
@@ -385,6 +453,7 @@ export default function HexagonPattern({
 
     return () => {
       disposed = true
+      asegurarLoopRef.current = () => {}
       if (raf) cancelAnimationFrame(raf)
       window.removeEventListener('pointermove', onMove)
       document.documentElement.removeEventListener('pointerleave', onLeave)
@@ -406,6 +475,7 @@ export default function HexagonPattern({
         data-hex-layout={layout}
         data-hex-base-opacity={base}
         data-hex-show-base-grid={base > 0 ? 'true' : 'false'}
+        data-hex-accent-rgb={rgbCss(accentRgb)}
       >
         {celdas.map((celda, i) => {
           const restOpacity = opacidadReposo(celda, intensity, base)
@@ -431,6 +501,7 @@ export default function HexagonPattern({
           className="hexagon-pattern-glow pointer-events-none absolute left-0 top-0 z-[1]"
           aria-hidden="true"
           data-hex-glow-opacity={glowFuerza}
+          data-hex-glow-rgb={rgbCss(HEX_FILL_RGB_DEFAULT)}
           style={fill ? {
             width: glowSize,
             height: glowSize,
