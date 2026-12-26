@@ -59,7 +59,7 @@ export default function ComercialApp() {
       />
       <div className="flex-1 min-w-0 ml-0 pt-14 lg:ml-[72px] lg:pt-0">
         <AppTopbar />
-        <main className={`${vistaHome ? 'max-w-none px-0 py-0' : mostrandoStats || tab === 'mcp-guia' || tab === 'cotizaciones' ? 'max-w-none px-4 sm:px-6 py-6' : 'max-w-6xl 2xl:max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8'} space-y-4 pb-24`}>
+        <main className="max-w-none px-0 py-0 pb-24">
           {vistaHome ? (
             <Suspense fallback={<LazyFallback label="Cargando inicio…" />}>
               <HomeDashboard onNavigate={irDesdeInicio} />

@@ -7,7 +7,7 @@ import { puedeReprogramarSolicitud, rechazoReprogramacionPendiente } from '../co
 import ReprogramacionPendienteCard from '../comercial/ReprogramacionPendienteCard'
 import { SkeletonList } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
-import HexagonPattern from './ui/HexagonPattern'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 import {
   contarFiltrosActivos,
   etiquetaBotonFiltros,
@@ -39,11 +39,6 @@ function mananaLocal() {
   const d = new Date()
   d.setDate(d.getDate() + 1)
   return ymdLocal(d)
-}
-
-function nombreLimpio(user) {
-  const raw = String(user?.full_name || user?.username || '').trim().replace(/\s+/g, ' ')
-  return raw.split(' ')[0] || ''
 }
 
 function inicialesEmpresa(nombre) {
@@ -308,7 +303,6 @@ function TarjetaMovil({
 
 export default function SolicitudesAdminView({
   user,
-  greeting,
   resumen,
   pagina,
   loading,
@@ -348,7 +342,6 @@ export default function SolicitudesAdminView({
   onRechazarReprog,
   listaRef,
 }) {
-  const nombre = nombreLimpio(user)
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(panelFiltrosInicial)
   const filtrosActivos = contarFiltrosActivos({
     search,
@@ -435,42 +428,33 @@ export default function SolicitudesAdminView({
 
   return (
     <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)] overflow-x-hidden" data-testid="solicitudes-panel">
-      <header
-        className="relative overflow-hidden text-white px-3 sm:px-6 pt-3 pb-12 sm:pt-6 sm:pb-20"
-        style={{ backgroundColor: '#0B1220' }}
-      >
-        <HexagonPattern />
-        <div className="relative z-10 max-w-6xl 2xl:max-w-7xl mx-auto">
-          <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm text-slate-300">{greeting}, {nombre}</p>
-              <h1 className="text-xl sm:text-3xl font-bold tracking-tight mt-0.5 sm:mt-1">Solicitudes</h1>
-              <p className="text-[11px] sm:text-xs text-slate-400 mt-1 sm:mt-2 max-w-xl">
-                Aprueba, programa y asigna recreadores a cada actividad solicitada.
-              </p>
-            </div>
-            <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2">
+      <ExecutivePageHeader
+        title="Solicitudes"
+        subtitle="Aprueba, programa y asigna recreadores a cada actividad solicitada."
+        greeting={greeting}
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        actions={(
+          <>
+            <button
+              type="button"
+              onClick={onRefresh}
+              className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 py-1.5 sm:px-3 text-[11px] sm:text-xs font-semibold uppercase tracking-wide hover:bg-white/15"
+            >
+              Actualizar
+            </button>
+            {puedeCrearSolicitud && (
               <button
                 type="button"
-                onClick={onRefresh}
-                className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 py-1.5 sm:px-3 text-[11px] sm:text-xs font-semibold uppercase tracking-wide hover:bg-white/15"
+                onClick={onNuevaSolicitud}
+                data-testid="btn-nueva-solicitud"
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#16A34A] hover:bg-[#1A6B3A] px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white"
               >
-                Actualizar
+                + Nueva Solicitud
               </button>
-              {puedeCrearSolicitud && (
-                <button
-                  type="button"
-                  onClick={onNuevaSolicitud}
-                  data-testid="btn-nueva-solicitud"
-                  className="inline-flex items-center gap-1.5 rounded-md bg-[#16A34A] hover:bg-[#1A6B3A] px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white"
-                >
-                  + Nueva Solicitud
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </header>
+            )}
+          </>
+        )}
+      />
 
       <div className="relative z-10 max-w-6xl 2xl:max-w-7xl mx-auto px-3 sm:px-6 -mt-9 sm:-mt-12 pb-16 space-y-2.5 sm:space-y-4">
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3" data-testid="solicitudes-kpis">

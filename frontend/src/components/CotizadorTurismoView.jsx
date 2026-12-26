@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import ModalOverlay from './ui/ModalOverlay'
-import HexagonPattern from './ui/HexagonPattern'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 import BusSeatMap from './BusSeatMap'
 import {
   CAPACIDAD_BUS,
@@ -288,22 +288,27 @@ export default function CotizadorTurismoView({ onVolver, cotizacionInicialId = n
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-[#F8FAFC] pb-28 text-[#0F172A]" data-testid="cotizador-turismo">
-      <div className="page-banner page-banner-cotizaciones relative mb-4 overflow-hidden">
-        <HexagonPattern />
-        <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <button type="button" onClick={onVolver} className="mb-2 text-sm font-semibold text-[#1A6B3A]">
+      <ExecutivePageHeader
+        kicker="Cotizaciones / Plan Turístico"
+        title="Cotizar Plan Turístico"
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        actions={(
+          <>
+            <button
+              type="button"
+              onClick={onVolver}
+              className="inline-flex items-center rounded-md border border-white/15 bg-white/10 px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold hover:bg-white/15"
+            >
               ← Volver a Cotizaciones
             </button>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Cotizaciones / Plan Turístico</p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight">Cotizar Plan Turístico</h1>
-          </div>
-          <span className="inline-flex w-fit rounded-full border border-[#BBF7D0] bg-[#ECFDF5] px-3 py-1 text-xs font-bold text-[#166534]" data-testid="paso-indicador">
-            Paso {paso} de 4
-          </span>
-        </div>
-      </div>
+            <span className="inline-flex w-fit rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold text-emerald-100" data-testid="paso-indicador">
+              Paso {paso} de 4
+            </span>
+          </>
+        )}
+      />
 
+      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl px-3 sm:px-6 -mt-8 sm:-mt-10">
       <div className="mb-5 rounded-2xl border border-[#E5E7EB] bg-white px-3 py-3 shadow-sm sm:px-4" data-testid="stepper-turismo">
         <div className="flex items-center gap-2">
           {PASOS.map((p, idx) => (
@@ -586,6 +591,7 @@ export default function CotizadorTurismoView({ onVolver, cotizacionInicialId = n
           {!historial.length && <p className="text-sm text-slate-400">Aún no hay cotizaciones turísticas guardadas.</p>}
         </div>
       </section>
+      </div>
 
       {modalCorreo && (
         <ModalOverlay onClose={() => setModalCorreo(false)} labelledBy="enviar-cotizacion-turismo">

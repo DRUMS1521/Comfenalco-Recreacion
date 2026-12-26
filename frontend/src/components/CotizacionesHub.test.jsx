@@ -73,6 +73,10 @@ const historialDemo = {
   destinos_activos: 19,
 }
 
+vi.mock('../hooks/useAuth', () => ({
+  default: () => ({ user: { full_name: 'Laura Gómez', username: 'promotor1' } }),
+}))
+
 vi.mock('../services/api', () => ({
   default: {
     get: vi.fn(() => Promise.resolve({ data: historialDemo })),

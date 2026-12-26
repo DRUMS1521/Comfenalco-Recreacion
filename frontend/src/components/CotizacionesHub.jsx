@@ -14,6 +14,7 @@ import CotizacionesView from './CotizacionesView'
 import CotizadorTurismoView from './CotizadorTurismoView'
 import ResumenCotizacionModal from './ResumenCotizacionModal'
 import ModalOverlay from './ui/ModalOverlay'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 
 const inputCls = 'box-border w-full min-w-0 max-w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A] outline-none focus:border-[#1A6B3A] focus:ring-2 focus:ring-[#1A6B3A]/15'
 
@@ -86,9 +87,9 @@ function Metricas({ metricas }) {
   return (
     <div className="grid grid-cols-3 gap-2 sm:gap-3" data-testid="hub-metricas">
       {bloques.map((bloque) => (
-        <div key={bloque.id} className="rounded-xl border border-[#E2E8F0] bg-white px-2.5 py-2 shadow-sm sm:px-3">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500 sm:text-[11px]">{bloque.label}</p>
-          <p className="mt-1 truncate text-sm font-extrabold tabular-nums text-[#0F172A] sm:text-lg">{bloque.valor}</p>
+        <div key={bloque.id} className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 sm:px-3">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-300 sm:text-[11px]">{bloque.label}</p>
+          <p className="mt-1 truncate text-sm font-extrabold tabular-nums text-white sm:text-lg">{bloque.valor}</p>
         </div>
       ))}
     </div>
@@ -248,16 +249,10 @@ export default function CotizacionesHub() {
   if (modo === 'eventos') {
     return (
       <div className="min-h-[calc(100vh-4rem)] bg-[#F8FAFC] pb-28 text-[#0F172A]" data-testid="cotizaciones-hub">
-        <button
-          type="button"
-          onClick={() => { setModo(null); setEventoAbierto(null); cargar() }}
-          className="mb-3 text-sm font-semibold text-[#1A6B3A]"
-        >
-          ← Volver a Cotizaciones
-        </button>
         <CotizacionesView
           cotizacionInicialId={eventoAbierto?.id || null}
           busquedaInicial={eventoAbierto?.radicado || ''}
+          onVolver={() => { setModo(null); setEventoAbierto(null); cargar() }}
         />
       </div>
     )
@@ -272,19 +267,16 @@ export default function CotizacionesHub() {
 
   return (
     <div className="min-h-[calc(100vh-4rem)] overflow-x-hidden bg-[#F8FAFC] pb-28 text-[#0F172A]" data-testid="cotizaciones-hub">
-      <header className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">MÓDULO COMERCIAL</p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">Centro de Cotizaciones</h1>
-          <p className="mt-1 max-w-xl text-sm text-slate-500">
-            Prepara propuestas de eventos o planes turísticos y gestiona todo tu historial desde un solo lugar.
-          </p>
-        </div>
-        <div className="w-full lg:w-[28rem]">
-          <Metricas metricas={historial.metricas} />
-        </div>
-      </header>
+      <ExecutivePageHeader
+        kicker="MÓDULO COMERCIAL"
+        title="Centro de Cotizaciones"
+        subtitle="Prepara propuestas de eventos o planes turísticos y gestiona todo tu historial desde un solo lugar."
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+      >
+        <Metricas metricas={historial.metricas} />
+      </ExecutivePageHeader>
 
+      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl px-3 sm:px-6 -mt-8 sm:-mt-10">
       <div className="mb-5 grid gap-4 lg:grid-cols-[1.08fr_0.92fr]" data-testid="selector-cotizaciones">
         <TarjetaPanoramica
           testId="cotizar-plan-turistico"
@@ -461,6 +453,7 @@ export default function CotizacionesHub() {
           </>
         )}
       </section>
+      </div>
 
       {resumenItem && (
         <ResumenCotizacionModal

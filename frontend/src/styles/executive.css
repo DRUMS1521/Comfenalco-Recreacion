@@ -559,6 +559,17 @@ html.dark .login-submit {
 html.dark .hexagon-pattern polygon {
   stroke: rgba(52, 211, 153, 0.42);
 }
+.hexagon-pattern-glow {
+  width: 180px;
+  height: 180px;
+  margin-left: -90px;
+  margin-top: -90px;
+  border-radius: 999px;
+  opacity: 0;
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.28) 0%, rgba(16, 185, 129, 0.1) 42%, rgba(16, 185, 129, 0) 70%);
+  will-change: transform, opacity;
+  transition: opacity 180ms ease;
+}
 .page-banner {
   position: relative;
 }

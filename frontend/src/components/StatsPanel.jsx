@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
-import useAuth from '../hooks/useAuth'
 import { useVistaPanelOpcional } from '../contexts/VistaPanelContext'
 import AlertBanner from './ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
-import HexagonPattern from './ui/HexagonPattern'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
 const PERIODOS = [
@@ -61,13 +60,6 @@ function rangoPeriodo(key) {
     return { desde: `${hoy.getFullYear()}-01-01`, hasta }
   }
   return { desde: '', hasta: '' }
-}
-
-function greeting() {
-  const h = new Date().getHours()
-  if (h < 12) return 'Buenos días'
-  if (h < 18) return 'Buenas tardes'
-  return 'Buenas noches'
 }
 
 const FILTRO_LABEL = 'block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5'
@@ -259,7 +251,6 @@ function RankingLista({ items, vacio, onSelect, testId, meta }) {
 }
 
 export default function StatsPanel() {
-  const { user } = useAuth()
   const panel = useVistaPanelOpcional()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -405,7 +396,6 @@ export default function StatsPanel() {
   const mostrarRecreador = puedeRecreador && !esEmpresarial
   const recreacionDosFilas = !esEmpresarial && mostrarRecreador
   const filtrosActivos = [fechaDesde, fechaHasta, tipoServicio, recreadorId, empresaId, promotorId].filter(Boolean).length
-  const nombre = user?.full_name?.split(' ')[0] || user?.username || ''
   const total = data?.total_solicitudes ?? 0
   const verificadas = data?.total_verificadas ?? 0
   const ranking = data?.por_tipo_servicio ?? []
@@ -423,83 +413,76 @@ export default function StatsPanel() {
 
   return (
     <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]" data-testid="stats-panel">
-      <header className="relative overflow-hidden bg-[#0F172A] text-white px-3 sm:px-6 pt-4 pb-12 sm:pt-6 sm:pb-20">
-        <HexagonPattern />
-        <div className="relative z-10 max-w-6xl 2xl:max-w-7xl mx-auto">
-          <div className="flex flex-col gap-2.5 sm:gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm text-slate-300">{greeting()}, {nombre}</p>
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-0.5 sm:mt-1">
-                <h1 className="text-xl sm:text-3xl font-bold tracking-tight">Estadísticas</h1>
-                <span
-                  data-testid="stats-alcance"
-                  className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-[11px] font-medium text-slate-100"
-                >
-                  {badge}
-                </span>
+      <ExecutivePageHeader
+        title="Estadísticas"
+        subtitle={data?.alcance_label ? `Estás viendo: ${data.alcance_label}` : 'Cifras según el alcance de tu rol'}
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        titleAddon={(
+          <span
+            data-testid="stats-alcance"
+            className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-[11px] font-medium text-slate-100"
+          >
+            {badge}
+          </span>
+        )}
+        actions={(
+          <>
+            {puedeArea && (
+              <div className="inline-flex rounded-md border border-white/15 bg-white/5 p-0.5" data-testid="stats-area">
+                {[
+                  { key: 'recreacion', label: 'Recreación' },
+                  { key: 'empresarial', label: 'Empresarial' },
+                ].map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    data-testid={`stats-area-${opt.key}`}
+                    onClick={() => cambiarArea(opt.key)}
+                    className={`px-2 py-1 sm:px-3 sm:py-1.5 rounded text-[11px] sm:text-xs font-semibold transition-colors ${
+                      area === opt.key ? 'bg-white text-[#0F172A]' : 'text-slate-200 hover:bg-white/10'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
-              <p className="text-[11px] sm:text-xs text-slate-400 mt-1 sm:mt-2">
-                {data?.alcance_label ? `Estás viendo: ${data.alcance_label}` : 'Cifras según el alcance de tu rol'}
-              </p>
-            </div>
-            <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2">
-              {puedeArea && (
-                <div className="inline-flex rounded-md border border-white/15 bg-white/5 p-0.5" data-testid="stats-area">
-                  {[
-                    { key: 'recreacion', label: 'Recreación' },
-                    { key: 'empresarial', label: 'Empresarial' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      data-testid={`stats-area-${opt.key}`}
-                      onClick={() => cambiarArea(opt.key)}
-                      className={`px-2 py-1 sm:px-3 sm:py-1.5 rounded text-[11px] sm:text-xs font-semibold transition-colors ${
-                        area === opt.key ? 'bg-white text-[#0F172A]' : 'text-slate-200 hover:bg-white/10'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => fetchStats()}
-                className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-semibold uppercase tracking-wide hover:bg-white/15"
-              >
-                Actualizar
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5 sm:gap-2 mt-2.5 sm:mt-5" data-testid="stats-periodos">
-            {PERIODOS.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                onClick={() => aplicarPeriodo(p.key)}
-                className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold border transition-colors ${
-                  periodo === p.key
-                    ? 'bg-[#16A34A] border-[#16A34A] text-white'
-                    : 'border-white/20 text-slate-200 hover:bg-white/10'
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-            {periodo && (
-              <button
-                type="button"
-                onClick={limpiar}
-                className="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-medium text-slate-300 hover:text-white"
-              >
-                Todo el período
-              </button>
             )}
-          </div>
+            <button
+              type="button"
+              onClick={() => fetchStats()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-semibold uppercase tracking-wide hover:bg-white/15"
+            >
+              Actualizar
+            </button>
+          </>
+        )}
+      >
+        <div className="flex flex-wrap gap-1.5 sm:gap-2" data-testid="stats-periodos">
+          {PERIODOS.map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              onClick={() => aplicarPeriodo(p.key)}
+              className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold border transition-colors ${
+                periodo === p.key
+                  ? 'bg-[#16A34A] border-[#16A34A] text-white'
+                  : 'border-white/20 text-slate-200 hover:bg-white/10'
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+          {periodo && (
+            <button
+              type="button"
+              onClick={limpiar}
+              className="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-medium text-slate-300 hover:text-white"
+            >
+              Todo el período
+            </button>
+          )}
         </div>
-      </header>
+      </ExecutivePageHeader>
 
       <div className="max-w-6xl 2xl:max-w-7xl mx-auto px-3 sm:px-6 -mt-8 sm:-mt-12 pb-28 space-y-3 sm:space-y-5">
         {error && (

@@ -5,7 +5,7 @@ import { useVistaPanelOpcional } from '../contexts/VistaPanelContext'
 import { notify } from '../utils/notify'
 import ModalOverlay from './ui/ModalOverlay'
 import { SkeletonTable } from './ui/Skeleton'
-import HexagonPattern from './ui/HexagonPattern'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 
 const money = (n) => (n == null || n === '' ? '—' : `$ ${Number(n).toLocaleString('es-CO', { maximumFractionDigits: 0 })}`)
 const moneyExact = (n) => (n == null ? '—' : `$ ${Number(n).toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`)
@@ -100,7 +100,7 @@ function CerrarModalBtn({ onClick, label = 'Cerrar' }) {
   )
 }
 
-export default function CotizacionesView({ cotizacionInicialId = null, busquedaInicial = '' } = {}) {
+export default function CotizacionesView({ cotizacionInicialId = null, busquedaInicial = '', onVolver } = {}) {
   const { user } = useAuth()
   const panel = useVistaPanelOpcional()
   const interno = Boolean(user?.is_admin || user?.is_super_admin || user?.is_cotizador)
@@ -310,21 +310,29 @@ export default function CotizacionesView({ cotizacionInicialId = null, busquedaI
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-[#F8FAFC] text-[#0F172A] pb-28">
-      <div className="page-banner page-banner-cotizaciones relative overflow-hidden mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <HexagonPattern />
-        <div className="relative z-10">
-          <h1 className="text-2xl font-bold tracking-tight">Cotizaciones</h1>
-          <p className="text-sm text-slate-500">
-            {lista.total} cotizaciones
-            {interno && lista.aprobadas_valor ? ` · ${money(lista.aprobadas_valor)} aprobadas` : ''}
-            {interno && lista.en_vobo ? ` · ${lista.en_vobo} esperan tu VoBo` : ''}
-          </p>
-        </div>
-        <button onClick={() => setModalNueva(true)} className="relative z-10 rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532D]">
-          + Nueva cotización
-        </button>
-      </div>
+      <ExecutivePageHeader
+        title="Cotizaciones"
+        subtitle={`${lista.total} cotizaciones${interno && lista.aprobadas_valor ? ` · ${money(lista.aprobadas_valor)} aprobadas` : ''}${interno && lista.en_vobo ? ` · ${lista.en_vobo} esperan tu VoBo` : ''}`}
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        actions={(
+          <>
+            {onVolver && (
+              <button
+                type="button"
+                onClick={onVolver}
+                className="inline-flex items-center rounded-md border border-white/15 bg-white/10 px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold hover:bg-white/15"
+              >
+                ← Volver a Cotizaciones
+              </button>
+            )}
+            <button onClick={() => setModalNueva(true)} className="rounded-lg bg-[#1A6B3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532D]">
+              + Nueva cotización
+            </button>
+          </>
+        )}
+      />
 
+      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl px-3 sm:px-6 -mt-8 sm:-mt-10">
       <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-1 border-b border-[#E5E7EB]">
           {TABS.map((tab) => (
@@ -647,6 +655,7 @@ export default function CotizacionesView({ cotizacionInicialId = null, busquedaI
           </div>
         </section>
       )}
+      </div>
 
       {modalNueva && (
         <ModalOverlay onClose={() => setModalNueva(false)} labelledBy="nueva-cotizacion">

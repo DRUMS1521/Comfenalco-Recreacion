@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import useAuth from '../hooks/useAuth'
-import HexagonPattern from './ui/HexagonPattern'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 import UserModal from './UserModal'
 import PasswordModal from './PasswordModal'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
@@ -16,13 +16,6 @@ import {
 } from '../utils/userDirectory'
 
 const PAGE_SIZE = 10
-
-function greeting() {
-  const h = new Date().getHours()
-  if (h < 12) return 'Buenos días'
-  if (h < 18) return 'Buenas tardes'
-  return 'Buenas noches'
-}
 
 function PinIcon({ className = 'w-3 h-3' }) {
   return (
@@ -236,8 +229,6 @@ export default function UsersView() {
     setSearch('')
   }
 
-  const nombre = currentUser?.full_name?.split(' ')[0] || currentUser?.username || ''
-
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20 bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
@@ -248,47 +239,31 @@ export default function UsersView() {
 
   return (
     <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]" data-testid="users-panel">
-      <header
-        className="relative overflow-hidden text-white px-3 sm:px-6 pt-4 pb-16 sm:pt-6 sm:pb-20"
-        style={{
-          backgroundColor: '#0B1526',
-          backgroundImage: `
-            radial-gradient(ellipse 90% 70% at 12% 8%, rgba(22,163,74,0.28), transparent 58%),
-            radial-gradient(ellipse 80% 60% at 90% 100%, rgba(15,58,38,0.85), transparent 55%)
-          `,
-        }}
-      >
-        <HexagonPattern />
-        <div className="relative z-10 max-w-6xl 2xl:max-w-7xl mx-auto">
-          <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm text-slate-300">{greeting()}, {nombre}</p>
-              <h1 className="text-xl sm:text-3xl font-bold tracking-tight mt-0.5 sm:mt-1">Gestión de Usuarios</h1>
-              <p className="text-[11px] sm:text-xs text-slate-400 mt-1 sm:mt-2 max-w-xl">
-                Administra accesos, roles y sedes del equipo de Recreación y Comercial.
-              </p>
-            </div>
-            <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                onClick={() => fetchUsers({ silent: true })}
-                disabled={refreshing}
-                className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 py-1.5 sm:px-3 text-[11px] sm:text-xs font-semibold uppercase tracking-wide hover:bg-white/15 disabled:opacity-60"
-              >
-                {refreshing ? 'Actualizando…' : 'Actualizar'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setModalUser(null)}
-                data-testid="btn-nuevo-usuario"
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#1A6B3A] hover:bg-[#14532D] px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white"
-              >
-                + Nuevo Usuario
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <ExecutivePageHeader
+        title="Gestión de Usuarios"
+        subtitle="Administra accesos, roles y sedes del equipo de Recreación y Comercial."
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        actions={(
+          <>
+            <button
+              type="button"
+              onClick={() => fetchUsers({ silent: true })}
+              disabled={refreshing}
+              className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 py-1.5 sm:px-3 text-[11px] sm:text-xs font-semibold uppercase tracking-wide hover:bg-white/15 disabled:opacity-60"
+            >
+              {refreshing ? 'Actualizando…' : 'Actualizar'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setModalUser(null)}
+              data-testid="btn-nuevo-usuario"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#1A6B3A] hover:bg-[#14532D] px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white"
+            >
+              + Nuevo Usuario
+            </button>
+          </>
+        )}
+      />
 
       <div className="relative z-10 max-w-6xl 2xl:max-w-7xl mx-auto px-3 sm:px-6 -mt-10 sm:-mt-12 pb-16 space-y-3 sm:space-y-4">
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3" data-testid="users-kpis">

@@ -18,6 +18,7 @@ import { getErrorMessage } from '../utils/apiError'
 import { useVistaPanel } from '../contexts/VistaPanelContext'
 import { ymdLocal } from '../components/calendar/calendarioDia'
 import { hayFiltrosActivos as hayFiltrosSolicitudesActivos } from '../components/solicitudesFiltros'
+import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 
 // Diferidas: no hacen falta en /login ni en el primer paint del panel.
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
@@ -456,13 +457,6 @@ export default function DashboardPage() {
     }
   }
 
-  const greeting = () => {
-    const h = new Date().getHours()
-    if (h < 12) return 'Buenos días'
-    if (h < 18) return 'Buenas tardes'
-    return 'Buenas noches'
-  }
-
   // Contadores para el admin: vienen del servidor (GROUP BY), no de la lista completa.
   const conteo = (estado) => resumen.por_estado?.[estado] || 0
 
@@ -492,21 +486,6 @@ export default function DashboardPage() {
     if (Object.keys(siguiente).length) navegar(siguiente)
   }
 
-  const PAGE_TITLES = {
-    home:         'Inicio',
-    lista:        isRecreador ? 'Mis Asignaciones' : isPromotor ? 'Mis Solicitudes' : 'Solicitudes',
-    historial:    'Historial de Solicitudes',
-    calendario:   'Calendario',
-    estadisticas: 'Estadísticas',
-    empresas:     'Empresas',
-    usuarios:     'Gestión de Usuarios',
-    'horas-extra': isRecreador ? 'Mis Horas Extras' : 'Horas Extras y Recargos',
-    viaticos:     'Mis Viáticos',
-    cotizaciones: 'Cotizaciones',
-    'mcp-admin':  'MCP / IA',
-    'mcp-guia':   'Conectar mi IA',
-  }
-
   const esComercial = user?.is_jefe_mercadeo || user?.is_gestor
     || user?.cargo === 'Jefe de Mercadeo' || user?.cargo === 'Gestor Comercial'
     || (user?.is_promotor && user?.cargo !== 'Gestor Comercial')
@@ -520,9 +499,6 @@ export default function DashboardPage() {
 
   const vistaSolicitudesAdmin = tab === 'lista' && isAdmin
   const vistaHome = tab === 'home'
-  const vistaFullBleed = vistaSolicitudesAdmin || vistaHome
-    || tab === 'estadisticas' || tab === 'mcp-admin' || tab === 'mcp-guia' || tab === 'usuarios'
-    || tab === 'cotizaciones' || tab === 'empresas' || tab === 'historial'
 
   return (
     <div className="flex min-h-screen bg-[var(--cf-bg)]" data-testid="vista-activa" data-vista={tab}>
@@ -542,47 +518,14 @@ export default function DashboardPage() {
           desbordaba a lo ancho en móvil (969-1216 px en una pantalla de 390) */}
       <div className="flex-1 min-w-0 ml-0 pt-14 lg:ml-[72px] lg:pt-0">
         <AppTopbar />
-        <main className={`${tab === 'empresas' ? 'max-w-[1600px]' : vistaFullBleed ? 'max-w-none' : 'max-w-6xl 2xl:max-w-7xl'} mx-auto ${vistaFullBleed && tab !== 'cotizaciones' ? 'px-0 py-0' : 'px-4 sm:px-6 py-6 sm:py-8'} ${vistaSolicitudesAdmin ? '' : 'space-y-5'} pb-24`}>
+        <main className={`${tab === 'empresas' ? 'max-w-[1600px]' : 'max-w-none'} mx-auto px-0 py-0 ${vistaSolicitudesAdmin ? '' : 'space-y-0'} pb-24`}>
 
-          {/* Header de página */}
-          {tab !== 'empresas' && tab !== 'estadisticas' && tab !== 'mcp-admin' && tab !== 'mcp-guia' && tab !== 'usuarios' && tab !== 'cotizaciones' && tab !== 'historial' && !vistaSolicitudesAdmin && !vistaHome && (
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-ink-400 text-sm">{greeting()}, {user?.full_name?.split(' ')[0] || user?.username}</p>
-              <h1 className="text-2xl font-bold text-ink-900 mt-0.5">{PAGE_TITLES[tab]}</h1>
+          {errorCarga && !vistaSolicitudesAdmin && !vistaHome && tab !== 'lista' && (
+            <div className="px-3 sm:px-6 pt-4">
+              <AlertBanner tone="error" title="No se pudieron cargar las solicitudes" onRetry={refrescar}>
+                {errorCarga}
+              </AlertBanner>
             </div>
-            <button
-              onClick={refrescar}
-              className="btn-ghost text-xs uppercase tracking-wider font-semibold px-3 py-1.5"
-            >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-              Actualizar
-            </button>
-          </div>
-          )}
-
-          {/* KPIs de solicitudes: solo en la vista de Solicitudes (recreador) */}
-          {tab === 'lista' && !isPromotor && !isAdmin && (
-            <div className="grid grid-cols-2 gap-3">
-              {statsRecreador.map((s) => (
-                <div key={s.label} className="card-corp p-4 flex items-center gap-3">
-                  <span className={`w-2 h-8 rounded-sm shrink-0 ${s.dot}`} />
-                  <div>
-                    <p className="text-2xl font-bold text-ink-800 leading-none">{s.value}</p>
-                    <p className="text-xs text-ink-400 mt-0.5">{s.label}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {errorCarga && !vistaSolicitudesAdmin && !vistaHome && (
-            <AlertBanner tone="error" title="No se pudieron cargar las solicitudes" onRetry={refrescar}>
-              {errorCarga}
-            </AlertBanner>
           )}
 
           {/* Contenido principal */}
@@ -618,7 +561,6 @@ export default function DashboardPage() {
             <Suspense fallback={<LazyFallback label="Cargando solicitudes…" />}>
             <SolicitudesAdminView
               user={user}
-              greeting={greeting()}
               resumen={resumen}
               pagina={pagina}
               loading={loading}
@@ -660,18 +602,52 @@ export default function DashboardPage() {
             />
             </Suspense>
           ) : (
-          <div ref={listaRef} className="card-corp overflow-hidden bg-white border-[#E5E7EB]">
+          <div ref={listaRef} className={tab === 'lista' ? 'bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]' : ''}>
 
             {/* Tab: Lista */}
             {tab === 'lista' && (
               <>
                 {isPromotor ? (
-                  <div className="p-4 sm:p-6">
-                    <Suspense fallback={<LazyFallback label="Cargando solicitudes…" />}>
-                      <PromotorDashboard />
-                    </Suspense>
+                  <Suspense fallback={<LazyFallback label="Cargando solicitudes…" />}>
+                    <PromotorDashboard />
+                  </Suspense>
+                ) : (
+                <>
+                <ExecutivePageHeader
+                  title={isRecreador ? 'Mis Asignaciones' : 'Solicitudes'}
+                  subtitle={isRecreador ? 'Revisa tus actividades asignadas y márcalas como finalizadas.' : 'Consulta y da seguimiento a tus solicitudes de recreación.'}
+                  maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+                  actions={(
+                    <button
+                      type="button"
+                      onClick={refrescar}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 py-1.5 sm:px-3 text-[11px] sm:text-xs font-semibold uppercase tracking-wide hover:bg-white/15"
+                    >
+                      Actualizar
+                    </button>
+                  )}
+                />
+                <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-4 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
+                {tab === 'lista' && !isPromotor && !isAdmin && (
+                  <div className="grid grid-cols-2 gap-3">
+                    {statsRecreador.map((s) => (
+                      <div key={s.label} className="card-corp p-4 flex items-center gap-3">
+                        <span className={`w-2 h-8 rounded-sm shrink-0 ${s.dot}`} />
+                        <div>
+                          <p className="text-2xl font-bold text-ink-800 leading-none">{s.value}</p>
+                          <p className="text-xs text-ink-400 mt-0.5">{s.label}</p>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                ) : loading ? (
+                )}
+                {errorCarga && (
+                  <AlertBanner tone="error" title="No se pudieron cargar las solicitudes" onRetry={refrescar}>
+                    {errorCarga}
+                  </AlertBanner>
+                )}
+                <div className="card-corp overflow-hidden bg-white border-[#E5E7EB]">
+                {loading ? (
                   <SkeletonList rows={6} />
                 ) : isRecreador ? (
                   /* ───── Vista Recreador por día ───── */
@@ -793,6 +769,10 @@ export default function DashboardPage() {
                     </div>
                   )
                 )}
+                </div>
+                </div>
+                </>
+                )}
               </>
             )}
 
@@ -832,7 +812,7 @@ export default function DashboardPage() {
 
             {/* Tab: Horas Extras y Recargos */}
             {tab === 'horas-extra' && (
-              <div className="p-4 sm:p-6 view-enter">
+              <div className="view-enter">
                 <Suspense fallback={<LazyFallback label="Cargando horas extra…" />}>
                   {isAdmin
                     ? <HorasExtraAdminView />
@@ -844,7 +824,7 @@ export default function DashboardPage() {
 
             {/* Tab: Calendario */}
             {tab === 'calendario' && (
-              <div className="p-4 sm:p-6">
+              <div>
                 {/* Día es la pestaña inicial; Semana y Mes conservan las vistas existentes. */}
                 <Suspense fallback={<LazyFallback label="Cargando calendario…" />}>
                   <CalendarAgenda

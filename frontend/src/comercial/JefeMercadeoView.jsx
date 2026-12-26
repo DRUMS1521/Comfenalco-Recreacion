@@ -13,6 +13,7 @@ import { puedeReprogramarSolicitud } from './constants'
 import SolicitudDetailModal from '../components/SolicitudDetailModal'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
+import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 
 const EmpresasView = lazy(() => import('../components/EmpresasView'))
 const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
@@ -55,21 +56,37 @@ export default function JefeMercadeoView({ tab, setTab }) {
 
   const k = dash?.kpis || {}
 
+  if (tab === 'empresas') {
+    return (
+      <Suspense fallback={<LazyFallback label="Cargando empresas…" />}>
+        <EmpresasView soloCrear />
+      </Suspense>
+    )
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
+      <ExecutivePageHeader
+        title={tab === 'calendario' ? 'Calendario de mercadeo' : 'Estadísticas de Mercadeo'}
+        subtitle={tab === 'calendario'
+          ? 'Consulta el calendario comercial del área de mercadeo.'
+          : 'Visión estratégica de toda el área comercial · sin cotizaciones'}
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        actions={tab !== 'calendario' ? (
+          <button
+            type="button"
+            onClick={() => setShowEmpresa(true)}
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#16A34A] hover:bg-[#1A6B3A] px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white"
+          >
+            + Crear empresa
+          </button>
+        ) : null}
+      />
+      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-5 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
       {errorCarga && (
         <AlertBanner tone="error" title="No se pudieron cargar las estadísticas" onRetry={cargar}>
           {errorCarga}
         </AlertBanner>
-      )}
-      {tab !== 'calendario' && (
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold text-ink-900">Estadísticas de Mercadeo</h1>
-          <p className="text-sm text-ink-400 mt-0.5">Visión estratégica de toda el área comercial · sin cotizaciones</p>
-        </div>
-        <button onClick={() => setShowEmpresa(true)} className="btn-primary">+ Crear empresa</button>
-      </div>
       )}
 
       {mostrarPestanasJefeMercadeo(tab) && (
@@ -90,12 +107,6 @@ export default function JefeMercadeoView({ tab, setTab }) {
           </button>
         ))}
       </div>
-      )}
-
-      {tab === 'empresas' && (
-        <Suspense fallback={<LazyFallback label="Cargando empresas…" />}>
-          <EmpresasView soloCrear />
-        </Suspense>
       )}
 
       {tab === 'calendario' && (
@@ -258,6 +269,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
           )}
         </>
       )}
+      </div>
 
       {showEmpresa && (
         <Suspense fallback={<LazyFallback fullScreen label="Cargando formulario…" />}>

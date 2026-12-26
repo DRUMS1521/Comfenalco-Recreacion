@@ -9,6 +9,7 @@ import { rangoPeriodo, pct, iniciales } from './constants'
 import { Card, EstadoBadge, Kpi, MixBarras, MotivoModal } from './ui'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
+import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 import HistorialReprogramacion from './HistorialReprogramacion'
 import ReprogramarModal from './ReprogramarModal'
 import { puedeReprogramarSolicitud } from './constants'
@@ -114,31 +115,38 @@ export default function GestorComercialView({ tab }) {
 
   if (tab === 'calendario') {
     return (
-      <div className="space-y-5">
-        {banner}
-        <Suspense fallback={<SkeletonWeekGrid />}>
-          <CalendarioComercial rol="gestor" titulo="Calendario completo" />
-        </Suspense>
+      <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
+        <ExecutivePageHeader
+          title="Calendario completo"
+          subtitle="Consulta el calendario de tu equipo comercial."
+          maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        />
+        <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-5 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
+          {banner}
+          <Suspense fallback={<SkeletonWeekGrid />}>
+            <CalendarioComercial rol="gestor" titulo="Calendario completo" />
+          </Suspense>
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="space-y-5">
+    <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
+      <ExecutivePageHeader
+        title={tab === 'estadisticas' ? 'Estadísticas de mi equipo' : 'Validación comercial'}
+        subtitle={tab === 'estadisticas'
+          ? 'Visión táctica de los promotores que coordinas.'
+          : 'Revisa las solicitudes de tus promotores antes de que lleguen a Recreación.'}
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+      />
+      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-5 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
       {banner}
       {errorCarga && (
         <AlertBanner tone="error" title="No se pudo cargar la validación" onRetry={cargar}>
           {errorCarga}
         </AlertBanner>
       )}
-      <div>
-        <h1 className="text-2xl font-bold text-ink-900">{tab === 'estadisticas' ? 'Estadísticas de mi equipo' : 'Validación comercial'}</h1>
-        <p className="text-sm text-ink-400 mt-0.5">
-          {tab === 'estadisticas'
-            ? 'Visión táctica de los promotores que coordinas.'
-            : 'Revisa las solicitudes de tus promotores antes de que lleguen a Recreación.'}
-        </p>
-      </div>
       <Filtros rol="gestor" filtros={filtros} setFiltros={setFiltros} catalogos={catalogos} />
       {loading ? <p className="text-sm text-ink-400">Cargando…</p> : (
         <>
@@ -279,6 +287,7 @@ export default function GestorComercialView({ tab }) {
           </div>
         </>
       )}
+      </div>
 
       {motivo && (
         <MotivoModal
