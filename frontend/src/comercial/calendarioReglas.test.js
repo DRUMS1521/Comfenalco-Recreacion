@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   BORDE_CALENDARIO_MUNICIPIO,
+  BORDE_CALENDARIO_TURISMO,
   COLOR_CALENDARIO_MUNICIPIO,
   COLOR_CALENDARIO_PERMISO,
   COLOR_CALENDARIO_TURISMO,
@@ -34,7 +35,7 @@ describe('reglas de color del calendario', () => {
     })
   })
 
-  it('pinta Turismo de rosado suave, distinto del aguamarina', () => {
+  it('pinta Turismo de rosado vivo, distinto del aguamarina', () => {
     const evento = {
       empresa: 'Comfenalco Tolima - Turismo',
       contacto: 'Turismo Comfenalco Tolima',
@@ -42,10 +43,17 @@ describe('reglas de color del calendario', () => {
       tipo_servicio: 'Pasadía',
     }
     assert.equal(origenCalendario(evento), 'turismo')
+    assert.equal(COLOR_CALENDARIO_TURISMO, '#F472B6')
+    assert.equal(BORDE_CALENDARIO_TURISMO, '#DB2777')
+    assert.equal(TEXTO_CALENDARIO_TURISMO, '#2A0312')
     const estilo = estiloCalendario(evento)
-    assert.equal(estilo.backgroundColor, COLOR_CALENDARIO_TURISMO)
-    assert.equal(estilo.color, TEXTO_CALENDARIO_TURISMO)
+    assert.deepEqual(estilo, {
+      backgroundColor: COLOR_CALENDARIO_TURISMO,
+      color: TEXTO_CALENDARIO_TURISMO,
+      borderColor: BORDE_CALENDARIO_TURISMO,
+    })
     assert.notEqual(estilo.backgroundColor, COLOR_CALENDARIO_MUNICIPIO)
+    assert.notEqual(estilo.backgroundColor, COLOR_CALENDARIO_PERMISO)
   })
 
   it('pinta de aguamarina el viaje a un municipio distinto de Ibagué', () => {
@@ -91,6 +99,7 @@ describe('reglas de color del calendario', () => {
 
   it('en modo oscuro el texto de las tarjetas claras sigue oscuro', () => {
     const css = readFileSync(join(raiz, 'styles/dark.css'), 'utf8')
+    assert.match(css, /\[data-origen="turismo"\] \.text-\\\[\\#0F172A\\\]/)
     assert.match(css, /\[data-origen="municipio"\] \.text-\\\[\\#0F172A\\\]/)
     assert.match(css, /\[data-origen="municipio"\] \.text-\\\[\\#166534\\\]/)
     assert.match(css, /\[data-origen="municipio"\] \.bg-\\\[\\#ECFDF5\\\]/)

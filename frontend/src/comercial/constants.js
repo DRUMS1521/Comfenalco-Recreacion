@@ -109,8 +109,9 @@ export function textoSobreTipo(tipo) {
   return contrasteOscuro >= contrasteBlanco ? '#0F172A' : '#FFFFFF'
 }
 
-export const COLOR_CALENDARIO_TURISMO = '#FBCFE8'
-export const TEXTO_CALENDARIO_TURISMO = '#831843'
+export const COLOR_CALENDARIO_TURISMO = '#F472B6'
+export const BORDE_CALENDARIO_TURISMO = '#DB2777'
+export const TEXTO_CALENDARIO_TURISMO = '#2A0312'
 export const COLOR_CALENDARIO_PERMISO = '#FACC15'
 export const TEXTO_CALENDARIO_PERMISO = '#422006'
 export const COLOR_CALENDARIO_MUNICIPIO = '#5EEAD4'
@@ -180,7 +181,7 @@ export function estiloCalendario(evento) {
     return {
       backgroundColor: COLOR_CALENDARIO_TURISMO,
       color: TEXTO_CALENDARIO_TURISMO,
-      borderColor: '#F472B6',
+      borderColor: BORDE_CALENDARIO_TURISMO,
     }
   }
   if (origen === 'municipio') {
