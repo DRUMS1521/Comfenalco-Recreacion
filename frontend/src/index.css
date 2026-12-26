@@ -810,12 +810,13 @@
   grid-column: span 2;
 }
 
-/* Tarjetas de atención del modal de bienvenida: gradiente lleno, sobrio y tenue. */
+/* Tarjetas de atención del modal de bienvenida: Opción 1 · Miel & Coral Suave. */
 .welcome-kpi-card {
   text-align: left;
   border-radius: 1rem;
   padding: 0.875rem 0.875rem 0.75rem;
   border: 1px solid transparent;
+  color: #ffffff;
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, filter 0.18s ease;
 }
@@ -840,12 +841,14 @@
   align-items: center;
   justify-content: center;
   margin-bottom: 0.75rem;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
 }
 .welcome-kpi-value {
   font-size: 1.875rem;
   font-weight: 800;
   line-height: 1;
+  color: #ffffff;
 }
 .welcome-kpi-label {
   font-size: 12px;
@@ -853,6 +856,7 @@
   margin-top: 0.375rem;
   line-height: 1.375;
   min-height: 2.4em;
+  color: #ffffff;
 }
 @media (min-width: 640px) {
   .welcome-kpi-label { font-size: 13px; }
@@ -861,27 +865,20 @@
   font-size: 0.75rem;
   font-weight: 600;
   margin-top: 0.5rem;
+  color: #ffffff;
 }
 
 .welcome-kpi-card--amber {
-  background: linear-gradient(135deg, #8F5A24 0%, #704214 58%, #52300E 100%);
-  border-color: rgba(180, 132, 64, 0.34);
+  background: linear-gradient(135deg, #E29B2B 0%, #C87B18 100%);
+  border-color: rgba(255, 255, 255, 0.22);
 }
-.welcome-kpi-card--amber .welcome-kpi-icon { color: #FFFBEB; }
-.welcome-kpi-card--amber .welcome-kpi-value { color: #FFFBEB; }
-.welcome-kpi-card--amber .welcome-kpi-label { color: #FDE68A; }
-.welcome-kpi-card--amber .welcome-kpi-action { color: #FDE68A; }
-.welcome-kpi-card--amber:hover { border-color: rgba(212, 168, 90, 0.52); }
+.welcome-kpi-card--amber:hover { border-color: rgba(255, 255, 255, 0.38); }
 
-.welcome-kpi-card--terracotta {
-  background: linear-gradient(135deg, #943444 0%, #6D1F2D 58%, #4E1520 100%);
-  border-color: rgba(196, 120, 132, 0.34);
+.welcome-kpi-card--coral {
+  background: linear-gradient(135deg, #DE5368 0%, #C43E55 100%);
+  border-color: rgba(255, 255, 255, 0.22);
 }
-.welcome-kpi-card--terracotta .welcome-kpi-icon { color: #FFF1F2; }
-.welcome-kpi-card--terracotta .welcome-kpi-value { color: #FFF1F2; }
-.welcome-kpi-card--terracotta .welcome-kpi-label { color: #FECDD3; }
-.welcome-kpi-card--terracotta .welcome-kpi-action { color: #FECDD3; }
-.welcome-kpi-card--terracotta:hover { border-color: rgba(232, 160, 170, 0.5); }
+.welcome-kpi-card--coral:hover { border-color: rgba(255, 255, 255, 0.38); }
 
 html.dark .welcome-kpi-card {
   box-shadow: 0 10px 24px rgba(2, 6, 23, 0.35);
@@ -890,30 +887,26 @@ html.dark .welcome-kpi-card:hover {
   box-shadow: 0 14px 28px rgba(2, 6, 23, 0.45);
 }
 html.dark .welcome-kpi-card--amber {
-  background: linear-gradient(135deg, #925418 0%, #6E3D12 58%, #4F2A0C 100%);
-  border-color: rgba(251, 191, 36, 0.24);
+  background: linear-gradient(135deg, #E29B2B 0%, #C87B18 100%);
+  border-color: rgba(255, 255, 255, 0.18);
 }
-html.dark .welcome-kpi-card--amber .welcome-kpi-icon {
-  background: rgba(255, 255, 255, 0.14);
-  color: #FFFBEB;
+html.dark .welcome-kpi-card--coral {
+  background: linear-gradient(135deg, #DE5368 0%, #C43E55 100%);
+  border-color: rgba(255, 255, 255, 0.18);
 }
-html.dark .welcome-kpi-card--amber .welcome-kpi-value { color: #FFFBEB; }
-html.dark .welcome-kpi-card--amber .welcome-kpi-label { color: #FDE68A; }
-html.dark .welcome-kpi-card--amber .welcome-kpi-action { color: #FDE68A; }
-html.dark .welcome-kpi-card--amber:hover { border-color: rgba(251, 191, 36, 0.42); }
-
-html.dark .welcome-kpi-card--terracotta {
-  background: linear-gradient(135deg, #8F2D3D 0%, #6D1F2D 58%, #4E1520 100%);
-  border-color: rgba(251, 113, 133, 0.24);
+html.dark .welcome-kpi-card--amber:hover,
+html.dark .welcome-kpi-card--coral:hover {
+  border-color: rgba(255, 255, 255, 0.34);
 }
-html.dark .welcome-kpi-card--terracotta .welcome-kpi-icon {
-  background: rgba(255, 255, 255, 0.14);
-  color: #FFF1F2;
+html.dark .welcome-kpi-icon {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
 }
-html.dark .welcome-kpi-card--terracotta .welcome-kpi-value { color: #FFF1F2; }
-html.dark .welcome-kpi-card--terracotta .welcome-kpi-label { color: #FECDD3; }
-html.dark .welcome-kpi-card--terracotta .welcome-kpi-action { color: #FECDD3; }
-html.dark .welcome-kpi-card--terracotta:hover { border-color: rgba(251, 113, 133, 0.42); }
+html.dark .welcome-kpi-value,
+html.dark .welcome-kpi-label,
+html.dark .welcome-kpi-action {
+  color: #ffffff;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .welcome-kpi-card,

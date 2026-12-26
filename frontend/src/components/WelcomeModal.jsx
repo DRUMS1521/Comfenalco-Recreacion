@@ -112,16 +112,16 @@ function KpiCard({ tone, icon, value, label, actionLabel, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className={`welcome-kpi-card welcome-kpi-card--${tone}`}
+      className={`welcome-kpi-card welcome-kpi-card--${tone} text-white`}
     >
-      <div className="welcome-kpi-icon">
+      <div className="welcome-kpi-icon bg-white/20 text-white">
         {icon}
       </div>
-      <p className="welcome-kpi-value">{value}</p>
-      <p className="welcome-kpi-label">
+      <p className="welcome-kpi-value text-white">{value}</p>
+      <p className="welcome-kpi-label text-white">
         {label}
       </p>
-      <p className="welcome-kpi-action">{actionLabel}</p>
+      <p className="welcome-kpi-action text-white">{actionLabel}</p>
     </button>
   )
 }
@@ -223,7 +223,7 @@ export default function WelcomeModal({ user, solicitudes = [], resumen, onClose,
         },
         {
           key: 'por-corregir',
-          tone: 'terracotta',
+          tone: 'coral',
           icon: <IconRefresh />,
           value: data.porCorregir,
           label: `${data.porCorregir} ${plural(data.porCorregir, 'Devuelta para corregir', 'Devueltas para corregir')}`,
@@ -247,7 +247,7 @@ export default function WelcomeModal({ user, solicitudes = [], resumen, onClose,
         },
         {
           key: 'hoy',
-          tone: 'terracotta',
+          tone: 'coral',
           icon: <IconClock />,
           value: data.hoyPendientes,
           label: `${data.hoyPendientes} ${plural(data.hoyPendientes, 'Actividad de hoy por venir', 'Actividades de hoy por venir')}`,
@@ -270,7 +270,7 @@ export default function WelcomeModal({ user, solicitudes = [], resumen, onClose,
         },
         {
           key: 'por-corregir',
-          tone: 'terracotta',
+          tone: 'coral',
           icon: <IconRefresh />,
           value: data.porCorregir,
           label: `${data.porCorregir} ${plural(data.porCorregir, 'Devuelta para corregir', 'Devueltas para corregir')}`,
