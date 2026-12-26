@@ -191,6 +191,16 @@ function opacidadReposo(celda, intensity, baseOpacity) {
   return (0.42 + celda.bias * 0.38) * intensity * baseOpacity
 }
 
+function pintarCeldaReposo(el, restOpacity) {
+  if (!el) return
+  el.setAttribute('fill', 'none')
+  el.removeAttribute('stroke')
+  el.setAttribute('stroke-width', String(REST_STROKE_WIDTH))
+  el.style.opacity = String(restOpacity)
+  // El CSS pinta el trazo siempre; se anula cuando la reja de reposo está apagada.
+  el.style.stroke = restOpacity <= 0 ? 'none' : ''
+}
+
 export default function HexagonPattern({
   className = '',
   interactive = true,
@@ -199,6 +209,7 @@ export default function HexagonPattern({
   intensity = 1,
   baseOpacity = 1,
   glowOpacity = 1,
+  showBaseGrid = true,
 }) {
   const svgRef = useRef(null)
   const glowRef = useRef(null)
@@ -206,7 +217,7 @@ export default function HexagonPattern({
   const celdasRef = useRef(CELDAS)
   const viewRef = useRef({ w: VIEW_W, h: VIEW_H })
   const intensityRef = useRef(intensity)
-  const baseOpacityRef = useRef(acotarOpacidad(baseOpacity))
+  const baseOpacityRef = useRef(showBaseGrid ? acotarOpacidad(baseOpacity) : 0)
   const glowOpacityRef = useRef(acotarOpacidad(glowOpacity))
   const fill = layout === 'fill'
   const [mallaFill, setMallaFill] = useState(() => (fill ? mallaFillInicial(scale) : null))
@@ -214,7 +225,7 @@ export default function HexagonPattern({
   const celdas = fill ? mallaFill.celdas : CELDAS
   const viewW = fill ? mallaFill.viewW : VIEW_W
   const viewH = fill ? mallaFill.viewH : VIEW_H
-  const base = acotarOpacidad(baseOpacity)
+  const base = showBaseGrid ? acotarOpacidad(baseOpacity) : 0
   const glowFuerza = acotarOpacidad(glowOpacity)
   celdasRef.current = celdas
   viewRef.current = { w: viewW, h: viewH }
@@ -271,12 +282,7 @@ export default function HexagonPattern({
       const fuerza = intensityRef.current
       const reposo = baseOpacityRef.current
       celdasRef.current.forEach((celda, i) => {
-        const el = polyRefs.current[i]
-        if (!el) return
-        el.setAttribute('fill', 'none')
-        el.removeAttribute('stroke')
-        el.setAttribute('stroke-width', String(REST_STROKE_WIDTH))
-        el.style.opacity = String(opacidadReposo(celda, fuerza, reposo))
+        pintarCeldaReposo(polyRefs.current[i], opacidadReposo(celda, fuerza, reposo))
       })
       if (glow) glow.style.opacity = '0'
     }
@@ -308,12 +314,10 @@ export default function HexagonPattern({
         }
         const restOpacity = opacidadReposo(celda, fuerza, reposo)
         if (target < 0.02) {
-          el.setAttribute('fill', 'none')
-          el.removeAttribute('stroke')
-          el.setAttribute('stroke-width', String(REST_STROKE_WIDTH))
-          el.style.opacity = String(restOpacity)
+          pintarCeldaReposo(el, restOpacity)
           return
         }
+        el.style.stroke = ''
         el.setAttribute('fill', `rgba(34, 197, 94, ${(rellenoHover * target).toFixed(3)})`)
         el.setAttribute('stroke', `rgba(52, 211, 153, ${(0.42 + 0.5 * target).toFixed(3)})`)
         el.setAttribute('stroke-width', (REST_STROKE_WIDTH + 0.7 * target).toFixed(2))
@@ -400,18 +404,26 @@ export default function HexagonPattern({
         aria-hidden="true"
         data-testid="hexagon-pattern"
         data-hex-layout={layout}
+        data-hex-base-opacity={base}
+        data-hex-show-base-grid={base > 0 ? 'true' : 'false'}
       >
-        {celdas.map((celda, i) => (
-          <polygon
-            key={celda.key}
-            ref={(el) => { polyRefs.current[i] = el }}
-            points={celda.points}
-            fill="none"
-            strokeWidth={REST_STROKE_WIDTH}
-            strokeLinejoin="round"
-            style={{ opacity: opacidadReposo(celda, intensity, base) }}
-          />
-        ))}
+        {celdas.map((celda, i) => {
+          const restOpacity = opacidadReposo(celda, intensity, base)
+          return (
+            <polygon
+              key={celda.key}
+              ref={(el) => { polyRefs.current[i] = el }}
+              points={celda.points}
+              fill="none"
+              strokeWidth={REST_STROKE_WIDTH}
+              strokeLinejoin="round"
+              style={{
+                opacity: restOpacity,
+                stroke: restOpacity <= 0 ? 'none' : undefined,
+              }}
+            />
+          )
+        })}
       </svg>
       {interactive && (
         <div

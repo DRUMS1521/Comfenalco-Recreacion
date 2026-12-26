@@ -91,9 +91,10 @@ describe('HexagonPattern', () => {
           interactive
           layout="fill"
           scale={0.84}
-          intensity={0.78}
-          baseOpacity={0.32}
-          glowOpacity={0.22}
+          intensity={0.92}
+          baseOpacity={0}
+          showBaseGrid={false}
+          glowOpacity={0.68}
         />
       </div>,
     )
@@ -113,9 +114,10 @@ describe('HexagonPattern', () => {
 
     const primera = container.querySelector('polygon')
     expect(Number(primera.style.opacity)).toBeCloseTo(0.42, 5)
+    expect(container.querySelector('[data-testid="hexagon-pattern"]')).toHaveAttribute('data-hex-show-base-grid', 'true')
   })
 
-  it('atenúa la malla de reposo del sidebar con baseOpacity', () => {
+  it('atenúa la malla de reposo con baseOpacity', () => {
     const { container } = render(
       <div data-sidebar style={{ position: 'relative', width: 272, height: 640 }}>
         <HexagonPattern
@@ -135,5 +137,49 @@ describe('HexagonPattern', () => {
     expect(Number(primera.style.opacity)).toBeGreaterThan(reposoActual * 0.29)
     expect(Number(primera.style.opacity)).toBeLessThan(reposoActual * 0.36)
     expect(container.querySelector('.hexagon-pattern-glow')).toHaveAttribute('data-hex-glow-opacity', '0.22')
+  })
+
+  it('oculta la reja de reposo con baseOpacity 0 y conserva el halo interactivo', () => {
+    const { container, getByTestId } = render(
+      <div data-sidebar style={{ position: 'relative', width: 272, height: 640 }}>
+        <HexagonPattern
+          interactive
+          layout="fill"
+          scale={0.84}
+          intensity={0.92}
+          baseOpacity={0}
+          glowOpacity={0.68}
+        />
+      </div>,
+    )
+
+    const svg = getByTestId('hexagon-pattern')
+    expect(svg).toHaveAttribute('data-hex-base-opacity', '0')
+    expect(svg).toHaveAttribute('data-hex-show-base-grid', 'false')
+    container.querySelectorAll('polygon').forEach((poligono) => {
+      expect(Number(poligono.style.opacity)).toBe(0)
+      expect(poligono.style.stroke).toBe('none')
+    })
+    expect(container.querySelector('.hexagon-pattern-glow')).toHaveAttribute('data-hex-glow-opacity', '0.68')
+  })
+
+  it('oculta la reja de reposo con showBaseGrid false', () => {
+    const { container, getByTestId } = render(
+      <div data-sidebar style={{ position: 'relative', width: 272, height: 640 }}>
+        <HexagonPattern
+          interactive
+          layout="fill"
+          scale={0.84}
+          intensity={0.92}
+          showBaseGrid={false}
+          glowOpacity={0.68}
+        />
+      </div>,
+    )
+
+    expect(getByTestId('hexagon-pattern')).toHaveAttribute('data-hex-show-base-grid', 'false')
+    const primera = container.querySelector('polygon')
+    expect(Number(primera.style.opacity)).toBe(0)
+    expect(primera.style.stroke).toBe('none')
   })
 })
