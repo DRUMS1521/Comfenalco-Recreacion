@@ -12,7 +12,7 @@ const ESTADO_CONFIG = {
   finalizado:      { label: 'Finalizado',   cls: 'border-primary-400 text-primary-100' },
   'en reprogramacion comercial': { label: 'En reprogramación comercial', cls: 'border-[#16A34A] text-white' },
   'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', cls: 'border-blue-300 text-white' },
-  'cancelacion por aprobar': { label: 'Cancelación por aprobar', cls: 'border-orange-300 text-white' },
+  'cancelacion por aprobar': { label: 'Cancelación por aprobar', cls: 'border-[#FECDD3] text-white' },
   cancelado: { label: 'Cancelada', cls: 'border-slate-300 text-white' },
   'devuelta por recreacion': { label: 'Por Corregir', cls: 'border-orange-400 text-orange-100' },
 }

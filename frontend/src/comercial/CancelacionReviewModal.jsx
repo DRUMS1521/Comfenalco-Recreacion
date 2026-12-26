@@ -63,7 +63,7 @@ export default function CancelacionReviewModal({
       >
         <div className="bg-[#111827] px-5 py-4 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#C2410C] text-white">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#BE123C] text-white">
               Cancelación por aprobar
             </span>
             <h2 className="text-white font-bold text-lg mt-2 truncate">{s.empresa}</h2>
@@ -81,14 +81,14 @@ export default function CancelacionReviewModal({
 
         <div className="flex-1 min-h-0 px-5 py-4 space-y-3 overflow-y-auto overflow-x-hidden overscroll-contain bg-white">
           {s.motivo_cancelacion && (
-            <div className="rounded-md border border-[#FED7AA] border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] px-3 py-2.5">
-              <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#B45309]">
+            <div className="rounded-md border border-[#FECDD3] border-l-4 border-l-[#E11D48] bg-[#FFF5F5] px-3 py-2.5 dark:bg-[#3F1219] dark:border-[#9F1239]/45 dark:border-l-[#E11D48]">
+              <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#881337] dark:text-[#FECDD3]">
                 <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M12 18a9 9 0 110-18 9 9 0 010 18z" />
                 </svg>
                 Motivo de la cancelación
               </p>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#111827]">{s.motivo_cancelacion}</p>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#9F1239] dark:text-[#FDA4AF]">{s.motivo_cancelacion}</p>
             </div>
           )}
 

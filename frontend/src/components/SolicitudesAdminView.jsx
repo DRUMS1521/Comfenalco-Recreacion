@@ -27,7 +27,7 @@ const ESTADO_PILL = {
   eliminado: { label: 'Eliminado', dot: 'bg-[#DC2626]', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]' },
   'reprogramacion por aprobar': { label: 'Reprogramación', dot: 'bg-[#2563EB]', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
   'en reprogramacion comercial': { label: 'Reprog. comercial', dot: 'bg-[#2563EB]', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
-  'cancelacion por aprobar': { label: 'Cancelación por aprobar', dot: 'bg-[#C2410C]', cls: 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]' },
+  'cancelacion por aprobar': { label: 'Cancelación por aprobar', dot: 'bg-[#BE123C]', cls: 'bg-[#FFF5F5] text-[#881337] border-[#FECDD3]' },
   cancelado: { label: 'Cancelada', dot: 'bg-[#334155]', cls: 'bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]' },
 }
 
@@ -593,13 +593,13 @@ export default function SolicitudesAdminView({
 
         {cancelaciones.length > 0 && (
           <div
-            className="bg-white border border-[#FED7AA] rounded-xl px-3 sm:px-4 py-3 space-y-2"
+            className="bg-[#FFF5F5] border border-[#FECDD3] border-l-4 border-l-[#E11D48] rounded-xl px-3 sm:px-4 py-3 space-y-2 dark:bg-[#3F1219] dark:border-[#9F1239]/45 dark:border-l-[#E11D48]"
             data-testid="cola-cancelaciones"
           >
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div>
-                <p className="text-sm font-semibold text-[#111827]">Cancelaciones por aprobar</p>
-                <p className="text-xs text-[#64748B] mt-0.5">
+                <p className="text-sm font-semibold text-[#881337] dark:text-[#FECDD3]">Cancelaciones por aprobar</p>
+                <p className="text-xs text-[#9F1239] mt-0.5 dark:text-[#FDA4AF]">
                   {cancelaciones.length === 1
                     ? 'Hay 1 solicitud de cancelación pendiente de Recreación'
                     : `Hay ${cancelaciones.length} solicitudes de cancelación pendientes de Recreación`}
