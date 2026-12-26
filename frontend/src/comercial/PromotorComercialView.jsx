@@ -12,6 +12,7 @@ import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
 import { SkeletonWeekGrid } from '../components/ui/Skeleton'
 import LazyFallback from '../components/ui/LazyFallback'
+import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 
 const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
 const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
@@ -59,26 +60,43 @@ export default function PromotorComercialView({ tab }) {
 
   if (tab === 'calendario') {
     return (
-      <Suspense fallback={<SkeletonWeekGrid />}>
-        <CalendarioComercial rol="promotor" titulo="Mi calendario" />
-      </Suspense>
+      <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
+        <ExecutivePageHeader
+          title="Mi calendario"
+          subtitle="Consulta las actividades comerciales programadas."
+          maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        />
+        <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
+          <Suspense fallback={<SkeletonWeekGrid />}>
+            <CalendarioComercial rol="promotor" titulo="Mi calendario" />
+          </Suspense>
+        </div>
+      </div>
     )
   }
 
   return (
-    <div className="space-y-5">
+    <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
+      <ExecutivePageHeader
+        title="Mi gestión comercial"
+        subtitle={`Radicas solicitudes, corriges las devueltas y sigues su avance · tu Gestor: ${gestor}`}
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        actions={(
+          <button
+            type="button"
+            onClick={() => setNueva(true)}
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#16A34A] hover:bg-[#1A6B3A] px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white"
+          >
+            + Nueva solicitud
+          </button>
+        )}
+      />
+      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-5 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
       {errorCarga && (
         <AlertBanner tone="error" title="No se pudo cargar tu gestión" onRetry={cargar}>
           {errorCarga}
         </AlertBanner>
       )}
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold text-ink-900">Mi gestión comercial</h1>
-          <p className="text-sm text-ink-400 mt-0.5">Radicas solicitudes, corriges las devueltas y sigues su avance · tu Gestor: {gestor}</p>
-        </div>
-        <button onClick={() => setNueva(true)} className="btn-primary">+ Nueva solicitud</button>
-      </div>
 
       <Filtros rol="promotor" filtros={filtros} setFiltros={setFiltros} catalogos={catalogos} />
 
@@ -180,6 +198,7 @@ export default function PromotorComercialView({ tab }) {
           </div>
         </>
       )}
+      </div>
 
       {nueva && (
         <Suspense fallback={<LazyFallback fullScreen label="Cargando formulario…" />}>

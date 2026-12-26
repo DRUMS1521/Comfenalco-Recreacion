@@ -14,6 +14,7 @@ import {
   ymdBogota,
   ymdLocal,
 } from './calendar/calendarioDia'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 
 function CalendarDayLoader({
   isAdmin,
@@ -83,7 +84,13 @@ export default function CalendarAgenda({
   onFechaChange,
 }) {
   return (
-    <div className="space-y-4">
+    <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
+      <ExecutivePageHeader
+        title="Calendario"
+        subtitle="Consulta el cronograma de actividades por día, semana o mes."
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+      />
+      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-4 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
       <CalendarVistaTabs vista={vista} onChange={onVistaChange} />
 
       {vista === 'dia' && (
@@ -111,6 +118,7 @@ export default function CalendarAgenda({
       {vista === 'mes' && (
         <CalendarView isAdmin={isAdmin} onVerDetalle={onVerDetalle} fecha={fecha} onFechaChange={onFechaChange} />
       )}
+      </div>
     </div>
   )
 }

@@ -5,6 +5,7 @@ import HoraExtraDetailModal from './HoraExtraDetailModal'
 import AlertBanner from './ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 
 const MESES_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
@@ -85,7 +86,13 @@ export default function HorasExtraRecreadorView() {
   const totales = data?.totales ?? { ordinarias: 0, recargo_nocturno: 0, extra_ordinaria: 0, extra_festiva: 0 }
 
   return (
-    <div className="space-y-4">
+    <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
+      <ExecutivePageHeader
+        title="Mis Horas Extras"
+        subtitle="Consulta tus horas ordinarias, recargos y extras del periodo."
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+      />
+      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-4 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
       {error && (
         <AlertBanner tone="error" title="No se pudieron cargar tus horas extra" onRetry={fetchData}>
           {error}
@@ -191,6 +198,8 @@ export default function HorasExtraRecreadorView() {
             })}
           </div>
         )}
+      </div>
+
       </div>
 
       {diaSeleccionado && (

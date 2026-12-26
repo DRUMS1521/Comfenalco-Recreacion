@@ -4,6 +4,7 @@ import SolicitudDetailModal from './SolicitudDetailModal'
 import { formatHora } from '../utils/timeFormat'
 import LazyFallback from './ui/LazyFallback'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 
 const SolicitudModal = lazy(() => import('./SolicitudModal'))
 
@@ -65,22 +66,22 @@ export default function PromotorDashboard() {
   }
 
   return (
-    <div className="space-y-5">
-
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-ink-400">
-            {solicitudes.length} solicitud{solicitudes.length !== 1 ? 'es' : ''} en total
-          </p>
-        </div>
-        <button onClick={() => setShowNueva(true)} className="btn-primary">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-          </svg>
-          Nueva Solicitud
-        </button>
-      </div>
+    <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
+      <ExecutivePageHeader
+        title="Mis Solicitudes"
+        subtitle={`${solicitudes.length} solicitud${solicitudes.length !== 1 ? 'es' : ''} en total`}
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+        actions={(
+          <button
+            type="button"
+            onClick={() => setShowNueva(true)}
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#16A34A] hover:bg-[#1A6B3A] px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white"
+          >
+            + Nueva Solicitud
+          </button>
+        )}
+      />
+      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-5 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
 
       {/* Botones de estado filtrables */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
@@ -263,6 +264,8 @@ export default function PromotorDashboard() {
       )}
 
       {/* Modal nueva solicitud */}
+      </div>
+
       {showNueva && (
         <Suspense fallback={<LazyFallback fullScreen label="Cargando formulario…" />}>
           <SolicitudModal

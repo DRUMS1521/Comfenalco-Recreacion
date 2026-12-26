@@ -3,6 +3,7 @@ import api from '../services/api'
 import AlertBanner from './ui/AlertBanner'
 import ModalOverlay from './ui/ModalOverlay'
 import { getErrorMessage } from '../utils/apiError'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 
 function fmtFecha(valor) {
   if (!valor) return '—'
@@ -86,28 +87,26 @@ export default function McpAdminView() {
 
   return (
     <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]" data-testid="mcp-admin">
-      <header className="bg-[#0F172A] text-white px-3 sm:px-6 pt-4 pb-12 sm:pt-6 sm:pb-16">
-        <div className="max-w-6xl 2xl:max-w-7xl mx-auto">
-          <p className="text-xs sm:text-sm text-slate-300">Administración exclusiva de Super Admin</p>
-          <h1 className="text-xl sm:text-3xl font-bold tracking-tight mt-1">MCP / IA</h1>
-          <p className="text-xs text-slate-400 mt-2">
-            Solo el Super Admin crea, rota o revoca tokens y habilita el acceso MCP por rol.
-          </p>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mt-5">
-            {[
-              { label: 'MCPs activos', value: kpis.mcps_activos ?? 0 },
-              { label: 'Roles habilitados', value: kpis.roles_habilitados ?? 0 },
-              { label: 'Llamadas totales', value: kpis.llamadas_totales ?? 0 },
-              { label: 'Servidor /mcp', value: kpis.servidor === 'activo' ? 'Activo' : 'Cerrado' },
-            ].map((k) => (
-              <div key={k.label} className="rounded-md border border-white/10 bg-white/5 px-3 py-2.5">
-                <p className="text-[10px] uppercase tracking-wider text-slate-400">{k.label}</p>
-                <p className="text-lg sm:text-2xl font-bold mt-0.5">{k.value}</p>
-              </div>
-            ))}
-          </div>
+      <ExecutivePageHeader
+        kicker="Administración exclusiva de Super Admin"
+        title="MCP / IA"
+        subtitle="Solo el Super Admin crea, rota o revoca tokens y habilita el acceso MCP por rol."
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+      >
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+          {[
+            { label: 'MCPs activos', value: kpis.mcps_activos ?? 0 },
+            { label: 'Roles habilitados', value: kpis.roles_habilitados ?? 0 },
+            { label: 'Llamadas totales', value: kpis.llamadas_totales ?? 0 },
+            { label: 'Servidor /mcp', value: kpis.servidor === 'activo' ? 'Activo' : 'Cerrado' },
+          ].map((k) => (
+            <div key={k.label} className="rounded-md border border-white/10 bg-white/5 px-3 py-2.5">
+              <p className="text-[10px] uppercase tracking-wider text-slate-400">{k.label}</p>
+              <p className="text-lg sm:text-2xl font-bold mt-0.5">{k.value}</p>
+            </div>
+          ))}
         </div>
-      </header>
+      </ExecutivePageHeader>
 
       <div className="max-w-6xl 2xl:max-w-7xl mx-auto px-3 sm:px-6 -mt-6 pb-10 space-y-4">
         {error && <AlertBanner type="error">{error}</AlertBanner>}

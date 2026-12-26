@@ -9,6 +9,7 @@ import ModalOverlay from './ui/ModalOverlay'
 import AlertBanner from './ui/AlertBanner'
 import { SkeletonList } from './ui/Skeleton'
 import CalendarioRangoPopover from './historial/CalendarioRangoPopover'
+import ExecutivePageHeader from './ui/ExecutivePageHeader'
 
 const PAGE_SIZE = 25
 
@@ -360,14 +361,15 @@ export default function HistorialSolicitudesView({ vistaEstado, navegar }) {
   ), [pagina, page, totalPages])
 
   return (
-    <div className="view-enter" data-testid="historial-view">
-      <div className="px-4 sm:px-6 pt-5 pb-4">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#16A34A]">Control y auditoría</p>
-        <h1 className="text-2xl font-bold text-[#0F172A] mt-1">Historial de Solicitudes</h1>
-        <p className="text-sm text-[#64748B] mt-1">Consulta el detalle completo y la línea de tiempo de cada actividad.</p>
-      </div>
+    <div className="view-enter bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]" data-testid="historial-view">
+      <ExecutivePageHeader
+        kicker="Control y auditoría"
+        title="Historial de Solicitudes"
+        subtitle="Consulta el detalle completo y la línea de tiempo de cada actividad."
+        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+      />
 
-      <div className="px-4 sm:px-6 pb-6 space-y-4">
+      <div className="relative z-10 max-w-6xl 2xl:max-w-7xl mx-auto px-3 sm:px-6 -mt-8 sm:-mt-10 pb-6 space-y-4">
         <section className="bg-white border border-[#E5E7EB] rounded-xl p-3 sm:p-4 space-y-3">
           <div className="relative">
             <input
