@@ -109,14 +109,87 @@ export function textoSobreTipo(tipo) {
   return contrasteOscuro >= contrasteBlanco ? '#0F172A' : '#FFFFFF'
 }
 
-export function estiloTarjetaTipo(tipo) {
-  const fondo = colorTipo(tipo)
-  const color = textoSobreTipo(tipo)
-  return {
-    backgroundColor: fondo,
-    color,
-    borderColor: fondo,
+export const COLOR_CALENDARIO_TURISMO = '#FBCFE8'
+export const TEXTO_CALENDARIO_TURISMO = '#831843'
+export const COLOR_CALENDARIO_PERMISO = '#FACC15'
+export const TEXTO_CALENDARIO_PERMISO = '#422006'
+export const COLOR_CALENDARIO_MUNICIPIO = '#A21CAF'
+export const TEXTO_CALENDARIO_MUNICIPIO = '#FFFFFF'
+
+function normalizarOrigen(valor) {
+  return String(valor || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+}
+
+function contieneTurismo(valor) {
+  return normalizarOrigen(valor).includes('TURISMO')
+}
+
+function esTextoPermiso(valor) {
+  const texto = normalizarOrigen(valor)
+  if (!texto) return false
+  const limpio = texto.replace(/\bPERMISO DE USO\b/g, ' ')
+  return /\bPERMISOS?\b/.test(limpio)
+}
+
+export function esViajeMunicipio(evento) {
+  const ciudad = normalizarOrigen(evento?.ciudad)
+  return Boolean(ciudad) && ciudad !== 'IBAGUE'
+}
+
+export function origenCalendario(evento) {
+  if (!evento) return null
+  if (['permiso', 'turismo', 'municipio'].includes(evento.origen_calendario)) {
+    return evento.origen_calendario
   }
+  if (
+    esTextoPermiso(evento.tipo_servicio)
+    || esTextoPermiso(evento.empresa)
+    || esTextoPermiso(evento.observaciones)
+    || esTextoPermiso(evento.categoria_origen_motivo)
+  ) {
+    return 'permiso'
+  }
+  if (
+    contieneTurismo(evento.empresa)
+    || contieneTurismo(evento.contacto)
+    || contieneTurismo(evento.direccion)
+    || contieneTurismo(evento.observaciones)
+    || contieneTurismo(evento.user_cargo)
+    || contieneTurismo(evento.user_empresa)
+  ) {
+    return 'turismo'
+  }
+  if (esViajeMunicipio(evento)) return 'municipio'
+  return null
+}
+
+export function estiloCalendario(evento) {
+  const origen = origenCalendario(evento)
+  if (origen === 'permiso') {
+    return {
+      backgroundColor: COLOR_CALENDARIO_PERMISO,
+      color: TEXTO_CALENDARIO_PERMISO,
+      borderColor: '#CA8A04',
+    }
+  }
+  if (origen === 'turismo') {
+    return {
+      backgroundColor: COLOR_CALENDARIO_TURISMO,
+      color: TEXTO_CALENDARIO_TURISMO,
+      borderColor: '#F472B6',
+    }
+  }
+  if (origen === 'municipio') {
+    return {
+      backgroundColor: COLOR_CALENDARIO_MUNICIPIO,
+      color: TEXTO_CALENDARIO_MUNICIPIO,
+      borderColor: COLOR_CALENDARIO_MUNICIPIO,
+    }
+  }
+  return null
 }
 
 export function opcionesTipoServicio(actual) {

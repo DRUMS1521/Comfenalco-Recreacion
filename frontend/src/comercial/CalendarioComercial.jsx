@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import { formatHora } from '../utils/timeFormat'
-import { ESTADOS, colorTipo, estiloTarjetaTipo } from './constants'
+import { ESTADOS, estiloCalendario, origenCalendario } from './constants'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
 import CalendarioDetalleModal, {
@@ -104,13 +104,15 @@ function claveFecha(evento) {
 function ChipEvento({ evento, onOpen }) {
   const st = evento.interno ? 'interno' : evento.estado
   const cfg = ESTADOS[st] || ESTADOS.pendiente
-  const acento = colorTipo(evento.tipo_servicio)
+  const origen = origenCalendario(evento)
+  const estilo = estiloCalendario(evento)
   return (
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); onOpen(evento) }}
-      className={`block w-full truncate text-left text-[10px] leading-tight px-1 py-0.5 rounded mt-0.5 border-l-[3px] ${cfg.chip}`}
-      style={{ borderLeftColor: acento }}
+      data-origen={origen || 'normal'}
+      className={`block w-full truncate text-left text-[10px] leading-tight px-1 py-0.5 rounded mt-0.5 ${estilo ? '' : cfg.chip}`}
+      style={estilo || undefined}
       title={`${formatHora(evento.hora_inicio)} ${evento.empresa}${evento.tipo_servicio ? ` · ${evento.tipo_servicio}` : ''}`}
     >
       {formatHora(evento.hora_inicio)} {evento.empresa}
@@ -122,21 +124,24 @@ function TarjetaEvento({ evento, onOpen, compact = false }) {
   const st = evento.interno ? 'interno' : evento.estado
   const cfg = ESTADOS[st] || ESTADOS.pendiente
   const recreador = nombresRecreadoresEvento(evento)
-  const estilo = estiloTarjetaTipo(evento.tipo_servicio)
+  const origen = origenCalendario(evento)
+  const estilo = estiloCalendario(evento)
   if (compact) {
     return (
       <button
         type="button"
         onClick={() => onOpen(evento)}
         data-testid="tarjeta-evento-comercial"
-        data-tipo={evento.tipo_servicio || ''}
-        className="w-full text-left rounded-md border p-2 transition-[filter] hover:brightness-110"
-        style={estilo}
+        data-origen={origen || 'normal'}
+        className={`w-full text-left rounded-md border p-2 transition-colors ${
+          estilo ? '' : 'border-[#E5E7EB] bg-white hover:border-[#1A6B3A]'
+        }`}
+        style={estilo || undefined}
       >
-        <p className="text-[11px] font-semibold opacity-90">{formatHora(evento.hora_inicio)}</p>
-        <p className="text-xs font-semibold truncate" title={evento.empresa}>{evento.empresa}</p>
-        <p className="text-[11px] truncate opacity-80">{evento.tipo_servicio}</p>
-        <p className="text-[11px] truncate opacity-80">{recreador || 'Sin recreador'}</p>
+        <p className={`text-[11px] font-semibold ${estilo ? 'opacity-90' : 'text-[#1A6B3A]'}`}>{formatHora(evento.hora_inicio)}</p>
+        <p className={`text-xs font-semibold truncate ${estilo ? '' : 'text-[#0F172A]'}`} title={evento.empresa}>{evento.empresa}</p>
+        <p className={`text-[11px] truncate ${estilo ? 'opacity-80' : 'text-ink-500'}`}>{evento.tipo_servicio}</p>
+        <p className={`text-[11px] truncate ${estilo ? 'opacity-80' : 'text-ink-500'}`}>{recreador || 'Sin recreador'}</p>
       </button>
     )
   }
@@ -145,14 +150,16 @@ function TarjetaEvento({ evento, onOpen, compact = false }) {
       type="button"
       onClick={() => onOpen(evento)}
       data-testid="tarjeta-evento-comercial"
-      data-tipo={evento.tipo_servicio || ''}
-      className="w-full text-left rounded-md border p-3 transition-[filter] hover:brightness-110"
-      style={estilo}
+      data-origen={origen || 'normal'}
+      className={`w-full text-left rounded-md border p-3 transition-colors ${
+        estilo ? '' : 'border-[#E5E7EB] bg-white hover:border-[#1A6B3A]'
+      }`}
+      style={estilo || undefined}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-sm font-semibold break-words">{evento.empresa}</p>
-          <p className="text-xs mt-0.5 opacity-80">
+          <p className={`text-sm font-semibold break-words ${estilo ? '' : 'text-[#0F172A]'}`}>{evento.empresa}</p>
+          <p className={`text-xs mt-0.5 ${estilo ? 'opacity-80' : 'text-ink-500'}`}>
             {formatHora(evento.hora_inicio)}
             {evento.hora_fin ? ` – ${formatHora(evento.hora_fin)}` : ''}
             {evento.tipo_servicio ? ` · ${evento.tipo_servicio}` : ''}
@@ -162,10 +169,10 @@ function TarjetaEvento({ evento, onOpen, compact = false }) {
           {evento.interno ? 'Interno' : (cfg.label || evento.estado)}
         </span>
       </div>
-      <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs opacity-90">
-        <p className="break-words"><span className="font-semibold opacity-80">Recreador: </span>{recreador || 'Sin asignar'}</p>
-        <p className="break-words"><span className="font-semibold opacity-80">Promotor: </span>{nombrePromotorEvento(evento) || '—'}</p>
-        <p className="break-words sm:col-span-2"><span className="font-semibold opacity-80">Dirección: </span>{evento.direccion || '—'}</p>
+      <div className={`mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs ${estilo ? 'opacity-90' : 'text-ink-600'}`}>
+        <p className="break-words"><span className={`font-semibold ${estilo ? 'opacity-80' : 'text-ink-400'}`}>Recreador: </span>{recreador || 'Sin asignar'}</p>
+        <p className="break-words"><span className={`font-semibold ${estilo ? 'opacity-80' : 'text-ink-400'}`}>Promotor: </span>{nombrePromotorEvento(evento) || '—'}</p>
+        <p className="break-words sm:col-span-2"><span className={`font-semibold ${estilo ? 'opacity-80' : 'text-ink-400'}`}>Dirección: </span>{evento.direccion || '—'}</p>
       </div>
     </button>
   )

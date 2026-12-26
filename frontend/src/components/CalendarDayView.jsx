@@ -20,7 +20,7 @@ import {
   ymdBogota,
   ymdLocal,
 } from './calendar/calendarioDia'
-import { colorTipo } from '../comercial/constants'
+import { estiloCalendario, origenCalendario } from '../comercial/constants'
 
 function BandaRecreadores({ evento, puedeAsignar, onAsignar, onVerDetalle }) {
   const cobertura = coberturaRecreadores(evento)
@@ -123,8 +123,12 @@ function TarjetaTimeline({
     && new Date() > new Date(`${String(evento.fecha_evento).slice(0, 10)}T${evento.hora_fin}:00`),
   )
 
-  const cardCls = enCurso
-    ? 'bg-[#1A6B3A] border-[#14532D] text-white shadow-md'
+  const origen = origenCalendario(evento)
+  const estiloOrigen = estiloCalendario(evento)
+  const cardCls = estiloOrigen
+    ? 'shadow-sm'
+    : enCurso
+      ? 'bg-[#1A6B3A] border-[#14532D] text-white shadow-md'
       : sinRec
         ? 'bg-[#FEF2F2] border-[#FECACA]'
         : 'bg-white border-[#E5E7EB]'
@@ -144,9 +148,9 @@ function TarjetaTimeline({
       </div>
       <article
         data-testid="tarjeta-evento-dia"
-        data-tipo={evento.tipo_servicio || ''}
-        className={`mb-3 min-w-0 rounded-xl border p-3 border-l-4 ${cardCls}`}
-        style={{ borderLeftColor: colorTipo(evento.tipo_servicio) }}
+        data-origen={origen || 'normal'}
+        className={`mb-3 min-w-0 rounded-xl border p-3 ${cardCls}`}
+        style={estiloOrigen || undefined}
       >
         <button
           type="button"
@@ -155,22 +159,22 @@ function TarjetaTimeline({
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <h4 className={`text-sm font-bold leading-snug break-words ${enCurso ? 'text-white' : 'text-[#0F172A]'}`}>
+              <h4 className={`text-sm font-bold leading-snug break-words ${estiloOrigen ? '' : enCurso ? 'text-white' : 'text-[#0F172A]'}`}>
                 {nombreEmpresaSinNit(evento.empresa)}
               </h4>
-              <p className={`mt-0.5 text-xs break-words ${enCurso ? 'text-emerald-100' : 'text-ink-500'}`}>
+              <p className={`mt-0.5 text-xs break-words ${estiloOrigen ? 'opacity-80' : enCurso ? 'text-emerald-100' : 'text-ink-500'}`}>
                 {evento.tipo_servicio}
                 {evento.hora_inicio && evento.hora_fin
                   ? ` · ${formatHora(evento.hora_inicio)} – ${formatHora(evento.hora_fin)}`
                   : ''}
               </p>
               {mostrarJornadaRecreador && textoJornadaOperativa(evento) && (
-                <p className={`mt-0.5 text-[10px] break-words ${enCurso ? 'text-emerald-100' : 'text-ink-400'}`}>
+                <p className={`mt-0.5 text-[10px] break-words ${estiloOrigen ? 'opacity-80' : enCurso ? 'text-emerald-100' : 'text-ink-400'}`}>
                   {textoJornadaOperativa(evento)}
                 </p>
               )}
               {(evento.ciudad || evento.direccion) && (
-                <p className={`mt-1 text-[11px] break-words ${enCurso ? 'text-emerald-100' : 'text-ink-400'}`}>
+                <p className={`mt-1 text-[11px] break-words ${estiloOrigen ? 'opacity-80' : enCurso ? 'text-emerald-100' : 'text-ink-400'}`}>
                   {evento.ciudad || evento.direccion}
                 </p>
               )}

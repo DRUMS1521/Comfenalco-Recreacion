@@ -30,6 +30,7 @@ from app.core.roles import (
     es_jefe_mercadeo,
     es_promotor_comercial,
 )
+from app.core.origen_calendario import origen_calendario
 from app.core.tipos_actividad import catalogo_tipos_actividad
 from app.models.empresa import Empresa
 from app.models.solicitud import Solicitud, SolicitudEvento
@@ -1006,6 +1007,10 @@ def calendario_comercial(
             "user_id": s.user_id,
             "user_full_name": creador.full_name if creador else None,
             "user_username": creador.username if creador else None,
+            "user_cargo": creador.cargo if creador else None,
+            "user_empresa": creador.empresa if creador else None,
+            "categoria_origen_motivo": s.categoria_origen_motivo,
+            "origen_calendario": origen_calendario(s, creador),
         })
     return items
 
