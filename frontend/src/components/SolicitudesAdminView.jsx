@@ -431,7 +431,6 @@ export default function SolicitudesAdminView({
       <ExecutivePageHeader
         title="Solicitudes"
         subtitle="Aprueba, programa y asigna recreadores a cada actividad solicitada."
-        greeting={greeting}
         maxWidthClass="max-w-6xl 2xl:max-w-7xl"
         actions={(
           <>
