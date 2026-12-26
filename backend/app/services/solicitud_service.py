@@ -27,6 +27,7 @@ from app.core.estados import (
     ACCION_REPROGRAMACION_RECHAZADA_RECREACION,
     ACCION_HORARIO_RECREADOR_AJUSTADO,
 )
+from app.core.origen_calendario import origen_calendario
 from app.services.email_service import send_solicitud_email
 from app.services.horas_utils import (
     LIMITE_HORAS_SEMANALES,
@@ -96,6 +97,8 @@ def _enrich(
         data.user_full_name = creator.full_name
         data.user_empresa = creator.empresa
         data.user_email = creator.email
+        data.user_cargo = creator.cargo
+    data.origen_calendario = origen_calendario(sol, creator)
 
     # Recreador primario (backwards compat)
     if sol.recreador_id:
@@ -304,10 +307,20 @@ def excluir_administrativas(query, incluir_administrativo: bool = False):
     """
     if incluir_administrativo:
         return query
+    # Los permisos del cronograma quedan clasificados como administrativos,
+    # pero el calendario debe poder pintarlos de amarillo.
+    permiso = or_(
+        Solicitud.tipo_servicio.ilike("permiso%"),
+        Solicitud.empresa.ilike("permiso%"),
+        Solicitud.observaciones.ilike("permiso%"),
+        Solicitud.observaciones.ilike("%] permiso%"),
+        Solicitud.observaciones.ilike("%]PERMISO%"),
+    )
     return query.filter(
         or_(
             Solicitud.categoria_origen.is_(None),
             Solicitud.categoria_origen != "administrativo",
+            permiso,
         )
     )
 

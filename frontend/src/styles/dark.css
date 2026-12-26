@@ -769,3 +769,17 @@ html.dark .acento-verde { border-left-color: #22C55E; }
 html.dark .acento-ambar { border-left-color: #F59E0B; }
 html.dark .acento-coral { border-left-color: #FB7185; }
 html.dark .acento-azul { border-left-color: #34D399; }
+
+/* Las cajas blancas dentro del gradiente no deben oscurecerse. */
+html.dark [data-origen="permiso"] .cal-caja-clara,
+html.dark [data-origen="turismo"] .cal-caja-clara,
+html.dark [data-origen="municipio"] .cal-caja-clara {
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+}
+html.dark [data-origen="permiso"] .cal-badge-origen,
+html.dark [data-origen="turismo"] .cal-badge-origen,
+html.dark [data-origen="municipio"] .cal-badge-origen {
+  background-color: rgba(255, 255, 255, 0.2) !important;
+  color: #FFFFFF !important;
+}

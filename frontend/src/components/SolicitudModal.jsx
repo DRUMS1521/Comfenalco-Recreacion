@@ -9,18 +9,9 @@ import { isFormDirty } from './ui/useModalDismiss'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
 import useAuth from '../hooks/useAuth'
 import { puedeVerDetalleEmpresas } from '../utils/empresa'
+import { opcionesTipoServicio } from '../comercial/constants'
 
 const TIPOS_PUBLICO = ['Infantil', 'Adultos', 'Adulto Mayor', 'Mixto', 'Juvenil', 'Empresarial']
-const TIPOS_SERVICIO = [
-  'Pausa Activa',
-  'Cardio Rumba',
-  'Recreación Corporativa',
-  'Carrera de Observación',
-  'Dance Ball Fit',
-  'Rumba Kids',
-  'Rumba Dorada',
-  'Otro',
-]
 
 const initialForm = {
   empresa: '',
@@ -464,7 +455,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
             <Field label="Tipo de servicio" required error={errors.tipo_servicio}>
               <select name="tipo_servicio" value={form.tipo_servicio} onChange={handleChange} className={inputCls('tipo_servicio')}>
                 <option value="">Seleccionar...</option>
-                {TIPOS_SERVICIO.map((t) => <option key={t} value={t}>{t}</option>)}
+                {opcionesTipoServicio(form.tipo_servicio).map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </Field>
 

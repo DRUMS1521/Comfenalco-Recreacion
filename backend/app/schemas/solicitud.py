@@ -353,6 +353,9 @@ class SolicitudResponse(BaseModel):
     user_full_name: Optional[str] = None
     user_empresa: Optional[str] = None
     user_email: Optional[str] = None
+    user_cargo: Optional[str] = None
+    # permiso | turismo | municipio | None. Lo usa el calendario; no altera el flujo.
+    origen_calendario: Optional[str] = None
     recreador_id: Optional[int] = None
     recreador_username: Optional[str] = None
     recreador_full_name: Optional[str] = None

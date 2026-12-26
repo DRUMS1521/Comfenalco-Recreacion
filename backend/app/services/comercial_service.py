@@ -30,6 +30,8 @@ from app.core.roles import (
     es_jefe_mercadeo,
     es_promotor_comercial,
 )
+from app.core.origen_calendario import origen_calendario
+from app.core.tipos_actividad import catalogo_tipos_actividad
 from app.models.empresa import Empresa
 from app.models.solicitud import Solicitud, SolicitudEvento
 from app.models.user import User
@@ -512,18 +514,11 @@ def catalogos_comerciales(db: Session, user: User) -> Dict[str, Any]:
         promotores = [p for p in promotores if p.id == user.id]
         gestores = [g for g in gestores if g.id == user.gestor_id]
     empresas = db.query(Empresa).order_by(Empresa.nombre).all()
-    tipos = [
+    tipos = catalogo_tipos_actividad(
         r[0]
         for r in db.query(Solicitud.tipo_servicio).distinct().all()
         if r[0]
-    ]
-    tipos_base = [
-        "Pausa Activa", "Cardio Rumba", "Recreación Corporativa",
-        "Carrera de Observación", "Dance Ball Fit", "Rumba Kids", "Rumba Dorada",
-    ]
-    for t in tipos_base:
-        if t not in tipos:
-            tipos.append(t)
+    )
     return {
         "gestores": [
             {
@@ -1012,6 +1007,10 @@ def calendario_comercial(
             "user_id": s.user_id,
             "user_full_name": creador.full_name if creador else None,
             "user_username": creador.username if creador else None,
+            "user_cargo": creador.cargo if creador else None,
+            "user_empresa": creador.empresa if creador else None,
+            "categoria_origen_motivo": s.categoria_origen_motivo,
+            "origen_calendario": origen_calendario(s, creador),
         })
     return items
 

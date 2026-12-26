@@ -5,6 +5,7 @@ import { nombreEmpresaSinNit } from '../utils/empresa'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
+import { TEXTO_SECUNDARIO_CALENDARIO, estiloCalendario, origenCalendario } from '../comercial/constants'
 
 const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 const MESES = [
@@ -30,15 +31,23 @@ function EventChip({ evento, isAdmin, isSelected }) {
       ? `@${evento.recreador_username}`
       : null
 
+  const origen = origenCalendario(evento)
+  const estilo = isSelected ? undefined : estiloCalendario(evento)
   return (
-    <div className={`w-full text-left px-1 py-0.5 rounded text-[10px] leading-tight truncate
+    <div
+      data-origen={origen || 'normal'}
+      className={`w-full text-left px-1 py-0.5 rounded border text-[10px] leading-tight truncate
       ${isSelected
-        ? 'bg-white/20 text-white'
-        : 'bg-primary-800 text-white'}`}
+        ? 'border-transparent bg-white/20 text-white'
+        : estilo ? 'text-white' : 'border-[#E2E8F0] bg-white text-[#0F172A]'}`}
+      style={estilo || undefined}
     >
       <span className="font-semibold truncate block">{empresa}</span>
       {isAdmin && recreador && (
-        <span className={`truncate block ${isSelected ? 'text-white/80' : 'text-primary-200'}`}>
+        <span
+          className={`truncate block ${isSelected ? 'text-white/80' : estilo ? '' : 'text-ink-500'}`}
+          style={!isSelected && estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
+        >
           {recreador}
         </span>
       )}

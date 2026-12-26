@@ -20,13 +20,18 @@ import {
   ymdBogota,
   ymdLocal,
 } from './calendar/calendarioDia'
+import { ETIQUETA_CALENDARIO, acentoCalendario, estiloCalendario, origenCalendario, TEXTO_SECUNDARIO_CALENDARIO } from '../comercial/constants'
 
-function BandaRecreadores({ evento, puedeAsignar, onAsignar, onVerDetalle }) {
+function BandaRecreadores({ evento, puedeAsignar, onAsignar, onVerDetalle, origen }) {
   const cobertura = coberturaRecreadores(evento)
   const incompleta = !cobertura.completa
-  const tono = incompleta
-    ? 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
-    : 'bg-[#ECFDF5] border-[#BBF7D0] text-[#14532D]'
+  const cajaClara = Boolean(origen)
+  const tono = cajaClara
+    ? 'cal-caja-clara border-white'
+    : incompleta
+      ? 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
+      : 'bg-[#ECFDF5] border-[#BBF7D0] text-[#14532D]'
+  const avatar = cajaClara ? acentoCalendario(origen) : '#1A6B3A'
 
   return (
     <div
@@ -34,7 +39,7 @@ function BandaRecreadores({ evento, puedeAsignar, onAsignar, onVerDetalle }) {
       className={`mt-2.5 rounded-lg border px-2.5 py-2 ${tono}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-[10px] font-bold uppercase tracking-wider">
+        <p className={`text-[10px] font-bold uppercase tracking-wider ${cajaClara ? 'text-[#0F172A]' : ''}`}>
           {cobertura.etiqueta}
         </p>
         {incompleta && puedeAsignar && onAsignar && (
@@ -67,7 +72,10 @@ function BandaRecreadores({ evento, puedeAsignar, onAsignar, onVerDetalle }) {
         <ul className="mt-1.5 space-y-1.5">
           {cobertura.recreadores.map((rec) => (
             <li key={rec.id || rec.nombre} className="flex items-center gap-2 min-w-0">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1A6B3A] text-[10px] font-bold text-white">
+              <span
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                style={{ backgroundColor: avatar }}
+              >
                 {inicialesNombre(rec.nombre)}
               </span>
               <span className="min-w-0 text-sm font-bold leading-tight text-[#0F172A] break-words">
@@ -122,11 +130,15 @@ function TarjetaTimeline({
     && new Date() > new Date(`${String(evento.fecha_evento).slice(0, 10)}T${evento.hora_fin}:00`),
   )
 
-  const cardCls = enCurso
-    ? 'bg-[#1A6B3A] border-[#14532D] text-white shadow-md'
+  const origen = origenCalendario(evento)
+  const estiloOrigen = estiloCalendario(evento)
+  const cardCls = estiloOrigen
+    ? ''
+    : enCurso
+      ? 'bg-[#1A6B3A] border-[#14532D] text-white shadow-md'
       : sinRec
         ? 'bg-[#FEF2F2] border-[#FECACA]'
-        : 'bg-white border-[#E5E7EB]'
+        : 'bg-white border-[#E2E8F0]'
 
   return (
     <div className="grid grid-cols-[52px_16px_minmax(0,1fr)] gap-x-2 sm:grid-cols-[64px_18px_minmax(0,1fr)]">
@@ -143,7 +155,9 @@ function TarjetaTimeline({
       </div>
       <article
         data-testid="tarjeta-evento-dia"
+        data-origen={origen || 'normal'}
         className={`mb-3 min-w-0 rounded-xl border p-3 ${cardCls}`}
+        style={estiloOrigen || undefined}
       >
         <button
           type="button"
@@ -152,43 +166,65 @@ function TarjetaTimeline({
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <h4 className={`text-sm font-bold leading-snug break-words ${enCurso ? 'text-white' : 'text-[#0F172A]'}`}>
-                {nombreEmpresaSinNit(evento.empresa)}
-              </h4>
-              <p className={`mt-0.5 text-xs break-words ${enCurso ? 'text-emerald-100' : 'text-ink-500'}`}>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h4 className={`text-sm font-bold leading-snug break-words ${estiloOrigen ? 'text-white' : enCurso ? 'text-white' : 'text-[#0F172A]'}`}>
+                  {nombreEmpresaSinNit(evento.empresa)}
+                </h4>
+                {origen && ETIQUETA_CALENDARIO[origen] && (
+                  <span className="cal-badge-origen rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide">
+                    {ETIQUETA_CALENDARIO[origen]}
+                  </span>
+                )}
+              </div>
+              <p
+                className={`mt-0.5 text-xs break-words ${estiloOrigen ? '' : enCurso ? 'text-emerald-100' : 'text-ink-500'}`}
+                style={estiloOrigen ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
+              >
                 {evento.tipo_servicio}
                 {evento.hora_inicio && evento.hora_fin
                   ? ` · ${formatHora(evento.hora_inicio)} – ${formatHora(evento.hora_fin)}`
                   : ''}
               </p>
               {mostrarJornadaRecreador && textoJornadaOperativa(evento) && (
-                <p className={`mt-0.5 text-[10px] break-words ${enCurso ? 'text-emerald-100' : 'text-ink-400'}`}>
+                <p
+                  className={`mt-0.5 text-[10px] break-words ${estiloOrigen ? '' : enCurso ? 'text-emerald-100' : 'text-ink-400'}`}
+                  style={estiloOrigen ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
+                >
                   {textoJornadaOperativa(evento)}
                 </p>
               )}
               {(evento.ciudad || evento.direccion) && (
-                <p className={`mt-1 text-[11px] break-words ${enCurso ? 'text-emerald-100' : 'text-ink-400'}`}>
+                <p
+                  className={`mt-1 text-[11px] break-words ${estiloOrigen ? '' : enCurso ? 'text-emerald-100' : 'text-ink-400'}`}
+                  style={estiloOrigen ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
+                >
                   {evento.ciudad || evento.direccion}
                 </p>
               )}
             </div>
             <span
               className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                enCurso
-                  ? 'bg-white/15 text-white'
-                  : estado === 'finalizada'
-                    ? 'bg-[#ECFDF5] text-[#166534]'
-                    : sinRec
-                      ? 'bg-[#FEF2F2] text-[#B91C1C]'
-                      : 'bg-[#F0FDF4] text-[#166534]'
+                estiloOrigen
+                  ? 'cal-caja-clara'
+                  : enCurso
+                    ? 'bg-white/15 text-white'
+                    : estado === 'finalizada'
+                      ? 'bg-[#ECFDF5] text-[#166534]'
+                      : sinRec
+                        ? 'bg-[#FEF2F2] text-[#B91C1C]'
+                        : 'bg-[#F0FDF4] text-[#166534]'
               }`}
+              style={estiloOrigen ? {
+                backgroundColor: '#FFFFFF',
+                color: estado === 'finalizada' ? '#166534' : sinRec ? '#B91C1C' : enCurso ? '#1A6B3A' : '#166534',
+              } : undefined}
             >
               {enCurso ? '● En curso' : estado === 'finalizada' ? 'Finalizada' : sinRec ? 'Sin recreadores' : 'Programada'}
             </span>
           </div>
         </button>
 
-        {enCurso ? (
+        {enCurso && !estiloOrigen ? (
           <div data-testid="banda-recreador" className="mt-2.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-2">
             <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-100">
               {coberturaRecreadores(evento).etiqueta}
@@ -216,6 +252,7 @@ function TarjetaTimeline({
             puedeAsignar={puedeAsignar}
             onAsignar={onAsignar}
             onVerDetalle={onVerDetalle}
+            origen={origen}
           />
         )}
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import { formatHora } from '../utils/timeFormat'
-import { ESTADOS } from './constants'
+import { ESTADOS, ETIQUETA_CALENDARIO, GRADIENTE_CALENDARIO_MUNICIPIO, GRADIENTE_CALENDARIO_PERMISO, GRADIENTE_CALENDARIO_TURISMO, TEXTO_SECUNDARIO_CALENDARIO, estiloCalendario, origenCalendario } from './constants'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
 import CalendarioDetalleModal, {
@@ -102,14 +102,16 @@ function claveFecha(evento) {
 }
 
 function ChipEvento({ evento, onOpen }) {
-  const st = evento.interno ? 'interno' : evento.estado
-  const cfg = ESTADOS[st] || ESTADOS.pendiente
+  const origen = origenCalendario(evento)
+  const estilo = estiloCalendario(evento)
   return (
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); onOpen(evento) }}
-      className={`block w-full truncate text-left text-[10px] leading-tight px-1 py-0.5 rounded mt-0.5 ${cfg.chip}`}
-      title={`${formatHora(evento.hora_inicio)} ${evento.empresa}`}
+      data-origen={origen || 'normal'}
+      className={`block w-full truncate text-left text-[10px] leading-tight px-1 py-0.5 rounded border mt-0.5 ${estilo ? 'text-white' : 'border-[#E2E8F0] bg-white text-[#0F172A]'}`}
+      style={estilo || undefined}
+      title={`${formatHora(evento.hora_inicio)} ${evento.empresa}${evento.tipo_servicio ? ` · ${evento.tipo_servicio}` : ''}`}
     >
       {formatHora(evento.hora_inicio)} {evento.empresa}
     </button>
@@ -120,17 +122,27 @@ function TarjetaEvento({ evento, onOpen, compact = false }) {
   const st = evento.interno ? 'interno' : evento.estado
   const cfg = ESTADOS[st] || ESTADOS.pendiente
   const recreador = nombresRecreadoresEvento(evento)
+  const origen = origenCalendario(evento)
+  const estilo = estiloCalendario(evento)
   if (compact) {
     return (
       <button
         type="button"
         onClick={() => onOpen(evento)}
-        className="w-full text-left rounded-md border border-[#E5E7EB] bg-white hover:border-[#1A6B3A] p-2 transition-colors"
+        data-testid="tarjeta-evento-comercial"
+        data-origen={origen || 'normal'}
+        className={`w-full text-left rounded-md border p-2 transition-colors ${
+          estilo ? 'text-white' : 'border-[#E2E8F0] bg-white hover:border-[#1A6B3A]'
+        }`}
+        style={estilo || undefined}
       >
-        <p className="text-[11px] font-semibold text-[#1A6B3A]">{formatHora(evento.hora_inicio)}</p>
-        <p className="text-xs font-semibold text-[#0F172A] truncate" title={evento.empresa}>{evento.empresa}</p>
-        <p className="text-[11px] text-ink-500 truncate">{evento.tipo_servicio}</p>
-        <p className="text-[11px] text-ink-500 truncate">{recreador || 'Sin recreador'}</p>
+        <p
+          className={`text-[11px] font-semibold ${estilo ? '' : 'text-[#1A6B3A]'}`}
+          style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
+        >{formatHora(evento.hora_inicio)}</p>
+        <p className={`text-xs font-semibold truncate ${estilo ? 'text-white' : 'text-[#0F172A]'}`} title={evento.empresa}>{evento.empresa}</p>
+        <p className={`text-[11px] truncate ${estilo ? '' : 'text-ink-500'}`} style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}>{evento.tipo_servicio}</p>
+        <p className={`text-[11px] truncate ${estilo ? '' : 'text-ink-500'}`} style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}>{recreador || 'Sin recreador'}</p>
       </button>
     )
   }
@@ -138,25 +150,38 @@ function TarjetaEvento({ evento, onOpen, compact = false }) {
     <button
       type="button"
       onClick={() => onOpen(evento)}
-      className="w-full text-left rounded-md border border-[#E5E7EB] bg-white hover:border-[#1A6B3A] p-3 transition-colors"
+      data-testid="tarjeta-evento-comercial"
+      data-origen={origen || 'normal'}
+      className={`w-full text-left rounded-md border p-3 transition-colors ${
+        estilo ? 'text-white' : 'border-[#E2E8F0] bg-white hover:border-[#1A6B3A]'
+      }`}
+      style={estilo || undefined}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-[#0F172A] break-words">{evento.empresa}</p>
-          <p className="text-xs text-ink-500 mt-0.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className={`text-sm font-semibold break-words ${estilo ? 'text-white' : 'text-[#0F172A]'}`}>{evento.empresa}</p>
+            {origen && ETIQUETA_CALENDARIO[origen] && (
+              <span className="cal-badge-origen rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide">{ETIQUETA_CALENDARIO[origen]}</span>
+            )}
+          </div>
+          <p className={`text-xs mt-0.5 ${estilo ? '' : 'text-ink-500'}`} style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}>
             {formatHora(evento.hora_inicio)}
             {evento.hora_fin ? ` – ${formatHora(evento.hora_fin)}` : ''}
             {evento.tipo_servicio ? ` · ${evento.tipo_servicio}` : ''}
           </p>
         </div>
-        <span className={`badge-corp shrink-0 ${cfg.cls || ''}`}>
+        <span
+          className={`badge-corp shrink-0 ${estilo ? 'cal-caja-clara' : (cfg.cls || '')}`}
+          style={estilo ? { backgroundColor: '#FFFFFF', color: cfg.color || '#166534' } : undefined}
+        >
           {evento.interno ? 'Interno' : (cfg.label || evento.estado)}
         </span>
       </div>
-      <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs text-ink-600">
-        <p className="break-words"><span className="font-semibold text-ink-400">Recreador: </span>{recreador || 'Sin asignar'}</p>
-        <p className="break-words"><span className="font-semibold text-ink-400">Promotor: </span>{nombrePromotorEvento(evento) || '—'}</p>
-        <p className="break-words sm:col-span-2"><span className="font-semibold text-ink-400">Dirección: </span>{evento.direccion || '—'}</p>
+      <div className={`mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs ${estilo ? '' : 'text-ink-600'}`} style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}>
+        <p className="break-words"><span className="font-semibold">Recreador: </span>{recreador || 'Sin asignar'}</p>
+        <p className="break-words"><span className="font-semibold">Promotor: </span>{nombrePromotorEvento(evento) || '—'}</p>
+        <p className="break-words sm:col-span-2"><span className="font-semibold">Dirección: </span>{evento.direccion || '—'}</p>
       </div>
     </button>
   )
@@ -401,6 +426,9 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
             )}
 
             <div className="flex flex-wrap gap-2 mt-3 text-[10px] text-ink-500">
+              <span className="flex items-center gap-1"><i className="w-2 h-2 rounded-sm" style={{ background: GRADIENTE_CALENDARIO_PERMISO }} />Permiso</span>
+              <span className="flex items-center gap-1"><i className="w-2 h-2 rounded-sm" style={{ background: GRADIENTE_CALENDARIO_TURISMO }} />Turismo</span>
+              <span className="flex items-center gap-1"><i className="w-2 h-2 rounded-sm" style={{ background: GRADIENTE_CALENDARIO_MUNICIPIO }} />Municipio</span>
               {leyendaEstados(rol).map((item) => (
                 <span key={item.key} className="flex items-center gap-1"><i className="w-2 h-2 rounded-sm" style={{ background: item.color }} />{item.label}</span>
               ))}
