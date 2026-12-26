@@ -64,7 +64,7 @@ export default function CancelarModal({ solicitud, onClose, onSuccess }) {
     >
       {({ requestClose }) => (
       <div
-        className="modal-panel bg-white rounded-md border border-ink-200 w-full max-w-xl max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden"
+        className="modal-panel bg-white rounded-md border border-ink-200 w-full max-w-lg sm:max-w-[540px] max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden"
         data-testid="cancelar-modal"
       >
         <div className="bg-ink-900 border-b-2 border-accent-500 px-5 py-4 flex items-start justify-between gap-3 shrink-0">
@@ -84,17 +84,31 @@ export default function CancelarModal({ solicitud, onClose, onSuccess }) {
             </p>
           </AlertBanner>
 
-          <div className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 space-y-1">
-            <p className="text-xs leading-relaxed text-[#111827]">
-              <span className="font-semibold text-[#1A6B3A]">Actividad: </span>
-              {solicitud.tipo_servicio} · {formatFechaLarga(solicitud.fecha_evento)} · {formatHora(solicitud.hora_inicio)}–{formatHora(solicitud.hora_fin)}
-            </p>
-            <p className="text-xs text-[#111827]">
-              Estado actual: <b>{etiquetaEstado(solicitud.estado, solicitud.estado_visible)}</b>
-            </p>
-            <p className="text-xs text-[#111827]">
-              Recreadores: {recreadores.length ? recreadores.join(', ') : 'Sin recreador asignado'}
-            </p>
+          <div className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Actividad</p>
+                <p className="mt-1 text-sm font-medium text-[#111827]">{solicitud.tipo_servicio}</p>
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Estado actual</p>
+                <p className="mt-1 text-sm font-medium text-[#111827]">{etiquetaEstado(solicitud.estado, solicitud.estado_visible)}</p>
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Fecha</p>
+                <p className="mt-1 text-sm font-medium text-[#111827]">{formatFechaLarga(solicitud.fecha_evento)}</p>
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Horario</p>
+                <p className="mt-1 text-sm font-medium text-[#111827]">{formatHora(solicitud.hora_inicio)} – {formatHora(solicitud.hora_fin)}</p>
+              </div>
+              <div className="sm:col-span-2 min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Recreadores</p>
+                <p className="mt-1 text-sm text-[#111827]">
+                  {recreadores.length ? recreadores.join(', ') : 'Sin recreador asignado'}
+                </p>
+              </div>
+            </div>
           </div>
 
           <div>
