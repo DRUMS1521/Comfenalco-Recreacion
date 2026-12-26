@@ -428,9 +428,10 @@ export default function Sidebar({
           interactive
           layout="fill"
           scale={0.84}
-          intensity={0.78}
-          baseOpacity={0.32}
-          glowOpacity={0.22}
+          intensity={0.92}
+          baseOpacity={0}
+          showBaseGrid={false}
+          glowOpacity={0.68}
         />
       </div>
 
