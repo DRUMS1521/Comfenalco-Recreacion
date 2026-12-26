@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  BORDE_CALENDARIO_MUNICIPIO,
   COLOR_CALENDARIO_MUNICIPIO,
   COLOR_CALENDARIO_PERMISO,
   COLOR_CALENDARIO_TURISMO,
@@ -33,7 +34,7 @@ describe('reglas de color del calendario', () => {
     })
   })
 
-  it('pinta Turismo de rosado suave, distinto del magenta', () => {
+  it('pinta Turismo de rosado suave, distinto del aguamarina', () => {
     const evento = {
       empresa: 'Comfenalco Tolima - Turismo',
       contacto: 'Turismo Comfenalco Tolima',
@@ -47,13 +48,17 @@ describe('reglas de color del calendario', () => {
     assert.notEqual(estilo.backgroundColor, COLOR_CALENDARIO_MUNICIPIO)
   })
 
-  it('pinta de magenta el viaje a un municipio distinto de Ibagué', () => {
+  it('pinta de aguamarina el viaje a un municipio distinto de Ibagué', () => {
     const evento = { empresa: 'Banco Agrario', ciudad: 'Melgar', tipo_servicio: 'Pausa Activa' }
     assert.equal(origenCalendario(evento), 'municipio')
+    assert.equal(COLOR_CALENDARIO_MUNICIPIO, '#5EEAD4')
+    assert.equal(BORDE_CALENDARIO_MUNICIPIO, '#14B8A6')
+    assert.equal(TEXTO_CALENDARIO_MUNICIPIO, '#0F3D3E')
+    assert.notEqual(COLOR_CALENDARIO_MUNICIPIO, '#1A6B3A')
     assert.deepEqual(estiloCalendario(evento), {
       backgroundColor: COLOR_CALENDARIO_MUNICIPIO,
       color: TEXTO_CALENDARIO_MUNICIPIO,
-      borderColor: COLOR_CALENDARIO_MUNICIPIO,
+      borderColor: BORDE_CALENDARIO_MUNICIPIO,
     })
   })
 
@@ -82,5 +87,12 @@ describe('reglas de color del calendario', () => {
       assert.match(fuente, /estiloCalendario/)
       assert.doesNotMatch(fuente, /estiloTarjetaTipo/)
     }
+  })
+
+  it('en modo oscuro el texto de las tarjetas claras sigue oscuro', () => {
+    const css = readFileSync(join(raiz, 'styles/dark.css'), 'utf8')
+    assert.match(css, /\[data-origen="municipio"\] \.text-\\\[\\#0F172A\\\]/)
+    assert.match(css, /\[data-origen="municipio"\] \.text-\\\[\\#166534\\\]/)
+    assert.match(css, /\[data-origen="municipio"\] \.bg-\\\[\\#ECFDF5\\\]/)
   })
 })

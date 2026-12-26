@@ -113,8 +113,9 @@ export const COLOR_CALENDARIO_TURISMO = '#FBCFE8'
 export const TEXTO_CALENDARIO_TURISMO = '#831843'
 export const COLOR_CALENDARIO_PERMISO = '#FACC15'
 export const TEXTO_CALENDARIO_PERMISO = '#422006'
-export const COLOR_CALENDARIO_MUNICIPIO = '#A21CAF'
-export const TEXTO_CALENDARIO_MUNICIPIO = '#FFFFFF'
+export const COLOR_CALENDARIO_MUNICIPIO = '#5EEAD4'
+export const BORDE_CALENDARIO_MUNICIPIO = '#14B8A6'
+export const TEXTO_CALENDARIO_MUNICIPIO = '#0F3D3E'
 
 function normalizarOrigen(valor) {
   return String(valor || '')
@@ -186,7 +187,7 @@ export function estiloCalendario(evento) {
     return {
       backgroundColor: COLOR_CALENDARIO_MUNICIPIO,
       color: TEXTO_CALENDARIO_MUNICIPIO,
-      borderColor: COLOR_CALENDARIO_MUNICIPIO,
+      borderColor: BORDE_CALENDARIO_MUNICIPIO,
     }
   }
   return null

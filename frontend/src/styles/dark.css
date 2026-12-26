@@ -769,3 +769,20 @@ html.dark .acento-verde { border-left-color: #22C55E; }
 html.dark .acento-ambar { border-left-color: #F59E0B; }
 html.dark .acento-coral { border-left-color: #FB7185; }
 html.dark .acento-azul { border-left-color: #34D399; }
+
+/* Permiso, Turismo y viaje a municipio conservan fondo claro: el texto interno no debe aclararse. */
+html.dark [data-origen="permiso"] .text-\[\#0F172A\],
+html.dark [data-origen="turismo"] .text-\[\#0F172A\],
+html.dark [data-origen="municipio"] .text-\[\#0F172A\] { color: #0F172A !important; }
+html.dark [data-origen="permiso"] .text-\[\#166534\],
+html.dark [data-origen="turismo"] .text-\[\#166534\],
+html.dark [data-origen="municipio"] .text-\[\#166534\] { color: #166534 !important; }
+html.dark [data-origen="permiso"] .text-\[\#14532D\],
+html.dark [data-origen="turismo"] .text-\[\#14532D\],
+html.dark [data-origen="municipio"] .text-\[\#14532D\] { color: #14532D !important; }
+html.dark [data-origen="permiso"] .bg-\[\#F0FDF4\],
+html.dark [data-origen="turismo"] .bg-\[\#F0FDF4\],
+html.dark [data-origen="municipio"] .bg-\[\#F0FDF4\] { background-color: #F0FDF4 !important; }
+html.dark [data-origen="permiso"] .bg-\[\#ECFDF5\],
+html.dark [data-origen="turismo"] .bg-\[\#ECFDF5\],
+html.dark [data-origen="municipio"] .bg-\[\#ECFDF5\] { background-color: #ECFDF5 !important; }
