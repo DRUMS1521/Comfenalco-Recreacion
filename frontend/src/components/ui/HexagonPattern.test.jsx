@@ -87,7 +87,14 @@ describe('HexagonPattern', () => {
 
     const { unmount, getByTestId } = render(
       <div data-sidebar style={{ position: 'relative', width: 272, height: 640 }}>
-        <HexagonPattern interactive layout="fill" scale={0.84} intensity={0.78} />
+        <HexagonPattern
+          interactive
+          layout="fill"
+          scale={0.84}
+          intensity={0.78}
+          baseOpacity={0.32}
+          glowOpacity={0.22}
+        />
       </div>,
     )
 
@@ -95,5 +102,38 @@ describe('HexagonPattern', () => {
     expect(observe).toHaveBeenCalled()
     unmount()
     expect(disconnect).toHaveBeenCalled()
+  })
+
+  it('mantiene la opacidad de reposo por defecto del header', () => {
+    const { container } = render(
+      <div style={{ position: 'relative', height: 180 }}>
+        <HexagonPattern interactive />
+      </div>,
+    )
+
+    const primera = container.querySelector('polygon')
+    expect(Number(primera.style.opacity)).toBeCloseTo(0.42, 5)
+  })
+
+  it('atenúa la malla de reposo del sidebar con baseOpacity', () => {
+    const { container } = render(
+      <div data-sidebar style={{ position: 'relative', width: 272, height: 640 }}>
+        <HexagonPattern
+          interactive
+          layout="fill"
+          scale={0.84}
+          intensity={0.78}
+          baseOpacity={0.32}
+          glowOpacity={0.22}
+        />
+      </div>,
+    )
+
+    const primera = container.querySelector('polygon')
+    const reposoActual = (0.42 + 0.42 * 0.38) * 0.78
+    expect(Number(primera.style.opacity)).toBeCloseTo(reposoActual * 0.32, 5)
+    expect(Number(primera.style.opacity)).toBeGreaterThan(reposoActual * 0.29)
+    expect(Number(primera.style.opacity)).toBeLessThan(reposoActual * 0.36)
+    expect(container.querySelector('.hexagon-pattern-glow')).toHaveAttribute('data-hex-glow-opacity', '0.22')
   })
 })

@@ -424,7 +424,14 @@ export default function Sidebar({
         aria-hidden="true"
         data-testid="sidebar-hex-layer"
       >
-        <HexagonPattern interactive layout="fill" scale={0.84} intensity={0.78} />
+        <HexagonPattern
+          interactive
+          layout="fill"
+          scale={0.84}
+          intensity={0.78}
+          baseOpacity={0.32}
+          glowOpacity={0.22}
+        />
       </div>
 
       <div className="relative z-10 flex min-h-0 flex-1 flex-col">
