@@ -22,9 +22,11 @@ export const ESTADOS_SOLICITUD = [
   'eliminado',
   'reprogramacion por aprobar',
   'en reprogramacion comercial',
+  'cancelacion por aprobar',
+  'cancelado',
   'todas',
 ]
-export const TIPOS_SOLICITUD = ['todas', 'por_programar', 'por_reprogramar']
+export const TIPOS_SOLICITUD = ['todas', 'por_programar', 'por_reprogramar', 'por_cancelar']
 export const ESTADOS_COTIZACION = ['todas', 'por_cotizar', 'cotizando', 'en_vobo', 'por_corregir', 'aprobada']
 export const LINEAS_COTIZACION = ['todas', 'eventos', 'turismo']
 export const GUIAS_MCP = ['grok', 'claude', 'cursor']

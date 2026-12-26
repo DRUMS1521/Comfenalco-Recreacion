@@ -72,7 +72,7 @@ export default function CalendarView({ isAdmin = false, onVerDetalle, fecha, onF
   const hasta = toYMD(new Date(current.year, current.month + 1, 0))
   const { solicitudes, cargando, error, recargar } = useSolicitudesRango(desde, hasta)
 
-  const programadas = solicitudes.filter((s) => s.estado === 'programado')
+  const programadas = solicitudes.filter((s) => s.estado === 'programado' || s.estado === 'cancelacion por aprobar')
 
   const prevMonth = () =>
     setCurrent(({ year, month }) =>

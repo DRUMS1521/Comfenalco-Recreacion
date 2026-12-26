@@ -113,7 +113,7 @@ export default function CalendarAdminView({ onVerDetalle, fecha, onFechaChange }
   const weekDayStrings = weekDays.map(toYMD)
   const { solicitudes, cargando, error, recargar } = useSolicitudesRango(weekDayStrings[0], weekDayStrings[6])
   const programadas = solicitudes.filter(
-    (s) => s.estado === 'programado' && weekDayStrings.includes(s.fecha_evento)
+    (s) => (s.estado === 'programado' || s.estado === 'cancelacion por aprobar') && weekDayStrings.includes(s.fecha_evento)
   )
 
   // Índice: recreador_id → día → [solicitudes]

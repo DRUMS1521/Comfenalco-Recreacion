@@ -23,6 +23,8 @@ const ESTADO_PILL = {
   'reprogramacion por aprobar': { label: 'Reprogramación', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
   'en reprogramacion comercial': { label: 'Reprog. comercial', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
   'en validacion comercial': { label: 'Validación comercial', cls: 'bg-[#F5F3FF] text-[#6D28D9] border-[#DDD6FE]' },
+  'cancelacion por aprobar': { label: 'Cancelación por aprobar', cls: 'bg-[#FFF5F5] text-[#881337] border-[#FECDD3]' },
+  cancelado: { label: 'Cancelada', cls: 'bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]' },
 }
 
 function EstadoPill({ estado }) {
@@ -416,6 +418,8 @@ export default function HistorialSolicitudesView({ vistaEstado, navegar }) {
                 <option value="por corregir">Por corregir</option>
                 <option value="finalizado">Finalizado</option>
                 <option value="reprogramacion por aprobar">Reprogramación por aprobar</option>
+                <option value="cancelacion por aprobar">Cancelación por aprobar</option>
+                <option value="cancelado">Cancelada</option>
               </select>
             </label>
             <div className="sm:col-span-2">

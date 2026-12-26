@@ -3,9 +3,10 @@ import api from '../services/api'
 import { notify } from '../utils/notify'
 import { formatHora } from '../utils/timeFormat'
 import Filtros, { filtrosVacios, paramsDeFiltros } from './Filtros'
-import { rangoPeriodo, pct, puedeReprogramarSolicitud } from './constants'
+import { rangoPeriodo, pct, puedeReprogramarSolicitud, puedeCancelarSolicitud } from './constants'
 import { Card, EstadoBadge, Kpi, MixDona } from './ui'
 import ReprogramarModal from './ReprogramarModal'
+import CancelarModal from './CancelarModal'
 import HistorialReprogramacion from './HistorialReprogramacion'
 import SolicitudDetailModal from '../components/SolicitudDetailModal'
 import AlertBanner from '../components/ui/AlertBanner'
@@ -27,6 +28,7 @@ export default function PromotorComercialView({ tab }) {
   const [nueva, setNueva] = useState(false)
   const [corregir, setCorregir] = useState(null)
   const [reprogramar, setReprogramar] = useState(null)
+  const [cancelar, setCancelar] = useState(null)
   const [detalle, setDetalle] = useState(null)
   const rango = rangoPeriodo(filtros.periodo)
 
@@ -55,6 +57,7 @@ export default function PromotorComercialView({ tab }) {
 
   const porCorregir = lista.filter((s) => s.estado === 'por corregir')
   const puedeReprogramar = (s) => puedeReprogramarSolicitud(s)
+  const puedeCancelar = (s) => puedeCancelarSolicitud(s)
   const k = dash?.kpis || {}
   const gestor = catalogos?.mi_gestor?.nombre || 'tu Gestor'
 
@@ -131,6 +134,9 @@ export default function PromotorComercialView({ tab }) {
                     {puedeReprogramar(s) && (
                       <button className="btn-outline btn-sm" onClick={() => setReprogramar(s)}>Reprogramar</button>
                     )}
+                    {puedeCancelar(s) && (
+                      <button className="btn-outline btn-sm" onClick={() => setCancelar(s)}>Solicitar cancelación</button>
+                    )}
                   </div>
                 </div>
                 {s.reprogramaciones?.length > 0 && (
@@ -185,6 +191,9 @@ export default function PromotorComercialView({ tab }) {
                               {puedeReprogramar(s) && (
                                 <button className="btn-outline btn-sm mt-1" onClick={() => setReprogramar(s)}>Reprogramar</button>
                               )}
+                              {puedeCancelar(s) && (
+                                <button className="btn-outline btn-sm mt-1 ml-1" onClick={() => setCancelar(s)}>Solicitar cancelación</button>
+                              )}
                               {s.reprogramaciones?.length > 0 && (
                                 <button className="block text-[10px] text-primary-800 font-semibold mt-1 hover:underline" onClick={() => setDetalle(s)}>
                                   Ver Antes → Ahora
@@ -219,11 +228,19 @@ export default function PromotorComercialView({ tab }) {
           onSuccess={() => { setReprogramar(null); cargar() }}
         />
       )}
+      {cancelar && (
+        <CancelarModal
+          solicitud={cancelar}
+          onClose={() => setCancelar(null)}
+          onSuccess={() => { setCancelar(null); cargar() }}
+        />
+      )}
       {detalle && (
         <SolicitudDetailModal
           solicitud={detalle}
           onClose={() => setDetalle(null)}
           onReprogramar={puedeReprogramar(detalle) ? (sol) => { setDetalle(null); setReprogramar(sol) } : null}
+          onSolicitarCancelacion={puedeCancelar(detalle) ? (sol) => { setDetalle(null); setCancelar(sol) } : null}
         />
       )}
       {corregir && (

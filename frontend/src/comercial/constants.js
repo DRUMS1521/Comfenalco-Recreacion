@@ -9,6 +9,9 @@ export const ESTADOS = {
   interno: { label: 'Interno', corto: 'Interno', cls: 'bg-ink-100 text-ink-700 border-ink-200', chip: 'bg-ink-700 text-white', color: '#374151' },
   'en reprogramacion comercial': { label: 'En reprogramación comercial', corto: 'Reprogramación', cls: 'bg-[#FFFBEB] text-[#78350F] border-[#FDE68A]', chip: 'bg-[#B45309] text-white', color: '#D97706' },
   'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', corto: 'Reprog. Recreación', cls: 'bg-[#FFFBEB] text-[#78350F] border-[#FDE68A]', chip: 'bg-[#B45309] text-white', color: '#D97706' },
+  'cancelacion por aprobar': { label: 'Cancelación por aprobar', corto: 'Cancelación', cls: 'bg-[#FFF5F5] text-[#881337] border-[#FECDD3]', chip: 'bg-[#BE123C] text-white', color: '#BE123C' },
+  cancelado: { label: 'Cancelada', corto: 'Cancelada', cls: 'bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]', chip: 'bg-[#334155] text-white', color: '#334155' },
+  eliminado: { label: 'Eliminado', corto: 'Eliminado', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]', chip: 'bg-[#B91C1C] text-white', color: '#B91C1C' },
 }
 
 export const ESTADOS_FILTRO = [
@@ -19,6 +22,8 @@ export const ESTADOS_FILTRO = [
   'devuelta por recreacion',
   'en reprogramacion comercial',
   'reprogramacion por aprobar',
+  'cancelacion por aprobar',
+  'cancelado',
   'finalizado',
 ]
 
@@ -61,6 +66,28 @@ export function puedeReprogramarSolicitud(sol) {
 
 export function puedeReprogramarEstado(estado) {
   return ESTADOS_REPROGRAMABLES.includes(estado)
+}
+
+export const ESTADOS_CANCELABLES = ['pendiente', 'programado', 'por corregir', 'devuelta por recreacion']
+
+export const ESTADOS_REPROGRAMACION_PENDIENTE = [
+  'en reprogramacion comercial',
+  'reprogramacion por aprobar',
+]
+
+export function puedeCancelarSolicitud(sol) {
+  if (!sol) return false
+  if (ESTADOS_REPROGRAMACION_PENDIENTE.includes(sol.estado)) return false
+  if (sol.estado === 'cancelacion por aprobar' || sol.estado === 'cancelado') return false
+  return ESTADOS_CANCELABLES.includes(sol.estado)
+}
+
+export function ocupaAgendaRecreador(estado) {
+  return estado === 'programado' || estado === 'finalizado' || estado === 'cancelacion por aprobar'
+}
+
+export function ocupaHorasRecreador(estado) {
+  return estado === 'programado' || estado === 'cancelacion por aprobar'
 }
 
 export function etiquetaEstado(estado, visible) {

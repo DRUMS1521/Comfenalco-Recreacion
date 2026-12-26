@@ -5,6 +5,7 @@ import { textoJornadaOperativa } from '../utils/horarioAjustado'
 import { formatFechaCorta } from '../comercial/fechas'
 import { puedeReprogramarSolicitud, rechazoReprogramacionPendiente } from '../comercial/constants'
 import ReprogramacionPendienteCard from '../comercial/ReprogramacionPendienteCard'
+import CancelacionPendienteCard from '../comercial/CancelacionPendienteCard'
 import { SkeletonList } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
 import ExecutivePageHeader from './ui/ExecutivePageHeader'
@@ -26,6 +27,8 @@ const ESTADO_PILL = {
   eliminado: { label: 'Eliminado', dot: 'bg-[#DC2626]', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]' },
   'reprogramacion por aprobar': { label: 'Reprogramación', dot: 'bg-[#2563EB]', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
   'en reprogramacion comercial': { label: 'Reprog. comercial', dot: 'bg-[#2563EB]', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
+  'cancelacion por aprobar': { label: 'Cancelación por aprobar', dot: 'bg-[#BE123C]', cls: 'bg-[#FFF5F5] text-[#881337] border-[#FECDD3]' },
+  cancelado: { label: 'Cancelada', dot: 'bg-[#334155]', cls: 'bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]' },
 }
 
 function ymdLocal(d = new Date()) {
@@ -181,11 +184,11 @@ function EmpresaServicio({ sol }) {
 }
 
 function claseTarjetaEstado(estado) {
-  if (estado === 'por corregir' || estado === 'devuelta por recreacion' || estado === 'eliminado') {
+  if (estado === 'por corregir' || estado === 'devuelta por recreacion' || estado === 'eliminado' || estado === 'cancelado') {
     return 'solicitud-card solicitud-card--corregir'
   }
   if (estado === 'pendiente') return 'solicitud-card solicitud-card--pendiente'
-  if (estado === 'programado' || estado === 'reprogramacion por aprobar' || estado === 'en reprogramacion comercial') {
+  if (estado === 'programado' || estado === 'reprogramacion por aprobar' || estado === 'en reprogramacion comercial' || estado === 'cancelacion por aprobar') {
     return 'solicitud-card solicitud-card--programada'
   }
   if (estado === 'finalizado') return 'solicitud-card solicitud-card--finalizada'
@@ -199,6 +202,8 @@ function AccionesSolicitud({
   onReprogramar,
   onRevisarReprog,
   onRechazarReprog,
+  onRevisarCancelacion,
+  onRechazarCancelacion,
   compact = false,
 }) {
   const btn = compact
@@ -222,6 +227,20 @@ function AccionesSolicitud({
         )}
         {onRevisarReprog && (
           <button type="button" className={primary} onClick={() => onRevisarReprog(sol)}>Revisar</button>
+        )}
+      </div>
+    )
+  }
+
+  if (sol.estado === 'cancelacion por aprobar') {
+    return (
+      <div className={layout}>
+        <button type="button" className={ghost} onClick={() => onVerDetalle(sol)}>Ver detalle</button>
+        {onRechazarCancelacion && (
+          <button type="button" className={danger} onClick={() => onRechazarCancelacion(sol)}>Rechazar</button>
+        )}
+        {onRevisarCancelacion && (
+          <button type="button" className={primary} onClick={() => onRevisarCancelacion(sol)}>Revisar</button>
         )}
       </div>
     )
@@ -257,6 +276,8 @@ function TarjetaMovil({
   onReprogramar,
   onRevisarReprog,
   onRechazarReprog,
+  onRevisarCancelacion,
+  onRechazarCancelacion,
 }) {
   if (tipoSolicitud === 'por_reprogramar' && sol.estado === 'reprogramacion por aprobar') {
     return (
@@ -264,6 +285,15 @@ function TarjetaMovil({
         solicitud={sol}
         onRevisar={onRevisarReprog}
         onRechazar={onRechazarReprog}
+      />
+    )
+  }
+  if ((tipoSolicitud === 'por_cancelar' || sol.estado === 'cancelacion por aprobar') && sol.estado === 'cancelacion por aprobar') {
+    return (
+      <CancelacionPendienteCard
+        solicitud={sol}
+        onRevisar={onRevisarCancelacion}
+        onRechazar={onRechazarCancelacion}
       />
     )
   }
@@ -295,6 +325,8 @@ function TarjetaMovil({
           onReprogramar={onReprogramar}
           onRevisarReprog={onRevisarReprog}
           onRechazarReprog={onRechazarReprog}
+          onRevisarCancelacion={onRevisarCancelacion}
+          onRechazarCancelacion={onRechazarCancelacion}
         />
       </div>
     </article>
@@ -340,6 +372,9 @@ export default function SolicitudesAdminView({
   onReprogramar,
   onRevisarReprog,
   onRechazarReprog,
+  cancelaciones = [],
+  onRevisarCancelacion,
+  onRechazarCancelacion,
   listaRef,
 }) {
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(panelFiltrosInicial)
@@ -364,6 +399,7 @@ export default function SolicitudesAdminView({
   const finalizadasSemana = resumen.finalizadas_semana || 0
   const finalizadasTotal = resumen.finalizadas_total ?? resumen.por_estado?.finalizado ?? 0
   const reprogramaciones = resumen.reprogramaciones_por_aprobar ?? resumen.por_estado?.['reprogramacion por aprobar'] ?? 0
+  const cancelacionesCount = resumen.cancelaciones_por_aprobar ?? resumen.por_estado?.['cancelacion por aprobar'] ?? cancelaciones.length ?? 0
   const totalSolicitudes = resumen.total ?? 0
 
   const kpis = [
@@ -424,6 +460,7 @@ export default function SolicitudesAdminView({
     { key: 'todas', label: 'Solicitudes', count: totalSolicitudes },
     { key: 'por_programar', label: 'Por programar', count: pendientes },
     { key: 'por_reprogramar', label: 'Por reprogramar', count: reprogramaciones },
+    { key: 'por_cancelar', label: 'Por cancelar', count: cancelacionesCount },
   ]
 
   return (
@@ -551,6 +588,41 @@ export default function SolicitudesAdminView({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
+          </div>
+        )}
+
+        {cancelaciones.length > 0 && (
+          <div
+            className="bg-[#FFF5F5] border border-[#FECDD3] border-l-4 border-l-[#E11D48] rounded-xl px-3 sm:px-4 py-3 space-y-2 dark:bg-[#3F1219] dark:border-[#9F1239]/45 dark:border-l-[#E11D48]"
+            data-testid="cola-cancelaciones"
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <p className="text-sm font-semibold text-[#881337] dark:text-[#FECDD3]">Cancelaciones por aprobar</p>
+                <p className="text-xs text-[#9F1239] mt-0.5 dark:text-[#FDA4AF]">
+                  {cancelaciones.length === 1
+                    ? 'Hay 1 solicitud de cancelación pendiente de Recreación'
+                    : `Hay ${cancelaciones.length} solicitudes de cancelación pendientes de Recreación`}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="text-[11px] font-semibold text-[#1A6B3A] hover:underline"
+                onClick={() => onCambiarTipo('por_cancelar')}
+              >
+                Ver cola
+              </button>
+            </div>
+            <div className="space-y-2">
+              {cancelaciones.slice(0, 3).map((sol) => (
+                <CancelacionPendienteCard
+                  key={sol.id}
+                  solicitud={sol}
+                  onRevisar={onRevisarCancelacion}
+                  onRechazar={onRechazarCancelacion}
+                />
+              ))}
+            </div>
           </div>
         )}
 
@@ -704,6 +776,8 @@ export default function SolicitudesAdminView({
                     <option value="programado">Programadas</option>
                     <option value="finalizado">Finalizadas</option>
                     <option value="por corregir">Por corregir</option>
+                    <option value="cancelacion por aprobar">Cancelación por aprobar</option>
+                    <option value="cancelado">Cancelada</option>
                     <option value="todas">Todas</option>
                   </select>
                 </label>
@@ -774,6 +848,16 @@ export default function SolicitudesAdminView({
                             />
                           </td>
                         </tr>
+                      ) : tipoSolicitud === 'por_cancelar' && sol.estado === 'cancelacion por aprobar' ? (
+                        <tr key={sol.id}>
+                          <td colSpan={6} className="px-3 py-2 bg-[#F8FAFC]">
+                            <CancelacionPendienteCard
+                              solicitud={sol}
+                              onRevisar={onRevisarCancelacion}
+                              onRechazar={onRechazarCancelacion}
+                            />
+                          </td>
+                        </tr>
                       ) : (
                         <tr key={sol.id} className="hover:bg-[#F8FAFC] align-top">
                           <td className="px-4 py-3">
@@ -798,6 +882,8 @@ export default function SolicitudesAdminView({
                               onReprogramar={onReprogramar}
                               onRevisarReprog={onRevisarReprog}
                               onRechazarReprog={onRechazarReprog}
+                              onRevisarCancelacion={onRevisarCancelacion}
+                              onRechazarCancelacion={onRechazarCancelacion}
                             />
                           </td>
                         </tr>
@@ -818,6 +904,8 @@ export default function SolicitudesAdminView({
                     onReprogramar={onReprogramar}
                     onRevisarReprog={onRevisarReprog}
                     onRechazarReprog={onRechazarReprog}
+                    onRevisarCancelacion={onRevisarCancelacion}
+                    onRechazarCancelacion={onRechazarCancelacion}
                   />
                 ))}
               </div>

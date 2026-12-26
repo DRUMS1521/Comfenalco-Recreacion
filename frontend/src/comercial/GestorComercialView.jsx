@@ -12,7 +12,8 @@ import { getErrorMessage } from '../utils/apiError'
 import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 import HistorialReprogramacion from './HistorialReprogramacion'
 import ReprogramarModal from './ReprogramarModal'
-import { puedeReprogramarSolicitud } from './constants'
+import CancelarModal from './CancelarModal'
+import { puedeReprogramarSolicitud, puedeCancelarSolicitud } from './constants'
 
 const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
 const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
@@ -28,6 +29,7 @@ export default function GestorComercialView({ tab }) {
   const [solucionar, setSolucionar] = useState(null)
   const [lista, setLista] = useState([])
   const [reprogramar, setReprogramar] = useState(null)
+  const [cancelar, setCancelar] = useState(null)
   const rango = rangoPeriodo(filtros.periodo)
 
   const cargar = useCallback(async () => {
@@ -58,6 +60,7 @@ export default function GestorComercialView({ tab }) {
   const equipo = catalogos?.gestor_actual
   const k = dash?.kpis || {}
   const reprogramables = lista.filter((s) => puedeReprogramarSolicitud(s))
+  const cancelables = lista.filter((s) => puedeCancelarSolicitud(s))
 
   const confirmar = async (id) => {
     try {
@@ -250,7 +253,35 @@ export default function GestorComercialView({ tab }) {
                         </p>
                         <div className="mt-1"><EstadoBadge estado={s.estado} visible={s.estado_visible} /></div>
                       </div>
-                      <button className="btn-outline btn-sm shrink-0" onClick={() => setReprogramar(s)}>Reprogramar</button>
+                      <div className="flex flex-col gap-1 shrink-0">
+                        <button className="btn-outline btn-sm" onClick={() => setReprogramar(s)}>Reprogramar</button>
+                        {puedeCancelarSolicitud(s) && (
+                          <button className="btn-outline btn-sm" onClick={() => setCancelar(s)}>Solicitar cancelación</button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+
+          {tab !== 'estadisticas' && (
+            <Card title="Solicitudes que puedes cancelar" extra={`${cancelables.length}`}>
+              {cancelables.length === 0 ? (
+                <p className="text-sm text-ink-400">No hay actividades pendientes, programadas o por corregir para cancelar</p>
+              ) : (
+                <div className="space-y-2">
+                  {cancelables.map((s) => (
+                    <div key={s.id} className="border border-ink-100 rounded-md p-3 flex items-start justify-between gap-3">
+                      <div>
+                        <p className="font-semibold text-ink-800">{s.empresa}</p>
+                        <p className="text-xs text-ink-500 mt-0.5">
+                          {s.tipo_servicio} · {s.fecha_evento} {formatHora(s.hora_inicio)} · {s.promotor_nombre || s.user_full_name}
+                        </p>
+                        <div className="mt-1"><EstadoBadge estado={s.estado} visible={s.estado_visible} /></div>
+                      </div>
+                      <button className="btn-outline btn-sm shrink-0" onClick={() => setCancelar(s)}>Solicitar cancelación</button>
                     </div>
                   ))}
                 </div>
@@ -315,6 +346,13 @@ export default function GestorComercialView({ tab }) {
           solicitud={reprogramar}
           onClose={() => setReprogramar(null)}
           onSuccess={() => { setReprogramar(null); cargar() }}
+        />
+      )}
+      {cancelar && (
+        <CancelarModal
+          solicitud={cancelar}
+          onClose={() => setCancelar(null)}
+          onSuccess={() => { setCancelar(null); cargar() }}
         />
       )}
     </div>

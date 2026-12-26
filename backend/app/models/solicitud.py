@@ -69,6 +69,14 @@ class Solicitud(Base):
     aprobada_primer_intento = Column(Boolean, nullable=True)
     motivo_reprogramacion = Column(Text, nullable=True)
     motivo_congelacion = Column(Text, nullable=True)
+    # Circuito de cancelación: se guarda el estado exacto para restaurarlo
+    # si Recreación rechaza. Las columnas son nullable para no romper
+    # instalaciones existentes (migración idempotente al arrancar).
+    estado_previo_cancelacion = Column(String, nullable=True)
+    motivo_cancelacion = Column(Text, nullable=True)
+    cancelacion_solicitada_por_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    fecha_solicitud_cancelacion = Column(DateTime(timezone=True), nullable=True)
+    motivo_rechazo_cancelacion = Column(Text, nullable=True)
     # Sede usada al radicar: empresa registrada y, si aplica, una sucursal.
     # Nullable para no romper solicitudes históricas ni el resto de flujos.
     empresa_id = Column(Integer, ForeignKey("empresas.id"), nullable=True, index=True)

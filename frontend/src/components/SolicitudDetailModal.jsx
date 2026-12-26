@@ -12,6 +12,8 @@ const ESTADO_CONFIG = {
   finalizado:      { label: 'Finalizado',   cls: 'border-primary-400 text-primary-100' },
   'en reprogramacion comercial': { label: 'En reprogramación comercial', cls: 'border-[#16A34A] text-white' },
   'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', cls: 'border-blue-300 text-white' },
+  'cancelacion por aprobar': { label: 'Cancelación por aprobar', cls: 'border-[#FECDD3] text-white' },
+  cancelado: { label: 'Cancelada', cls: 'border-slate-300 text-white' },
   'devuelta por recreacion': { label: 'Por Corregir', cls: 'border-orange-400 text-orange-100' },
 }
 
@@ -67,7 +69,7 @@ function calcDuration(inicio, fin) {
   return h > 0 ? (m > 0 ? `${h}h ${m}min` : `${h}h`) : `${m}min`
 }
 
-export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambiarEstado, onReprogramar, mostrarJornadaRecreador = false }) {
+export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambiarEstado, onReprogramar, onSolicitarCancelacion, mostrarJornadaRecreador = false }) {
   const estado = ESTADO_CONFIG[sol.estado] || { label: sol.estado, cls: 'bg-ink-100 text-ink-600 border-ink-200' }
 
   const formatDate = (dt) => {
@@ -228,6 +230,11 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
               {onReprogramar && (
                 <button onClick={() => { onClose(); onReprogramar(sol) }} className="btn-outline">
                   Reprogramar
+                </button>
+              )}
+              {onSolicitarCancelacion && (
+                <button onClick={() => { onClose(); onSolicitarCancelacion(sol) }} className="btn-outline">
+                  Solicitar cancelación
                 </button>
               )}
               {onCambiarEstado && (
