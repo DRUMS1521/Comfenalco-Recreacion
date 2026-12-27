@@ -31,12 +31,15 @@ describe('EstadoModal — Cambiar estado', () => {
   it('muestra el estado actual y pide un destino', () => {
     renderModal()
     expect(screen.getByRole('heading', { name: 'Cambiar estado' })).toBeTruthy()
+    expect(screen.getByTestId('estado-modal-badge').textContent).toBe('SOLICITUD #32')
     expect(screen.getByText('Postobón · Solicitud #32')).toBeTruthy()
     expect(screen.getByTestId('estado-actual-pill').textContent).toBe('Pendiente')
     expect(screen.getByTestId('estado-nuevo-pill').textContent).toBe('Elige un destino')
     expect(screen.getByTestId('nota-contextual').textContent).toMatch(/destino distinto/)
+    expect(screen.getByTestId('nota-contextual').className).toMatch(/tono-neutro/)
     expect(screen.getByTestId('btn-continuar-destino')).toHaveProperty('disabled', true)
     expect(screen.getByTestId('btn-continuar-destino').textContent).toBe('Continuar')
+    expect(screen.getByTestId('btn-continuar-destino').className).not.toMatch(/tono-/)
   })
 
   it('actualiza la transición Actual → Nuevo al elegir Programado', async () => {
@@ -45,11 +48,15 @@ describe('EstadoModal — Cambiar estado', () => {
     await user.click(screen.getByTestId('destino-programado'))
     expect(screen.getByTestId('estado-actual-pill').textContent).toBe('Pendiente')
     expect(screen.getByTestId('estado-nuevo-pill').textContent).toBe('Programado')
+    expect(screen.getByTestId('destino-programado').className).toMatch(/is-selected/)
+    expect(screen.getByTestId('destino-programado').className).toMatch(/tono-programado/)
     expect(screen.getByTestId('nota-contextual').textContent).toBe(
       'Al continuar podrás confirmar o ajustar horario y recreadores.',
     )
+    expect(screen.getByTestId('nota-contextual').className).toMatch(/tono-programado/)
     expect(screen.getByTestId('btn-continuar-destino')).toHaveProperty('disabled', false)
     expect(screen.getByTestId('btn-continuar-destino').textContent).toBe('Continuar a Programado')
+    expect(screen.getByTestId('btn-continuar-destino').className).toMatch(/tono-programado/)
   })
 
   it('muestra la nota de Por Corregir y habilita Continuar', async () => {
@@ -57,17 +64,32 @@ describe('EstadoModal — Cambiar estado', () => {
     renderModal()
     await user.click(screen.getByTestId('destino-por-corregir'))
     expect(screen.getByTestId('estado-nuevo-pill').textContent).toBe('Por Corregir')
+    expect(screen.getByTestId('destino-por-corregir').className).toMatch(/is-selected/)
     expect(screen.getByTestId('nota-contextual').textContent).toBe(
       'Al continuar podrás indicar el motivo para devolver la solicitud.',
     )
+    expect(screen.getByTestId('nota-contextual').className).toMatch(/tono-corregir/)
     expect(screen.getByTestId('btn-continuar-destino').textContent).toBe('Continuar a Por Corregir')
+    expect(screen.getByTestId('btn-continuar-destino').className).toMatch(/tono-corregir/)
   })
 
   it('deja el estado actual atenuado y no lo ofrece como destino engañoso', () => {
     renderModal()
     const actual = screen.getByTestId('destino-pendiente')
     expect(actual).toHaveProperty('disabled', true)
-    expect(actual.textContent).toMatch(/Actual/)
+    expect(actual.className).toMatch(/is-actual/)
+    expect(actual.className).toMatch(/tono-pendiente/)
+    expect(screen.getByTestId('destino-pendiente-actual').textContent).toBe('ACTUAL')
+    expect(screen.getByTestId('destino-programado').className).toMatch(/tono-programado/)
+    expect(screen.getByTestId('destino-por-corregir').className).toMatch(/tono-corregir/)
+    expect(screen.getByTestId('destino-pendiente').textContent).toMatch(/Pendiente/)
+    expect(screen.getByTestId('destino-programado').textContent).toMatch(/Programado/)
+    expect(screen.getByTestId('destino-por-corregir').textContent).toMatch(/Por Corregir/)
+  })
+
+  it('muestra empresa y actividad en el subtítulo cuando existen', () => {
+    renderModal({ ...solicitudPendiente, tipo_servicio: 'Recreación dirigida' })
+    expect(screen.getByText('Postobón · Recreación dirigida')).toBeTruthy()
   })
 
   it('separa Eliminar solicitud y no elimina con un solo clic', async () => {

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { CalendarCheck, ChevronRight, Clock3, Trash2, Undo2, X } from 'lucide-react'
+import { CalendarCheck, Check, ChevronRight, Clock3, Trash2, Undo2 } from 'lucide-react'
 import api from '../services/api'
 import { calcHours, LIMITE_HORAS } from '../utils/hours'
 import { formatHora } from '../utils/timeFormat'
@@ -359,15 +359,20 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
   return (
     <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={loading}>
       {({ requestClose }) => (
-      <div className="modal-panel estado-modal bg-white rounded-md border border-ink-200 w-full max-w-md overflow-hidden overflow-x-hidden max-h-[90dvh] flex flex-col" data-testid="estado-modal">
+      <div className="modal-panel estado-modal bg-white rounded-xl border border-ink-200 w-full max-w-md overflow-hidden overflow-x-hidden max-h-[90dvh] flex flex-col" data-testid="estado-modal">
         {/* Header */}
         <div className="estado-modal-header shrink-0">
           <div className="min-w-0">
+            {solicitud?.id != null && solicitud.id !== '' && (
+              <span className="estado-modal-badge" data-testid="estado-modal-badge">
+                SOLICITUD #{solicitud.id}
+              </span>
+            )}
             <h3 className="estado-modal-title">Cambiar estado</h3>
             <p className="estado-modal-sub">{subtituloModal(solicitud)}</p>
           </div>
           <button type="button" onClick={requestClose} className="estado-modal-close" aria-label="Cerrar">
-            <X className="w-5 h-5" />
+            <span aria-hidden="true">×</span>
           </button>
         </div>
 
@@ -408,16 +413,34 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                         data-testid={`destino-${e.replace(' ', '-')}`}
                         disabled={!seleccionable}
                         onClick={() => { if (seleccionable) { setSelected(e); setConfirming(false) } }}
+                        aria-pressed={isActive}
                         className={`estado-destino-card tono-${tonoDestino(e)}${isActive ? ' is-selected' : ''}${actual ? ' is-actual' : ''}`}
                       >
-                        <Icono className="estado-destino-icon" aria-hidden="true" />
+                        {actual && !isActive && (
+                          <span className="estado-destino-actual" data-testid={`destino-${e.replace(' ', '-')}-actual`}>
+                            ACTUAL
+                          </span>
+                        )}
+                        {isActive && (
+                          <span className="estado-destino-check" aria-hidden="true">
+                            <Check className="estado-destino-check-icon" />
+                          </span>
+                        )}
+                        <span className="estado-destino-icon-wrap">
+                          <Icono className="estado-destino-icon" aria-hidden="true" />
+                        </span>
                         <span className="estado-destino-nombre">{etiquetaEstado(e)}</span>
                         <span className="estado-destino-sub">{subtituloDestino(e, solicitud.estado)}</span>
                       </button>
                     )
                   })}
                 </div>
-                <p className="estado-nota" data-testid="nota-contextual">{notaContextual(selected, solicitud.estado)}</p>
+                <p
+                  className={`estado-nota tono-${hayDestinoNuevo(selected, solicitud.estado) ? tonoDestino(selected) : 'neutro'}`}
+                  data-testid="nota-contextual"
+                >
+                  {notaContextual(selected, solicitud.estado)}
+                </p>
               </div>
 
               <button

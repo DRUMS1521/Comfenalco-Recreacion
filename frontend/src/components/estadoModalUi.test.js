@@ -16,6 +16,14 @@ describe('estadoModalUi', () => {
       subtituloModal({ id: 32, empresa: 'Postobón - NIT 890.123.456-7' }),
       'Postobón · Solicitud #32',
     )
+    assert.equal(
+      subtituloModal({
+        id: 32,
+        empresa: 'Postobón - NIT 890.123.456-7',
+        tipo_servicio: 'Recreación dirigida',
+      }),
+      'Postobón · Recreación dirigida',
+    )
   })
 
   it('marca el estado actual y deja Programado reelegible para actualizar', () => {
