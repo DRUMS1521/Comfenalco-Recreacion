@@ -70,9 +70,12 @@ export function subtituloDestino(destino, estadoSolicitud) {
 
 export function subtituloModal(solicitud) {
   const empresa = nombreEmpresaSinNit(solicitud?.empresa) || solicitud?.empresa || ''
+  const actividad = String(solicitud?.tipo_servicio || '').trim()
   const id = solicitud?.id
+  if (empresa && actividad) return `${empresa} · ${actividad}`
   if (empresa && id != null && id !== '') return `${empresa} · Solicitud #${id}`
   if (empresa) return empresa
+  if (actividad) return actividad
   if (id != null && id !== '') return `Solicitud #${id}`
   return ''
 }

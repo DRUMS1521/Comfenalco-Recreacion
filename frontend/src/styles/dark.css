@@ -339,6 +339,23 @@ html.dark .kpi-card .bg-white\/20 {
   background-color: rgba(255, 255, 255, 0.2) !important;
 }
 
+/* Modal Cambiar estado: el header ejecutivo y las tarjetas KPI conservan su color. */
+html.dark .estado-modal-header {
+  background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%) !important;
+}
+html.dark .estado-destino-card.tono-pendiente {
+  background: linear-gradient(135deg, #F59E0B 0%, #EA580C 100%) !important;
+}
+html.dark .estado-destino-card.tono-programado {
+  background: linear-gradient(135deg, #16A34A 0%, #15803D 100%) !important;
+}
+html.dark .estado-destino-card.tono-corregir {
+  background: linear-gradient(135deg, #E11D48 0%, #B91C1C 100%) !important;
+}
+html.dark .estado-destino-check {
+  background-color: #FFFFFF !important;
+}
+
 /* Selector Hoy|Semana|Mes: en oscuro el activo usa verde Comfenalco y texto blanco. */
 .home-period-active {
   background-color: #0B1220;
