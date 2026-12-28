@@ -31,6 +31,7 @@ from app.services.empresa_service import (
     empresa_to_response,
     nit_duplicado,
     tiene_contacto_registrado,
+    tiene_ubicacion_registrada,
 )
 from app.models.user import User
 from app.core.roles import (
@@ -154,12 +155,17 @@ def catalogo_empresas(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_catalogo_empresas),
 ):
-    """Catálogo mínimo para selectores: id, nombre y si hay contacto, sin PII."""
+    """Catálogo para selectores: ubicación de sede y flags, sin PII de contacto."""
     return [
         EmpresaCatalogoItem(
             id=emp.id,
             nombre=emp.nombre,
             tiene_contacto=tiene_contacto_registrado(emp.persona_contacto, emp.celular),
+            municipio=emp.municipio,
+            direccion=emp.direccion,
+            latitud=emp.latitud,
+            longitud=emp.longitud,
+            tiene_ubicacion=tiene_ubicacion_registrada(emp.municipio, emp.direccion),
         )
         for emp in _filtrar_empresas(db, q).all()
     ]
@@ -171,7 +177,7 @@ def catalogo_sedes_empresa(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_catalogo_empresas),
 ):
-    """Sedes para el formulario de solicitud: ids, etiquetas y tiene_contacto, sin PII."""
+    """Sedes para el formulario: ubicación de sede y flags, sin PII de contacto."""
     empresa = _empresa_or_404(db, empresa_id)
     sedes = []
     for indice, suc in enumerate(empresa.sucursales or [], start=1):
@@ -181,11 +187,21 @@ def catalogo_sedes_empresa(
             activa=bool(suc.activa),
             etiqueta=f"{estado} {indice}",
             tiene_contacto=tiene_contacto_registrado(suc.persona_contacto, suc.celular),
+            municipio=suc.municipio,
+            direccion=suc.direccion,
+            latitud=suc.latitud,
+            longitud=suc.longitud,
+            tiene_ubicacion=tiene_ubicacion_registrada(suc.municipio, suc.direccion),
         ))
     return EmpresaSedesCatalogo(
         id=empresa.id,
         nombre=empresa.nombre,
         tiene_contacto=tiene_contacto_registrado(empresa.persona_contacto, empresa.celular),
+        municipio=empresa.municipio,
+        direccion=empresa.direccion,
+        latitud=empresa.latitud,
+        longitud=empresa.longitud,
+        tiene_ubicacion=tiene_ubicacion_registrada(empresa.municipio, empresa.direccion),
         sucursales=sedes,
     )
 

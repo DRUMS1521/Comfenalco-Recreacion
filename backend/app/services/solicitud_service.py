@@ -212,13 +212,50 @@ def _texto_contacto(valor: Optional[str]) -> str:
     return (valor or "").strip()
 
 
-def completar_contacto_solicitud(db: Session, data: SolicitudCampos) -> SolicitudCampos:
-    """Completa contacto vacío desde la sucursal o la empresa y exige ambos campos."""
+def _coord_solicitud(valor: Optional[float]) -> Optional[float]:
+    if valor is None or valor == "":
+        return None
+    try:
+        return float(valor)
+    except (TypeError, ValueError):
+        return None
+
+
+def _resolver_texto_sede(actual: str, sucursal, empresa, attr_sucursal: str, attr_empresa: str) -> str:
+    if actual:
+        return actual
+    if sucursal:
+        valor_sucursal = _texto_contacto(getattr(sucursal, attr_sucursal, None))
+        if valor_sucursal:
+            return valor_sucursal
+    if empresa:
+        return _texto_contacto(getattr(empresa, attr_empresa, None))
+    return ""
+
+
+def _resolver_coord_sede(actual: Optional[float], sucursal, empresa, attr: str) -> Optional[float]:
+    if actual is not None:
+        return actual
+    if sucursal:
+        valor_sucursal = _coord_solicitud(getattr(sucursal, attr, None))
+        if valor_sucursal is not None:
+            return valor_sucursal
+    if empresa:
+        return _coord_solicitud(getattr(empresa, attr, None))
+    return None
+
+
+def completar_datos_solicitud(db: Session, data: SolicitudCampos) -> SolicitudCampos:
+    """Completa ubicación y contacto vacíos: sucursal seleccionada, luego empresa padre."""
     from app.models.empresa import Empresa, EmpresaSucursal
 
     tipo_cliente = (data.tipo_cliente or "empresarial").strip().lower()
+    ciudad = _texto_contacto(data.ciudad)
+    direccion = _texto_contacto(data.direccion)
     contacto = _texto_contacto(data.contacto)
     telefono = _texto_contacto(data.telefono_email)
+    latitud = _coord_solicitud(data.latitud)
+    longitud = _coord_solicitud(data.longitud)
 
     if tipo_cliente == "empresarial" and data.empresa_id:
         empresa = db.query(Empresa).filter(Empresa.id == data.empresa_id).first()
@@ -232,23 +269,35 @@ def completar_contacto_solicitud(db: Session, data: SolicitudCampos) -> Solicitu
                 )
                 .first()
             )
-        if not contacto:
-            if sucursal and _texto_contacto(sucursal.persona_contacto):
-                contacto = _texto_contacto(sucursal.persona_contacto)
-            elif empresa:
-                contacto = _texto_contacto(empresa.persona_contacto)
-        if not telefono:
-            if sucursal and _texto_contacto(sucursal.celular):
-                telefono = _texto_contacto(sucursal.celular)
-            elif empresa:
-                telefono = _texto_contacto(empresa.celular)
+        ciudad = _resolver_texto_sede(ciudad, sucursal, empresa, "municipio", "municipio")
+        direccion = _resolver_texto_sede(direccion, sucursal, empresa, "direccion", "direccion")
+        contacto = _resolver_texto_sede(contacto, sucursal, empresa, "persona_contacto", "persona_contacto")
+        telefono = _resolver_texto_sede(telefono, sucursal, empresa, "celular", "celular")
+        latitud = _resolver_coord_sede(latitud, sucursal, empresa, "latitud")
+        longitud = _resolver_coord_sede(longitud, sucursal, empresa, "longitud")
 
+    if not ciudad:
+        raise ValueError("Falta el municipio")
+    if not direccion:
+        raise ValueError("Falta la dirección")
     if not contacto:
         raise ValueError("Falta la persona de contacto")
     if not telefono:
         raise ValueError("Falta el teléfono o email")
 
-    return data.model_copy(update={"contacto": contacto, "telefono_email": telefono})
+    return data.model_copy(update={
+        "ciudad": ciudad,
+        "direccion": direccion,
+        "contacto": contacto,
+        "telefono_email": telefono,
+        "latitud": latitud,
+        "longitud": longitud,
+    })
+
+
+def completar_contacto_solicitud(db: Session, data: SolicitudCampos) -> SolicitudCampos:
+    """Alias histórico: ahora también completa municipio, dirección y coordenadas."""
+    return completar_datos_solicitud(db, data)
 
 
 def create_solicitud(
@@ -284,7 +333,7 @@ def create_solicitud(
 
     from app.services.empresa_service import validar_sede_solicitud
     validar_sede_solicitud(db, data.empresa_id, data.sucursal_id, exigir_activa=True)
-    data = completar_contacto_solicitud(db, data)
+    data = completar_datos_solicitud(db, data)
 
     solicitud = Solicitud(**data.model_dump(), user_id=user_id)
     db.add(solicitud)

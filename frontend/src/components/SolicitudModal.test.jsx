@@ -29,6 +29,18 @@ vi.mock('../utils/notify', () => ({
   },
 }))
 
+const sucursalHotel = {
+  id: 21,
+  activa: true,
+  municipio: 'Espinal',
+  direccion: 'Calle 60 # 8-15',
+  persona_contacto: 'Carlos Ruiz',
+  celular: '3109876543',
+  etiqueta: 'Sucursal 1',
+  tiene_contacto: true,
+  tiene_ubicacion: true,
+}
+
 const empresaConContacto = {
   id: 11,
   nombre: 'Hotel Estelar Altamira',
@@ -41,6 +53,12 @@ const empresaConContacto = {
   sucursales_activas_count: 0,
 }
 
+const empresaConSucursal = {
+  ...empresaConContacto,
+  sucursales: [sucursalHotel],
+  sucursales_activas_count: 1,
+}
+
 const empresaSinContacto = {
   ...empresaConContacto,
   id: 12,
@@ -49,10 +67,20 @@ const empresaSinContacto = {
   celular: '',
 }
 
+const empresaSinDireccion = {
+  ...empresaConContacto,
+  id: 13,
+  nombre: 'Empresa Sin Direccion',
+  direccion: '',
+}
+
 const catalogoPromotor = {
   id: 11,
   nombre: 'Hotel Estelar Altamira',
   tiene_contacto: true,
+  tiene_ubicacion: true,
+  municipio: 'Ibagué',
+  direccion: 'Cra 5 # 12-40',
 }
 
 function mockMatchMedia() {
@@ -77,9 +105,11 @@ async function elegirEmpresa(user, nombre) {
   await user.click(await screen.findByRole('button', { name: new RegExp(nombre) }))
 }
 
-async function completarCamposBase(user) {
-  await user.type(screen.getByPlaceholderText('Ej: Ibagué'), 'Ibagué')
-  await user.type(screen.getByPlaceholderText('Calle, barrio, instalación...'), 'Cra 5 #10-20')
+async function completarCamposBase(user, { ubicacionManual = true } = {}) {
+  if (ubicacionManual) {
+    await user.type(screen.getByPlaceholderText('Ej: Ibagué'), 'Ibagué')
+    await user.type(screen.getByPlaceholderText('Calle, barrio, instalación...'), 'Cra 5 #10-20')
+  }
   await user.type(screen.getByPlaceholderText('Ej: 2'), '2')
   await user.type(screen.getByPlaceholderText('Ej: 50'), '40')
   await user.selectOptions(document.querySelector('select[name="tipo_publico"]'), 'Adultos')
@@ -94,7 +124,7 @@ async function completarCamposBase(user) {
   await user.click(screen.getAllByRole('button', { name: 'PM' })[1])
 }
 
-describe('SolicitudModal — contacto automático de empresas', () => {
+describe('SolicitudModal — datos automáticos de empresas', () => {
   beforeEach(() => {
     mockMatchMedia()
     api.get.mockReset()
@@ -107,7 +137,7 @@ describe('SolicitudModal — contacto automático de empresas', () => {
     }
   })
 
-  it('oculta los inputs y muestra el resumen cuando la empresa tiene contacto', async () => {
+  it('oculta ubicación y contacto y muestra la tarjeta resumen unificada', async () => {
     const user = userEvent.setup()
     api.get.mockImplementation((url) => {
       if (url === '/empresas/' || url.startsWith('/empresas')) {
@@ -118,10 +148,16 @@ describe('SolicitudModal — contacto automático de empresas', () => {
     renderModal()
     await elegirEmpresa(user, 'Hotel Estelar Altamira')
 
-    expect(await screen.findByTestId('contacto-automatico')).toHaveTextContent('Contacto de la empresa:')
-    expect(screen.getByTestId('contacto-automatico')).toHaveTextContent('María López')
-    expect(screen.getByTestId('contacto-automatico')).toHaveTextContent('3001234567')
+    const resumen = await screen.findByTestId('datos-empresa-resumen')
+    expect(resumen).toHaveTextContent('Datos de la empresa / sucursal')
+    expect(resumen).toHaveTextContent('Ibagué')
+    expect(resumen).toHaveTextContent('Cra 5 # 12-40')
+    expect(resumen).toHaveTextContent('María López')
+    expect(resumen).toHaveTextContent('3001234567')
     expect(screen.getByRole('button', { name: 'Cambiar para este evento' })).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Ej: Ibagué')).toBeNull()
+    expect(screen.queryByPlaceholderText('Calle, barrio, instalación...')).toBeNull()
+    expect(screen.queryByTestId('mapa-mock')).toBeNull()
     expect(screen.queryByPlaceholderText('Nombre completo')).toBeNull()
     expect(screen.queryByPlaceholderText('3XX XXX XXXX o correo')).toBeNull()
     expect(screen.queryByPlaceholderText('Opcional')).toBeNull()
@@ -134,11 +170,48 @@ describe('SolicitudModal — contacto automático de empresas', () => {
     await elegirEmpresa(user, 'Hotel Estelar Altamira')
     await user.click(await screen.findByRole('button', { name: 'Cambiar para este evento' }))
 
-    expect(screen.getByPlaceholderText('Nombre completo')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('3XX XXX XXXX o correo')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Ej: Ibagué')).toHaveValue('Ibagué')
+    expect(screen.getByPlaceholderText('Calle, barrio, instalación...')).toHaveValue('Cra 5 # 12-40')
+    expect(screen.getByPlaceholderText('Nombre completo')).toHaveValue('María López')
+    expect(screen.getByPlaceholderText('3XX XXX XXXX o correo')).toHaveValue('3001234567')
     expect(screen.getByPlaceholderText('Opcional')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Volver al contacto de la empresa' })).toBeInTheDocument()
-    expect(screen.queryByTestId('contacto-automatico')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Volver a los datos de la empresa' })).toBeInTheDocument()
+    expect(screen.queryByTestId('datos-empresa-resumen')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Volver a los datos de la empresa' }))
+    expect(await screen.findByTestId('datos-empresa-resumen')).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Nombre completo')).toBeNull()
+  })
+
+  it('si falta la dirección muestra el dato existente y solo el input faltante', async () => {
+    const user = userEvent.setup()
+    api.get.mockResolvedValue({ data: [empresaSinDireccion] })
+    renderModal()
+    await elegirEmpresa(user, 'Empresa Sin Direccion')
+
+    const resumen = await screen.findByTestId('datos-empresa-resumen')
+    expect(resumen).toHaveTextContent('Ibagué')
+    expect(screen.queryByPlaceholderText('Ej: Ibagué')).toBeNull()
+    expect(screen.getByPlaceholderText('Calle, barrio, instalación...')).toBeInTheDocument()
+    expect(screen.getByTestId('mapa-mock')).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Nombre completo')).toBeNull()
+  })
+
+  it('al cambiar de sucursal resetea el override y actualiza la tarjeta', async () => {
+    const user = userEvent.setup()
+    api.get.mockResolvedValue({ data: [empresaConSucursal] })
+    renderModal()
+    await elegirEmpresa(user, 'Hotel Estelar Altamira')
+    await user.click(await screen.findByRole('button', { name: 'Cambiar para este evento' }))
+    expect(screen.getByPlaceholderText('Nombre completo')).toBeInTheDocument()
+
+    await user.selectOptions(document.querySelector('select[name="sede"]'), '21')
+    const resumen = await screen.findByTestId('datos-empresa-resumen')
+    expect(resumen).toHaveTextContent('Espinal')
+    expect(resumen).toHaveTextContent('Calle 60 # 8-15')
+    expect(resumen).toHaveTextContent('Carlos Ruiz')
+    expect(screen.queryByPlaceholderText('Nombre completo')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Volver a los datos de la empresa' })).toBeNull()
   })
 
   it('muestra inputs obligatorios si la empresa no tiene contacto o el solicitante es afiliado', async () => {
@@ -149,12 +222,28 @@ describe('SolicitudModal — contacto automático de empresas', () => {
 
     expect(screen.getByPlaceholderText('Nombre completo')).toBeInTheDocument()
     expect(screen.getByPlaceholderText('3XX XXX XXXX o correo')).toBeInTheDocument()
-    expect(screen.queryByTestId('contacto-automatico')).toBeNull()
+    expect(screen.queryByPlaceholderText('Ej: Ibagué')).toBeNull()
 
     await user.click(screen.getByTestId('tipo-cliente-afiliado'))
+    expect(screen.getByPlaceholderText('Ej: Ibagué')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Calle, barrio, instalación...')).toBeInTheDocument()
     expect(screen.getByPlaceholderText('Nombre completo')).toBeInTheDocument()
     expect(screen.getByPlaceholderText('3XX XXX XXXX o correo')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cambiar para este evento' })).toBeNull()
+  })
+
+  it('Particular muestra siempre cédula, ciudad, dirección, contacto y teléfono', async () => {
+    const user = userEvent.setup()
+    api.get.mockResolvedValue({ data: [] })
+    renderModal()
+    await user.click(screen.getByTestId('tipo-cliente-particular'))
+    expect(screen.getByPlaceholderText('Número de cédula')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Nombre y apellidos')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Ej: Ibagué')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Calle, barrio, instalación...')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Nombre completo')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('3XX XXX XXXX o correo')).toBeInTheDocument()
+    expect(screen.queryByTestId('datos-empresa-resumen')).toBeNull()
   })
 
   it('el Promotor con tiene_contacto oculta inputs, no muestra PII y puede enviar', async () => {
@@ -170,7 +259,15 @@ describe('SolicitudModal — contacto automático de empresas', () => {
       }
       if (url === '/empresas/catalogo/11/sedes') {
         return Promise.resolve({
-          data: { id: 11, nombre: 'Hotel Estelar Altamira', tiene_contacto: true, sucursales: [] },
+          data: {
+            id: 11,
+            nombre: 'Hotel Estelar Altamira',
+            tiene_contacto: true,
+            tiene_ubicacion: true,
+            municipio: 'Ibagué',
+            direccion: 'Cra 5 # 12-40',
+            sucursales: [],
+          },
         })
       }
       return Promise.resolve({ data: [] })
@@ -178,13 +275,16 @@ describe('SolicitudModal — contacto automático de empresas', () => {
     renderModal()
     await elegirEmpresa(user, 'Hotel Estelar Altamira')
 
-    const resumen = await screen.findByTestId('contacto-automatico')
-    expect(resumen).toHaveTextContent('Contacto tomado automáticamente de la empresa registrada')
+    const resumen = await screen.findByTestId('datos-empresa-resumen')
+    expect(resumen).toHaveTextContent('Ibagué')
+    expect(resumen).toHaveTextContent('Cra 5 # 12-40')
+    expect(resumen).toHaveTextContent('Contacto registrado en la empresa (se adjunta automáticamente)')
     expect(resumen).not.toHaveTextContent('María López')
     expect(resumen).not.toHaveTextContent('3001234567')
     expect(screen.queryByPlaceholderText('Nombre completo')).toBeNull()
+    expect(screen.queryByPlaceholderText('Ej: Ibagué')).toBeNull()
 
-    await completarCamposBase(user)
+    await completarCamposBase(user, { ubicacionManual: false })
     await user.click(screen.getByRole('button', { name: 'Enviar Solicitud' }))
 
     await waitFor(() => {
@@ -192,6 +292,8 @@ describe('SolicitudModal — contacto automático de empresas', () => {
     })
     const payload = api.post.mock.calls[0][1]
     expect(payload.empresa_id).toBe(11)
+    expect(payload.ciudad).toBe('Ibagué')
+    expect(payload.direccion).toBe('Cra 5 # 12-40')
     expect(payload.contacto).toBe('')
     expect(payload.telefono_email).toBe('')
     expect(screen.queryByText('Indica la persona de contacto')).toBeNull()

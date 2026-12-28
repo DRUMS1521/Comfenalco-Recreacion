@@ -262,6 +262,11 @@ class EmpresaCatalogoItem(BaseModel):
     id: int
     nombre: str
     tiene_contacto: bool = False
+    municipio: Optional[str] = None
+    direccion: Optional[str] = None
+    latitud: Optional[float] = None
+    longitud: Optional[float] = None
+    tiene_ubicacion: bool = False
 
 
 class SedeCatalogoItem(BaseModel):
@@ -269,12 +274,22 @@ class SedeCatalogoItem(BaseModel):
     activa: bool = True
     etiqueta: str
     tiene_contacto: bool = False
+    municipio: Optional[str] = None
+    direccion: Optional[str] = None
+    latitud: Optional[float] = None
+    longitud: Optional[float] = None
+    tiene_ubicacion: bool = False
 
 
 class EmpresaSedesCatalogo(BaseModel):
     id: int
     nombre: str
     tiene_contacto: bool = False
+    municipio: Optional[str] = None
+    direccion: Optional[str] = None
+    latitud: Optional[float] = None
+    longitud: Optional[float] = None
+    tiene_ubicacion: bool = False
     sucursales: List[SedeCatalogoItem] = []
 
 

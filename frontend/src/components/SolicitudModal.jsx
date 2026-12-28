@@ -77,23 +77,35 @@ function datosDeSede(empresa, sucursalId) {
       telefono_email: empresa.celular || '',
       latitud: empresa.latitud ?? null,
       longitud: empresa.longitud ?? null,
+      etiqueta: empresa.nombre || '',
     }
   }
   const suc = (empresa.sucursales || []).find((s) => s.id === Number(sucursalId))
   if (!suc) return null
   return {
-    ciudad: suc.municipio || '',
-    direccion: suc.direccion || '',
+    ciudad: suc.municipio || empresa.municipio || '',
+    direccion: suc.direccion || empresa.direccion || '',
     contacto: textoContacto(suc.persona_contacto) || empresa.persona_contacto || '',
     telefono_email: textoContacto(suc.celular) || empresa.celular || '',
-    latitud: suc.latitud ?? null,
-    longitud: suc.longitud ?? null,
+    latitud: suc.latitud ?? empresa.latitud ?? null,
+    longitud: suc.longitud ?? empresa.longitud ?? null,
+    etiqueta: suc.etiqueta || etiquetaSede(suc.municipio, suc.direccion, `Sucursal ${suc.id}`),
   }
 }
 
 function sucursalDe(empresa, sucursalId) {
   if (!empresa || !sucursalId) return null
   return (empresa.sucursales || []).find((s) => s.id === Number(sucursalId)) || null
+}
+
+function sedeTieneUbicacionAutomatica({ esPersona, empresaSel, empresaId, sucursalId, detalleEmpresas }) {
+  if (esPersona || !empresaSel || !empresaId) return false
+  const datos = datosDeSede(empresaSel, sucursalId)
+  if (textoContacto(datos?.ciudad) && textoContacto(datos?.direccion)) return true
+  if (detalleEmpresas) return false
+  const sucursal = sucursalDe(empresaSel, sucursalId)
+  if (sucursal?.tiene_ubicacion) return true
+  return Boolean(empresaSel.tiene_ubicacion)
 }
 
 function sedeTieneContactoAutomatico({ esPersona, empresaSel, empresaId, sucursalId, detalleEmpresas }) {
@@ -107,14 +119,37 @@ function sedeTieneContactoAutomatico({ esPersona, empresaSel, empresaId, sucursa
   return Boolean(empresaSel.tiene_contacto)
 }
 
-function contactoDifiereDeSede(solicitud, datosSede) {
+function datosDifierenDeSede(solicitud, datosSede) {
   if (!solicitud) return false
   if (textoContacto(solicitud.telefono_email_2)) return true
-  if (!datosSede) return Boolean(textoContacto(solicitud.contacto) || textoContacto(solicitud.telefono_email))
+  if (!datosSede) {
+    return Boolean(
+      textoContacto(solicitud.contacto)
+      || textoContacto(solicitud.telefono_email)
+      || textoContacto(solicitud.ciudad)
+      || textoContacto(solicitud.direccion),
+    )
+  }
   return (
     textoContacto(solicitud.contacto) !== textoContacto(datosSede.contacto)
     || textoContacto(solicitud.telefono_email) !== textoContacto(datosSede.telefono_email)
+    || textoContacto(solicitud.ciudad) !== textoContacto(datosSede.ciudad)
+    || textoContacto(solicitud.direccion) !== textoContacto(datosSede.direccion)
   )
+}
+
+function fusionarCatalogoSedes(empresa, data) {
+  return {
+    ...empresa,
+    nombre: empresa?.nombre || data?.nombre,
+    sucursales: data?.sucursales || empresa?.sucursales || [],
+    tiene_contacto: Boolean(data?.tiene_contacto ?? empresa?.tiene_contacto),
+    tiene_ubicacion: Boolean(data?.tiene_ubicacion ?? empresa?.tiene_ubicacion),
+    municipio: data?.municipio ?? empresa?.municipio ?? '',
+    direccion: data?.direccion ?? empresa?.direccion ?? '',
+    latitud: data?.latitud ?? empresa?.latitud ?? null,
+    longitud: data?.longitud ?? empresa?.longitud ?? null,
+  }
 }
 
 export default function SolicitudModal({ onClose, onSuccess, solicitud = null, modo = 'crear' }) {
@@ -148,11 +183,11 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [nota, setNota] = useState('')
-  const [editarContactoManual, setEditarContactoManual] = useState(false)
+  const [editarDatosManual, setEditarDatosManual] = useState(false)
   const [modoFechas, setModoFechas] = useState('una')
   const [fechasMasivas, setFechasMasivas] = useState([])
   const [patronRecurrencia, setPatronRecurrencia] = useState('')
-  const contactoEdicionInicializada = useRef(false)
+  const datosEdicionInicializada = useRef(false)
   const [baseline, setBaseline] = useState(() => (solicitud ? {
     tipo_cliente: solicitud.tipo_cliente || 'empresarial',
     cedula_cliente: solicitud.cedula_cliente || '',
@@ -193,12 +228,10 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
           } else {
             try {
               const { data } = await api.get(`/empresas/catalogo/${solicitud.empresa_id}/sedes`)
-              setEmpresaSel({
+              setEmpresaSel(fusionarCatalogoSedes({
                 id: solicitud.empresa_id,
                 nombre: solicitud.empresa || data?.nombre,
-                sucursales: data?.sucursales || [],
-                tiene_contacto: Boolean(data?.tiene_contacto),
-              })
+              }, data))
             } catch {
               setEmpresaSel({ id: solicitud.empresa_id, nombre: solicitud.empresa, sucursales: [] })
             }
@@ -244,26 +277,26 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
 
   const aplicarSede = (empresa, sucursalId) => {
     const datos = datosDeSede(empresa, sucursalId)
-    const automatico = sedeTieneContactoAutomatico({
+    const contactoAutomatico = sedeTieneContactoAutomatico({
       esPersona: false,
       empresaSel: empresa,
       empresaId: empresa?.id,
       sucursalId,
       detalleEmpresas,
     })
-    setEditarContactoManual(false)
+    setEditarDatosManual(false)
     setForm((prev) => ({
       ...prev,
       sucursal_id: sucursalId || null,
-      ciudad: datos?.ciudad || prev.ciudad,
-      direccion: datos?.direccion || prev.direccion,
+      ciudad: datos?.ciudad || '',
+      direccion: datos?.direccion || '',
       contacto: detalleEmpresas
         ? (datos ? (datos.contacto || '') : prev.contacto)
-        : (automatico ? '' : prev.contacto),
+        : (contactoAutomatico ? '' : prev.contacto),
       telefono_email: detalleEmpresas
         ? (datos ? (datos.telefono_email || '') : prev.telefono_email)
-        : (automatico ? '' : prev.telefono_email),
-      telefono_email_2: detalleEmpresas || !automatico ? prev.telefono_email_2 : '',
+        : (contactoAutomatico ? '' : prev.telefono_email),
+      telefono_email_2: detalleEmpresas || !contactoAutomatico ? prev.telefono_email_2 : '',
       latitud: datos ? (datos.latitud ?? null) : prev.latitud,
       longitud: datos ? (datos.longitud ?? null) : prev.longitud,
     }))
@@ -271,6 +304,13 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
 
   const tipoCliente = puedeElegirTipoCliente ? (form.tipo_cliente || 'empresarial') : 'empresarial'
   const esPersona = tipoCliente === 'afiliado' || tipoCliente === 'particular'
+  const tieneUbicacionAutomatica = sedeTieneUbicacionAutomatica({
+    esPersona,
+    empresaSel,
+    empresaId: form.empresa_id,
+    sucursalId: form.sucursal_id,
+    detalleEmpresas,
+  })
   const tieneContactoAutomatico = sedeTieneContactoAutomatico({
     esPersona,
     empresaSel,
@@ -278,37 +318,68 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     sucursalId: form.sucursal_id,
     detalleEmpresas,
   })
-  const ocultarInputsContacto = tieneContactoAutomatico && !editarContactoManual
+  const datosSedeActual = datosDeSede(empresaSel, form.sucursal_id)
+  const usaDatosRegistrados = !esPersona && Boolean(form.empresa_id) && Boolean(empresaSel)
+  const ciudadRegistrada = textoContacto(form.ciudad) || textoContacto(datosSedeActual?.ciudad)
+  const direccionRegistrada = textoContacto(form.direccion) || textoContacto(datosSedeActual?.direccion)
+  const ocultarCiudad = usaDatosRegistrados && !editarDatosManual && Boolean(ciudadRegistrada)
+  const ocultarDireccion = usaDatosRegistrados && !editarDatosManual && Boolean(direccionRegistrada)
+  const ocultarMapa = ocultarCiudad && ocultarDireccion
+  const ocultarInputsContacto = tieneContactoAutomatico && !editarDatosManual
+  const mostrarTarjetaResumen = usaDatosRegistrados && !editarDatosManual && (
+    tieneUbicacionAutomatica
+    || tieneContactoAutomatico
+    || Boolean(textoContacto(datosSedeActual?.ciudad) || textoContacto(datosSedeActual?.direccion))
+    || (detalleEmpresas && Boolean(textoContacto(datosSedeActual?.contacto) || textoContacto(datosSedeActual?.telefono_email)))
+  )
+  const tituloTarjeta = form.sucursal_id
+    ? (datosSedeActual?.etiqueta || 'Datos de la empresa / sucursal')
+    : 'Datos de la empresa / sucursal'
 
   useEffect(() => {
-    if (contactoEdicionInicializada.current) return
+    if (datosEdicionInicializada.current) return
     if (!solicitud || (modo !== 'corregir' && modo !== 'solucionar')) return
     if (!empresaSel) return
-    contactoEdicionInicializada.current = true
+    datosEdicionInicializada.current = true
     if (!detalleEmpresas) return
     const datos = datosDeSede(empresaSel, solicitud.sucursal_id)
-    if (contactoDifiereDeSede(solicitud, datos)) setEditarContactoManual(true)
+    if (datosDifierenDeSede(solicitud, datos)) setEditarDatosManual(true)
   }, [solicitud, empresaSel, modo, detalleEmpresas])
 
-  const restaurarContactoEmpresa = () => {
-    setEditarContactoManual(false)
+  const restaurarDatosEmpresa = () => {
+    setEditarDatosManual(false)
+    const datos = datosDeSede(empresaSel, form.sucursal_id)
     if (detalleEmpresas) {
-      const datos = datosDeSede(empresaSel, form.sucursal_id)
       setForm((prev) => ({
         ...prev,
+        ciudad: datos?.ciudad || '',
+        direccion: datos?.direccion || '',
         contacto: datos?.contacto || '',
         telefono_email: datos?.telefono_email || '',
         telefono_email_2: '',
+        latitud: datos?.latitud ?? null,
+        longitud: datos?.longitud ?? null,
       }))
     } else {
       setForm((prev) => ({
         ...prev,
+        ciudad: datos?.ciudad || prev.ciudad,
+        direccion: datos?.direccion || prev.direccion,
         contacto: '',
         telefono_email: '',
         telefono_email_2: '',
+        latitud: datos?.latitud ?? prev.latitud,
+        longitud: datos?.longitud ?? prev.longitud,
       }))
     }
-    setErrors((prev) => ({ ...prev, contacto: undefined, telefono_email: undefined, telefono_email_2: undefined }))
+    setErrors((prev) => ({
+      ...prev,
+      ciudad: undefined,
+      direccion: undefined,
+      contacto: undefined,
+      telefono_email: undefined,
+      telefono_email_2: undefined,
+    }))
   }
 
   const cambiarTipoCliente = (tipo) => {
@@ -323,7 +394,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     }))
     if (tipo !== 'empresarial') {
       setEmpresaSel(null)
-      setEditarContactoManual(false)
+      setEditarDatosManual(false)
     }
     setErrors((prev) => ({ ...prev, empresa: undefined, cedula_cliente: undefined, nombre_cliente: undefined }))
   }
@@ -345,8 +416,8 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     if (!form.hora_fin) e.hora_fin = 'Indica la hora de finalización'
     if (form.hora_inicio && form.hora_fin && form.hora_fin <= form.hora_inicio)
       e.hora_fin = 'La hora de fin debe ser mayor a la de inicio'
-    if (!form.ciudad.trim()) e.ciudad = 'Indica la ciudad'
-    if (!form.direccion.trim()) e.direccion = 'Indica la dirección del evento'
+    if (!ocultarCiudad && !form.ciudad.trim()) e.ciudad = 'Indica la ciudad'
+    if (!ocultarDireccion && !form.direccion.trim()) e.direccion = 'Indica la dirección del evento'
     if (!form.cantidad_recreadores || Number(form.cantidad_recreadores) <= 0)
       e.cantidad_recreadores = 'La cantidad de recreadores debe ser mayor a 0'
     if (!form.cantidad_personas || Number(form.cantidad_personas) <= 0)
@@ -529,7 +600,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                   onSelect={async (empresa) => {
                     if (!empresa) {
                       setEmpresaSel(null)
-                      setEditarContactoManual(false)
+                      setEditarDatosManual(false)
                       setForm((prev) => ({ ...prev, empresa_id: null, sucursal_id: null }))
                       return
                     }
@@ -537,35 +608,20 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                     if (!detalleEmpresas && empresa.id) {
                       try {
                         const { data } = await api.get(`/empresas/catalogo/${empresa.id}/sedes`)
-                        detalle = {
-                          ...empresa,
-                          sucursales: data?.sucursales || [],
-                          tiene_contacto: Boolean(data?.tiene_contacto ?? empresa.tiene_contacto),
-                        }
+                        detalle = fusionarCatalogoSedes(empresa, data)
                       } catch {
                         detalle = { ...empresa, sucursales: [] }
                       }
                     }
                     setEmpresaSel(detalle)
-                    setEditarContactoManual(false)
+                    setEditarDatosManual(false)
                     setForm((prev) => ({
                       ...prev,
                       empresa: empresa.nombre,
                       empresa_id: empresa.id,
                       sucursal_id: null,
                     }))
-                    if (detalleEmpresas) aplicarSede(detalle, null)
-                    else if (detalle.tiene_contacto) {
-                      setForm((prev) => ({
-                        ...prev,
-                        empresa: empresa.nombre,
-                        empresa_id: empresa.id,
-                        sucursal_id: null,
-                        contacto: '',
-                        telefono_email: '',
-                        telefono_email_2: '',
-                      }))
-                    }
+                    aplicarSede(detalle, null)
                     if (errors.empresa) setErrors((prev) => ({ ...prev, empresa: undefined }))
                   }}
                 />
@@ -594,8 +650,8 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                       ? ((empresaSel.sucursales_activas_count || 0) > 0
                         ? `Esta empresa tiene ${empresaSel.sucursales_activas_count} sucursal${empresaSel.sucursales_activas_count !== 1 ? 'es' : ''} activa${empresaSel.sucursales_activas_count !== 1 ? 's' : ''}. Elige la sede de la solicitud.`
                         : 'Elige la sede principal o una sucursal para autocompletar ubicación, contacto y el pin del mapa.')
-                      : 'Elige la sede de la solicitud y completa ciudad, dirección y contacto.'}
-                    {' '}Puedes editar dirección y pin si el evento es en otro punto.
+                      : 'Elige la sede de la solicitud. Ciudad, dirección y contacto se toman de la sede registrada.'}
+                    {' '}Puedes cambiarlos solo para este evento si hace falta.
                   </p>
                 </Field>
               </div>
@@ -676,30 +732,84 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               />
             </Field>
 
-            {/* Ciudad */}
-            <Field label="Ciudad" required error={errors.ciudad}>
-              <input type="text" name="ciudad" value={form.ciudad} onChange={handleChange}
-                placeholder="Ej: Ibagué" className={inputCls('ciudad')} />
-            </Field>
+            {mostrarTarjetaResumen && (
+              <div
+                className="sm:col-span-2 rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3"
+                data-testid="datos-empresa-resumen"
+              >
+                <p className="text-sm font-semibold text-[#111827] border-l-2 border-[#1A6B3A] pl-2">
+                  {tituloTarjeta}
+                </p>
+                {(textoContacto(form.ciudad) || textoContacto(form.direccion) || textoContacto(datosSedeActual?.ciudad) || textoContacto(datosSedeActual?.direccion)) && (
+                  <p className="mt-2 text-sm text-[#111827]" data-testid="datos-empresa-ubicacion">
+                    📍 {(form.ciudad || datosSedeActual?.ciudad || '—')}
+                    {' · '}
+                    {(form.direccion || datosSedeActual?.direccion || '—')}
+                  </p>
+                )}
+                {(tieneContactoAutomatico || (detalleEmpresas && (textoContacto(form.contacto) || textoContacto(form.telefono_email)))) && (
+                  <p className="mt-1 text-sm text-[#111827]" data-testid="datos-empresa-contacto">
+                    {detalleEmpresas ? (
+                      <>
+                        👤 {form.contacto || datosSedeActual?.contacto}
+                        {' · '}
+                        {form.telefono_email || datosSedeActual?.telefono_email}
+                      </>
+                    ) : (
+                      'Contacto registrado en la empresa (se adjunta automáticamente)'
+                    )}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="mt-2 text-sm font-semibold text-[#1A6B3A] hover:underline"
+                  onClick={() => setEditarDatosManual(true)}
+                >
+                  Cambiar para este evento
+                </button>
+              </div>
+            )}
 
-            {/* Dirección */}
-            <Field label="Dirección del evento" required error={errors.direccion}>
-              <input type="text" name="direccion" value={form.direccion} onChange={handleChange}
-                placeholder="Calle, barrio, instalación..." className={inputCls('direccion')} />
-            </Field>
+            {usaDatosRegistrados && editarDatosManual && (
+              <div className="sm:col-span-2">
+                <button
+                  type="button"
+                  className="text-xs font-semibold text-[#1A6B3A] hover:underline"
+                  onClick={restaurarDatosEmpresa}
+                >
+                  Volver a los datos de la empresa
+                </button>
+              </div>
+            )}
 
-            <div className="sm:col-span-2">
-              <Field label="Ubicación en el mapa">
-                <MapPicker
-                  municipio={form.ciudad}
-                  direccion={form.direccion}
-                  latitud={form.latitud}
-                  longitud={form.longitud}
-                  onDireccionChange={(direccion) => setForm((prev) => ({ ...prev, direccion }))}
-                  onCoordsChange={(latitud, longitud) => setForm((prev) => ({ ...prev, latitud, longitud }))}
-                />
+            {!ocultarCiudad && (
+              <Field label="Ciudad" required error={errors.ciudad}>
+                <input type="text" name="ciudad" value={form.ciudad} onChange={handleChange}
+                  placeholder="Ej: Ibagué" className={inputCls('ciudad')} />
               </Field>
-            </div>
+            )}
+
+            {!ocultarDireccion && (
+              <Field label="Dirección del evento" required error={errors.direccion}>
+                <input type="text" name="direccion" value={form.direccion} onChange={handleChange}
+                  placeholder="Calle, barrio, instalación..." className={inputCls('direccion')} />
+              </Field>
+            )}
+
+            {!ocultarMapa && (
+              <div className="sm:col-span-2">
+                <Field label="Ubicación en el mapa">
+                  <MapPicker
+                    municipio={form.ciudad}
+                    direccion={form.direccion}
+                    latitud={form.latitud}
+                    longitud={form.longitud}
+                    onDireccionChange={(direccion) => setForm((prev) => ({ ...prev, direccion }))}
+                    onCoordsChange={(latitud, longitud) => setForm((prev) => ({ ...prev, latitud, longitud }))}
+                  />
+                </Field>
+              </div>
+            )}
 
             {/* Cantidad recreadores */}
             <Field label="Cantidad de recreadores" required error={errors.cantidad_recreadores}>
@@ -729,44 +839,8 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               </select>
             </Field>
 
-            {ocultarInputsContacto ? (
-              <div
-                className="sm:col-span-2 rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3"
-                data-testid="contacto-automatico"
-              >
-                <p className="text-sm text-[#475569]">
-                  {detalleEmpresas ? (
-                    <>
-                      {form.sucursal_id ? 'Contacto de la sede:' : 'Contacto de la empresa:'}{' '}
-                      <strong className="text-[#0F172A]">{form.contacto}</strong>
-                      {' · '}
-                      <strong className="text-[#0F172A]">{form.telefono_email}</strong>
-                    </>
-                  ) : (
-                    'Contacto tomado automáticamente de la empresa registrada'
-                  )}
-                </p>
-                <button
-                  type="button"
-                  className="mt-1 text-sm font-semibold text-[#1A6B3A] hover:underline"
-                  onClick={() => setEditarContactoManual(true)}
-                >
-                  Cambiar para este evento
-                </button>
-              </div>
-            ) : (
+            {!ocultarInputsContacto && (
               <>
-                {tieneContactoAutomatico && editarContactoManual && (
-                  <div className="sm:col-span-2">
-                    <button
-                      type="button"
-                      className="text-xs font-semibold text-[#1A6B3A] hover:underline"
-                      onClick={restaurarContactoEmpresa}
-                    >
-                      Volver al contacto de la empresa
-                    </button>
-                  </div>
-                )}
                 <Field label="Persona de contacto" required error={errors.contacto}>
                   <input type="text" name="contacto" value={form.contacto} onChange={handleChange}
                     placeholder="Nombre completo" className={inputCls('contacto')} />
