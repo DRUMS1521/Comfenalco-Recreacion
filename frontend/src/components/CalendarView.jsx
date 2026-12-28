@@ -95,6 +95,8 @@ export default function CalendarView({ isAdmin = false, onVerDetalle, fecha, onF
 
   const firstDay = new Date(current.year, current.month, 1).getDay()
   const daysInMonth = new Date(current.year, current.month + 1, 0).getDate()
+  const daysInPrevMonth = new Date(current.year, current.month, 0).getDate()
+  const trailingDays = (7 - ((firstDay + daysInMonth) % 7)) % 7
 
   const eventsByDay = {}
   programadas.forEach((s) => {
@@ -114,8 +116,15 @@ export default function CalendarView({ isAdmin = false, onVerDetalle, fecha, onF
     today.getFullYear() === current.year
 
   const cells = []
-  for (let i = 0; i < firstDay; i++) cells.push(null)
-  for (let d = 1; d <= daysInMonth; d++) cells.push(d)
+  for (let i = 0; i < firstDay; i += 1) {
+    cells.push({ tipo: 'fuera', day: daysInPrevMonth - firstDay + 1 + i, key: `prev-${i}` })
+  }
+  for (let d = 1; d <= daysInMonth; d += 1) {
+    cells.push({ tipo: 'mes', day: d, key: `dia-${d}` })
+  }
+  for (let i = 1; i <= trailingDays; i += 1) {
+    cells.push({ tipo: 'fuera', day: i, key: `next-${i}` })
+  }
 
   return (
     <div className="space-y-4">
@@ -151,61 +160,67 @@ export default function CalendarView({ isAdmin = false, onVerDetalle, fecha, onF
         </button>
       </div>
 
-      {/* Grilla */}
-      <div className="grid grid-cols-7 gap-1">
-        {/* Cabeceras días */}
-        {DIAS.map((d) => (
-          <div key={d} className="text-center text-xs font-semibold text-ink-400 py-1">
-            {d}
-          </div>
-        ))}
+      {/* Grilla mensual con líneas entre todos los días */}
+      <div className="cal-mes" data-testid="calendario-mes">
+        <div className="cal-mes-head">
+          {DIAS.map((d) => (
+            <div key={d} className="cal-mes-head-cell">
+              {d}
+            </div>
+          ))}
+        </div>
 
-        {/* Celdas */}
-        {cells.map((day, i) => {
-          if (!day) return <div key={`e-${i}`} className="min-h-[64px]" />
+        <div className="cal-mes-grid">
+          {cells.map((celda) => {
+            if (celda.tipo === 'fuera') {
+              return (
+                <div
+                  key={celda.key}
+                  className="cal-mes-celda is-fuera"
+                  data-testid="calendario-mes-fuera"
+                  aria-hidden="true"
+                >
+                  <span className="cal-mes-celda-num">{celda.day}</span>
+                </div>
+              )
+            }
 
-          const events = eventsByDay[day] || []
-          const hasEvents = events.length > 0
-          const isSelected = selected === day
-          const MAX_VISIBLE = isAdmin ? 2 : 2
-          const visibleEvents = events.slice(0, MAX_VISIBLE)
-          const extra = events.length - MAX_VISIBLE
+            const day = celda.day
+            const events = eventsByDay[day] || []
+            const hasEvents = events.length > 0
+            const isSelected = selected === day
+            const MAX_VISIBLE = isAdmin ? 2 : 2
+            const visibleEvents = events.slice(0, MAX_VISIBLE)
+            const extra = events.length - MAX_VISIBLE
 
-          return (
-            <button
-              key={day}
-              onClick={() => setSelected(isSelected ? null : day)}
-              className={`
-                relative min-h-[64px] flex flex-col gap-0.5 p-1 rounded-md text-left align-top border transition-colors
-                ${isToday(day) ? 'border-[#1A6B3A]' : 'border-transparent'}
-                ${isSelected
-                  ? 'bg-primary-800'
-                  : hasEvents
-                    ? 'bg-primary-50 hover:bg-primary-100'
-                    : 'hover:bg-ink-50'}
-              `}
-            >
-              {/* Número del día */}
-              <span className={`text-xs font-bold leading-none mb-0.5 ${
-                isSelected ? 'text-white' : isToday(day) ? 'text-primary-800' : 'text-ink-600'
-              }`}>
-                {day}
-              </span>
-
-              {/* Chips de eventos */}
-              {visibleEvents.map((ev) => (
-                <EventChip key={ev.id} evento={ev} isAdmin={isAdmin} isSelected={isSelected} />
-              ))}
-
-              {/* "+N más" */}
-              {extra > 0 && (
-                <span className={`text-[10px] font-medium pl-1 ${isSelected ? 'text-white/70' : 'text-primary-500'}`}>
-                  +{extra} más
+            return (
+              <button
+                key={celda.key}
+                type="button"
+                onClick={() => setSelected(isSelected ? null : day)}
+                data-testid="calendario-mes-dia"
+                data-day={day}
+                className={`cal-mes-celda ${isToday(day) ? 'is-hoy' : ''} ${
+                  isSelected ? 'is-selected' : hasEvents ? 'has-events' : ''
+                }`}
+              >
+                <span className="cal-mes-celda-num">
+                  {day}
                 </span>
-              )}
-            </button>
-          )
-        })}
+
+                {visibleEvents.map((ev) => (
+                  <EventChip key={ev.id} evento={ev} isAdmin={isAdmin} isSelected={isSelected} />
+                ))}
+
+                {extra > 0 && (
+                  <span className={`text-[10px] font-medium pl-1 ${isSelected ? 'text-white/70' : 'text-primary-500'}`}>
+                    +{extra} más
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {/* Panel de detalle del día seleccionado */}

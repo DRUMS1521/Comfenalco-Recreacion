@@ -276,7 +276,7 @@ function TarjetaTimeline({
 function Franja({ titulo, eventos, extra, ...tarjetaProps }) {
   if (!eventos.length) return null
   return (
-    <section className="mt-4" data-testid={`franja-${titulo.toLowerCase()}`}>
+    <section className="cal-dia-franja mt-4" data-testid={`franja-${titulo.toLowerCase()}`}>
       <div className="mb-2 flex items-baseline justify-between gap-2">
         <h3 className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-400">{titulo}</h3>
         <p className="text-[11px] font-semibold text-ink-400">
@@ -323,7 +323,7 @@ export default function CalendarDayView({
   return (
     <div className="mx-auto w-full max-w-3xl" data-testid="calendario-dia">
       <div className="flex items-stretch gap-1.5">
-        <div className="grid min-w-0 flex-1 grid-cols-7 gap-1" role="list" aria-label="Días de la semana">
+        <div className="cal-dia-semana" role="list" aria-label="Días de la semana">
           {semana.map((dia, idx) => {
             const key = ymdLocal(dia)
             const activo = key === seleccion
@@ -337,12 +337,8 @@ export default function CalendarDayView({
                 aria-pressed={activo}
                 aria-label={`${DIAS_CORTOS[idx]} ${dia.getDate()}`}
                 onClick={() => irA(dia)}
-                className={`flex min-h-[52px] min-w-0 flex-col items-center justify-center rounded-xl px-0.5 py-1.5 transition-colors ${
-                  activo
-                    ? 'bg-[#1A6B3A] text-white shadow-sm'
-                    : esHoy
-                      ? 'bg-[#F0FDF4] text-[#1A6B3A]'
-                      : 'bg-white text-[#0F172A] hover:bg-ink-50'
+                className={`cal-dia-semana-btn ${
+                  activo ? 'is-activo' : esHoy ? 'is-hoy' : ''
                 }`}
               >
                 <span className={`text-[10px] font-bold ${activo ? 'text-white/80' : 'text-ink-400'}`}>

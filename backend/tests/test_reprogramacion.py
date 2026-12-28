@@ -10,7 +10,6 @@ from app.core.estados import (
     ESTADO_PROGRAMADO,
     ESTADO_REPROG_COMERCIAL,
     ESTADO_REPROG_RECREACION,
-    ESTADO_VALIDACION,
     PREFIJO_RECHAZO_REPROGRAMACION,
 )
 from app.core.jornada import evaluar_ventana
@@ -200,7 +199,7 @@ def test_flujo_completo_promotor_gestor_recreacion(client, mundo, ventana_abiert
     assert vista["hora_inicio"] == "09:00"
 
 
-def test_rechazo_gestor_pasa_a_por_corregir_sin_reactivar(client, mundo, ventana_abierta):
+def test_rechazo_gestor_restaura_programacion_original(client, mundo, ventana_abierta):
     hp = login(client, "promo1")
     sid = _programar(client, mundo, hp)
     client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hp)
@@ -212,17 +211,20 @@ def test_rechazo_gestor_pasa_a_por_corregir_sin_reactivar(client, mundo, ventana
     )
     assert r.status_code == 200, r.text
     data = r.json()
-    assert data["estado"] == ESTADO_POR_CORREGIR
-    assert data["motivo_congelacion"] == "El nuevo horario choca con otra empresa"
-    assert data["motivo_devolucion"].startswith(PREFIJO_RECHAZO_REPROGRAMACION)
-    assert "El nuevo horario choca con otra empresa" in data["motivo_devolucion"]
-    assert data["recreador_id"] is None
-    assert data["recreadores_asignados"] == []
+    assert data["estado"] == ESTADO_PROGRAMADO
+    assert data["fecha_evento"] == FECHA_EVENTO
+    assert data["hora_inicio"] == SOLICITUD["hora_inicio"]
+    assert data["hora_fin"] == SOLICITUD["hora_fin"]
+    assert data["tipo_servicio"] == SOLICITUD["tipo_servicio"]
+    assert data["recreador_id"] == mundo["rec1"].id
+    assert any(rec["id"] == mundo["rec1"].id for rec in data["recreadores_asignados"])
+    assert data["motivo_reprogramacion"] in (None, "")
+    assert data["reprogramaciones"][-1]["motivo_rechazo"] == "El nuevo horario choca con otra empresa"
     hr = login(client, "recre1")
-    assert all(s["id"] != sid for s in client.get("/solicitudes/", headers=hr).json())
+    assert any(s["id"] == sid for s in client.get("/solicitudes/", headers=hr).json())
 
 
-def test_rechazo_recreacion_pasa_a_por_corregir_sin_reactivar(client, mundo, ventana_abierta):
+def test_rechazo_recreacion_restaura_programacion_original(client, mundo, ventana_abierta):
     hp = login(client, "promo1")
     sid = _programar(client, mundo, hp)
     client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hp)
@@ -236,15 +238,25 @@ def test_rechazo_recreacion_pasa_a_por_corregir_sin_reactivar(client, mundo, ven
     )
     assert r.status_code == 200, r.text
     data = r.json()
-    assert data["estado"] == ESTADO_POR_CORREGIR
-    assert data["motivo_devolucion"].startswith(PREFIJO_RECHAZO_REPROGRAMACION)
-    assert "No hay recreadores en la nueva fecha" in data["motivo_devolucion"]
-    assert data["recreadores_asignados"] == []
+    assert data["estado"] == ESTADO_PROGRAMADO
+    assert data["fecha_evento"] == FECHA_EVENTO
+    assert data["hora_inicio"] == SOLICITUD["hora_inicio"]
+    assert data["hora_fin"] == SOLICITUD["hora_fin"]
+    assert data["recreador_id"] == mundo["rec1"].id
+    assert any(rec["id"] == mundo["rec1"].id for rec in data["recreadores_asignados"])
+    assert data["reprogramaciones"][-1]["motivo_rechazo"] == "No hay recreadores en la nueva fecha"
     hr = login(client, "recre1")
-    assert all(s["id"] != sid for s in client.get("/solicitudes/", headers=hr).json())
-    recreacion = client.get("/solicitudes/", headers=ha, params={"estado": ESTADO_POR_CORREGIR}).json()
-    vista = next(s for s in recreacion if s["id"] == sid)
-    assert vista["motivo_devolucion"].startswith(PREFIJO_RECHAZO_REPROGRAMACION)
+    vista = next(s for s in client.get("/solicitudes/", headers=hr).json() if s["id"] == sid)
+    assert vista["fecha_evento"] == FECHA_EVENTO
+    historial = client.get(f"/solicitudes/{sid}/historial", headers=ha).json()["historial"]
+    rechazo = next(h for h in historial if h["accion"] == "reprogramacion_rechazada_recreacion")
+    assert "No hay recreadores en la nueva fecha" in (rechazo.get("motivo") or "")
+    avisos = client.get("/notificaciones", headers=hp).json()
+    items = avisos["items"] if isinstance(avisos, dict) else avisos
+    assert any(
+        i.get("solicitud_id") == sid and "rechaz" in ((i.get("titulo") or "") + (i.get("mensaje") or "")).lower()
+        for i in items
+    )
 
 
 def test_permisos_reprogramacion(client, mundo, ventana_abierta):
@@ -424,7 +436,7 @@ def test_recreador_no_puede_reprogramar(client, mundo, ventana_abierta):
     assert r.status_code == 403
 
 
-def _dejar_por_corregir_tras_rechazo(client, mundo, hp):
+def _restaurar_tras_rechazo(client, mundo, hp):
     sid = _programar(client, mundo, hp)
     client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=REPROG, headers=hp)
     hg = login(client, "gestor1")
@@ -434,47 +446,26 @@ def _dejar_por_corregir_tras_rechazo(client, mundo, hp):
         headers=hg,
     )
     assert rechazo.status_code == 200, rechazo.text
-    assert rechazo.json()["estado"] == ESTADO_POR_CORREGIR
+    assert rechazo.json()["estado"] == ESTADO_PROGRAMADO
+    assert rechazo.json()["fecha_evento"] == FECHA_EVENTO
     return sid
 
 
-def test_admin_ve_por_corregir_y_puede_reprogramarla(client, mundo, ventana_abierta):
+def test_admin_puede_reprogramar_tras_rechazo_restaurado(client, mundo, ventana_abierta):
     hp = login(client, "promo1")
-    sid = _dejar_por_corregir_tras_rechazo(client, mundo, hp)
+    sid = _restaurar_tras_rechazo(client, mundo, hp)
     ha = login(client, "admin")
-    lista = client.get("/solicitudes/", headers=ha, params={"estado": ESTADO_POR_CORREGIR}).json()
+    lista = client.get("/solicitudes/", headers=ha, params={"estado": ESTADO_PROGRAMADO}).json()
     assert any(s["id"] == sid for s in lista)
-    bloqueo = client.patch(
-        f"/solicitudes/{sid}/estado",
-        json={"estado": "programado", "recreador_ids": [mundo["rec1"].id]},
-        headers=ha,
-    )
-    assert bloqueo.status_code == 400
     nueva = dict(REPROG, fecha_evento=FECHA_REPROG_2, motivo="Nueva fecha tras el rechazo")
     r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=nueva, headers=ha)
     assert r.status_code == 200, r.text
     assert r.json()["estado"] == ESTADO_REPROG_RECREACION
 
 
-def test_promotor_corrige_fecha_y_reenvia_tras_rechazo(client, mundo, ventana_abierta):
-    hp = login(client, "promo1")
-    sid = _dejar_por_corregir_tras_rechazo(client, mundo, hp)
-    correccion = dict(SOLICITUD, fecha_evento=FECHA_REPROG_2, hora_inicio="10:00", hora_fin="12:00")
-    r = client.post(f"/comercial/solicitudes/{sid}/corregir", json=correccion, headers=hp)
-    assert r.status_code == 200, r.text
-    data = r.json()
-    assert data["estado"] == ESTADO_VALIDACION
-    assert data["fecha_evento"] == FECHA_REPROG_2
-    assert data["motivo_devolucion"] in (None, "")
-    hg = login(client, "gestor1")
-    conf = client.post(f"/comercial/solicitudes/{sid}/confirmar", headers=hg)
-    assert conf.status_code == 200, conf.text
-    assert conf.json()["estado"] == "pendiente"
-
-
 def test_promotor_reprograma_tras_rechazo(client, mundo, ventana_abierta):
     hp = login(client, "promo1")
-    sid = _dejar_por_corregir_tras_rechazo(client, mundo, hp)
+    sid = _restaurar_tras_rechazo(client, mundo, hp)
     nueva = dict(REPROG, fecha_evento=FECHA_REPROG_2, motivo="Nueva fecha pedida por la empresa")
     r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=nueva, headers=hp)
     assert r.status_code == 200, r.text
@@ -484,7 +475,7 @@ def test_promotor_reprograma_tras_rechazo(client, mundo, ventana_abierta):
 
 def test_superadmin_reprograma_tras_rechazo(client, mundo, ventana_abierta):
     hp = login(client, "promo1")
-    sid = _dejar_por_corregir_tras_rechazo(client, mundo, hp)
+    sid = _restaurar_tras_rechazo(client, mundo, hp)
     hs = login(client, "superadmin")
     nueva = dict(REPROG, fecha_evento=FECHA_REPROG_2, motivo="Nueva fecha tras el rechazo")
     r = client.post(f"/comercial/solicitudes/{sid}/reprogramar", json=nueva, headers=hs)

@@ -268,9 +268,9 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
             <div key={ymd}
               data-day-col={ymd}
               className={`cronograma-recreador-col min-h-[100px] min-w-0 max-w-full overflow-hidden rounded-md p-1.5 flex flex-col gap-1.5 border
-                ${isHoy ? 'border-[#16A34A] bg-primary-50/40'
-                  : isPast ? 'border-ink-100 bg-ink-50'
-                  : 'border-ink-100 bg-ink-50'}`}>
+                ${isHoy ? 'border-[#1A6B3A] bg-primary-50/40'
+                  : isPast ? 'border-[#CBD5E1] bg-ink-50'
+                  : 'border-[#CBD5E1] bg-white'}`}>
               <DailyHoursHeader hours={hDay} eventCount={programadasDia.length} />
               {tareas.map((t) => (
                 <EventCard

@@ -61,8 +61,9 @@ ESTADOS_VALIDADOS_COMERCIALMENTE = {
 }
 
 # Reprogramar aplica a actividades ya asignadas. Tras un rechazo de
-# reprogramación la solicitud queda en "por corregir" y también se puede
-# proponer otra fecha (ver solicitud_es_reprogramable).
+# reprogramación la solicitud vuelve a "programado" con fecha y recreadores
+# originales. Filas históricas en "por corregir" tras un rechazo legado
+# siguen siendo reprogramables (ver solicitud_es_reprogramable).
 ESTADOS_REPROGRAMABLES = {
     ESTADO_PROGRAMADO,
 }

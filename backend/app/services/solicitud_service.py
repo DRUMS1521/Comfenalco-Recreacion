@@ -39,6 +39,10 @@ from app.services.horas_utils import (
     turnos_se_solapan,
 )
 
+class ConflictoHorarioError(Exception):
+    """Un recreador quedaría con dos actividades activas solapadas."""
+
+
 # Tamaño de página por defecto y valores aceptados en el listado paginado.
 PAGE_SIZE_DEFAULT = 20
 PAGE_SIZE_MAX = 100
@@ -842,6 +846,114 @@ def aplicar_ajuste_horario_recreador(
     return True
 
 
+def _ids_recreadores_solicitud(sol: Solicitud) -> List[int]:
+    ids: List[int] = []
+    if sol.recreador_id:
+        ids.append(sol.recreador_id)
+    for rec in sol.recreadores or []:
+        if rec.id not in ids:
+            ids.append(rec.id)
+    return ids
+
+
+def conflictos_horario_recreadores(
+    db: Session,
+    sol: Solicitud,
+    recreador_ids: List[int],
+    hora_inicio: Optional[str] = None,
+    hora_fin: Optional[str] = None,
+    fecha_evento: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Choques de horario de recreadores contra actividades activas del mismo día.
+
+    Cubre `programado` y `cancelacion por aprobar` (incluye permiso, turismo y
+    municipio). Ignora la propia solicitud y las canceladas. Los bloques
+    adyacentes (fin = inicio) no se consideran solape.
+    """
+    ids = list(dict.fromkeys(recreador_ids or []))
+    if not ids:
+        return []
+    fecha = fecha_evento or sol.fecha_evento
+    if hora_inicio and hora_fin:
+        inicio_efectivo, fin_efectivo = hora_inicio, hora_fin
+    else:
+        inicio_efectivo, fin_efectivo = horario_efectivo_de(sol)
+
+    otras = (
+        db.query(Solicitud)
+        .filter(
+            Solicitud.estado.in_(list(ESTADOS_HORAS_RECREADOR)),
+            Solicitud.id != sol.id,
+            Solicitud.fecha_evento == fecha,
+            or_(
+                Solicitud.recreador_id.in_(ids),
+                Solicitud.recreadores.any(User.id.in_(ids)),
+            ),
+        )
+        .all()
+    )
+    usuarios = {u.id: u for u in db.query(User).filter(User.id.in_(ids)).all()}
+    conflictos: List[Dict[str, Any]] = []
+    for rid in ids:
+        user = usuarios.get(rid)
+        nombre = (user.full_name or user.username) if user else f"#{rid}"
+        for otra in otras:
+            if rid not in _ids_recreadores_solicitud(otra):
+                continue
+            otro_inicio, otro_fin = horario_efectivo_de(otra)
+            if turnos_se_solapan(inicio_efectivo, fin_efectivo, otro_inicio, otro_fin):
+                conflictos.append({
+                    "recreador_id": rid,
+                    "nombre": nombre,
+                    "solicitud_id": otra.id,
+                    "empresa": otra.empresa,
+                    "fecha_evento": otra.fecha_evento,
+                    "hora_inicio": otro_inicio,
+                    "hora_fin": otro_fin,
+                    "hora_inicio_propuesta": inicio_efectivo,
+                    "hora_fin_propuesta": fin_efectivo,
+                })
+    return conflictos
+
+
+def exigir_sin_conflicto_horario(
+    db: Session,
+    sol: Solicitud,
+    recreador_ids: List[int],
+    hora_inicio: Optional[str] = None,
+    hora_fin: Optional[str] = None,
+    fecha_evento: Optional[str] = None,
+) -> None:
+    """Bloquea con error de conflicto cualquier solape activo de recreadores."""
+    conflictos = conflictos_horario_recreadores(
+        db, sol, recreador_ids,
+        hora_inicio=hora_inicio,
+        hora_fin=hora_fin,
+        fecha_evento=fecha_evento,
+    )
+    if not conflictos:
+        return
+    partes = []
+    vistos = set()
+    for item in conflictos:
+        clave = (item["recreador_id"], item["solicitud_id"])
+        if clave in vistos:
+            continue
+        vistos.add(clave)
+        partes.append(
+            f"{item['nombre']} ya tiene la solicitud #{item['solicitud_id']} "
+            f"({item['empresa']}) de {item['hora_inicio']} a {item['hora_fin']} "
+            f"el {item['fecha_evento']}"
+        )
+    propuesto_inicio = conflictos[0]["hora_inicio_propuesta"]
+    propuesto_fin = conflictos[0]["hora_fin_propuesta"]
+    raise ConflictoHorarioError(
+        "No se puede asignar: hay un choque de horario. "
+        + "; ".join(partes)
+        + f". El horario propuesto es {propuesto_inicio}–{propuesto_fin}."
+    )
+
+
 def validar_asignacion(
     db: Session,
     sol: Solicitud,
@@ -1030,6 +1142,15 @@ def update_solicitud_estado(
             sol.horas_extra_clasificadas = [
                 h for h in sol.horas_extra_clasificadas if h.recreador_id in por_id
             ]
+
+        inicio_efectivo, fin_efectivo = horario_efectivo_de(sol)
+        try:
+            exigir_sin_conflicto_horario(
+                db, sol, ids_unicos, inicio_efectivo, fin_efectivo, sol.fecha_evento,
+            )
+        except ConflictoHorarioError:
+            db.rollback()
+            raise
     elif estado not in ("programado", "finalizado"):
         sol.recreador_id = None
         sol.tipo_hora_extra = None

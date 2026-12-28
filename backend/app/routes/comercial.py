@@ -158,6 +158,9 @@ def _http(exc: Exception):
         raise HTTPException(status_code=404, detail=str(exc))
     if isinstance(exc, ValueError):
         raise HTTPException(status_code=400, detail=str(exc))
+    from app.services.solicitud_service import ConflictoHorarioError
+    if isinstance(exc, ConflictoHorarioError):
+        raise HTTPException(status_code=409, detail=str(exc))
     raise exc
 
 
@@ -286,5 +289,5 @@ def rechazar_reprogramacion(
 ):
     try:
         return rechazar_reprogramacion_gestor(db, solicitud_id, current_user, data.motivo)
-    except (PermissionError, LookupError, ValueError) as e:
+    except Exception as e:
         _http(e)

@@ -28,6 +28,7 @@ from app.services.solicitud_service import (
     resolver_horario_asignacion,
     finalizar_solicitud,
     usuario_puede_ver_solicitud,
+    ConflictoHorarioError,
 )
 from app.models.user import User
 from app.core.config import settings
@@ -372,6 +373,8 @@ def cambiar_estado(
             )
         except PermissionError as e:
             raise HTTPException(status_code=403, detail=str(e))
+        except ConflictoHorarioError as e:
+            raise HTTPException(status_code=409, detail=str(e))
         except (LookupError, ValueError) as e:
             raise HTTPException(status_code=400, detail=str(e))
     if actual.estado == ESTADO_REPROG_RECREACION and data.estado != ESTADO_PROGRAMADO:
@@ -403,6 +406,8 @@ def cambiar_estado(
             actor=current_user,
             motivo=data.motivo,
         )
+    except ConflictoHorarioError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except ValueError as e:
         # Asignación inválida (sin recreadores, ids inexistentes o inactivos).
         raise HTTPException(status_code=400, detail=str(e))
@@ -457,6 +462,8 @@ def recreacion_aprueba_reprogramacion(
         raise HTTPException(status_code=403, detail=str(e))
     except LookupError as e:
         raise HTTPException(status_code=404, detail=str(e))
+    except ConflictoHorarioError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -474,5 +481,7 @@ def recreacion_rechaza_reprogramacion(
         raise HTTPException(status_code=403, detail=str(e))
     except LookupError as e:
         raise HTTPException(status_code=404, detail=str(e))
+    except ConflictoHorarioError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

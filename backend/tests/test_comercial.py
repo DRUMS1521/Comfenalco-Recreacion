@@ -140,10 +140,10 @@ def test_calendario_promotor_no_ve_programadas_ajenas(client, mundo):
     client.post(f"/comercial/solicitudes/{s1}/confirmar", headers=hg1)
     client.post(f"/comercial/solicitudes/{s2}/confirmar", headers=hg2)
     ha = login(client, "admin")
-    for sid in (s1, s2):
+    for sid, rec in ((s1, mundo["rec1"].id), (s2, mundo["rec2"].id)):
         r = client.patch(
             f"/solicitudes/{sid}/estado",
-            json={"estado": "programado", "recreador_ids": [mundo["rec1"].id]},
+            json={"estado": "programado", "recreador_ids": [rec]},
             headers=ha,
         )
         assert r.status_code == 200, r.text
