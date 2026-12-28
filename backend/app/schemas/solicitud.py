@@ -414,6 +414,10 @@ class SolicitudResponse(BaseModel):
     longitud: Optional[float] = None
     lote_id: Optional[int] = None
     lote_codigo: Optional[str] = None
+    origen_publico: Optional[bool] = False
+    enlace_publico_id: Optional[int] = None
+    solicitante_externo_nombre: Optional[str] = None
+    solicitante_externo_area: Optional[str] = None
     reprogramaciones: List[ReprogramacionOut] = []
     user_id: int
     user_username: Optional[str] = None

@@ -65,6 +65,10 @@ _COLUMNAS = [
     ("solicitudes", "cedula_cliente", "VARCHAR", "VARCHAR"),
     ("solicitudes", "nombre_cliente", "VARCHAR", "VARCHAR"),
     ("solicitudes", "lote_id", "INTEGER", "INTEGER"),
+    ("solicitudes", "origen_publico", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
+    ("solicitudes", "enlace_publico_id", "INTEGER", "INTEGER"),
+    ("solicitudes", "solicitante_externo_nombre", "VARCHAR", "VARCHAR"),
+    ("solicitudes", "solicitante_externo_area", "VARCHAR", "VARCHAR"),
 ]
 
 _INDICES = [
@@ -79,6 +83,8 @@ _INDICES = [
     ("idx_solicitudes_recreador_id", "solicitudes", "recreador_id"),
     ("idx_solicitudes_created_at", "solicitudes", "created_at"),
     ("ix_solicitudes_lote_id", "solicitudes", "lote_id"),
+    ("ix_solicitudes_enlace_publico_id", "solicitudes", "enlace_publico_id"),
+    ("ix_solicitudes_origen_publico", "solicitudes", "origen_publico"),
 ]
 
 # Índices compuestos: (nombre, tabla, columnas SQL)
@@ -583,6 +589,38 @@ def _ddl_cotizaciones_turismo(dialecto: str) -> str:
     """
 
 
+def _ddl_enlaces_publicos(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS enlaces_publicos (
+            id SERIAL PRIMARY KEY,
+            token VARCHAR NOT NULL UNIQUE,
+            token_hash VARCHAR NOT NULL UNIQUE,
+            etiqueta VARCHAR,
+            creado_por_id INTEGER NOT NULL REFERENCES users(id),
+            expires_at TIMESTAMPTZ NOT NULL,
+            revoked_at TIMESTAMPTZ,
+            solicitudes_count INTEGER NOT NULL DEFAULT 0,
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            activo BOOLEAN NOT NULL DEFAULT TRUE
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS enlaces_publicos (
+        id INTEGER PRIMARY KEY,
+        token VARCHAR NOT NULL UNIQUE,
+        token_hash VARCHAR NOT NULL UNIQUE,
+        etiqueta VARCHAR,
+        creado_por_id INTEGER NOT NULL,
+        expires_at DATETIME NOT NULL,
+        revoked_at DATETIME,
+        solicitudes_count INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        activo BOOLEAN NOT NULL DEFAULT 1
+    )
+    """
+
+
 def aplicar_migraciones(engine) -> dict:
     """Crea las columnas/índices/tablas que falten. Devuelve un resumen de lo aplicado."""
     resumen = {"aplicadas": [], "omitidas": [], "errores": []}
@@ -604,6 +642,41 @@ def aplicar_migraciones(engine) -> dict:
             return set()
 
     with engine.connect() as conn:
+        if "enlaces_publicos" not in tablas and "users" in tablas:
+            try:
+                conn.execute(text(_ddl_enlaces_publicos(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("enlaces_publicos")
+                logger.info("Tabla creada: enlaces_publicos")
+                tablas.add("enlaces_publicos")
+            except Exception as e:
+                resumen["errores"].append(f"enlaces_publicos: {e}")
+                logger.error("No se pudo crear enlaces_publicos: %s", e)
+        elif "enlaces_publicos" in tablas:
+            resumen["omitidas"].append("enlaces_publicos (ya existe)")
+
+        if "enlaces_publicos" in tablas:
+            try:
+                existentes_idx = indices_de("enlaces_publicos")
+            except Exception:
+                existentes_idx = set()
+            for nombre, columna in (
+                ("ix_enlaces_publicos_token", "token"),
+                ("ix_enlaces_publicos_token_hash", "token_hash"),
+                ("ix_enlaces_publicos_creado_por_id", "creado_por_id"),
+                ("ix_enlaces_publicos_expires_at", "expires_at"),
+            ):
+                if nombre not in existentes_idx:
+                    try:
+                        conn.execute(text(
+                            f"CREATE INDEX IF NOT EXISTS {nombre} "
+                            f"ON enlaces_publicos ({columna})"
+                        ))
+                        conn.commit()
+                        resumen["aplicadas"].append(nombre)
+                    except Exception as e:
+                        resumen["errores"].append(f"{nombre}: {e}")
+
         if "solicitud_reprogramaciones" not in tablas and "solicitudes" in tablas:
             try:
                 conn.execute(text(_ddl_reprogramaciones(dialecto)))
