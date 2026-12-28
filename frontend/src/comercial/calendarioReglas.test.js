@@ -20,7 +20,7 @@ import {
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 describe('reglas de color del calendario', () => {
-  it('deja la actividad normal sin color especial', () => {
+  it('deja la actividad normal sin gradiente de origen', () => {
     const evento = { empresa: 'Banco Agrario', ciudad: 'Ibagué', tipo_servicio: 'Pausa Activa' }
     assert.equal(origenCalendario(evento), null)
     assert.equal(estiloCalendario(evento), null)
@@ -85,7 +85,7 @@ describe('reglas de color del calendario', () => {
     }), 'turismo')
   })
 
-  it('los calendarios usan el gradiente y la tarjeta normal queda blanca', () => {
+  it('los calendarios usan la apariencia semántica y conservan el gradiente de origen', () => {
     const archivos = [
       'components/CalendarAdminView.jsx',
       'components/CalendarRecreadorView.jsx',
@@ -95,11 +95,17 @@ describe('reglas de color del calendario', () => {
     ]
     for (const archivo of archivos) {
       const fuente = readFileSync(join(raiz, archivo), 'utf8')
-      assert.match(fuente, /estiloCalendario/)
-      assert.match(fuente, /#E2E8F0/)
+      assert.match(fuente, /aparienciaTarjetaCalendario/)
       assert.doesNotMatch(fuente, /estiloTarjetaTipo/)
       assert.doesNotMatch(fuente, /#FACC15|#F472B6|#5EEAD4/)
+      assert.doesNotMatch(fuente, /bg-white text-\[#0F172A\]/)
     }
+    const comercial = readFileSync(join(raiz, 'comercial/CalendarioComercial.jsx'), 'utf8')
+    const agenda = readFileSync(join(raiz, 'components/CalendarAgenda.jsx'), 'utf8')
+    assert.match(comercial, /calendarioSemantico/)
+    assert.match(agenda, /calendarioSemantico/)
+    assert.match(comercial, /CalendarioResumen/)
+    assert.match(agenda, /CalendarioResumen/)
     const dia = readFileSync(join(raiz, 'components/CalendarDayView.jsx'), 'utf8')
     assert.match(dia, /cal-badge-origen/)
     assert.match(dia, /cal-caja-clara/)

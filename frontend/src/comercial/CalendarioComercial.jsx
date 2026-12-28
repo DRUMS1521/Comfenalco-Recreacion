@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import { formatHora } from '../utils/timeFormat'
-import { ESTADOS, ETIQUETA_CALENDARIO, GRADIENTE_CALENDARIO_MUNICIPIO, GRADIENTE_CALENDARIO_PERMISO, GRADIENTE_CALENDARIO_TURISMO, TEXTO_SECUNDARIO_CALENDARIO, estiloCalendario, origenCalendario } from './constants'
+import { ESTADOS, ETIQUETA_CALENDARIO, TEXTO_SECUNDARIO_CALENDARIO } from './constants'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
 import CalendarioDetalleModal, {
@@ -13,6 +13,13 @@ import CalendarDayView from '../components/CalendarDayView'
 import CalendarVistaTabs from '../components/CalendarVistaTabs'
 import { rangoCargaDia, ymdLocal } from '../components/calendar/calendarioDia'
 import { useVistaPanelOpcional } from '../contexts/VistaPanelContext'
+import CalendarioResumen from '../components/calendar/CalendarioResumen'
+import { ListaConFranjas, PillSinRecreador } from '../components/calendar/CalendarioFranjas'
+import {
+  aparienciaTarjetaCalendario,
+  clasesColumnaDia,
+  esFinDeSemana,
+} from '../components/calendar/calendarioSemantico'
 
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const DIAS_FULL = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
@@ -80,19 +87,6 @@ function etiquetaRango(vista, cursor) {
   return `${cap(MESES[cursor.getMonth()])} de ${cursor.getFullYear()}`
 }
 
-function leyendaEstados(rol) {
-  const vistos = new Set()
-  const items = []
-  Object.entries(ESTADOS).forEach(([k, v]) => {
-    if (rol === 'promotor' && k === 'interno') return
-    const label = k === 'interno' ? 'Interno (no mercadeo)' : v.label
-    if (vistos.has(label)) return
-    vistos.add(label)
-    items.push({ key: k, label, color: v.color })
-  })
-  return items
-}
-
 function ordenarPorHora(a, b) {
   return String(a.hora_inicio || '').localeCompare(String(b.hora_inicio || ''))
 }
@@ -102,18 +96,20 @@ function claveFecha(evento) {
 }
 
 function ChipEvento({ evento, onOpen }) {
-  const origen = origenCalendario(evento)
-  const estilo = estiloCalendario(evento)
+  const apariencia = aparienciaTarjetaCalendario(evento)
   return (
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); onOpen(evento) }}
-      data-origen={origen || 'normal'}
-      className={`block w-full truncate text-left text-[10px] leading-tight px-1 py-0.5 rounded border mt-0.5 ${estilo ? 'text-white' : 'border-[#E2E8F0] bg-white text-[#0F172A]'}`}
-      style={estilo || undefined}
+      data-origen={apariencia.origen || 'normal'}
+      data-cal-tipo={apariencia.tipo}
+      className={`block w-full truncate text-left text-[10px] leading-tight px-1 py-0.5 rounded mt-0.5 ${apariencia.className}`}
+      style={apariencia.style}
       title={`${formatHora(evento.hora_inicio)} ${evento.empresa}${evento.tipo_servicio ? ` · ${evento.tipo_servicio}` : ''}`}
     >
-      {formatHora(evento.hora_inicio)} {evento.empresa}
+      <span className={apariencia.horaClassName}>{formatHora(evento.hora_inicio)}</span>
+      {' '}
+      {evento.empresa}
     </button>
   )
 }
@@ -122,27 +118,29 @@ function TarjetaEvento({ evento, onOpen, compact = false }) {
   const st = evento.interno ? 'interno' : evento.estado
   const cfg = ESTADOS[st] || ESTADOS.pendiente
   const recreador = nombresRecreadoresEvento(evento)
-  const origen = origenCalendario(evento)
-  const estilo = estiloCalendario(evento)
+  const apariencia = aparienciaTarjetaCalendario(evento)
+  const secundario = apariencia.textoClaro ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined
   if (compact) {
     return (
       <button
         type="button"
         onClick={() => onOpen(evento)}
         data-testid="tarjeta-evento-comercial"
-        data-origen={origen || 'normal'}
-        className={`w-full text-left rounded-md border p-2 transition-colors ${
-          estilo ? 'text-white' : 'border-[#E2E8F0] bg-white hover:border-[#1A6B3A]'
-        }`}
-        style={estilo || undefined}
+        data-origen={apariencia.origen || 'normal'}
+        data-cal-tipo={apariencia.tipo}
+        className={`w-full text-left rounded-md p-2 transition-colors ${apariencia.className}`}
+        style={apariencia.style}
       >
-        <p
-          className={`text-[11px] font-semibold ${estilo ? '' : 'text-[#1A6B3A]'}`}
-          style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
-        >{formatHora(evento.hora_inicio)}</p>
-        <p className={`text-xs font-semibold truncate ${estilo ? 'text-white' : 'text-[#0F172A]'}`} title={evento.empresa}>{evento.empresa}</p>
-        <p className={`text-[11px] truncate ${estilo ? '' : 'text-ink-500'}`} style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}>{evento.tipo_servicio}</p>
-        <p className={`text-[11px] truncate ${estilo ? '' : 'text-ink-500'}`} style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}>{recreador || 'Sin recreador'}</p>
+        <div className="flex items-start justify-between gap-1">
+          <p
+            className={`text-[11px] font-semibold ${apariencia.textoClaro ? '' : apariencia.horaClassName || 'text-[#1A6B3A]'}`}
+            style={secundario}
+          >{formatHora(evento.hora_inicio)}</p>
+          {apariencia.mostrarPillSinRecreador && <PillSinRecreador />}
+        </div>
+        <p className={`text-xs font-semibold truncate ${apariencia.textoClaro ? 'text-white' : 'text-[#1E293B]'}`} title={evento.empresa}>{evento.empresa}</p>
+        <p className={`text-[11px] truncate ${apariencia.textoClaro ? '' : 'text-ink-500'}`} style={secundario}>{evento.tipo_servicio}</p>
+        <p className={`text-[11px] truncate ${apariencia.textoClaro ? '' : 'text-ink-500'}`} style={secundario}>{recreador || 'Sin recreador'}</p>
       </button>
     )
   }
@@ -151,34 +149,34 @@ function TarjetaEvento({ evento, onOpen, compact = false }) {
       type="button"
       onClick={() => onOpen(evento)}
       data-testid="tarjeta-evento-comercial"
-      data-origen={origen || 'normal'}
-      className={`w-full text-left rounded-md border p-3 transition-colors ${
-        estilo ? 'text-white' : 'border-[#E2E8F0] bg-white hover:border-[#1A6B3A]'
-      }`}
-      style={estilo || undefined}
+      data-origen={apariencia.origen || 'normal'}
+      data-cal-tipo={apariencia.tipo}
+      className={`w-full text-left rounded-md p-3 transition-colors ${apariencia.className}`}
+      style={apariencia.style}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <p className={`text-sm font-semibold break-words ${estilo ? 'text-white' : 'text-[#0F172A]'}`}>{evento.empresa}</p>
-            {origen && ETIQUETA_CALENDARIO[origen] && (
-              <span className="cal-badge-origen rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide">{ETIQUETA_CALENDARIO[origen]}</span>
+            <p className={`text-sm font-semibold break-words ${apariencia.textoClaro ? 'text-white' : 'text-[#1E293B]'}`}>{evento.empresa}</p>
+            {apariencia.origen && ETIQUETA_CALENDARIO[apariencia.origen] && (
+              <span className="cal-badge-origen rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide">{ETIQUETA_CALENDARIO[apariencia.origen]}</span>
             )}
+            {apariencia.mostrarPillSinRecreador && <PillSinRecreador />}
           </div>
-          <p className={`text-xs mt-0.5 ${estilo ? '' : 'text-ink-500'}`} style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}>
-            {formatHora(evento.hora_inicio)}
+          <p className={`text-xs mt-0.5 ${apariencia.textoClaro ? '' : 'text-ink-500'}`} style={secundario}>
+            <span className={apariencia.horaClassName}>{formatHora(evento.hora_inicio)}</span>
             {evento.hora_fin ? ` – ${formatHora(evento.hora_fin)}` : ''}
             {evento.tipo_servicio ? ` · ${evento.tipo_servicio}` : ''}
           </p>
         </div>
         <span
-          className={`badge-corp shrink-0 ${estilo ? 'cal-caja-clara' : (cfg.cls || '')}`}
-          style={estilo ? { backgroundColor: '#FFFFFF', color: cfg.color || '#166534' } : undefined}
+          className={`badge-corp shrink-0 ${apariencia.textoClaro ? 'cal-caja-clara' : (cfg.cls || '')}`}
+          style={apariencia.textoClaro ? { backgroundColor: '#FFFFFF', color: cfg.color || '#166534' } : undefined}
         >
           {evento.interno ? 'Interno' : (cfg.label || evento.estado)}
         </span>
       </div>
-      <div className={`mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs ${estilo ? '' : 'text-ink-600'}`} style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}>
+      <div className={`mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs ${apariencia.textoClaro ? '' : 'text-ink-600'}`} style={secundario}>
         <p className="break-words"><span className="font-semibold">Recreador: </span>{recreador || 'Sin asignar'}</p>
         <p className="break-words"><span className="font-semibold">Promotor: </span>{nombrePromotorEvento(evento) || '—'}</p>
         <p className="break-words sm:col-span-2"><span className="font-semibold">Dirección: </span>{evento.direccion || '—'}</p>
@@ -251,6 +249,20 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario', compac
     })
     return m
   }, [visibles])
+
+  const eventosPeriodo = useMemo(() => {
+    if (vista === 'dia') return porFecha[ymd(cursor)] || []
+    if (vista === 'semana') {
+      const keys = new Set(Array.from({ length: 7 }, (_, i) => ymd(addDays(lunesDe(cursor), i))))
+      return visibles.filter((e) => keys.has(claveFecha(e)))
+    }
+    const mes = cursor.getMonth()
+    const anio = cursor.getFullYear()
+    return visibles.filter((e) => {
+      const [y, m] = claveFecha(e).split('-').map(Number)
+      return y === anio && m === mes + 1
+    })
+  }, [vista, cursor, visibles, porFecha])
 
   const abrirDetalle = async (evento) => {
     setDetalle(evento)
@@ -337,10 +349,23 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario', compac
           <div className="py-10 text-center text-ink-400 text-sm">Cargando calendario…</div>
         ) : (
           <>
+            <CalendarioResumen eventos={eventosPeriodo} />
+
             {vista === 'mes' && (
               <div className="cal-mes" data-testid="calendario-mes">
                 <div className="cal-mes-head text-[10px] font-semibold uppercase">
-                  {DIAS.map((d) => <div key={d} className="cal-mes-head-cell">{d}</div>)}
+                  {DIAS.map((d, idx) => {
+                    const mesActual = cursor.getMonth() === hoy.getMonth() && cursor.getFullYear() === hoy.getFullYear()
+                    const idxHoy = (hoy.getDay() + 6) % 7
+                    return (
+                      <div
+                        key={d}
+                        className={`cal-mes-head-cell ${clasesColumnaDia({ esHoy: mesActual && idx === idxHoy, esFinde: idx >= 5 })}`}
+                      >
+                        {d}
+                      </div>
+                    )
+                  })}
                 </div>
                 <div className="cal-mes-grid">
                   {celdasMes.map((fecha) => {
@@ -354,7 +379,7 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario', compac
                         key={key}
                         className={`cal-mes-celda cal-mes-celda--comercial ${
                           esHoy ? 'is-hoy' : ''
-                        } ${fuera ? 'is-fuera' : ''} ${list.length > 0 && !esHoy ? 'has-events' : ''}`}
+                        } ${fuera ? 'is-fuera' : ''} ${esFinDeSemana(fecha) ? 'is-finde' : ''} ${list.length > 0 && !esHoy ? 'has-events' : ''}`}
                       >
                         <button
                           type="button"
@@ -363,7 +388,7 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario', compac
                         >
                           {fecha.getDate()}
                           {list.length > 0 && (
-                            <span className="sm:hidden ml-1 text-[10px] text-[#1A6B3A]">{list.length}</span>
+                            <span className="cal-mes-celda-count">{list.length}</span>
                           )}
                         </button>
                         <div className="hidden sm:block">
@@ -401,14 +426,20 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario', compac
                   const list = porFecha[key] || []
                   const esHoy = key === ymd(hoy)
                   return (
-                    <div key={key} className={`cal-semana-col ${esHoy ? 'is-hoy' : ''}`}>
-                      <button type="button" onClick={() => irADia(fecha)} className="w-full text-left mb-2">
-                        <p className="text-[10px] uppercase tracking-wider text-ink-400 font-semibold">{DIAS[idx]}</p>
-                        <p className="text-sm font-bold text-[#0F172A]">{fecha.getDate()} {MESES[fecha.getMonth()].slice(0, 3)}</p>
+                    <div key={key} className={`cal-semana-col ${clasesColumnaDia({ esHoy, esFinde: esFinDeSemana(fecha) })}`}>
+                      <button type="button" onClick={() => irADia(fecha)} className="cal-semana-head">
+                        <span>
+                          <p className="cal-semana-head-dia">{DIAS[idx]}</p>
+                          <p className="cal-semana-head-fecha">{fecha.getDate()} {MESES[fecha.getMonth()].slice(0, 3)}</p>
+                        </span>
+                        {list.length > 0 && <span className="cal-head-count">{list.length}</span>}
                       </button>
-                      <div className="space-y-1.5">
+                      <div className="cal-semana-body">
                         {list.length === 0 && <p className="text-[11px] text-ink-400">Sin eventos</p>}
-                        {list.map((e) => <TarjetaEvento key={e.id} evento={e} onOpen={abrirDetalle} compact />)}
+                        <ListaConFranjas
+                          eventos={list}
+                          renderEvento={(e) => <TarjetaEvento key={e.id} evento={e} onOpen={abrirDetalle} compact />}
+                        />
                       </div>
                     </div>
                   )
@@ -427,15 +458,6 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario', compac
                 onVerDetalle={abrirDetalle}
               />
             )}
-
-            <div className="flex flex-wrap gap-2 mt-3 text-[10px] text-ink-500">
-              <span className="flex items-center gap-1"><i className="w-2 h-2 rounded-sm" style={{ background: GRADIENTE_CALENDARIO_PERMISO }} />Permiso</span>
-              <span className="flex items-center gap-1"><i className="w-2 h-2 rounded-sm" style={{ background: GRADIENTE_CALENDARIO_TURISMO }} />Turismo</span>
-              <span className="flex items-center gap-1"><i className="w-2 h-2 rounded-sm" style={{ background: GRADIENTE_CALENDARIO_MUNICIPIO }} />Municipio</span>
-              {leyendaEstados(rol).map((item) => (
-                <span key={item.key} className="flex items-center gap-1"><i className="w-2 h-2 rounded-sm" style={{ background: item.color }} />{item.label}</span>
-              ))}
-            </div>
           </>
         )}
       </div>

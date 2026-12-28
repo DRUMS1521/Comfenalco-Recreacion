@@ -11,7 +11,9 @@ import AlertBanner from './ui/AlertBanner'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
 import DailyHoursHeader from './DailyHoursHeader'
 import WeekHeatmap from './WeekHeatmap'
-import { TEXTO_SECUNDARIO_CALENDARIO, estiloCalendario, origenCalendario } from '../comercial/constants'
+import { TEXTO_SECUNDARIO_CALENDARIO } from '../comercial/constants'
+import { aparienciaTarjetaCalendario, esFinDeSemana } from './calendar/calendarioSemantico'
+import { ListaConFranjas, PillSinRecreador } from './calendar/CalendarioFranjas'
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const DIAS_FULL   = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
@@ -23,27 +25,28 @@ function EventCard({ sol, onClick }) {
   const jornada = horarioRecreador(sol)
   const dur = horasRecreador(sol)
   const empresa = nombreVisibleSolicitud(sol)
-  const origen = origenCalendario(sol)
-  const estilo = estiloCalendario(sol)
+  const apariencia = aparienciaTarjetaCalendario(sol)
   return (
     <button
       onClick={() => onClick(sol)}
       data-testid="cronograma-evento"
-      data-origen={origen || 'normal'}
-      className={`cronograma-evento-card w-full min-w-0 max-w-full overflow-hidden whitespace-normal break-words text-left rounded-md border px-2 py-1.5 text-[11px] transition-colors mb-1 last:mb-0 ${
-        estilo ? 'text-white' : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#CBD5E1]'
-      }`}
-      style={estilo || undefined}
+      data-origen={apariencia.origen || 'normal'}
+      data-cal-tipo={apariencia.tipo}
+      className={`cronograma-evento-card w-full min-w-0 max-w-full overflow-hidden whitespace-normal break-words text-left rounded-md px-2 py-1.5 text-[11px] transition-colors mb-1 last:mb-0 ${apariencia.className}`}
+      style={apariencia.style}
     >
-      <p className="font-bold leading-tight line-clamp-2 break-words">{empresa}</p>
+      <div className="flex items-start justify-between gap-1">
+        <p className="font-bold leading-tight line-clamp-2 break-words">{empresa}</p>
+        {apariencia.mostrarPillSinRecreador && <PillSinRecreador />}
+      </div>
       <TipoClienteBadge tipo={sol.tipo_cliente} />
       <p
-        className={`truncate leading-tight text-[10px] ${estilo ? '' : 'text-ink-500'}`}
-        style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
+        className={`truncate leading-tight text-[10px] ${apariencia.textoClaro ? '' : 'text-ink-500'}`}
+        style={apariencia.textoClaro ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
       >{sol.tipo_servicio}</p>
       <p
-        className={`truncate leading-tight ${estilo ? '' : 'text-ink-600'}`}
-        style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
+        className={`truncate leading-tight ${apariencia.textoClaro ? '' : apariencia.horaClassName || 'text-ink-600'}`}
+        style={apariencia.textoClaro ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
       >
         {formatHora(jornada.inicio)}–{formatHora(jornada.fin)}
         {dur > 0 && <span> ({dur % 1 === 0 ? dur : dur.toFixed(1)}h)</span>}
@@ -217,7 +220,7 @@ export default function CalendarAdminView({ onVerDetalle, fecha, onFechaChange }
             <thead>
               <tr>
                 {/* Columna de recreadores */}
-                <th data-sticky-recreador className="cronograma-head-cell cronograma-recreador-cell text-left px-2 py-2.5 text-xs font-bold text-ink-500 uppercase tracking-wider sticky left-0 z-10">
+                <th data-sticky-recreador className="cronograma-head-cell cronograma-recreador-cell text-left px-2 py-2.5 text-xs font-bold uppercase tracking-wider sticky left-0 z-10">
                   Recreador
                 </th>
                 {/* Columnas de días */}
@@ -225,16 +228,18 @@ export default function CalendarAdminView({ onVerDetalle, fecha, onFechaChange }
                   const ymd = toYMD(day)
                   const isHoy = ymd === today
                   const isSelected = selectedDay === ymd
+                  const cuenta = programadas.filter((s) => s.fecha_evento === ymd).length
                   return (
                     <th key={ymd}
                       data-day-col={ymd}
-                      className={`cronograma-head-cell px-2 py-2 text-center ${isHoy ? 'is-hoy' : ''} ${isSelected ? 'cronograma-day-selected' : ''}`}>
-                      <p className={`text-xs font-bold uppercase tracking-wide ${isHoy ? 'text-primary-800' : 'text-ink-500'}`}>
+                      className={`cronograma-head-cell px-2 py-2 text-center ${isHoy ? 'is-hoy' : ''} ${esFinDeSemana(day) ? 'is-finde' : ''} ${isSelected ? 'cronograma-day-selected' : ''}`}>
+                      <p className="text-xs font-bold uppercase tracking-wide text-white">
                         {DIAS_SEMANA[idx]}
                       </p>
-                      <p className={`text-sm font-bold mt-0.5 ${isHoy ? 'text-primary-800' : 'text-ink-700'}`}>
+                      <p className="text-sm font-bold mt-0.5 text-white flex items-center justify-center gap-1">
                         {day.getDate()}
-                        {isHoy && <span className="ml-1 text-[9px] uppercase tracking-wide bg-[#1A6B3A] text-white px-1.5 py-0.5 rounded align-middle">Hoy</span>}
+                        {cuenta > 0 && <span className="cal-head-count">{cuenta}</span>}
+                        {isHoy && <span className="ml-1 text-[9px] uppercase tracking-wide bg-white/20 text-white px-1.5 py-0.5 rounded align-middle">Hoy</span>}
                       </p>
                     </th>
                   )
@@ -308,15 +313,19 @@ export default function CalendarAdminView({ onVerDetalle, fecha, onFechaChange }
                         <td key={ymd}
                           data-day-col={ymd}
                           data-empty={eventos.length === 0 ? 'true' : 'false'}
-                          className={`cronograma-day-cell px-1.5 py-1.5 align-top min-h-[52px] min-w-0 max-w-full overflow-hidden ${isHoy ? 'is-hoy' : ''} ${isSelected ? 'cronograma-day-selected' : ''}`}>
+                          className={`cronograma-day-cell px-1.5 py-1.5 align-top min-h-[52px] min-w-0 max-w-full overflow-hidden ${isHoy ? 'is-hoy' : ''} ${esFinDeSemana(day) ? 'is-finde' : ''} ${isSelected ? 'cronograma-day-selected' : ''}`}>
                           {eventos.length === 0
                             ? <EmptyCell />
                             : (
                               <>
                                 <DailyHoursHeader hours={horasDia} eventCount={eventos.length} />
-                                {eventos.map((ev) => (
-                                  <EventCard key={ev.id} sol={ev} onClick={onVerDetalle} />
-                                ))}
+                                <ListaConFranjas
+                                  eventos={eventos}
+                                  className=""
+                                  renderEvento={(ev) => (
+                                    <EventCard key={ev.id} sol={ev} onClick={onVerDetalle} />
+                                  )}
+                                />
                               </>
                             )
                           }

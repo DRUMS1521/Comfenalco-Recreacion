@@ -8,7 +8,9 @@ import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
 import DailyHoursHeader from './DailyHoursHeader'
-import { TEXTO_SECUNDARIO_CALENDARIO, estiloCalendario, origenCalendario } from '../comercial/constants'
+import { TEXTO_SECUNDARIO_CALENDARIO } from '../comercial/constants'
+import { aparienciaTarjetaCalendario, esFinDeSemana } from './calendar/calendarioSemantico'
+import { ListaConFranjas, PillSinRecreador } from './calendar/CalendarioFranjas'
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MESES      = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
@@ -30,41 +32,43 @@ function EventCard({ sol, today, onClick, onFinalizar }) {
     return ahora > finEvento
   })()
 
-  const origen = origenCalendario(sol)
-  const estilo = estiloCalendario(sol)
+  const apariencia = aparienciaTarjetaCalendario(sol)
   return (
     <div
       data-testid="cronograma-evento"
-      data-origen={origen || 'normal'}
-      className={`cronograma-evento-card w-full min-w-0 max-w-full overflow-hidden whitespace-normal break-words text-left rounded-md border px-3 py-2.5 text-[12px]
-      ${estilo ? 'text-white' : 'border-[#E2E8F0] bg-white text-[#0F172A]'}`}
-      style={estilo || undefined}
+      data-origen={apariencia.origen || 'normal'}
+      data-cal-tipo={apariencia.tipo}
+      className={`cronograma-evento-card w-full min-w-0 max-w-full overflow-hidden whitespace-normal break-words text-left rounded-md px-3 py-2.5 text-[12px] ${apariencia.className}`}
+      style={apariencia.style}
     >
       <button onClick={() => onClick(sol)} className="w-full min-w-0 max-w-full overflow-hidden text-left">
-        <p className="font-bold leading-tight text-sm line-clamp-2 break-words">{empresa}</p>
+        <div className="flex items-start justify-between gap-1">
+          <p className="font-bold leading-tight text-sm line-clamp-2 break-words">{empresa}</p>
+          {apariencia.mostrarPillSinRecreador && <PillSinRecreador />}
+        </div>
         <TipoClienteBadge tipo={sol.tipo_cliente} />
         <p
-          className={`truncate leading-tight text-[11px] ${estilo ? '' : 'text-ink-500'}`}
-          style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
+          className={`truncate leading-tight text-[11px] ${apariencia.textoClaro ? '' : 'text-ink-500'}`}
+          style={apariencia.textoClaro ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
         >
           {sol.tipo_servicio}
         </p>
         <p
-          className={`truncate leading-tight mt-0.5 ${estilo ? '' : 'text-ink-600'}`}
-          style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
+          className={`truncate leading-tight mt-0.5 ${apariencia.textoClaro ? '' : apariencia.horaClassName || 'text-ink-600'}`}
+          style={apariencia.textoClaro ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
         >
           {formatHora(jornada.inicio)}–{formatHora(jornada.fin)}
           {dur > 0 && <span> ({fmt(dur)}h)</span>}
         </p>
         {companeros.length > 0 && !esFinalizada && (
-          <div className={`mt-1.5 flex items-center gap-1 rounded-md px-2 py-1 ${estilo ? 'bg-white/20' : 'bg-[#F8FAFC]'}`}>
-            <svg className={`w-3 h-3 shrink-0 ${estilo ? 'text-white' : 'text-ink-500'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className={`mt-1.5 flex items-center gap-1 rounded-md px-2 py-1 ${apariencia.textoClaro ? 'bg-white/20' : 'bg-[#F8FAFC]'}`}>
+            <svg className={`w-3 h-3 shrink-0 ${apariencia.textoClaro ? 'text-white' : 'text-ink-500'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                 d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
             </svg>
             <p
-              className={`text-[10px] truncate ${estilo ? '' : 'text-ink-600'}`}
-              style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
+              className={`text-[10px] truncate ${apariencia.textoClaro ? '' : 'text-ink-600'}`}
+              style={apariencia.textoClaro ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
             >
               Con: {companeros.map((r) => r.full_name?.split(' ')[0] || r.username).join(', ')}
             </p>
@@ -73,11 +77,11 @@ function EventCard({ sol, today, onClick, onFinalizar }) {
       </button>
 
       {esFinalizada && (
-        <div className={`mt-1.5 flex items-center gap-1 rounded-md px-2 py-1 ${estilo ? 'bg-white/20' : 'bg-[#ECFDF5]'}`}>
-          <svg className={`w-3 h-3 shrink-0 ${estilo ? 'text-white' : 'text-[#166534]'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className={`mt-1.5 flex items-center gap-1 rounded-md px-2 py-1 ${apariencia.textoClaro ? 'bg-white/20' : 'bg-[#ECFDF5]'}`}>
+          <svg className={`w-3 h-3 shrink-0 ${apariencia.textoClaro ? 'text-white' : 'text-[#166534]'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
-          <p className={`text-[10px] ${estilo ? 'text-white' : 'text-[#166534]'}`}>Finalizada</p>
+          <p className={`text-[10px] ${apariencia.textoClaro ? 'text-white' : 'text-[#166534]'}`}>Finalizada</p>
         </div>
       )}
 
@@ -244,14 +248,15 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
         {weekDays.map((day, idx) => {
           const ymd   = toYMD(day)
           const isHoy = ymd === today
+          const cuenta = (byDay[ymd] || []).length
           return (
-            <div key={`head-${ymd}`} className="cronograma-recreador-col text-center min-w-0">
-              <p className={`text-[10px] font-bold uppercase tracking-wide ${isHoy ? 'text-primary-800' : 'text-ink-400'}`}>
+            <div key={`head-${ymd}`} className={`cronograma-recreador-col text-center min-w-0 rounded-t-md px-1 py-1.5 ${isHoy ? 'bg-[#1A6B3A]' : 'bg-[#0F172A]'} ${esFinDeSemana(day) && !isHoy ? 'bg-[#1E293B]' : ''}`}>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-white/80">
                 {DIAS_SEMANA[idx]}
               </p>
-              <div className={`text-sm font-bold mt-0.5 w-7 h-7 mx-auto flex items-center justify-center rounded-full
-                ${isHoy ? 'bg-primary-800 text-white' : 'text-ink-700'}`}>
+              <div className="text-sm font-bold mt-0.5 text-white flex items-center justify-center gap-1">
                 {day.getDate()}
+                {cuenta > 0 && <span className="cal-head-count">{cuenta}</span>}
               </div>
             </div>
           )
@@ -270,19 +275,24 @@ export default function CalendarRecreadorView({ userId, onVerDetalle, onFinaliza
             <div key={ymd}
               data-day-col={ymd}
               className={`cronograma-recreador-col min-h-[100px] min-w-0 max-w-full overflow-hidden rounded-md p-1.5 flex flex-col gap-1.5 border
-                ${isHoy ? 'border-[#1A6B3A] bg-primary-50/40'
+                ${isHoy ? 'border-[#1A6B3A] bg-[#F0FDF4]'
+                  : esFinDeSemana(day) ? 'border-[#CBD5E1] bg-[#F8FAFC]'
                   : isPast ? 'border-[#CBD5E1] bg-ink-50'
                   : 'border-[#CBD5E1] bg-white'}`}>
               <DailyHoursHeader hours={hDay} eventCount={programadasDia.length} />
-              {tareas.map((t) => (
-                <EventCard
-                  key={t.id}
-                  sol={t}
-                  today={today}
-                  onClick={onVerDetalle}
-                  onFinalizar={onFinalizar}
-                />
-              ))}
+              <ListaConFranjas
+                eventos={tareas}
+                className="flex flex-col gap-1.5"
+                renderEvento={(t) => (
+                  <EventCard
+                    key={t.id}
+                    sol={t}
+                    today={today}
+                    onClick={onVerDetalle}
+                    onFinalizar={onFinalizar}
+                  />
+                )}
+              />
               {tareas.length === 0 && (
                 <div className="flex-1 flex items-center justify-center">
                   <span className="text-ink-200 text-[10px]">—</span>
