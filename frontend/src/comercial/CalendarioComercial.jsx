@@ -335,11 +335,11 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
         ) : (
           <>
             {vista === 'mes' && (
-              <div>
-                <div className="grid grid-cols-7 gap-1 text-[10px] font-semibold uppercase text-ink-400 mb-1">
-                  {DIAS.map((d) => <div key={d} className="text-center py-1">{d}</div>)}
+              <div className="cal-mes" data-testid="calendario-mes">
+                <div className="cal-mes-head text-[10px] font-semibold uppercase">
+                  {DIAS.map((d) => <div key={d} className="cal-mes-head-cell">{d}</div>)}
                 </div>
-                <div className="grid grid-cols-7 gap-1">
+                <div className="cal-mes-grid">
                   {celdasMes.map((fecha) => {
                     const key = ymd(fecha)
                     const list = porFecha[key] || []
@@ -349,9 +349,9 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
                     return (
                       <div
                         key={key}
-                        className={`min-h-[72px] sm:min-h-[92px] rounded-md border p-1 ${
-                          esHoy ? 'border-[#1A6B3A] bg-[#F0FDF4]' : 'border-[#E5E7EB] bg-white'
-                        } ${fuera ? 'opacity-50' : ''}`}
+                        className={`cal-mes-celda cal-mes-celda--comercial ${
+                          esHoy ? 'is-hoy' : ''
+                        } ${fuera ? 'is-fuera' : ''} ${list.length > 0 && !esHoy ? 'has-events' : ''}`}
                       >
                         <button
                           type="button"
@@ -392,13 +392,13 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
             )}
 
             {vista === 'semana' && (
-              <div className="grid grid-cols-1 md:grid-cols-7 gap-2">
+              <div className="cal-semana" data-testid="calendario-semana">
                 {semanaDias.map((fecha, idx) => {
                   const key = ymd(fecha)
                   const list = porFecha[key] || []
                   const esHoy = key === ymd(hoy)
                   return (
-                    <div key={key} className={`rounded-md border p-2 min-h-[120px] ${esHoy ? 'border-[#1A6B3A] bg-[#F0FDF4]' : 'border-[#E5E7EB] bg-white'}`}>
+                    <div key={key} className={`cal-semana-col ${esHoy ? 'is-hoy' : ''}`}>
                       <button type="button" onClick={() => irADia(fecha)} className="w-full text-left mb-2">
                         <p className="text-[10px] uppercase tracking-wider text-ink-400 font-semibold">{DIAS[idx]}</p>
                         <p className="text-sm font-bold text-[#0F172A]">{fecha.getDate()} {MESES[fecha.getMonth()].slice(0, 3)}</p>
