@@ -27,7 +27,7 @@ function itemsParaRol({ isAdmin, isRecreador, isPromotor, isGestor, isJefeMercad
   if (isPromotor) {
     return [
       { key: 'home', label: 'Inicio', icon: Home },
-      { key: 'inicio', label: 'Gestión', icon: ClipboardList },
+      { key: 'inicio', label: 'Solicitudes', icon: ClipboardList },
       { key: 'calendario', label: 'Calendario', icon: Calendar },
       { key: 'mas', label: 'Más', icon: MoreHorizontal },
     ]
