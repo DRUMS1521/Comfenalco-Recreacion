@@ -1,11 +1,35 @@
 """Promotor al programar/cancelar, copia a jefes y URLs con solicitud=."""
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from app.core.jornada import dia_habil_anterior
 from app.models.notificacion import Notificacion
 from app.services.notificacion_service import (
     jefes_supervision,
     notificar_asignacion,
     url_destino_para,
 )
-from tests.conftest import SOLICITUD, _user, login
+from tests.conftest import FECHA_EVENTO, SOLICITUD, _user, login
+
+BOGOTA = ZoneInfo("America/Bogota")
+
+
+@pytest.fixture(autouse=True)
+def ventana_cancelacion_abierta(monkeypatch):
+    """Cancelar programado exige jornada; estos casos corren con la ventana abierta."""
+    fecha = date.fromisoformat(FECHA_EVENTO)
+    fijo = datetime.combine(dia_habil_anterior(fecha, 5), time(10, 0), tzinfo=BOGOTA)
+
+    def _ahora(ahora=None):
+        if ahora is None:
+            return fijo
+        if ahora.tzinfo is None:
+            return ahora.replace(tzinfo=BOGOTA)
+        return ahora.astimezone(BOGOTA)
+
+    monkeypatch.setattr("app.core.jornada.ahora_bogota", _ahora)
 
 
 def _items(client, headers, **params):

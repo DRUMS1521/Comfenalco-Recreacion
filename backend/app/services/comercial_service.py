@@ -15,6 +15,7 @@ from app.core.estados import (
     ACCION_RADICADA,
     ACCION_REENVIADA_PROMOTOR,
     ACCION_SOLUCIONADA,
+    ESTADO_CANCELADO,
     ESTADO_DEVUELTA_RECREACION,
     ESTADO_FINALIZADO,
     ESTADO_PENDIENTE,
@@ -132,11 +133,10 @@ def aplicar_alcance_comercial(query, db: Session, user: User):
         return query
     if es_gestor_comercial(user):
         ids = ids_promotores_de_gestor(db, user.id)
-        if not ids:
-            return query.filter(Solicitud.id == -1)
-        return query.filter(
-            or_(Solicitud.user_id.in_(ids), Solicitud.gestor_id == user.id)
-        )
+        alcance = [Solicitud.user_id == user.id, Solicitud.gestor_id == user.id]
+        if ids:
+            alcance.append(Solicitud.user_id.in_(ids))
+        return query.filter(or_(*alcance))
     if es_promotor_comercial(user):
         return query.filter(Solicitud.user_id == user.id)
     return query.filter(Solicitud.user_id == user.id)
@@ -588,12 +588,24 @@ def _tiempo_promedio(sols: List[Solicitud]) -> Optional[float]:
     return round(sum(horas) / len(horas), 1) if horas else None
 
 
+def _conteos_estado_comercial(db: Session, user: User, filtros: Dict[str, Any]) -> Dict[str, int]:
+    """Conteos de Por programar y Canceladas recortados al alcance, sin el filtro de estado."""
+    base = dict(filtros)
+    base["estado"] = None
+    query = _query_solicitudes_comerciales(db, user, **base)
+    return {
+        "por_programar": _conteo(query.filter(Solicitud.estado == ESTADO_PENDIENTE)),
+        "canceladas": _conteo(query.filter(Solicitud.estado == ESTADO_CANCELADO)),
+    }
+
+
 def dashboard_comercial(
     db: Session,
     user: User,
     **filtros,
 ) -> Dict[str, Any]:
     query = _query_solicitudes_comerciales(db, user, **filtros)
+    conteos_estado = _conteos_estado_comercial(db, user, filtros)
     radicadas = _conteo(query)
     validadas = _conteo(query.filter(_clause_validada()))
     finalizadas = _conteo(query.filter(Solicitud.estado == ESTADO_FINALIZADO))
@@ -760,6 +772,8 @@ def dashboard_comercial(
             "en_correccion": _conteo(query.filter(Solicitud.estado == ESTADO_POR_CORREGIR)),
             "reprogramaciones_por_validar": _conteo(query.filter(Solicitud.estado == ESTADO_REPROG_COMERCIAL)),
             "reprogramaciones_recreacion": _conteo(query.filter(Solicitud.estado == ESTADO_REPROG_RECREACION)),
+            "por_programar": conteos_estado["por_programar"],
+            "canceladas": conteos_estado["canceladas"],
             "tiempo_promedio_horas": tiempo_prom,
             "pct_aprobacion_primer_intento": _pct(primer, revisadas_n),
             "revisadas": revisadas_n,
@@ -876,8 +890,12 @@ def cola_gestor(db: Session, gestor: User, **filtros) -> Dict[str, Any]:
     if not es_gestor_comercial(gestor):
         raise PermissionError("Solo el Gestor Comercial tiene cola de validación")
     sols = _filtrar_solicitudes(db, gestor, **filtros)
-    users = _users_by_id(db, [s.user_id for s in sols])
-    enriquecidas = {item.id: item.model_dump() for item in _enrich_many(sols, db)}
+    filtros_conteo = dict(filtros)
+    filtros_conteo["estado"] = None
+    sols_alcance = _filtrar_solicitudes(db, gestor, **filtros_conteo)
+    ids_serial = list({s.id: s for s in (sols + sols_alcance)}.values())
+    users = _users_by_id(db, [s.user_id for s in ids_serial])
+    enriquecidas = {item.id: item.model_dump() for item in _enrich_many(ids_serial, db)}
 
     def serial(s: Solicitud) -> Dict[str, Any]:
         data = enriquecidas[s.id]
@@ -889,11 +907,19 @@ def cola_gestor(db: Session, gestor: User, **filtros) -> Dict[str, Any]:
         } or bool(s.reprogramaciones)
         return data
 
+    canceladas = [serial(s) for s in sols_alcance if s.estado == ESTADO_CANCELADO]
+    por_programar = [serial(s) for s in sols_alcance if s.estado == ESTADO_PENDIENTE]
     return {
         "en_validacion": [serial(s) for s in sols if s.estado == ESTADO_VALIDACION],
         "reprogramaciones": [serial(s) for s in sols if s.estado == ESTADO_REPROG_COMERCIAL],
         "devueltas_recreacion": [serial(s) for s in sols if s.estado == ESTADO_DEVUELTA_RECREACION],
         "en_correccion": [serial(s) for s in sols if s.estado == ESTADO_POR_CORREGIR],
+        "por_programar": por_programar,
+        "canceladas": canceladas,
+        "conteos": {
+            "por_programar": len(por_programar),
+            "canceladas": len(canceladas),
+        },
     }
 
 

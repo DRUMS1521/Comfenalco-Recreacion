@@ -23,5 +23,6 @@ describe('cancelación de solicitudes', () => {
   it('muestra las etiquetas visibles de cancelación', () => {
     assert.equal(etiquetaEstado('cancelacion por aprobar'), 'Cancelación por aprobar')
     assert.equal(etiquetaEstado('cancelado'), 'Cancelada')
+    assert.equal(etiquetaEstado('pendiente'), 'Por programar')
   })
 })

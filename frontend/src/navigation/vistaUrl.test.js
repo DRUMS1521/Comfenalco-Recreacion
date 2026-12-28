@@ -94,6 +94,12 @@ describe('restauración de sub-vistas', () => {
     assert.equal(lista.estado, 'programado')
     assert.equal(lista.tipo, 'por_programar')
 
+    const canceladas = resolverEstadoUrl(ADMIN, 'vista=lista&estado=cancelado')
+    assert.equal(canceladas.vista, 'lista')
+    assert.equal(canceladas.estado, 'cancelado')
+    assert.equal(urlPanel(canceladas), '/dashboard?vista=lista&estado=cancelado')
+    assert.equal(resolverEstadoUrl(RECREADOR, 'vista=lista&estado=cancelado').estado, 'cancelado')
+
     const listaDetalle = resolverEstadoUrl(ADMIN, 'vista=lista&solicitud=1042')
     assert.equal(listaDetalle.vista, 'lista')
     assert.equal(listaDetalle.solicitud, '1042')

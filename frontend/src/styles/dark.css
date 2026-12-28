@@ -390,6 +390,7 @@ html.dark .solicitud-card--corregir { border-left-color: #E11D48 !important; }
 html.dark .solicitud-card--pendiente { border-left-color: #F59E0B !important; }
 html.dark .solicitud-card--programada { border-left-color: #2563EB !important; }
 html.dark .solicitud-card--finalizada { border-left-color: #16A34A !important; }
+html.dark .solicitud-card--cancelada { border-left-color: #94A3B8 !important; }
 html.dark .solicitud-card-motivo {
   background-color: rgba(225, 29, 72, 0.14);
   border-color: rgba(251, 113, 133, 0.35);
