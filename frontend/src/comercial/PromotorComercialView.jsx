@@ -43,29 +43,29 @@ const KPI_FILTROS = [
     id: 'en_validacion',
     label: 'En validación',
     icon: Clock3,
-    gradient: 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
-    shadow: '0 10px 22px rgba(79, 70, 229, 0.28)',
+    gradient: 'linear-gradient(135deg, #F59E0B 0%, #EA580C 100%)',
+    shadow: '0 10px 22px rgba(234, 88, 12, 0.28)',
   },
   {
     id: 'por_corregir',
     label: 'Por corregir',
     icon: AlertTriangle,
-    gradient: 'linear-gradient(135deg, #E11D48 0%, #BE185D 100%)',
-    shadow: '0 10px 22px rgba(190, 24, 93, 0.28)',
+    gradient: 'linear-gradient(135deg, #F43F5E 0%, #E11D48 100%)',
+    shadow: '0 10px 22px rgba(225, 29, 72, 0.28)',
   },
   {
     id: 'programadas',
     label: 'Programadas',
     icon: CalendarDays,
-    gradient: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
-    shadow: '0 10px 22px rgba(29, 78, 216, 0.28)',
+    gradient: 'linear-gradient(135deg, #3B82F6 0%, #4F46E5 100%)',
+    shadow: '0 10px 22px rgba(79, 70, 229, 0.28)',
   },
   {
     id: 'finalizadas',
     label: 'Finalizadas',
     icon: CheckCircle2,
-    gradient: 'linear-gradient(135deg, #16A34A 0%, #15803D 100%)',
-    shadow: '0 10px 22px rgba(21, 128, 61, 0.28)',
+    gradient: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+    shadow: '0 10px 22px rgba(5, 150, 105, 0.28)',
   },
 ]
 
@@ -393,7 +393,7 @@ export default function PromotorComercialView({ tab }) {
                 data-testid={`promotor-kpi-${kpi.id}`}
                 aria-pressed={activo}
                 onClick={() => toggleFiltro(kpi.id)}
-                className={`relative text-left rounded-xl p-2.5 sm:p-4 text-white border transition-transform duration-150 hover:-translate-y-0.5 ${
+                className={`kpi-card relative text-left rounded-xl p-2.5 sm:p-4 text-white border transition-transform duration-150 hover:-translate-y-0.5 ${
                   activo ? 'ring-2 ring-white ring-offset-2 ring-offset-[#0B1220] border-white/70' : 'border-white/20'
                 }`}
                 style={{ background: kpi.gradient, boxShadow: kpi.shadow }}
