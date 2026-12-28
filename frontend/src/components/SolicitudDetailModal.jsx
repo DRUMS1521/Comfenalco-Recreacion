@@ -3,8 +3,12 @@ import { textoJornadaOperativa } from '../utils/horarioAjustado'
 import HistorialReprogramacion from '../comercial/HistorialReprogramacion'
 import AbrirEnGoogleMaps from './AbrirEnGoogleMaps'
 import ModalOverlay from './ui/ModalOverlay'
+import { BTN_CANCEL } from './ui/btnCancel'
 import TipoClienteBadge from './TipoClienteBadge'
 import { esSolicitantePersona, nombreVisibleSolicitud } from '../utils/tipoCliente'
+
+const BTN_REPROGRAMAR =
+  'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-[#D97706] hover:bg-[#B45309] active:bg-[#92400E] border border-[#D97706] hover:border-[#B45309] text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[#D97706]/30'
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    cls: 'border-yellow-400 text-yellow-100' },
@@ -233,7 +237,7 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
         {/* Footer */}
         <div className="shrink-0 px-5 py-3 border-t border-[#E5E7EB] bg-[#F8FAFC]">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <button onClick={requestClose} className="btn-secondary">
+            <button type="button" onClick={requestClose} className="btn-secondary">
               Cerrar
             </button>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -242,7 +246,7 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
                   type="button"
                   data-testid="detalle-reprogramar"
                   onClick={() => { onClose(); onReprogramar(sol) }}
-                  className="btn-outline"
+                  className={BTN_REPROGRAMAR}
                 >
                   Reprogramar
                 </button>
@@ -252,7 +256,7 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
                   type="button"
                   data-testid="detalle-cancelar"
                   onClick={() => { onClose(); onSolicitarCancelacion(sol) }}
-                  className="btn-outline"
+                  className={BTN_CANCEL}
                 >
                   Solicitar cancelación
                 </button>

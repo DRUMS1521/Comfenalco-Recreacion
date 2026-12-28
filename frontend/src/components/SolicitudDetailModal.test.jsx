@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import SolicitudDetailModal from './SolicitudDetailModal'
+import { BTN_CANCEL } from './ui/btnCancel'
 
 const solicitud = {
   id: 22,
@@ -38,8 +39,21 @@ describe('SolicitudDetailModal', () => {
       />,
     )
 
-    expect(screen.getByRole('button', { name: 'Reprogramar' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Solicitar cancelación' })).toBeTruthy()
+    const reprogramar = screen.getByRole('button', { name: 'Reprogramar' })
+    const cancelar = screen.getByRole('button', { name: 'Solicitar cancelación' })
+    const cerrar = screen.getByRole('button', { name: 'Cerrar' })
+    expect(reprogramar.className).toContain('bg-[#D97706]')
+    expect(reprogramar.className).toContain('hover:bg-[#B45309]')
+    expect(reprogramar.className).toContain('text-white')
+    expect(reprogramar.className).toContain('font-semibold')
+    expect(reprogramar.className).not.toContain('btn-outline')
+    expect(cancelar.className).toContain('bg-[#DC2626]')
+    expect(cancelar.className).toContain('hover:bg-[#B91C1C]')
+    expect(cancelar.className).toContain('text-white')
+    expect(cancelar.className).toContain('font-semibold')
+    expect(cancelar.className).toContain(BTN_CANCEL)
+    expect(cancelar.className).not.toContain('btn-outline')
+    expect(cerrar.className).toContain('btn-secondary')
 
     await user.click(screen.getByRole('button', { name: 'Reprogramar' }))
     expect(onClose).toHaveBeenCalledTimes(1)
