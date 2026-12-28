@@ -79,6 +79,14 @@ def puede_ver_historial_solicitudes(user: Optional[User]) -> bool:
     return bool(user.is_admin or user.is_super_admin)
 
 
+def es_secretaria_recreacion(user: Optional[User]) -> bool:
+    """Solo el cargo exacto Secretaria de Recreación (alias con tilde incluido)."""
+    if not user:
+        return False
+    cargo = (user.cargo or "").strip()
+    return cargo in {CARGO_SECRETARIA, "Secretaría de Recreación"}
+
+
 def es_recreador(user: Optional[User]) -> bool:
     if not user:
         return False

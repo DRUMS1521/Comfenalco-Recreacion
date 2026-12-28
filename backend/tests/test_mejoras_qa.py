@@ -186,7 +186,14 @@ def test_aprobar_y_rechazar_reprogramacion_en_paralelo(client, mundo, db, monkey
 
     sol = db.query(Solicitud).filter(Solicitud.id == sid).first()
     db.refresh(sol)
-    assert sol.estado in ("reprogramacion por aprobar", "programado")
+    # Tras el PR #67 el rechazo restaura la programación original y vuelve a
+    # "programado". Si gana la aprobación, queda en "reprogramacion por aprobar".
+    if ra.status_code == 200:
+        assert rr.status_code != 200
+        assert sol.estado == "reprogramacion por aprobar"
+    else:
+        assert rr.status_code == 200, rr.text
+        assert sol.estado == "programado"
     snaps = db.query(SolicitudReprogramacion).filter(SolicitudReprogramacion.solicitud_id == sid).all()
     assert len(snaps) == 1
     exitos = [r for r in (ra, rr) if r.status_code == 200]

@@ -19,6 +19,8 @@ import { useVistaPanel } from '../contexts/VistaPanelContext'
 import { ymdLocal } from '../components/calendar/calendarioDia'
 import { hayFiltrosActivos as hayFiltrosSolicitudesActivos } from '../components/solicitudesFiltros'
 import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
+import TipoClienteBadge from '../components/TipoClienteBadge'
+import { nombreVisibleSolicitud } from '../utils/tipoCliente'
 
 // Diferidas: no hacen falta en /login ni en el primer paint del panel.
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
@@ -95,7 +97,8 @@ function SolicitudCard({ sol, isAdmin, onVerDetalle, onCambiarEstado, onFinaliza
         }`} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-semibold text-ink-800 text-sm">{sol.empresa}</span>
+            <span className="font-semibold text-ink-800 text-sm">{nombreVisibleSolicitud(sol)}</span>
+            <TipoClienteBadge tipo={sol.tipo_cliente} />
             <EstadoBadge estado={sol.estado} />
           </div>
           <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1">

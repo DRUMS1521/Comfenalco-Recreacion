@@ -1,6 +1,7 @@
 import { formatHora } from '../utils/timeFormat'
 import { horarioRecreador, textoJornadaOperativa } from '../utils/horarioAjustado'
-import { nombreEmpresaSinNit } from '../utils/empresa'
+import { nombreVisibleSolicitud } from '../utils/tipoCliente'
+import TipoClienteBadge from './TipoClienteBadge'
 import {
   DIAS_CORTOS,
   addDays,
@@ -168,8 +169,9 @@ function TarjetaTimeline({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <h4 className={`text-sm font-bold leading-snug break-words ${estiloOrigen ? 'text-white' : enCurso ? 'text-white' : 'text-[#0F172A]'}`}>
-                  {nombreEmpresaSinNit(evento.empresa)}
+                  {nombreVisibleSolicitud(evento)}
                 </h4>
+                <TipoClienteBadge tipo={evento.tipo_cliente} />
                 {origen && ETIQUETA_CALENDARIO[origen] && (
                   <span className="cal-badge-origen rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide">
                     {ETIQUETA_CALENDARIO[origen]}

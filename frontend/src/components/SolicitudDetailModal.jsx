@@ -3,6 +3,8 @@ import { textoJornadaOperativa } from '../utils/horarioAjustado'
 import HistorialReprogramacion from '../comercial/HistorialReprogramacion'
 import AbrirEnGoogleMaps from './AbrirEnGoogleMaps'
 import ModalOverlay from './ui/ModalOverlay'
+import TipoClienteBadge from './TipoClienteBadge'
+import { esSolicitantePersona, nombreVisibleSolicitud } from '../utils/tipoCliente'
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    cls: 'border-yellow-400 text-yellow-100' },
@@ -88,7 +90,8 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
         <div className="bg-[#0F172A] border-b-2 border-[#1A6B3A] px-5 py-4 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-white font-bold text-base truncate">{sol.empresa}</h2>
+              <h2 className="text-white font-bold text-base truncate">{nombreVisibleSolicitud(sol)}</h2>
+              <TipoClienteBadge tipo={sol.tipo_cliente} />
               <span className={`text-[10px] uppercase tracking-wide px-2 py-0.5 font-semibold border-l-2 ${estado.cls}`}>
                 {estado.label}
               </span>
@@ -105,6 +108,13 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
 
         {/* Body */}
         <div className="overflow-y-auto overflow-x-hidden overscroll-contain flex-1 min-h-0 p-5 space-y-5">
+
+          {esSolicitantePersona(sol) && (
+            <Section title="Solicitante">
+              <Row label="Nombre completo" value={sol.nombre_cliente || sol.empresa} />
+              <Row label="Cédula" value={sol.cedula_cliente} />
+            </Section>
+          )}
 
           <Section title="Información del Evento">
             <Row label="Fecha del evento" value={sol.fecha_evento} />

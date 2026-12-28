@@ -61,6 +61,9 @@ _COLUMNAS = [
     ("solicitudes", "cancelacion_solicitada_por_id", "INTEGER", "INTEGER"),
     ("solicitudes", "fecha_solicitud_cancelacion", "DATETIME", "TIMESTAMPTZ"),
     ("solicitudes", "motivo_rechazo_cancelacion", "TEXT", "TEXT"),
+    ("solicitudes", "tipo_cliente", "VARCHAR DEFAULT 'empresarial'", "VARCHAR DEFAULT 'empresarial'"),
+    ("solicitudes", "cedula_cliente", "VARCHAR", "VARCHAR"),
+    ("solicitudes", "nombre_cliente", "VARCHAR", "VARCHAR"),
 ]
 
 _INDICES = [
@@ -875,6 +878,21 @@ def aplicar_migraciones(engine) -> dict:
                     logger.error("No se pudo crear users.token_version: %s", e)
             else:
                 resumen["omitidas"].append("users.token_version (ya existe)")
+
+        inspector = inspect(engine)
+        tablas = set(inspector.get_table_names())
+
+        if "solicitudes" in tablas and "tipo_cliente" in columnas_de("solicitudes"):
+            try:
+                conn.execute(text(
+                    "UPDATE solicitudes SET tipo_cliente = 'empresarial' "
+                    "WHERE tipo_cliente IS NULL OR TRIM(tipo_cliente) = ''"
+                ))
+                conn.commit()
+                resumen["omitidas"].append("solicitudes.tipo_cliente backfill")
+            except Exception as e:
+                resumen["errores"].append(f"solicitudes.tipo_cliente backfill: {e}")
+                logger.error("No se pudo completar el backfill de tipo_cliente: %s", e)
 
         inspector = inspect(engine)
         tablas = set(inspector.get_table_names())

@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from 'react'
 import api from '../services/api'
 import { formatHora } from '../utils/timeFormat'
 import { horarioRecreador, horasRecreador } from '../utils/horarioAjustado'
-import { nombreEmpresaSinNit } from '../utils/empresa'
+import { nombreVisibleSolicitud } from '../utils/tipoCliente'
+import TipoClienteBadge from './TipoClienteBadge'
 import { acumularHorasSemana, formatHours, getMondayOfDate as getMondayOf, toYMD } from '../utils/hours'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
@@ -21,7 +22,7 @@ const MESES_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Ag
 function EventCard({ sol, onClick }) {
   const jornada = horarioRecreador(sol)
   const dur = horasRecreador(sol)
-  const empresa = nombreEmpresaSinNit(sol.empresa)
+  const empresa = nombreVisibleSolicitud(sol)
   const origen = origenCalendario(sol)
   const estilo = estiloCalendario(sol)
   return (
@@ -35,6 +36,7 @@ function EventCard({ sol, onClick }) {
       style={estilo || undefined}
     >
       <p className="font-bold leading-tight line-clamp-2 break-words">{empresa}</p>
+      <TipoClienteBadge tipo={sol.tipo_cliente} />
       <p
         className={`truncate leading-tight text-[10px] ${estilo ? '' : 'text-ink-500'}`}
         style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
@@ -348,7 +350,10 @@ export default function CalendarAdminView({ onVerDetalle, fecha, onFechaChange }
                 onClick={() => onVerDetalle(s)}
                 className="w-full text-left px-4 py-2.5 hover:bg-orange-100 transition flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-semibold text-orange-900">{nombreEmpresaSinNit(s.empresa)}</p>
+                  <p className="text-sm font-semibold text-orange-900 flex items-center gap-1.5 flex-wrap">
+                    {nombreVisibleSolicitud(s)}
+                    <TipoClienteBadge tipo={s.tipo_cliente} />
+                  </p>
                   <p className="text-xs text-orange-600">{s.fecha_evento} · {s.hora_servicio} · {s.tipo_servicio}</p>
                 </div>
                 <svg className="w-4 h-4 text-orange-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">

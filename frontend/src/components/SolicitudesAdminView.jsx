@@ -15,6 +15,8 @@ import {
   panelFiltrosInicial,
   togglePanelFiltros,
 } from './solicitudesFiltros'
+import TipoClienteBadge from './TipoClienteBadge'
+import { nombreVisibleSolicitud } from '../utils/tipoCliente'
 
 const PAGE_SIZES = [20, 50, 100]
 
@@ -165,13 +167,17 @@ function FechaHorario({ sol }) {
 }
 
 function EmpresaServicio({ sol }) {
+  const nombre = nombreVisibleSolicitud(sol)
   return (
     <div className="flex items-center gap-3 min-w-0">
       <div className="w-9 h-9 rounded-full bg-[#E8F5EE] text-[#1A6B3A] flex items-center justify-center shrink-0 font-bold text-xs">
-        {inicialesEmpresa(sol.empresa)}
+        {inicialesEmpresa(nombre)}
       </div>
       <div className="min-w-0">
-        <p className="font-semibold text-sm text-[#111827] truncate">{sol.empresa}</p>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <p className="font-semibold text-sm text-[#111827] truncate">{nombre}</p>
+          <TipoClienteBadge tipo={sol.tipo_cliente} />
+        </div>
         <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
           <span className="inline-flex max-w-full truncate rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-medium text-[#475569]">
             {sol.tipo_servicio}

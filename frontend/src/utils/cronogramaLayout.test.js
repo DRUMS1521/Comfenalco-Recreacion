@@ -45,6 +45,6 @@ describe('anchos del Cronograma Semanal', () => {
     assert.match(vista, /<colgroup>/)
     assert.match(vista, /cronograma-col-recreador/)
     assert.match(vista, /cronograma-col-dia/)
-    assert.match(vista, /nombreEmpresaSinNit/)
+    assert.match(vista, /nombreVisibleSolicitud/)
   })
 })
