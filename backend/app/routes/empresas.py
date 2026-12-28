@@ -30,8 +30,8 @@ from app.services.empresa_analitica_service import (
 from app.services.empresa_service import empresa_to_response, nit_duplicado
 from app.models.user import User
 from app.core.roles import (
-    es_jefe_mercadeo,
     es_recreador,
+    puede_gestionar_empresas,
     puede_ver_catalogo_empresas,
     puede_ver_empresas_sensibles,
 )
@@ -44,7 +44,7 @@ def _nit_digitos(valor: str) -> str:
 
 
 def _puede_gestionar(user: User) -> bool:
-    return bool(user.is_admin or es_jefe_mercadeo(user))
+    return puede_gestionar_empresas(user)
 
 
 def _exigir_no_recreador(user: User) -> None:
@@ -78,7 +78,7 @@ def _exigir_gestion(user: User) -> None:
     if not _puede_gestionar(user):
         raise HTTPException(
             status_code=403,
-            detail="Solo Recreación o el Jefe de Mercadeo pueden registrar empresas",
+            detail="Solo Recreación, el Jefe de Mercadeo o el Gestor Comercial pueden registrar empresas",
         )
 
 

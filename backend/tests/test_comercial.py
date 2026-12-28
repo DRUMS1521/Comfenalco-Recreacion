@@ -249,11 +249,10 @@ def test_recreacion_devuelve_y_gestor_soluciona_o_devuelve(client, mundo):
 
 def test_permisos_empresas(client, mundo):
     payload = {"nombre": "Nueva Empresa SAS", "nit": "900.111.222-3"}
-    for user in ("promo1", "gestor1"):
-        r = client.post("/empresas/", json=payload, headers=login(client, user))
-        assert r.status_code == 403, user
-        d = client.delete("/empresas/1", headers=login(client, user))
-        assert d.status_code == 403
+    r = client.post("/empresas/", json=payload, headers=login(client, "promo1"))
+    assert r.status_code == 403
+    d = client.delete("/empresas/1", headers=login(client, "promo1"))
+    assert d.status_code == 403
 
     r = client.post("/empresas/", json=payload, headers=login(client, "jefe"))
     assert r.status_code == 201, r.text
@@ -261,6 +260,15 @@ def test_permisos_empresas(client, mundo):
     eid = r.json()["id"]
     d = client.delete(f"/empresas/{eid}", headers=login(client, "jefe"))
     assert d.status_code == 403
+
+    r_gestor = client.post(
+        "/empresas/",
+        json={"nombre": "Empresa Gestor SAS", "nit": "900.111.222-4"},
+        headers=login(client, "gestor1"),
+    )
+    assert r_gestor.status_code == 201, r_gestor.text
+    d_gestor = client.delete(f"/empresas/{r_gestor.json()['id']}", headers=login(client, "gestor1"))
+    assert d_gestor.status_code == 403
 
 
 def test_estadisticas_reales(client, mundo, db):
@@ -327,12 +335,31 @@ def test_cartera_dormida_60_dias(client, mundo, db):
     assert dias >= 60
 
 
-def test_gestor_no_puede_crear_empresa_ni_radicar(client, mundo):
+def test_roles_comerciales_pueden_radicar_solicitud(client, mundo):
+    hp = login(client, "promo1")
+    r_promo = client.post("/solicitudes/", json=SOLICITUD, headers=hp)
+    assert r_promo.status_code == 201, r_promo.text
+    assert r_promo.json()["estado"] == ESTADO_VALIDACION
+    assert r_promo.json()["gestor_id"] == mundo["g1"].id
+
     hg = login(client, "gestor1")
-    r = client.post("/solicitudes/", json=SOLICITUD, headers=hg)
-    assert r.status_code == 403
-    r2 = client.post("/empresas/", json={"nombre": "X", "nit": "900111222-3"}, headers=hg)
-    assert r2.status_code == 403
+    r_gestor = client.post(
+        "/solicitudes/",
+        json=dict(SOLICITUD, empresa="Alpina S.A."),
+        headers=hg,
+    )
+    assert r_gestor.status_code == 201, r_gestor.text
+    assert r_gestor.json()["estado"] == ESTADO_PENDIENTE
+    assert r_gestor.json()["gestor_id"] == mundo["g1"].id
+
+    hj = login(client, "jefe")
+    r_jefe = client.post(
+        "/solicitudes/",
+        json=dict(SOLICITUD, empresa="Clínica Tolima"),
+        headers=hj,
+    )
+    assert r_jefe.status_code == 201, r_jefe.text
+    assert r_jefe.json()["estado"] == ESTADO_PENDIENTE
 
 
 def test_radicacion_rechaza_horario_y_fechas_invalidas(client, mundo):

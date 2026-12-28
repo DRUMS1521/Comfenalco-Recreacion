@@ -1,22 +1,195 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  AlertTriangle,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  List,
+  Pencil,
+  Search,
+} from 'lucide-react'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import { formatHora } from '../utils/timeFormat'
-import Filtros, { filtrosVacios, paramsDeFiltros } from './Filtros'
+import { formatFechaCorta } from './fechas'
+import { filtrosVacios, paramsDeFiltros } from './Filtros'
 import { SkeletonWeekGrid } from '../components/ui/Skeleton'
 import LazyFallback from '../components/ui/LazyFallback'
-import { rangoPeriodo, pct, iniciales } from './constants'
-import { Card, EstadoBadge, Kpi, MixBarras, MotivoModal } from './ui'
+import {
+  opcionesPeriodo,
+  rangoPeriodo,
+  puedeReprogramarSolicitud,
+  puedeCancelarSolicitud,
+} from './constants'
+import { EstadoBadge, MotivoModal } from './ui'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
 import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
-import HistorialReprogramacion from './HistorialReprogramacion'
+import SolicitudDetailModal from '../components/SolicitudDetailModal'
 import ReprogramarModal from './ReprogramarModal'
 import CancelarModal from './CancelarModal'
-import { puedeReprogramarSolicitud, puedeCancelarSolicitud } from './constants'
 
 const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
 const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
+
+const KPI_FILTROS = [
+  {
+    id: 'por_validar',
+    label: 'Por validar',
+    icon: Clock3,
+    gradient: 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
+    shadow: '0 10px 22px rgba(79, 70, 229, 0.28)',
+  },
+  {
+    id: 'reprogramaciones',
+    label: 'Reprogramaciones',
+    icon: CalendarDays,
+    gradient: 'linear-gradient(135deg, #F59E0B 0%, #EA580C 100%)',
+    shadow: '0 10px 22px rgba(234, 88, 12, 0.28)',
+  },
+  {
+    id: 'por_corregir',
+    label: 'Por corregir',
+    icon: AlertTriangle,
+    gradient: 'linear-gradient(135deg, #E11D48 0%, #BE185D 100%)',
+    shadow: '0 10px 22px rgba(190, 24, 93, 0.28)',
+  },
+  {
+    id: 'en_correccion',
+    label: 'En corrección',
+    icon: Pencil,
+    gradient: 'linear-gradient(135deg, #0D9488 0%, #0F766E 100%)',
+    shadow: '0 10px 22px rgba(15, 118, 110, 0.28)',
+  },
+]
+
+const LEYENDA_FILTRO = {
+  por_validar: 'Mostrando solo lo pendiente de validar',
+  reprogramaciones: 'Mostrando reprogramaciones por aprobar',
+  por_corregir: 'Mostrando solicitudes por corregir',
+  en_correccion: 'Mostrando solicitudes en corrección',
+}
+
+function coincideEmpresa(solicitud, termino) {
+  const q = String(termino || '').trim().toLowerCase()
+  if (!q) return true
+  return String(solicitud.empresa || '').toLowerCase().includes(q)
+}
+
+function coincidePromotor(solicitud, promotorId) {
+  if (!promotorId) return true
+  return String(solicitud.user_id || solicitud.promotor_id || '') === String(promotorId)
+}
+
+function inicialesEmpresa(nombre) {
+  if (!nombre) return '?'
+  const partes = String(nombre).trim().split(/\s+/).filter(Boolean)
+  if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase()
+  return `${partes[0][0]}${partes[1][0]}`.toUpperCase()
+}
+
+function AccionesFila({ solicitud, onAprobar, onDevolver, onAprobarReprog, onRechazarReprog, onSolucionar, onDetalle, onReprogramar, onCancelar }) {
+  const btn = 'inline-flex items-center justify-center rounded-md border px-2.5 py-1.5 text-[11px] font-semibold min-h-[36px]'
+  const ghost = `${btn} border-[#E5E7EB] bg-white text-[#334155] hover:border-[#1A6B3A] hover:text-[#1A6B3A]`
+  const primary = `${btn} border-[#1A6B3A] bg-[#1A6B3A] text-white hover:bg-[#14532D]`
+  const danger = `${btn} border-[#FECACA] bg-white text-[#B91C1C] hover:bg-[#FEF2F2]`
+  const estado = solicitud.estado
+
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-1.5">
+      {estado === 'en validacion comercial' && (
+        <>
+          <button type="button" className={primary} onClick={() => onAprobar(solicitud.id)}>Aprobar</button>
+          <button type="button" className={danger} onClick={() => onDevolver(solicitud, 'validacion')}>Devolver</button>
+        </>
+      )}
+      {estado === 'en reprogramacion comercial' && (
+        <>
+          <button type="button" className={primary} onClick={() => onAprobarReprog(solicitud.id)}>Aprobar</button>
+          <button type="button" className={danger} onClick={() => onRechazarReprog(solicitud)}>Devolver</button>
+        </>
+      )}
+      {estado === 'devuelta por recreacion' && (
+        <>
+          <button type="button" className={ghost} onClick={() => onDetalle(solicitud)}>Ver detalle</button>
+          <button type="button" className={primary} onClick={() => onSolucionar(solicitud)}>Solucionar</button>
+          <button type="button" className={danger} onClick={() => onDevolver(solicitud, 'promotor')}>Devolver</button>
+        </>
+      )}
+      {estado === 'por corregir' && (
+        <button type="button" className={ghost} onClick={() => onDetalle(solicitud)}>Ver detalle</button>
+      )}
+      {!['en validacion comercial', 'en reprogramacion comercial', 'devuelta por recreacion', 'por corregir'].includes(estado) && (
+        <>
+          <button type="button" className={ghost} onClick={() => onDetalle(solicitud)}>Ver detalle</button>
+          {puedeReprogramarSolicitud(solicitud) && (
+            <button type="button" className={ghost} onClick={() => onReprogramar(solicitud)}>Reprogramar</button>
+          )}
+          {puedeCancelarSolicitud(solicitud) && (
+            <button type="button" className={danger} onClick={() => onCancelar(solicitud)}>Cancelar</button>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+function EmpresaCelda({ solicitud }) {
+  return (
+    <div className="flex items-center gap-3 min-w-0">
+      <div className="w-9 h-9 rounded-full bg-[#E8F5EE] text-[#1A6B3A] flex items-center justify-center shrink-0 font-bold text-xs">
+        {inicialesEmpresa(solicitud.empresa)}
+      </div>
+      <div className="min-w-0">
+        <p className="font-semibold text-sm text-[#111827] truncate">{solicitud.empresa}</p>
+        <p className="text-[11px] text-[#64748B] truncate mt-0.5">{solicitud.tipo_servicio}</p>
+      </div>
+    </div>
+  )
+}
+
+function FilaSolicitud({ solicitud, acciones, variant = 'tabla' }) {
+  if (variant === 'movil') {
+    return (
+      <div
+        className="space-y-2 px-3 py-3 border-b border-[#F1F5F9] last:border-b-0"
+        data-testid={`gestor-fila-movil-${solicitud.id}`}
+      >
+        <EmpresaCelda solicitud={solicitud} />
+        <div>
+          <p className="text-[10px] uppercase tracking-wider text-[#94A3B8] font-semibold">Fecha y hora</p>
+          <p className="text-sm font-medium text-[#0F172A]">{formatFechaCorta(solicitud.fecha_evento)}</p>
+          <p className="text-xs text-[#64748B]">{formatHora(solicitud.hora_inicio)}</p>
+        </div>
+        <div>
+          <p className="text-[10px] uppercase tracking-wider text-[#94A3B8] font-semibold">Promotor</p>
+          <p className="text-sm text-[#334155] truncate">{solicitud.promotor_nombre || solicitud.user_full_name || '—'}</p>
+        </div>
+        <EstadoBadge estado={solicitud.estado} visible={solicitud.estado_visible} />
+        <AccionesFila solicitud={solicitud} {...acciones} />
+      </div>
+    )
+  }
+
+  return (
+    <tr className="border-b border-[#F1F5F9] last:border-b-0" data-testid={`gestor-fila-${solicitud.id}`}>
+      <td className="px-4 py-3 align-middle"><EmpresaCelda solicitud={solicitud} /></td>
+      <td className="px-3 py-3 align-middle whitespace-nowrap">
+        <p className="text-sm font-medium text-[#0F172A]">{formatFechaCorta(solicitud.fecha_evento)}</p>
+        <p className="text-xs text-[#64748B]">{formatHora(solicitud.hora_inicio)}</p>
+      </td>
+      <td className="px-3 py-3 align-middle">
+        <p className="text-sm text-[#334155] truncate">{solicitud.promotor_nombre || solicitud.user_full_name || '—'}</p>
+      </td>
+      <td className="px-3 py-3 align-middle whitespace-nowrap">
+        <EstadoBadge estado={solicitud.estado} visible={solicitud.estado_visible} />
+      </td>
+      <td className="px-4 py-3 align-middle">
+        <AccionesFila solicitud={solicitud} {...acciones} />
+      </td>
+    </tr>
+  )
+}
 
 export default function GestorComercialView({ tab }) {
   const [filtros, setFiltros] = useState(filtrosVacios)
@@ -30,13 +203,18 @@ export default function GestorComercialView({ tab }) {
   const [lista, setLista] = useState([])
   const [reprogramar, setReprogramar] = useState(null)
   const [cancelar, setCancelar] = useState(null)
+  const [detalle, setDetalle] = useState(null)
+  const [filtroKpi, setFiltroKpi] = useState('por_validar')
+  const [modoVista, setModoVista] = useState('lista')
+  const [busqueda, setBusqueda] = useState('')
   const rango = rangoPeriodo(filtros.periodo)
+  const meses = useMemo(() => opcionesPeriodo().filter((o) => o.value !== 'trimestre'), [])
 
   const cargar = useCallback(async () => {
     setLoading(true)
     setErrorCarga(null)
     try {
-      const params = paramsDeFiltros(filtros, rango)
+      const params = paramsDeFiltros({ ...filtros, empresa: '' }, rango)
       const [{ data: cat }, { data: d }, { data: c }, { data: sols }] = await Promise.all([
         api.get('/comercial/catalogos'),
         api.get('/comercial/dashboard', { params }),
@@ -59,8 +237,21 @@ export default function GestorComercialView({ tab }) {
 
   const equipo = catalogos?.gestor_actual
   const k = dash?.kpis || {}
-  const reprogramables = lista.filter((s) => puedeReprogramarSolicitud(s))
-  const cancelables = lista.filter((s) => puedeCancelarSolicitud(s))
+  const conteos = {
+    por_validar: cola.en_validacion?.length ?? k.por_validar ?? 0,
+    reprogramaciones: cola.reprogramaciones?.length ?? k.reprogramaciones_por_validar ?? 0,
+    por_corregir: cola.devueltas_recreacion?.length ?? k.devueltas_recreacion ?? 0,
+    en_correccion: cola.en_correccion?.length ?? k.en_correccion ?? 0,
+  }
+
+  const filas = useMemo(() => {
+    let fuente = lista
+    if (filtroKpi === 'por_validar') fuente = cola.en_validacion || []
+    else if (filtroKpi === 'reprogramaciones') fuente = cola.reprogramaciones || []
+    else if (filtroKpi === 'por_corregir') fuente = cola.devueltas_recreacion || []
+    else if (filtroKpi === 'en_correccion') fuente = cola.en_correccion || []
+    return fuente.filter((s) => coincideEmpresa(s, busqueda) && coincidePromotor(s, filtros.promotor_id))
+  }, [lista, cola, filtroKpi, busqueda, filtros.promotor_id])
 
   const confirmar = async (id) => {
     try {
@@ -101,33 +292,56 @@ export default function GestorComercialView({ tab }) {
     }
   }
 
-  const banner = (
-    <div className="bg-ink-900 text-white rounded-md px-4 py-3 flex items-center gap-3 border-l-2 border-[#16A34A]">
-      <div className="w-10 h-10 rounded-full bg-primary-800 flex items-center justify-center font-bold text-sm">
-        {iniciales(equipo?.nombre)}
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-[11px] uppercase tracking-wider text-[#16A34A] font-semibold">Gestor Comercial</p>
-        <p className="text-sm font-semibold truncate">
-          Equipo de {equipo?.nombre || '…'} · {(equipo?.promotores || []).map((p) => p.nombre).join(', ') || 'Sin promotores asignados'}
-        </p>
-      </div>
-      <span className="hidden sm:inline text-[10px] uppercase tracking-wider text-ink-300">Solo ves y validas a tus promotores</span>
-    </div>
+  const abrirDetalle = async (solicitud) => {
+    setDetalle(solicitud)
+    try {
+      const { data } = await api.get(`/solicitudes/${solicitud.id}`)
+      setDetalle((actual) => (actual && actual.id === solicitud.id ? { ...solicitud, ...data } : actual))
+    } catch {
+      // El listado ya trae empresa, fecha, promotor y estado.
+    }
+  }
+
+  const acciones = {
+    onAprobar: confirmar,
+    onDevolver: (solicitud, tipo) => setMotivo({
+      id: solicitud.id,
+      tipo,
+      empresa: solicitud.empresa,
+      motivo: solicitud.motivo_devolucion,
+    }),
+    onAprobarReprog: aprobarReprogramacion,
+    onRechazarReprog: (solicitud) => setMotivo({ id: solicitud.id, tipo: 'reprogramacion', empresa: solicitud.empresa }),
+    onSolucionar: setSolucionar,
+    onDetalle: abrirDetalle,
+    onReprogramar: setReprogramar,
+    onCancelar: setCancelar,
+  }
+
+  const pillEquipo = equipo?.nombre ? (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-slate-200">
+      Equipo de {equipo.nombre}
+      {(equipo.promotores || []).length > 0 && (
+        <span className="text-slate-400">· {(equipo.promotores || []).length} promotor{(equipo.promotores || []).length !== 1 ? 'es' : ''}</span>
+      )}
+    </span>
+  ) : null
+
+  const encabezado = (title) => (
+    <ExecutivePageHeader
+      title={title}
+      maxWidthClass="max-w-6xl 2xl:max-w-7xl"
+      actions={pillEquipo}
+    />
   )
 
   if (tab === 'calendario') {
     return (
       <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
-        <ExecutivePageHeader
-          title="Calendario completo"
-          subtitle="Consulta el calendario de tu equipo comercial."
-          maxWidthClass="max-w-6xl 2xl:max-w-7xl"
-        />
-        <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-5 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
-          {banner}
+        {encabezado('Calendario completo')}
+        <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
           <Suspense fallback={<SkeletonWeekGrid />}>
-            <CalendarioComercial rol="gestor" titulo="Calendario completo" />
+            <CalendarioComercial rol="gestor" titulo="Calendario" compacto />
           </Suspense>
         </div>
       </div>
@@ -135,196 +349,176 @@ export default function GestorComercialView({ tab }) {
   }
 
   return (
-    <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]">
-      <ExecutivePageHeader
-        title={tab === 'estadisticas' ? 'Estadísticas de mi equipo' : 'Validación comercial'}
-        subtitle={tab === 'estadisticas'
-          ? 'Visión táctica de los promotores que coordinas.'
-          : 'Revisa las solicitudes de tus promotores antes de que lleguen a Recreación.'}
-        maxWidthClass="max-w-6xl 2xl:max-w-7xl"
-      />
-      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-5 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
-      {banner}
-      {errorCarga && (
-        <AlertBanner tone="error" title="No se pudo cargar la validación" onRetry={cargar}>
-          {errorCarga}
-        </AlertBanner>
-      )}
-      <Filtros rol="gestor" filtros={filtros} setFiltros={setFiltros} catalogos={catalogos} />
-      {loading ? <p className="text-sm text-ink-400">Cargando…</p> : (
-        <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
-            <Kpi label="Por validar hoy" value={k.por_validar || 0} sub="Solicitudes nuevas de tus promotores" tone="violet" />
-            <Kpi label="Reprogramaciones por aprobar" value={k.reprogramaciones_por_validar || cola.reprogramaciones?.length || 0} sub="Cambios de fecha, hora o actividad" tone="gold" />
-            <Kpi label="Por corregir" value={(k.devueltas_recreacion || 0) + (k.en_correccion || 0)} sub="Devoluciones y reprogramaciones rechazadas" tone="orange" />
-            <Kpi label="En corrección con promotores" value={k.en_correccion || 0} sub="Esperan ajuste y reenvío" tone="gold" />
-          </div>
+    <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]" data-testid="gestor-validacion">
+      {encabezado('Validación comercial')}
+      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-4 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
+        {errorCarga && (
+          <AlertBanner tone="error" title="No se pudo cargar la validación" onRetry={cargar}>
+            {errorCarga}
+          </AlertBanner>
+        )}
 
-          {tab !== 'estadisticas' && (
-            <div className="grid lg:grid-cols-2 gap-4">
-              <Card title="Cola de validación" extra={`${(cola.en_validacion?.length || 0) + (cola.reprogramaciones?.length || 0) + (cola.devueltas_recreacion?.length || 0)} por decidir`}>
-                <p className="text-[11px] uppercase tracking-wider text-ink-400 font-semibold mb-2">Solicitudes nuevas en validación ({cola.en_validacion?.length || 0})</p>
-                {(cola.en_validacion || []).length === 0 && <p className="text-sm text-ink-400 mb-3">Sin solicitudes por validar</p>}
-                {(cola.en_validacion || []).map((s) => (
-                  <div key={s.id} className="border border-ink-100 rounded-md p-3 mb-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold text-ink-800">{s.empresa}</p>
-                      <EstadoBadge estado={s.estado} />
-                    </div>
-                    <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} {formatHora(s.hora_inicio)} · <b>{s.promotor_nombre}</b></p>
-                    {s.reenviada && <p className="text-xs text-violet-700 mt-1">Reenviada tras corrección</p>}
-                    <div className="flex gap-2 mt-2">
-                      <button className="btn-primary btn-sm" onClick={() => confirmar(s.id)}>Confirmar → Recreación</button>
-                      <button className="btn-danger btn-sm" onClick={() => setMotivo({ id: s.id, tipo: 'validacion', empresa: s.empresa })}>Devolver → Promotor</button>
-                    </div>
-                  </div>
-                ))}
-
-                <p className="text-[11px] uppercase tracking-wider text-[#78350F] dark:text-amber-200 font-semibold mt-4 mb-2">Reprogramaciones por aprobar ({cola.reprogramaciones?.length || 0})</p>
-                {(cola.reprogramaciones || []).length === 0 && <p className="text-sm text-ink-400 mb-3">Sin reprogramaciones por validar</p>}
-                {(cola.reprogramaciones || []).map((s) => (
-                  <div key={s.id} className="border border-[#FDE68A] dark:border-amber-400/35 border-l-4 border-l-[#D97706] dark:border-l-amber-500 bg-[#FFFBEB] dark:bg-amber-500/15 rounded-md p-3 mb-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold text-[#78350F] dark:text-amber-200">{s.empresa}</p>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#B45309] text-white">
-                        Por reprogramar
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#92400E] dark:text-amber-300 mt-1">{s.promotor_nombre}</p>
-                    <div className="mt-2"><HistorialReprogramacion items={s.reprogramaciones} compact /></div>
-                    <div className="flex gap-2 mt-2">
-                      <button className="btn-primary btn-sm" onClick={() => aprobarReprogramacion(s.id)}>Aprobar → Recreación</button>
-                      <button className="btn-danger btn-sm" onClick={() => setMotivo({ id: s.id, tipo: 'reprogramacion', empresa: s.empresa })}>Rechazar</button>
-                    </div>
-                  </div>
-                ))}
-
-                <p className="text-[11px] uppercase tracking-wider text-ink-400 font-semibold mt-4 mb-2">Por corregir · Recreación ({cola.devueltas_recreacion?.length || 0})</p>
-                {(cola.devueltas_recreacion || []).length === 0 && <p className="text-sm text-ink-400 mb-3">Sin devoluciones de Recreación</p>}
-                {(cola.devueltas_recreacion || []).map((s) => (
-                  <div key={s.id} className="border border-red-100 bg-red-50/40 rounded-md p-3 mb-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold text-ink-800">{s.empresa}</p>
-                      <EstadoBadge estado={s.estado} />
-                    </div>
-                    <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} · <b>{s.promotor_nombre}</b></p>
-                    {s.motivo_devolucion && <p className="text-xs text-red-800 mt-1">Motivo de Recreación: {s.motivo_devolucion}</p>}
-                    <div className="flex gap-2 mt-2">
-                      <button className="btn-primary btn-sm" onClick={() => setSolucionar(s)}>Solucionar y reenviar</button>
-                      <button className="btn-danger btn-sm" onClick={() => setMotivo({ id: s.id, tipo: 'promotor', empresa: s.empresa, motivo: s.motivo_devolucion })}>Devolver al Promotor</button>
-                    </div>
-                  </div>
-                ))}
-
-                {(cola.en_correccion || []).length > 0 && (
-                  <>
-                    <p className="text-[11px] uppercase tracking-wider text-ink-400 font-semibold mt-4 mb-2">En corrección con tus promotores ({cola.en_correccion.length})</p>
-                    {cola.en_correccion.map((s) => (
-                      <div key={s.id} className="border border-orange-100 rounded-md p-3 mb-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="font-semibold text-ink-800">{s.empresa}</p>
-                          <EstadoBadge estado={s.estado} />
-                        </div>
-                        <p className="text-xs text-ink-500 mt-1">{s.tipo_servicio} · {s.fecha_evento} · <b>{s.promotor_nombre}</b></p>
-                        {s.motivo_devolucion && <p className="text-xs text-orange-800 mt-1">Motivo: {s.motivo_devolucion}</p>}
-                      </div>
-                    ))}
-                  </>
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3" data-testid="gestor-kpis">
+          {KPI_FILTROS.map((kpi) => {
+            const Icon = kpi.icon
+            const activo = filtroKpi === kpi.id
+            return (
+              <button
+                key={kpi.id}
+                type="button"
+                data-testid={`gestor-kpi-${kpi.id}`}
+                aria-pressed={activo}
+                onClick={() => setFiltroKpi((actual) => (actual === kpi.id ? '' : kpi.id))}
+                className={`relative text-left rounded-xl p-2.5 sm:p-4 text-white border transition-transform duration-150 hover:-translate-y-0.5 ${
+                  activo ? 'ring-2 ring-white ring-offset-2 ring-offset-[#0B1220] border-white/70' : 'border-white/20'
+                }`}
+                style={{ background: kpi.gradient, boxShadow: kpi.shadow }}
+              >
+                <span className="absolute top-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/20 text-white">
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                {activo && (
+                  <span className="absolute bottom-2 right-2 hidden sm:inline-flex rounded-full bg-white/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide">
+                    Filtro activo
+                  </span>
                 )}
-              </Card>
-              <Suspense fallback={<SkeletonWeekGrid />}>
-                <CalendarioComercial rol="gestor" titulo="Calendario completo" />
-              </Suspense>
+                <p className="pr-7 text-2xl sm:text-3xl font-extrabold tracking-tight leading-none">{conteos[kpi.id]}</p>
+                <p className="text-[11px] sm:text-xs font-semibold text-white/95 mt-1 leading-tight">{kpi.label}</p>
+              </button>
+            )
+          })}
+        </div>
+
+        <div className="flex flex-col lg:flex-row lg:items-center gap-2" data-testid="gestor-controles">
+          <label className="relative min-w-0 flex-1">
+            <span className="sr-only">Buscar empresa</span>
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94A3B8]" aria-hidden="true" />
+            <input
+              aria-label="Buscar empresa"
+              className="field-input py-2 pl-9 text-xs w-full"
+              placeholder="Buscar empresa…"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <label>
+              <span className="sr-only">Mes</span>
+              <select
+                aria-label="Mes"
+                className="field-select py-2 text-xs"
+                value={filtros.periodo}
+                onChange={(e) => setFiltros((prev) => ({ ...prev, periodo: e.target.value }))}
+              >
+                {meses.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </label>
+            <label>
+              <span className="sr-only">Promotor</span>
+              <select
+                aria-label="Promotor"
+                className="field-select py-2 text-xs"
+                value={filtros.promotor_id}
+                onChange={(e) => setFiltros((prev) => ({ ...prev, promotor_id: e.target.value }))}
+              >
+                <option value="">Promotor</option>
+                {(catalogos?.promotores || []).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+              </select>
+            </label>
+            <button
+              type="button"
+              data-testid="gestor-filtro-todas"
+              onClick={() => setFiltroKpi('')}
+              className={`rounded-md px-2.5 py-2 text-[11px] font-semibold ${
+                !filtroKpi ? 'bg-[#0F172A] text-white' : 'text-[#64748B] hover:text-[#0F172A]'
+              }`}
+            >
+              Todas
+            </button>
+            <div className="ml-auto inline-flex rounded-lg border border-[#E5E7EB] bg-white p-0.5" role="group" aria-label="Vista">
+              <button
+                type="button"
+                data-testid="gestor-modo-lista"
+                onClick={() => setModoVista('lista')}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-semibold ${
+                  modoVista === 'lista' ? 'bg-[#0F172A] text-white' : 'text-[#64748B]'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" aria-hidden="true" />
+                Lista
+              </button>
+              <button
+                type="button"
+                data-testid="gestor-modo-calendario"
+                onClick={() => setModoVista('calendario')}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-semibold ${
+                  modoVista === 'calendario' ? 'bg-[#0F172A] text-white' : 'text-[#64748B]'
+                }`}
+              >
+                <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" />
+                Calendario
+              </button>
             </div>
-          )}
-
-          {tab !== 'estadisticas' && (
-            <Card title="Solicitudes reprogramables del equipo" extra={`${reprogramables.length}`}>
-              {reprogramables.length === 0 ? (
-                <p className="text-sm text-ink-400">No hay solicitudes programadas para reprogramar</p>
-              ) : (
-                <div className="space-y-2">
-                  {reprogramables.map((s) => (
-                    <div key={s.id} className="border border-ink-100 rounded-md p-3 flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-semibold text-ink-800">{s.empresa}</p>
-                        <p className="text-xs text-ink-500 mt-0.5">
-                          {s.tipo_servicio} · {s.fecha_evento} {formatHora(s.hora_inicio)} · {s.promotor_nombre || s.user_full_name}
-                        </p>
-                        <div className="mt-1"><EstadoBadge estado={s.estado} visible={s.estado_visible} /></div>
-                      </div>
-                      <div className="flex flex-col gap-1 shrink-0">
-                        <button className="btn-outline btn-sm" onClick={() => setReprogramar(s)}>Reprogramar</button>
-                        {puedeCancelarSolicitud(s) && (
-                          <button className="btn-outline btn-sm" onClick={() => setCancelar(s)}>Solicitar cancelación</button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Card>
-          )}
-
-          {tab !== 'estadisticas' && (
-            <Card title="Solicitudes que puedes cancelar" extra={`${cancelables.length}`}>
-              {cancelables.length === 0 ? (
-                <p className="text-sm text-ink-400">No hay actividades pendientes, programadas o por corregir para cancelar</p>
-              ) : (
-                <div className="space-y-2">
-                  {cancelables.map((s) => (
-                    <div key={s.id} className="border border-ink-100 rounded-md p-3 flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-semibold text-ink-800">{s.empresa}</p>
-                        <p className="text-xs text-ink-500 mt-0.5">
-                          {s.tipo_servicio} · {s.fecha_evento} {formatHora(s.hora_inicio)} · {s.promotor_nombre || s.user_full_name}
-                        </p>
-                        <div className="mt-1"><EstadoBadge estado={s.estado} visible={s.estado_visible} /></div>
-                      </div>
-                      <button className="btn-outline btn-sm shrink-0" onClick={() => setCancelar(s)}>Solicitar cancelación</button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Card>
-          )}
-
-          <div className="grid lg:grid-cols-2 gap-4">
-            <Card title="Calidad por promotor de mi equipo" extra={rango.label}>
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-[10px] uppercase tracking-wider text-ink-400 border-b border-ink-100">
-                    <th className="text-left py-2">Promotor</th>
-                    <th className="text-right py-2">Radicadas</th>
-                    <th className="text-right py-2">% 1er intento</th>
-                    <th className="text-right py-2">Devoluciones</th>
-                    <th className="text-right py-2">Por validar</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(dash?.ranking_promotores || []).map((r) => (
-                    <tr key={r.promotor_id} className="border-b border-ink-50">
-                      <td className="py-2 font-semibold">{r.promotor}</td>
-                      <td className="py-2 text-right">{r.radicadas}</td>
-                      <td className="py-2 text-right">{pct(r.pct_aprobacion_primer_intento)}</td>
-                      <td className="py-2 text-right">{r.devoluciones}</td>
-                      <td className="py-2 text-right">{r.por_validar}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
-            <Card title="Mix por tipo de solicitud de mi grupo" extra="Colores por tipo">
-              <MixBarras items={dash?.mix_tipos} />
-            </Card>
           </div>
-        </>
-      )}
+        </div>
+
+        {loading ? (
+          <p className="text-sm text-ink-400">Cargando…</p>
+        ) : modoVista === 'calendario' ? (
+          <Suspense fallback={<SkeletonWeekGrid />}>
+            <CalendarioComercial rol="gestor" titulo="Calendario" compacto />
+          </Suspense>
+        ) : (
+          <div className="bg-white border border-[#E5E7EB] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]" data-testid="gestor-lista">
+            <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b border-[#F8FAFC]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                {filtroKpi ? (KPI_FILTROS.find((item) => item.id === filtroKpi)?.label || 'Filtro') : 'Todas'} · {filas.length}
+              </p>
+              <p className="text-[11px] text-[#94A3B8] hidden sm:block">
+                {filtroKpi ? LEYENDA_FILTRO[filtroKpi] : 'Solicitudes del equipo'}
+              </p>
+            </div>
+            {filas.length === 0 ? (
+              <div className="px-4 py-10 text-center">
+                <CheckCircle2 className="w-8 h-8 text-[#16A34A] mx-auto mb-2" aria-hidden="true" />
+                <p className="text-sm font-semibold text-[#111827]">No hay solicitudes en esta vista</p>
+                <p className="text-xs text-[#64748B] mt-1">Prueba otro filtro, mes o búsqueda.</p>
+              </div>
+            ) : (
+              <>
+                <table className="hidden lg:table w-full table-fixed">
+                  <colgroup>
+                    <col className="w-[26%]" />
+                    <col className="w-[13%]" />
+                    <col className="w-[15%]" />
+                    <col className="w-[20%]" />
+                    <col className="w-[26%]" />
+                  </colgroup>
+                  <thead>
+                    <tr className="border-b border-[#F1F5F9] text-[10px] uppercase tracking-wider text-[#94A3B8] font-semibold">
+                      <th className="text-left px-4 py-2.5">Empresa / actividad</th>
+                      <th className="text-left px-3 py-2.5">Fecha y hora</th>
+                      <th className="text-left px-3 py-2.5">Promotor</th>
+                      <th className="text-left px-3 py-2.5">Estado</th>
+                      <th className="text-right px-4 py-2.5">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filas.map((s) => <FilaSolicitud key={s.id} solicitud={s} acciones={acciones} variant="tabla" />)}
+                  </tbody>
+                </table>
+                <div className="lg:hidden">
+                  {filas.map((s) => <FilaSolicitud key={`m-${s.id}`} solicitud={s} acciones={acciones} variant="movil" />)}
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {motivo && (
         <MotivoModal
-          title={motivo.tipo === 'reprogramacion' ? 'Rechazar reprogramación' : motivo.tipo === 'promotor' ? 'Devolver al Promotor' : 'Devolver → Promotor (Por corregir)'}
+          title={motivo.tipo === 'reprogramacion' ? 'Rechazar reprogramación' : motivo.tipo === 'promotor' ? 'Devolver al Promotor' : 'Devolver al promotor'}
           confirmLabel={motivo.tipo === 'reprogramacion' ? 'Rechazar y devolver' : 'Devolver'}
           info={`${motivo.empresa}${motivo.motivo ? ` · Motivo de Recreación: ${motivo.motivo}` : ''}`}
           onClose={() => setMotivo(null)}
@@ -340,6 +534,14 @@ export default function GestorComercialView({ tab }) {
             onSuccess={() => { setSolucionar(null); cargar() }}
           />
         </Suspense>
+      )}
+      {detalle && (
+        <SolicitudDetailModal
+          solicitud={detalle}
+          onClose={() => setDetalle(null)}
+          onReprogramar={puedeReprogramarSolicitud(detalle) ? (sol) => { setDetalle(null); setReprogramar(sol) } : undefined}
+          onSolicitarCancelacion={puedeCancelarSolicitud(detalle) ? (sol) => { setDetalle(null); setCancelar(sol) } : undefined}
+        />
       )}
       {reprogramar && (
         <ReprogramarModal

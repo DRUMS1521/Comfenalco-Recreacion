@@ -187,31 +187,32 @@ function TarjetaEvento({ evento, onOpen, compact = false }) {
   )
 }
 
-export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
+export default function CalendarioComercial({ rol, titulo = 'Calendario', compacto = false }) {
   const hoy = new Date()
   hoy.setHours(0, 0, 0, 0)
   const panel = useVistaPanelOpcional()
+  const enVistaCalendario = panel?.estado.vista === 'calendario'
   const [vistaInterna, setVistaInterna] = useState(() => vistaInicialCalendario())
   const [cursorInterno, setCursorInterno] = useState(() => {
     const [y, m, d] = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }).split('-').map(Number)
     return new Date(y, m - 1, d)
   })
-  const vista = panel?.estado.vista === 'calendario' && panel.estado.modo
+  const vista = enVistaCalendario && panel.estado.modo
     ? panel.estado.modo
     : vistaInterna
-  const cursor = panel?.estado.vista === 'calendario' && panel.estado.fecha
+  const cursor = enVistaCalendario && panel.estado.fecha
     ? (() => {
       const [y, m, d] = panel.estado.fecha.split('-').map(Number)
       return new Date(y, m - 1, d)
     })()
     : cursorInterno
   const setVista = (siguiente) => {
-    if (panel) panel.navegar({ vista: 'calendario', modo: siguiente, fecha: ymd(cursor) })
+    if (enVistaCalendario) panel.navegar({ vista: 'calendario', modo: siguiente, fecha: ymd(cursor) })
     else setVistaInterna(siguiente)
   }
   const setCursor = (valor) => {
     const siguiente = typeof valor === 'function' ? valor(cursor) : valor
-    if (panel) panel.navegar({ vista: 'calendario', modo: vista, fecha: ymd(siguiente) }, { replace: true })
+    if (enVistaCalendario) panel.navegar({ vista: 'calendario', modo: vista, fecha: ymd(siguiente) }, { replace: true })
     else setCursorInterno(siguiente)
   }
   const [items, setItems] = useState([])
@@ -294,7 +295,9 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario' }) {
       <div className="px-4 py-3 border-b border-[#E5E7EB] flex flex-col gap-2">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2">
           <h3 className="text-xs font-bold uppercase tracking-wider text-ink-700">{titulo}</h3>
-          <span className="text-[10px] uppercase tracking-wider text-ink-400 font-semibold break-words">{alcance} · solo lectura</span>
+          {!compacto && (
+            <span className="text-[10px] uppercase tracking-wider text-ink-400 font-semibold break-words">{alcance} · solo lectura</span>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <CalendarVistaTabs vista={vista} onChange={setVista} />
