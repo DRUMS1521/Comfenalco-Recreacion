@@ -28,6 +28,7 @@ import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 import SolicitudDetailModal from '../components/SolicitudDetailModal'
 import ReprogramarModal from './ReprogramarModal'
 import CancelarModal from './CancelarModal'
+import RevisarSolicitudModal from './RevisarSolicitudModal'
 
 const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
 const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
@@ -88,7 +89,7 @@ function inicialesEmpresa(nombre) {
   return `${partes[0][0]}${partes[1][0]}`.toUpperCase()
 }
 
-function AccionesFila({ solicitud, onAprobar, onDevolver, onAprobarReprog, onRechazarReprog, onSolucionar, onDetalle, onReprogramar, onCancelar }) {
+function AccionesFila({ solicitud, onRevisar, onDevolver, onRechazarReprog, onSolucionar, onDetalle, onReprogramar, onCancelar }) {
   const btn = 'inline-flex items-center justify-center rounded-md border px-2.5 py-1.5 text-[11px] font-semibold min-h-[36px]'
   const ghost = `${btn} border-[#E5E7EB] bg-white text-[#334155] hover:border-[#1A6B3A] hover:text-[#1A6B3A]`
   const primary = `${btn} border-[#1A6B3A] bg-[#1A6B3A] text-white hover:bg-[#14532D]`
@@ -99,13 +100,13 @@ function AccionesFila({ solicitud, onAprobar, onDevolver, onAprobarReprog, onRec
     <div className="flex flex-wrap items-center justify-end gap-1.5">
       {estado === 'en validacion comercial' && (
         <>
-          <button type="button" className={primary} onClick={() => onAprobar(solicitud.id)}>Aprobar</button>
+          <button type="button" className={primary} onClick={() => onRevisar(solicitud)}>Revisar</button>
           <button type="button" className={danger} onClick={() => onDevolver(solicitud, 'validacion')}>Devolver</button>
         </>
       )}
       {estado === 'en reprogramacion comercial' && (
         <>
-          <button type="button" className={primary} onClick={() => onAprobarReprog(solicitud.id)}>Aprobar</button>
+          <button type="button" className={primary} onClick={() => onRevisar(solicitud)}>Revisar</button>
           <button type="button" className={danger} onClick={() => onRechazarReprog(solicitud)}>Devolver</button>
         </>
       )}
@@ -204,6 +205,7 @@ export default function GestorComercialView({ tab }) {
   const [reprogramar, setReprogramar] = useState(null)
   const [cancelar, setCancelar] = useState(null)
   const [detalle, setDetalle] = useState(null)
+  const [revisar, setRevisar] = useState(null)
   const [filtroKpi, setFiltroKpi] = useState('por_validar')
   const [modoVista, setModoVista] = useState('lista')
   const [busqueda, setBusqueda] = useState('')
@@ -257,9 +259,10 @@ export default function GestorComercialView({ tab }) {
     try {
       await api.post(`/comercial/solicitudes/${id}/confirmar`)
       notify.success('Solicitud confirmada y enviada a Recreación')
-      cargar()
+      await cargar()
     } catch (e) {
       notify.apiError(e, 'No se pudo confirmar')
+      throw e
     }
   }
 
@@ -286,9 +289,10 @@ export default function GestorComercialView({ tab }) {
     try {
       await api.post(`/comercial/solicitudes/${id}/reprogramacion/aprobar`)
       notify.success('Reprogramación aprobada y enviada a Recreación')
-      cargar()
+      await cargar()
     } catch (e) {
       notify.apiError(e, 'No se pudo aprobar la reprogramación')
+      throw e
     }
   }
 
@@ -302,15 +306,16 @@ export default function GestorComercialView({ tab }) {
     }
   }
 
+  const abrirMotivo = (solicitud, tipo) => setMotivo({
+    id: solicitud.id,
+    tipo,
+    empresa: solicitud.empresa,
+    motivo: solicitud.motivo_devolucion,
+  })
+
   const acciones = {
-    onAprobar: confirmar,
-    onDevolver: (solicitud, tipo) => setMotivo({
-      id: solicitud.id,
-      tipo,
-      empresa: solicitud.empresa,
-      motivo: solicitud.motivo_devolucion,
-    }),
-    onAprobarReprog: aprobarReprogramacion,
+    onRevisar: setRevisar,
+    onDevolver: abrirMotivo,
     onRechazarReprog: (solicitud) => setMotivo({ id: solicitud.id, tipo: 'reprogramacion', empresa: solicitud.empresa }),
     onSolucionar: setSolucionar,
     onDetalle: abrirDetalle,
@@ -536,6 +541,19 @@ export default function GestorComercialView({ tab }) {
             onSuccess={() => { setSolucionar(null); cargar() }}
           />
         </Suspense>
+      )}
+      {revisar && (
+        <RevisarSolicitudModal
+          solicitud={revisar}
+          modo={revisar.estado === 'en reprogramacion comercial' ? 'reprogramacion' : 'validacion'}
+          empresas={catalogos?.empresas}
+          onClose={() => setRevisar(null)}
+          onAprobar={revisar.estado === 'en reprogramacion comercial' ? aprobarReprogramacion : confirmar}
+          onDevolver={(solicitud, tipo) => {
+            setRevisar(null)
+            abrirMotivo(solicitud, tipo)
+          }}
+        />
       )}
       {detalle && (
         <SolicitudDetailModal
