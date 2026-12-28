@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { formatHora } from '../utils/timeFormat'
 import { toYMD } from '../utils/hours'
-import { nombreEmpresaSinNit } from '../utils/empresa'
+import { nombreVisibleSolicitud } from '../utils/tipoCliente'
+import TipoClienteBadge from './TipoClienteBadge'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
@@ -20,7 +21,7 @@ function parseLocalDate(dateStr) {
 
 /** Chip compacto por evento dentro de la celda del día */
 function EventChip({ evento, isAdmin, isSelected }) {
-  const nombre = nombreEmpresaSinNit(evento.empresa)
+  const nombre = nombreVisibleSolicitud(evento)
   const empresa = nombre.length > 12
     ? nombre.slice(0, 11) + '…'
     : nombre
@@ -43,6 +44,7 @@ function EventChip({ evento, isAdmin, isSelected }) {
       style={estilo || undefined}
     >
       <span className="font-semibold truncate block">{empresa}</span>
+      <TipoClienteBadge tipo={evento.tipo_cliente} />
       {isAdmin && recreador && (
         <span
           className={`truncate block ${isSelected ? 'text-white/80' : estilo ? '' : 'text-ink-500'}`}
@@ -255,7 +257,10 @@ export default function CalendarView({ isAdmin = false, onVerDetalle, fecha, onF
                     <div className="flex-1 min-w-0 space-y-1.5">
                       {/* Empresa y servicio */}
                       <div>
-                        <p className="font-bold text-ink-800 text-sm">{nombreEmpresaSinNit(s.empresa)}</p>
+                        <p className="font-bold text-ink-800 text-sm flex items-center gap-1.5 flex-wrap">
+                          {nombreVisibleSolicitud(s)}
+                          <TipoClienteBadge tipo={s.tipo_cliente} />
+                        </p>
                         <p className="text-primary-600 text-xs font-medium">{s.tipo_servicio}</p>
                       </div>
 

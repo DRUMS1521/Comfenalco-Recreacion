@@ -9,11 +9,20 @@ import { isFormDirty } from './ui/useModalDismiss'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
 import useAuth from '../hooks/useAuth'
 import { puedeVerDetalleEmpresas } from '../utils/empresa'
+import { esSecretariaRecreacion } from '../utils/tipoCliente'
 import { opcionesTipoServicio } from '../comercial/constants'
 
 const TIPOS_PUBLICO = ['Infantil', 'Adultos', 'Adulto Mayor', 'Mixto', 'Juvenil', 'Empresarial']
+const TIPOS_CLIENTE = [
+  { id: 'empresarial', label: 'Empresarial' },
+  { id: 'afiliado', label: 'Afiliado' },
+  { id: 'particular', label: 'Particular' },
+]
 
 const initialForm = {
+  tipo_cliente: 'empresarial',
+  cedula_cliente: '',
+  nombre_cliente: '',
   empresa: '',
   empresa_id: null,
   sucursal_id: null,
@@ -78,7 +87,11 @@ function datosDeSede(empresa, sucursalId) {
 export default function SolicitudModal({ onClose, onSuccess, solicitud = null, modo = 'crear' }) {
   const { user } = useAuth()
   const detalleEmpresas = puedeVerDetalleEmpresas(user)
+  const puedeElegirTipoCliente = modo === 'crear' && esSecretariaRecreacion(user)
   const [form, setForm] = useState(() => solicitud ? {
+    tipo_cliente: solicitud.tipo_cliente || 'empresarial',
+    cedula_cliente: solicitud.cedula_cliente || '',
+    nombre_cliente: solicitud.nombre_cliente || '',
     empresa: solicitud.empresa || '',
     empresa_id: solicitud.empresa_id || null,
     sucursal_id: solicitud.sucursal_id || null,
@@ -103,6 +116,9 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
   const [loading, setLoading] = useState(false)
   const [nota, setNota] = useState('')
   const [baseline, setBaseline] = useState(() => (solicitud ? {
+    tipo_cliente: solicitud.tipo_cliente || 'empresarial',
+    cedula_cliente: solicitud.cedula_cliente || '',
+    nombre_cliente: solicitud.nombre_cliente || '',
     empresa: solicitud.empresa || '',
     empresa_id: solicitud.empresa_id || null,
     sucursal_id: solicitud.sucursal_id || null,
@@ -128,6 +144,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
   const isDirty = isFormDirty(form, baseline) || Boolean(nota.trim())
 
   useEffect(() => {
+    if (solicitud?.tipo_cliente === 'afiliado' || solicitud?.tipo_cliente === 'particular') return
     if (!solicitud?.empresa_id && !solicitud?.empresa) return
     const cargar = async () => {
       try {
@@ -200,9 +217,29 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     }))
   }
 
+  const tipoCliente = puedeElegirTipoCliente ? (form.tipo_cliente || 'empresarial') : 'empresarial'
+  const esPersona = tipoCliente === 'afiliado' || tipoCliente === 'particular'
+
+  const cambiarTipoCliente = (tipo) => {
+    setForm((prev) => ({
+      ...prev,
+      tipo_cliente: tipo,
+      empresa: tipo === 'empresarial' ? prev.empresa : '',
+      empresa_id: tipo === 'empresarial' ? prev.empresa_id : null,
+      sucursal_id: tipo === 'empresarial' ? prev.sucursal_id : null,
+      cedula_cliente: tipo === 'empresarial' ? '' : prev.cedula_cliente,
+      nombre_cliente: tipo === 'empresarial' ? '' : prev.nombre_cliente,
+    }))
+    if (tipo !== 'empresarial') setEmpresaSel(null)
+    setErrors((prev) => ({ ...prev, empresa: undefined, cedula_cliente: undefined, nombre_cliente: undefined }))
+  }
+
   const validate = () => {
     const e = {}
-    if (!form.empresa.trim()) e.empresa = 'Selecciona la empresa solicitante'
+    if (esPersona) {
+      if (!form.cedula_cliente.trim()) e.cedula_cliente = 'Indica la cédula'
+      if (!form.nombre_cliente.trim()) e.nombre_cliente = 'Indica el nombre completo'
+    } else if (!form.empresa.trim()) e.empresa = 'Selecciona la empresa solicitante'
     if (!form.fecha_evento) e.fecha_evento = 'Indica la fecha del evento'
     else if (modo === 'crear') {
       const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
@@ -243,10 +280,14 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     try {
       const payload = {
         ...form,
+        tipo_cliente: tipoCliente,
         cantidad_recreadores: Number(form.cantidad_recreadores),
         cantidad_personas: Number(form.cantidad_personas),
-        empresa_id: form.empresa_id || null,
-        sucursal_id: form.sucursal_id || null,
+        empresa: esPersona ? form.nombre_cliente.trim() : form.empresa,
+        empresa_id: esPersona ? null : (form.empresa_id || null),
+        sucursal_id: esPersona ? null : (form.sucursal_id || null),
+        cedula_cliente: esPersona ? form.cedula_cliente.trim() : null,
+        nombre_cliente: esPersona ? form.nombre_cliente.trim() : null,
         latitud: form.latitud,
         longitud: form.longitud,
       }
@@ -307,7 +348,64 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
         <form onSubmit={handleSubmit} className="modal-panel-body overflow-y-auto overflow-x-hidden overscroll-contain flex-1 min-h-0 min-w-0 max-w-full p-5" noValidate>
           <div className="grid min-w-0 max-w-full grid-cols-1 sm:grid-cols-2 gap-4">
 
-            {/* Empresa */}
+            {puedeElegirTipoCliente && (
+              <div className="sm:col-span-2">
+                <p className="field-label">Tipo de solicitante</p>
+                <div
+                  className="grid grid-cols-3 gap-2"
+                  role="radiogroup"
+                  aria-label="Tipo de solicitante"
+                  data-testid="selector-tipo-cliente"
+                >
+                  {TIPOS_CLIENTE.map((opcion) => {
+                    const activo = tipoCliente === opcion.id
+                    return (
+                      <button
+                        key={opcion.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={activo}
+                        data-testid={`tipo-cliente-${opcion.id}`}
+                        onClick={() => cambiarTipoCliente(opcion.id)}
+                        className={`rounded-full px-2 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold border transition-colors ${
+                          activo
+                            ? 'bg-[#1A6B3A] text-white border-[#1A6B3A]'
+                            : 'bg-white text-ink-700 border-ink-200 hover:border-[#1A6B3A] hover:text-[#1A6B3A]'
+                        }`}
+                      >
+                        {opcion.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {esPersona ? (
+              <>
+                <Field label="Cédula" required error={errors.cedula_cliente}>
+                  <input
+                    type="text"
+                    name="cedula_cliente"
+                    value={form.cedula_cliente}
+                    onChange={handleChange}
+                    inputMode="numeric"
+                    placeholder="Número de cédula"
+                    className={inputCls('cedula_cliente')}
+                  />
+                </Field>
+                <Field label="Nombre completo" required error={errors.nombre_cliente}>
+                  <input
+                    type="text"
+                    name="nombre_cliente"
+                    value={form.nombre_cliente}
+                    onChange={handleChange}
+                    placeholder="Nombre y apellidos"
+                    className={inputCls('nombre_cliente')}
+                  />
+                </Field>
+              </>
+            ) : (
             <div className="sm:col-span-2">
               <Field label="Empresa solicitante" required error={errors.empresa}>
                 <EmpresaAutocomplete
@@ -346,8 +444,9 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                 />
               </Field>
             </div>
+            )}
 
-            {empresaSel && (
+            {!esPersona && empresaSel && (
               <div className="sm:col-span-2 rounded-md border-2 border-primary-600 bg-primary-50 p-3">
                 <Field label="Sede / Sucursal" error={errors.sede}>
                   <select

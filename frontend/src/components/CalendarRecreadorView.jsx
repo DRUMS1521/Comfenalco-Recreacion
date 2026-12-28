@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { formatHora } from '../utils/timeFormat'
 import { getMondayOfDate as getMondayOf, horasDelDia, toYMD, LIMITE_HORAS } from '../utils/hours'
 import { horarioRecreador, horasRecreador } from '../utils/horarioAjustado'
-import { nombreEmpresaSinNit } from '../utils/empresa'
+import { nombreVisibleSolicitud } from '../utils/tipoCliente'
+import TipoClienteBadge from './TipoClienteBadge'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
@@ -20,7 +21,7 @@ function fmt(h) {
 function EventCard({ sol, today, onClick, onFinalizar }) {
   const jornada = horarioRecreador(sol)
   const dur = horasRecreador(sol)
-  const empresa = nombreEmpresaSinNit(sol.empresa)
+  const empresa = nombreVisibleSolicitud(sol)
   const companeros = sol.recreadores_asignados?.length > 1 ? sol.recreadores_asignados : []
   const esFinalizada = sol.estado === 'finalizado'
   const puedeFinalizarse = sol.estado === 'programado' && (() => {
@@ -41,6 +42,7 @@ function EventCard({ sol, today, onClick, onFinalizar }) {
     >
       <button onClick={() => onClick(sol)} className="w-full min-w-0 max-w-full overflow-hidden text-left">
         <p className="font-bold leading-tight text-sm line-clamp-2 break-words">{empresa}</p>
+        <TipoClienteBadge tipo={sol.tipo_cliente} />
         <p
           className={`truncate leading-tight text-[11px] ${estilo ? '' : 'text-ink-500'}`}
           style={estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}

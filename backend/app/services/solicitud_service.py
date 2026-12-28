@@ -199,6 +199,14 @@ def create_solicitud(
     if creador and (es_gestor_comercial(creador) or es_jefe_mercadeo(creador)):
         raise PermissionError("Este rol comercial no radica solicitudes")
 
+    from app.core.roles import es_secretaria_recreacion
+    from app.schemas.solicitud import TIPOS_CLIENTE_PERSONA
+    tipo_cliente = (data.tipo_cliente or "empresarial").strip().lower()
+    if tipo_cliente in TIPOS_CLIENTE_PERSONA and not es_secretaria_recreacion(creador):
+        raise PermissionError(
+            "Solo la Secretaria de Recreación puede radicar solicitudes de afiliado o particular"
+        )
+
     clave_header = (idempotency_key or "").strip() or None
     clave_huella = huella_radicacion(user_id, data)
     if clave_header:
@@ -446,6 +454,8 @@ def _apply_filters(
         query = query.filter(
             or_(
                 Solicitud.empresa.ilike(like),
+                Solicitud.nombre_cliente.ilike(like),
+                Solicitud.cedula_cliente.ilike(like),
                 Solicitud.ciudad.ilike(like),
                 Solicitud.tipo_servicio.ilike(like),
                 Solicitud.direccion.ilike(like),

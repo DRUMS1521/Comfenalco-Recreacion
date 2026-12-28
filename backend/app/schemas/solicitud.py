@@ -21,6 +21,9 @@ ESTADOS_VALIDOS = [
 # Tipos con los que se clasifica el exceso sobre el límite semanal
 TIPOS_HORA_EXTRA_CLASIFICADA = ["diurnas", "dominicales", "festivas"]
 
+TIPOS_CLIENTE = ("empresarial", "afiliado", "particular")
+TIPOS_CLIENTE_PERSONA = ("afiliado", "particular")
+
 
 class RecreadorInfo(BaseModel):
     id: int
@@ -32,7 +35,10 @@ class RecreadorInfo(BaseModel):
 
 
 class SolicitudCampos(BaseModel):
-    empresa: str
+    empresa: Optional[str] = None
+    tipo_cliente: str = "empresarial"
+    cedula_cliente: Optional[str] = None
+    nombre_cliente: Optional[str] = None
     fecha_evento: str
     hora_inicio: str
     hora_fin: str
@@ -75,8 +81,24 @@ class SolicitudCampos(BaseModel):
             raise ValueError("La longitud debe estar entre -180 y 180")
         return numero
 
+    @validator("tipo_cliente", pre=True, always=True)
+    def tipo_cliente_valido(cls, v):
+        if v is None or str(v).strip() == "":
+            return "empresarial"
+        valor = str(v).strip().lower()
+        if valor not in TIPOS_CLIENTE:
+            raise ValueError("Tipo de cliente inválido")
+        return valor
+
+    @validator("cedula_cliente", "nombre_cliente", "empresa", pre=True)
+    def texto_opcional(cls, v):
+        if v is None:
+            return None
+        texto = str(v).strip()
+        return texto or None
+
     @validator(
-        "empresa", "fecha_evento", "hora_inicio", "hora_fin", "ciudad", "direccion",
+        "fecha_evento", "hora_inicio", "hora_fin", "ciudad", "direccion",
         "tipo_publico", "tipo_servicio", "contacto", "telefono_email",
     )
     def campo_obligatorio(cls, v):
@@ -112,6 +134,24 @@ class SolicitudCampos(BaseModel):
         fin = values.get("hora_fin")
         if inicio and fin and fin <= inicio:
             raise ValueError("La hora de fin debe ser mayor a la de inicio")
+        return values
+
+    @root_validator(skip_on_failure=True)
+    def solicitante_segun_tipo(cls, values):
+        tipo = values.get("tipo_cliente") or "empresarial"
+        if tipo in TIPOS_CLIENTE_PERSONA:
+            if not values.get("cedula_cliente"):
+                raise ValueError("La cédula es obligatoria")
+            if not values.get("nombre_cliente"):
+                raise ValueError("El nombre completo es obligatorio")
+            values["empresa"] = values["nombre_cliente"]
+            values["empresa_id"] = None
+            values["sucursal_id"] = None
+            return values
+        if not values.get("empresa"):
+            raise ValueError("Campo obligatorio")
+        values["cedula_cliente"] = None
+        values["nombre_cliente"] = None
         return values
 
 
@@ -345,6 +385,9 @@ class SolicitudResponse(BaseModel):
     motivo_rechazo_cancelacion: Optional[str] = None
     empresa_id: Optional[int] = None
     sucursal_id: Optional[int] = None
+    tipo_cliente: Optional[str] = "empresarial"
+    cedula_cliente: Optional[str] = None
+    nombre_cliente: Optional[str] = None
     latitud: Optional[float] = None
     longitud: Optional[float] = None
     reprogramaciones: List[ReprogramacionOut] = []

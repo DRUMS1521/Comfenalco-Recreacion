@@ -81,6 +81,11 @@ class Solicitud(Base):
     # Nullable para no romper solicitudes históricas ni el resto de flujos.
     empresa_id = Column(Integer, ForeignKey("empresas.id"), nullable=True, index=True)
     sucursal_id = Column(Integer, ForeignKey("empresa_sucursales.id"), nullable=True, index=True)
+    # Tipo de solicitante: empresarial (flujo actual) | afiliado | particular.
+    # Afiliado y particular los radica solo Secretaria de Recreación, sin empresa.
+    tipo_cliente = Column(String, nullable=False, default="empresarial", server_default="empresarial")
+    cedula_cliente = Column(String, nullable=True)
+    nombre_cliente = Column(String, nullable=True)
     latitud = Column(Float, nullable=True)
     longitud = Column(Float, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
