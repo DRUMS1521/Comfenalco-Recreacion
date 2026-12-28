@@ -1,6 +1,8 @@
 import { Calendar, ClipboardList, Home, MoreHorizontal } from 'lucide-react'
 
-function itemsParaRol({ isAdmin, isRecreador, isPromotor, isGestor, isJefeMercadeo, isCotizador }) {
+function itemsParaRol({
+  isAdmin, isRecreador, isPromotor, isGestor, isJefeMercadeo, isCotizador, isSolicitanteArea,
+}) {
   if (isCotizador && !isAdmin && !isPromotor && !isRecreador && !isGestor && !isJefeMercadeo) {
     return [
       { key: 'home', label: 'Inicio', icon: Home },
@@ -32,6 +34,14 @@ function itemsParaRol({ isAdmin, isRecreador, isPromotor, isGestor, isJefeMercad
       { key: 'mas', label: 'Más', icon: MoreHorizontal },
     ]
   }
+  if (isSolicitanteArea) {
+    return [
+      { key: 'home', label: 'Inicio', icon: Home },
+      { key: 'lista', label: 'Solicitudes', icon: ClipboardList },
+      { key: 'calendario', label: 'Calendario', icon: Calendar },
+      { key: 'mas', label: 'Más', icon: MoreHorizontal },
+    ]
+  }
   return [
     { key: 'home', label: 'Inicio', icon: Home },
     { key: 'lista', label: isRecreador ? 'Mis Eventos' : 'Solicitudes', icon: ClipboardList },
@@ -49,8 +59,11 @@ export default function MobileBottomNav({
   isGestor = false,
   isJefeMercadeo = false,
   isCotizador = false,
+  isSolicitanteArea = false,
 }) {
-  const items = itemsParaRol({ isAdmin, isRecreador, isPromotor, isGestor, isJefeMercadeo, isCotizador })
+  const items = itemsParaRol({
+    isAdmin, isRecreador, isPromotor, isGestor, isJefeMercadeo, isCotizador, isSolicitanteArea,
+  })
 
   return (
     <nav

@@ -47,7 +47,8 @@ CONDICIONES_GUAMBITOS = [
 
 
 def es_interno(user: User) -> bool:
-    return bool(user.is_admin or user.is_super_admin or user.is_cotizador)
+    from app.core.roles import puede_operar_cotizaciones_internas
+    return puede_operar_cotizaciones_internas(user)
 
 
 def es_jefatura(user: User) -> bool:

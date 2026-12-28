@@ -22,6 +22,9 @@ class User(Base):
     # Roles comerciales: se distinguen de Recreación/Admin sin reutilizar is_admin.
     is_gestor = Column(Boolean, default=False)
     is_jefe_mercadeo = Column(Boolean, default=False)
+    # Capacidad genérica de Solicitante de Área. El cargo distingue el área;
+    # no se crea una columna por cada cargo nuevo.
+    is_solicitante_area = Column(Boolean, default=False)
     # Promotor → Gestor Comercial que lo coordina. NULL en el resto de cargos.
     gestor_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     cargo = Column(String, nullable=True)

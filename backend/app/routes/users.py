@@ -7,48 +7,62 @@ from app.schemas.auth import UserResponse, UserManageCreate, UserManageUpdate
 from app.services.auth_service import get_current_user
 from app.core.security import get_password_hash
 from app.services.auth_service import revocar_sesiones
-from app.core.roles import CARGO_GESTOR, CARGO_JEFE_MERCADEO, CARGO_PROMOTOR, es_gestor_comercial
+from app.core.roles import (
+    CARGO_COORDINADOR_DEPORTES,
+    CARGO_COTIZACIONES_RECREACION,
+    CARGO_ESCUELAS_DEPORTIVAS,
+    CARGO_GESTOR,
+    CARGO_JEFE_MERCADEO,
+    CARGO_PROMOTOR,
+    CARGO_TURISMO,
+    es_gestor_comercial,
+)
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+ROLES_VACIOS = {
+    "is_super_admin": False, "is_admin": False,
+    "is_recreador": False, "is_promotor": False, "is_cotizador": False,
+    "is_gestor": False, "is_jefe_mercadeo": False, "is_solicitante_area": False,
+}
+
+ROLES_SOLICITANTE_AREA = {**ROLES_VACIOS, "is_solicitante_area": True}
 
 # Cargo → roles automáticos
 CARGO_ROLES = {
     "Jefe de Recreación": {
+        **ROLES_VACIOS,
         "is_super_admin": True, "is_admin": True,
-        "is_recreador": False, "is_promotor": False,
-        "is_gestor": False, "is_jefe_mercadeo": False,
     },
     "Secretaria de Recreación": {
-        "is_super_admin": False, "is_admin": True,
-        "is_recreador": False, "is_promotor": False,
-        "is_gestor": False, "is_jefe_mercadeo": False,
+        **ROLES_VACIOS,
+        "is_admin": True,
     },
     "Recreador": {
-        "is_super_admin": False, "is_admin": False,
-        "is_recreador": True,  "is_promotor": False,
-        "is_gestor": False, "is_jefe_mercadeo": False,
+        **ROLES_VACIOS,
+        "is_recreador": True,
     },
     "Promotor Comercial": {
-        "is_super_admin": False, "is_admin": False,
-        "is_recreador": False, "is_promotor": True,
-        "is_gestor": False, "is_jefe_mercadeo": False,
+        **ROLES_VACIOS,
+        "is_promotor": True,
     },
     "Gestor Comercial": {
-        "is_super_admin": False, "is_admin": False,
-        "is_recreador": False, "is_promotor": True,
-        "is_gestor": True, "is_jefe_mercadeo": False,
+        **ROLES_VACIOS,
+        "is_promotor": True, "is_gestor": True,
     },
     "Jefe de Mercadeo": {
-        "is_super_admin": False, "is_admin": False,
-        "is_recreador": False, "is_promotor": False,
-        "is_gestor": False, "is_jefe_mercadeo": True,
+        **ROLES_VACIOS,
+        "is_jefe_mercadeo": True,
     },
     # Rol dedicado: mantiene el catálogo de proveedores y gestiona las cotizaciones
     "Persona de Cotizaciones": {
-        "is_super_admin": False, "is_admin": False,
-        "is_recreador": False, "is_promotor": False,
-        "is_cotizador": True, "is_gestor": False, "is_jefe_mercadeo": False,
+        **ROLES_VACIOS,
+        "is_cotizador": True,
     },
+    CARGO_COORDINADOR_DEPORTES: dict(ROLES_SOLICITANTE_AREA),
+    CARGO_TURISMO: dict(ROLES_SOLICITANTE_AREA),
+    CARGO_COTIZACIONES_RECREACION: dict(ROLES_SOLICITANTE_AREA),
+    CARGO_ESCUELAS_DEPORTIVAS: dict(ROLES_SOLICITANTE_AREA),
 }
 
 
@@ -91,11 +105,7 @@ def create_user(
     if db.query(User).filter(User.email == payload.email).first():
         raise HTTPException(status_code=400, detail="El email ya está registrado")
 
-    roles = CARGO_ROLES.get(payload.cargo, {
-        "is_super_admin": False, "is_admin": False,
-        "is_recreador": False, "is_promotor": False, "is_cotizador": False,
-        "is_gestor": False, "is_jefe_mercadeo": False,
-    })
+    roles = CARGO_ROLES.get(payload.cargo, dict(ROLES_VACIOS))
     gestor_id = _gestor_id_valido(db, payload.cargo, payload.gestor_id)
 
     user = User(
@@ -140,11 +150,7 @@ def update_user(
         revocar_sesiones(user)
     if payload.cargo is not None:
         user.cargo = payload.cargo
-        roles = CARGO_ROLES.get(payload.cargo, {
-            "is_super_admin": False, "is_admin": False,
-            "is_recreador": False, "is_promotor": False, "is_cotizador": False,
-            "is_gestor": False, "is_jefe_mercadeo": False,
-        })
+        roles = CARGO_ROLES.get(payload.cargo, dict(ROLES_VACIOS))
         for k, v in roles.items():
             setattr(user, k, v)
         if payload.cargo != CARGO_PROMOTOR:

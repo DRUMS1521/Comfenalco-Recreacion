@@ -306,7 +306,12 @@ def create_solicitud(
     user_id: int,
     idempotency_key: Optional[str] = None,
 ) -> SolicitudResponse:
-    from app.core.roles import es_gestor_comercial, es_jefe_mercadeo, es_promotor_comercial
+    from app.core.roles import (
+        es_gestor_comercial,
+        es_jefe_mercadeo,
+        es_promotor_comercial,
+        es_solicitante_area,
+    )
     from app.services.comercial_service import iniciar_flujo_comercial
 
     creador = db.query(User).filter(User.id == user_id).first()
@@ -362,6 +367,11 @@ def create_solicitud(
     elif creador and es_jefe_mercadeo(creador):
         # El jefe de mercadeo radica directo para Recreación.
         solicitud.estado = "pendiente"
+        db.flush()
+    elif creador and es_solicitante_area(creador):
+        # El solicitante de área entra directo a la bandeja de Recreación.
+        solicitud.estado = "pendiente"
+        solicitud.gestor_id = None
         db.flush()
     try:
         if clave_header:

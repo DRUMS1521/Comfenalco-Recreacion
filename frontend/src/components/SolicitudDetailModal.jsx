@@ -1,14 +1,14 @@
+import { useEffect, useState } from 'react'
 import { formatHora } from '../utils/timeFormat'
 import { textoJornadaOperativa } from '../utils/horarioAjustado'
 import HistorialReprogramacion from '../comercial/HistorialReprogramacion'
 import AbrirEnGoogleMaps from './AbrirEnGoogleMaps'
 import ModalOverlay from './ui/ModalOverlay'
-import { BTN_CANCEL } from './ui/btnCancel'
 import TipoClienteBadge from './TipoClienteBadge'
 import { esSolicitantePersona, nombreVisibleSolicitud } from '../utils/tipoCliente'
-
-const BTN_REPROGRAMAR =
-  'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-[#D97706] hover:bg-[#B45309] active:bg-[#92400E] border border-[#D97706] hover:border-[#B45309] text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[#D97706]/30'
+import api from '../services/api'
+import { getErrorMessage } from '../utils/apiError'
+import { BTN_CANCEL, BTN_REPROGRAMAR } from './ui/btnCancel'
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    cls: 'border-yellow-400 text-yellow-100' },
@@ -75,8 +75,43 @@ function calcDuration(inicio, fin) {
   return h > 0 ? (m > 0 ? `${h}h ${m}min` : `${h}h`) : `${m}min`
 }
 
+function formatColombia(iso) {
+  if (!iso) return '—'
+  const fecha = new Date(iso)
+  if (Number.isNaN(fecha.getTime())) return String(iso)
+  return fecha.toLocaleString('es-CO', {
+    timeZone: 'America/Bogota',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
 export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambiarEstado, onReprogramar, onSolicitarCancelacion, mostrarJornadaRecreador = false }) {
   const estado = ESTADO_CONFIG[sol.estado] || { label: sol.estado, cls: 'bg-ink-100 text-ink-600 border-ink-200' }
+  const [historial, setHistorial] = useState([])
+  const [errorHistorial, setErrorHistorial] = useState(null)
+  const [cargandoHistorial, setCargandoHistorial] = useState(true)
+
+  useEffect(() => {
+    let vivo = true
+    setCargandoHistorial(true)
+    setErrorHistorial(null)
+    api.get(`/solicitudes/${sol.id}/historial`)
+      .then(({ data }) => {
+        if (vivo) setHistorial(data?.historial || [])
+      })
+      .catch((err) => {
+        if (vivo) {
+          setHistorial([])
+          setErrorHistorial(getErrorMessage(err, 'No se pudo cargar la línea de tiempo'))
+        }
+      })
+      .finally(() => { if (vivo) setCargandoHistorial(false) })
+    return () => { vivo = false }
+  }, [sol.id])
 
   const formatDate = (dt) => {
     if (!dt) return '—'
@@ -222,6 +257,39 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
               {sol.categoria_revisada ? ' · revisada' : ''}
             </p>
           )}
+
+          <Section title="Línea de tiempo del flujo">
+            <div className="sm:col-span-2" data-testid="solicitud-timeline">
+              {cargandoHistorial && (
+                <p className="text-xs text-ink-400">Cargando trazabilidad…</p>
+              )}
+              {errorHistorial && (
+                <p className="text-xs text-[#B91C1C]">{errorHistorial}</p>
+              )}
+              {!cargandoHistorial && !errorHistorial && historial.length === 0 && (
+                <p className="text-xs text-ink-400">Aún no hay eventos registrados.</p>
+              )}
+              {!cargandoHistorial && historial.length > 0 && (
+                <ol className="relative border-l-2 border-[#BBF7D0] ml-2 space-y-4">
+                  {historial.map((evento) => (
+                    <li key={evento.id || `${evento.accion}-${evento.created_at}`} className="ml-4">
+                      <span className="absolute -left-[7px] mt-1.5 h-3 w-3 rounded-full bg-[#16A34A] border-2 border-white" />
+                      <p className="text-sm font-bold text-[#0F172A]">{evento.accion_etiqueta || evento.accion}</p>
+                      <p className="text-[11px] text-[#64748B] mt-0.5">
+                        {formatColombia(evento.created_at)}
+                        {evento.usuario_nombre ? ` · ${evento.usuario_nombre}` : ''}
+                        {evento.usuario_rol ? ` · ${evento.usuario_rol}` : ''}
+                      </p>
+                      {evento.resumen && <p className="text-xs text-[#334155] mt-1">{evento.resumen}</p>}
+                      {evento.motivo && (
+                        <p className="text-xs text-[#9A3412] mt-1">Motivo: {evento.motivo}</p>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          </Section>
 
           <Section title="Creado por">
             <Avatar

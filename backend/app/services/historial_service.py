@@ -14,7 +14,11 @@ from app.core.roles import etiqueta_rol_usuario, puede_ver_historial_solicitudes
 from app.models.empresa import Empresa
 from app.models.solicitud import Solicitud, SolicitudEvento, SolicitudHistorial
 from app.models.user import User
-from app.services.solicitud_service import get_solicitud_orm, solicitud_to_response
+from app.services.solicitud_service import (
+    get_solicitud_orm,
+    solicitud_to_response,
+    usuario_puede_ver_solicitud,
+)
 
 BOGOTA = ZoneInfo("America/Bogota")
 
@@ -496,4 +500,13 @@ def listar_solicitudes_historial(
 
 def exigir_acceso_historial(user: User) -> None:
     if not puede_ver_historial_solicitudes(user):
+        raise PermissionError("No autorizado")
+
+
+def exigir_acceso_historial_solicitud(db: Session, user: User, solicitud_id: int) -> None:
+    """La línea de tiempo de UNA solicitud la ve quien puede ver esa solicitud."""
+    sol = get_solicitud_orm(db, solicitud_id)
+    if not sol:
+        raise LookupError("Solicitud no encontrada")
+    if not usuario_puede_ver_solicitud(sol, user, db):
         raise PermissionError("No autorizado")

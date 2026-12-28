@@ -17,6 +17,8 @@ const PROMOTOR = { is_promotor: true, cargo: 'Promotor Comercial' }
 const GESTOR = { is_gestor: true, cargo: 'Gestor Comercial' }
 const JEFE = { is_jefe_mercadeo: true, cargo: 'Jefe de Mercadeo' }
 const COTIZADOR = { is_cotizador: true }
+const DEPORTES = { cargo: 'Coordinador de Deportes', is_solicitante_area: true }
+const COTIZA_REC = { cargo: 'Cotizaciones Recreación', is_solicitante_area: true }
 
 const VENTANAS_SUPER_ADMIN = [
   'home',
@@ -51,6 +53,8 @@ describe('restauración de ventanas desde la URL', () => {
       [GESTOR, ['home', 'validacion', 'calendario', 'empresas', 'cotizaciones', 'estadisticas', 'mcp-guia']],
       [JEFE, ['home', 'calendario', 'empresas', 'cotizaciones', 'resumen', 'mcp-guia']],
       [COTIZADOR, ['home', 'cotizaciones', 'mcp-guia']],
+      [DEPORTES, ['home', 'lista', 'calendario', 'mcp-guia']],
+      [COTIZA_REC, ['home', 'lista', 'calendario', 'cotizaciones', 'mcp-guia']],
       [ADMIN, ['home', 'lista', 'historial', 'calendario', 'empresas', 'cotizaciones', 'estadisticas', 'horas-extra', 'mcp-guia']],
     ]
     for (const [user, vistas] of casos) {
@@ -99,6 +103,8 @@ describe('restauración de sub-vistas', () => {
     assert.equal(canceladas.estado, 'cancelado')
     assert.equal(urlPanel(canceladas), '/dashboard?vista=lista&estado=cancelado')
     assert.equal(resolverEstadoUrl(RECREADOR, 'vista=lista&estado=cancelado').estado, 'cancelado')
+    assert.equal(resolverEstadoUrl(DEPORTES, 'vista=lista&estado=cancelado').estado, 'cancelado')
+    assert.equal(resolverEstadoUrl(DEPORTES, 'vista=lista&estado=cancelado').vista, 'lista')
 
     const listaDetalle = resolverEstadoUrl(ADMIN, 'vista=lista&solicitud=1042')
     assert.equal(listaDetalle.vista, 'lista')

@@ -9,6 +9,10 @@ const ROLE_CANONICO = {
   'gestor comercial': 'Gestor Comercial',
   'jefe de mercadeo': 'Jefe de Mercadeo',
   'persona de cotizaciones': 'Persona de Cotizaciones',
+  'coordinador de deportes': 'Coordinador de Deportes',
+  turismo: 'Turismo',
+  'cotizaciones recreacion': 'Cotizaciones Recreación',
+  'escuelas deportivas': 'Escuelas Deportivas',
   'super admin de sistemas': 'Super Admin de Sistemas',
   'superadmin de sistemas': 'Super Admin de Sistemas',
 }
@@ -52,6 +56,22 @@ const ROLE_STYLE = {
     badge: 'bg-[#F5F3FF] text-[#6D28D9] border-[#DDD6FE]',
     avatar: 'bg-[#EDE9FE] text-[#6D28D9]',
   },
+  'Coordinador de Deportes': {
+    badge: 'bg-[#ECFDF5] text-[#166534] border-[#BBF7D0]',
+    avatar: 'bg-[#DCFCE7] text-[#166534]',
+  },
+  Turismo: {
+    badge: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+    avatar: 'bg-[#DBEAFE] text-[#1D4ED8]',
+  },
+  'Cotizaciones Recreación': {
+    badge: 'bg-[#F5F3FF] text-[#6D28D9] border-[#DDD6FE]',
+    avatar: 'bg-[#EDE9FE] text-[#6D28D9]',
+  },
+  'Escuelas Deportivas': {
+    badge: 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]',
+    avatar: 'bg-[#FFEDD5] text-[#C2410C]',
+  },
   'Super Admin de Sistemas': {
     badge: 'bg-[#F5F3FF] text-[#6D28D9] border-[#DDD6FE]',
     avatar: 'bg-[#EDE9FE] text-[#5B21B6]',
@@ -67,6 +87,10 @@ const ROLE_ORDER = [
   'Promotor Comercial',
   'Recreador',
   'Persona de Cotizaciones',
+  'Coordinador de Deportes',
+  'Turismo',
+  'Cotizaciones Recreación',
+  'Escuelas Deportivas',
 ]
 
 export function normalizarTexto(valor) {
@@ -161,6 +185,7 @@ export function etiquetaCargoUsuario(user) {
   if (user?.is_jefe_mercadeo) return 'Jefe de Mercadeo'
   if (user?.is_admin) return 'Jefe de Recreación'
   if (user?.is_cotizador) return 'Cotizador'
+  if (user?.is_solicitante_area) return user?.cargo || 'Solicitante de Área'
   if (user?.is_gestor) return 'Gestor'
   if (user?.is_promotor) return 'Promotor Comercial'
   if (user?.is_recreador) return 'Recreador'

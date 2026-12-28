@@ -11,6 +11,7 @@ import ComfenalcoLoader from './ui/ComfenalcoLoader'
 import useAuth from '../hooks/useAuth'
 import { puedeVerDetalleEmpresas } from '../utils/empresa'
 import { esSecretariaRecreacion } from '../utils/tipoCliente'
+import { esSolicitanteArea } from '../utils/roles'
 import { opcionesTipoServicio } from '../comercial/constants'
 import SolicitudMasivaPanel from './SolicitudMasivaPanel'
 import { MIN_FECHAS_LOTE } from '../utils/recurrenciaMasiva'
@@ -156,6 +157,8 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
   const { user } = useAuth()
   const detalleEmpresas = puedeVerDetalleEmpresas(user)
   const puedeElegirTipoCliente = modo === 'crear' && esSecretariaRecreacion(user)
+  const solicitanteArea = esSolicitanteArea(user)
+  const [eventoInterno, setEventoInterno] = useState(false)
   const [form, setForm] = useState(() => solicitud ? {
     tipo_cliente: solicitud.tipo_cliente || 'empresarial',
     cedula_cliente: solicitud.cedula_cliente || '',
@@ -404,7 +407,11 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     if (esPersona) {
       if (!form.cedula_cliente.trim()) e.cedula_cliente = 'Indica la cédula'
       if (!form.nombre_cliente.trim()) e.nombre_cliente = 'Indica el nombre completo'
-    } else if (!form.empresa.trim()) e.empresa = 'Selecciona la empresa solicitante'
+    } else if (!form.empresa.trim()) {
+      e.empresa = solicitanteArea
+        ? 'Indica la empresa o el nombre del evento interno'
+        : 'Selecciona la empresa solicitante'
+    }
     if (modo === 'crear' && modoFechas === 'varias') {
       if (fechasMasivas.length < MIN_FECHAS_LOTE) e.fechas = 'Selecciona al menos 2 fechas'
     } else if (!form.fecha_evento) e.fecha_evento = 'Indica la fecha del evento'
@@ -588,7 +595,42 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               </>
             ) : (
             <div className="sm:col-span-2">
-              <Field label="Empresa solicitante" required error={errors.empresa}>
+              {solicitanteArea && modo === 'crear' && (
+                <label className="mb-3 flex items-start gap-2 text-sm text-ink-700">
+                  <input
+                    type="checkbox"
+                    data-testid="solicitud-evento-interno"
+                    checked={eventoInterno}
+                    onChange={(e) => {
+                      const interno = e.target.checked
+                      setEventoInterno(interno)
+                      setEmpresaSel(null)
+                      setForm((prev) => ({
+                        ...prev,
+                        empresa: interno ? (user?.cargo || 'Evento interno') : '',
+                        empresa_id: null,
+                        sucursal_id: null,
+                      }))
+                    }}
+                    className="mt-1"
+                  />
+                  <span>
+                    Solicitud interna del área
+                    <span className="block text-xs text-ink-400">Úsala cuando no aplique una empresa externa. Puedes consultar el catálogo completo de empresas y sedes.</span>
+                  </span>
+                </label>
+              )}
+              <Field label={eventoInterno ? 'Nombre del evento interno' : 'Empresa solicitante'} required error={errors.empresa}>
+                {eventoInterno ? (
+                  <input
+                    type="text"
+                    name="empresa"
+                    value={form.empresa}
+                    onChange={handleChange}
+                    placeholder="Ej. Torneo interno de escuelas"
+                    className={inputCls('empresa')}
+                  />
+                ) : (
                 <EmpresaAutocomplete
                   value={form.empresa}
                   error={errors.empresa}
@@ -625,6 +667,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                     if (errors.empresa) setErrors((prev) => ({ ...prev, empresa: undefined }))
                   }}
                 />
+                )}
               </Field>
             </div>
             )}
@@ -657,7 +700,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               </div>
             )}
 
-            {modo === 'crear' && (
+            {modo === 'crear' && !solicitanteArea && (
               <div className="sm:col-span-2">
                 <p className="field-label">Fechas del evento</p>
                 <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Cantidad de fechas" data-testid="toggle-modo-fechas">
