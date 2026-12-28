@@ -169,7 +169,7 @@ export function Tendencia({ series }) {
   )
 }
 
-export function MotivoModal({ title, info, onClose, onConfirm, confirmLabel = 'Devolver' }) {
+export function MotivoModal({ title, info, onClose, onConfirm, confirmLabel = 'Devolver', placeholder = 'Explica qué debe corregirse' }) {
   const [motivo, setMotivo] = useState('')
   const [error, setError] = useState('')
   const isDirty = Boolean(motivo.trim())
@@ -202,7 +202,7 @@ export function MotivoModal({ title, info, onClose, onConfirm, confirmLabel = 'D
               value={motivo}
               onChange={(e) => { setMotivo(e.target.value); if (error) setError('') }}
               className={`field-input resize-none ${error ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
-              placeholder="Explica qué debe corregirse"
+              placeholder={placeholder}
             />
             {error && <p className="text-red-700 text-xs mt-1">{error}</p>}
           </div>

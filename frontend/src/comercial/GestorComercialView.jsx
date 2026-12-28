@@ -329,6 +329,7 @@ export default function GestorComercialView({ tab }) {
           info={motivo.tipo === 'reprogramacion'
             ? `${motivo.empresa} · la actividad volverá a Programado con su fecha, horario y recreadores originales${motivo.motivo ? ` · Motivo de Recreación: ${motivo.motivo}` : ''}`
             : `${motivo.empresa}${motivo.motivo ? ` · Motivo de Recreación: ${motivo.motivo}` : ''}`}
+          placeholder={motivo.tipo === 'reprogramacion' ? 'Explica por qué se rechaza la reprogramación' : 'Explica qué debe corregirse'}
           onClose={() => setMotivo(null)}
           onConfirm={enviarMotivo}
         />

@@ -1019,6 +1019,7 @@ export default function DashboardPage() {
         <MotivoModal
           title="Rechazar reprogramación"
           info={`${rechazoReprog.empresa} · la actividad volverá a Programado con su fecha, horario y recreadores originales`}
+          placeholder="Explica por qué se rechaza la reprogramación"
           confirmLabel="Rechazar y restaurar"
           onClose={() => setRechazoReprog(null)}
           onConfirm={async (motivo) => {

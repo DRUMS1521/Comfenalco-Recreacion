@@ -637,6 +637,18 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                       </span>
                     )}
                   </p>
+                  {hayConflicto && (
+                    <div className="border border-red-200 bg-red-50 rounded-md p-3 space-y-1">
+                      <p className="text-xs font-bold text-red-800">Conflicto de horario: no se puede programar</p>
+                      {conflictos.map((c) => (
+                        <p key={c.id} className="text-xs text-red-600">
+                          <strong>{c.nombre}</strong> ya tiene una actividad en{' '}
+                          <strong>{c.conflicto.empresa}</strong> de{' '}
+                          {c.conflicto.hora_inicio} a {c.conflicto.hora_fin}h ese día.
+                        </p>
+                      ))}
+                    </div>
+                  )}
                   {loadingRec ? (
                     <div className="flex items-center gap-2 text-xs text-blue-500 py-1">
                       <ComfenalcoLoader size="sm" />
@@ -704,30 +716,6 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                   )}
                 </div>
                 </>
-              )}
-
-              {/* Alerta de conflicto de horario */}
-              {needsRecreador && hayConflicto && (
-                <div className="border border-red-200 bg-red-50 rounded-md p-3 space-y-2">
-                  <div className="flex items-start gap-2">
-                    <svg className="w-4 h-4 text-red-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                    </svg>
-                    <div>
-                      <p className="text-xs font-bold text-red-800">Conflicto de horario: no se puede programar</p>
-                      <div className="mt-1 space-y-1">
-                        {conflictos.map((c) => (
-                          <p key={c.id} className="text-xs text-red-600">
-                            <strong>{c.nombre}</strong> ya tiene una actividad en{' '}
-                            <strong>{c.conflicto.empresa}</strong> de{' '}
-                            {c.conflicto.hora_inicio} a {c.conflicto.hora_fin}h ese día.
-                          </p>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
               )}
 
               {/* Advertencia de exceso de horas */}
