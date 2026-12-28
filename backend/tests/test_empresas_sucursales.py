@@ -340,7 +340,9 @@ def test_busqueda_empresa_por_nit_sin_puntos_ni_guiones(client, mundo):
         assert r.status_code == 200, r.text
         hallada = next((e for e in r.json() if e["nombre"] == "Hotel Estelar Altamira"), None)
         assert hallada is not None, consulta
-        assert set(hallada.keys()) <= {"id", "nombre"}
+        assert set(hallada.keys()) <= {"id", "nombre", "tiene_contacto"}
+        assert "persona_contacto" not in hallada
+        assert "celular" not in hallada
     admin_lista = client.get("/empresas/", params={"q": "830045678"}, headers=admin)
     hotel = next(e for e in admin_lista.json() if e["nombre"] == "Hotel Estelar Altamira")
     assert hotel["nit"] == "830.045.678-9"

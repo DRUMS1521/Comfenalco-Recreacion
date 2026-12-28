@@ -301,7 +301,8 @@ def test_busqueda_empresas_por_nit_y_nombre(client, mundo):
 
     por_nit_plano = client.get("/empresas/catalogo", params={"q": "860003020"}, headers=h).json()
     assert any(e["nombre"] == "Banco Agrario" for e in por_nit_plano)
-    assert all(set(e.keys()) <= {"id", "nombre"} for e in por_nit_plano)
+    assert all(set(e.keys()) <= {"id", "nombre", "tiene_contacto"} for e in por_nit_plano)
+    assert all("persona_contacto" not in e and "celular" not in e for e in por_nit_plano)
 
     por_nombre = client.get("/empresas/catalogo", params={"q": "alp"}, headers=h).json()
     assert any(e["nombre"] == "Alpina S.A." for e in por_nombre)

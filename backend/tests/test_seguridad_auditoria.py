@@ -70,7 +70,8 @@ def test_roles_comerciales_solo_ven_catalogo_minimo(client, mundo, db):
         assert catalogo.status_code == 200, catalogo.text
         assert catalogo.json()
         for item in catalogo.json():
-            assert set(item.keys()) == {"id", "nombre"}
+            assert set(item.keys()) == {"id", "nombre", "tiene_contacto"}
+            assert isinstance(item["tiene_contacto"], bool)
             for campo in SENSIBLES:
                 assert campo not in item
     assert cotiz.is_cotizador
@@ -79,12 +80,14 @@ def test_roles_comerciales_solo_ven_catalogo_minimo(client, mundo, db):
     sedes = client.get(f"/empresas/catalogo/{empresa['id']}/sedes", headers=hp)
     assert sedes.status_code == 200, sedes.text
     cuerpo = sedes.json()
-    assert set(cuerpo.keys()) == {"id", "nombre", "sucursales"}
+    assert set(cuerpo.keys()) == {"id", "nombre", "tiene_contacto", "sucursales"}
+    assert isinstance(cuerpo["tiene_contacto"], bool)
     for campo in SENSIBLES:
         if campo != "sucursales":
             assert campo not in cuerpo
     for sede in cuerpo["sucursales"]:
-        assert set(sede.keys()) <= {"id", "activa", "etiqueta"}
+        assert set(sede.keys()) <= {"id", "activa", "etiqueta", "tiene_contacto"}
+        assert isinstance(sede.get("tiene_contacto"), bool)
         for campo in ("direccion", "celular", "persona_contacto", "municipio"):
             assert campo not in sede
 

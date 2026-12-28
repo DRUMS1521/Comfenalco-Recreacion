@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import TimePicker from './TimePicker'
@@ -60,6 +60,10 @@ function etiquetaSede(municipio, direccion, fallback) {
   return partes.length ? partes.join(' — ') : fallback
 }
 
+function textoContacto(valor) {
+  return String(valor || '').trim()
+}
+
 function datosDeSede(empresa, sucursalId) {
   if (!empresa) return null
   if (!sucursalId) {
@@ -77,11 +81,37 @@ function datosDeSede(empresa, sucursalId) {
   return {
     ciudad: suc.municipio || '',
     direccion: suc.direccion || '',
-    contacto: suc.persona_contacto || '',
-    telefono_email: suc.celular || '',
+    contacto: textoContacto(suc.persona_contacto) || empresa.persona_contacto || '',
+    telefono_email: textoContacto(suc.celular) || empresa.celular || '',
     latitud: suc.latitud ?? null,
     longitud: suc.longitud ?? null,
   }
+}
+
+function sucursalDe(empresa, sucursalId) {
+  if (!empresa || !sucursalId) return null
+  return (empresa.sucursales || []).find((s) => s.id === Number(sucursalId)) || null
+}
+
+function sedeTieneContactoAutomatico({ esPersona, empresaSel, empresaId, sucursalId, detalleEmpresas }) {
+  if (esPersona || !empresaSel || !empresaId) return false
+  if (detalleEmpresas) {
+    const datos = datosDeSede(empresaSel, sucursalId)
+    return Boolean(textoContacto(datos?.contacto) && textoContacto(datos?.telefono_email))
+  }
+  const sucursal = sucursalDe(empresaSel, sucursalId)
+  if (sucursal?.tiene_contacto) return true
+  return Boolean(empresaSel.tiene_contacto)
+}
+
+function contactoDifiereDeSede(solicitud, datosSede) {
+  if (!solicitud) return false
+  if (textoContacto(solicitud.telefono_email_2)) return true
+  if (!datosSede) return Boolean(textoContacto(solicitud.contacto) || textoContacto(solicitud.telefono_email))
+  return (
+    textoContacto(solicitud.contacto) !== textoContacto(datosSede.contacto)
+    || textoContacto(solicitud.telefono_email) !== textoContacto(datosSede.telefono_email)
+  )
 }
 
 export default function SolicitudModal({ onClose, onSuccess, solicitud = null, modo = 'crear' }) {
@@ -115,6 +145,8 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [nota, setNota] = useState('')
+  const [editarContactoManual, setEditarContactoManual] = useState(false)
+  const contactoEdicionInicializada = useRef(false)
   const [baseline, setBaseline] = useState(() => (solicitud ? {
     tipo_cliente: solicitud.tipo_cliente || 'empresarial',
     cedula_cliente: solicitud.cedula_cliente || '',
@@ -159,6 +191,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                 id: solicitud.empresa_id,
                 nombre: solicitud.empresa || data?.nombre,
                 sucursales: data?.sucursales || [],
+                tiene_contacto: Boolean(data?.tiene_contacto),
               })
             } catch {
               setEmpresaSel({ id: solicitud.empresa_id, nombre: solicitud.empresa, sucursales: [] })
@@ -205,13 +238,26 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
 
   const aplicarSede = (empresa, sucursalId) => {
     const datos = datosDeSede(empresa, sucursalId)
+    const automatico = sedeTieneContactoAutomatico({
+      esPersona: false,
+      empresaSel: empresa,
+      empresaId: empresa?.id,
+      sucursalId,
+      detalleEmpresas,
+    })
+    setEditarContactoManual(false)
     setForm((prev) => ({
       ...prev,
       sucursal_id: sucursalId || null,
       ciudad: datos?.ciudad || prev.ciudad,
       direccion: datos?.direccion || prev.direccion,
-      contacto: datos?.contacto || prev.contacto,
-      telefono_email: datos?.telefono_email || prev.telefono_email,
+      contacto: detalleEmpresas
+        ? (datos ? (datos.contacto || '') : prev.contacto)
+        : (automatico ? '' : prev.contacto),
+      telefono_email: detalleEmpresas
+        ? (datos ? (datos.telefono_email || '') : prev.telefono_email)
+        : (automatico ? '' : prev.telefono_email),
+      telefono_email_2: detalleEmpresas || !automatico ? prev.telefono_email_2 : '',
       latitud: datos ? (datos.latitud ?? null) : prev.latitud,
       longitud: datos ? (datos.longitud ?? null) : prev.longitud,
     }))
@@ -219,6 +265,45 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
 
   const tipoCliente = puedeElegirTipoCliente ? (form.tipo_cliente || 'empresarial') : 'empresarial'
   const esPersona = tipoCliente === 'afiliado' || tipoCliente === 'particular'
+  const tieneContactoAutomatico = sedeTieneContactoAutomatico({
+    esPersona,
+    empresaSel,
+    empresaId: form.empresa_id,
+    sucursalId: form.sucursal_id,
+    detalleEmpresas,
+  })
+  const ocultarInputsContacto = tieneContactoAutomatico && !editarContactoManual
+
+  useEffect(() => {
+    if (contactoEdicionInicializada.current) return
+    if (!solicitud || (modo !== 'corregir' && modo !== 'solucionar')) return
+    if (!empresaSel) return
+    contactoEdicionInicializada.current = true
+    if (!detalleEmpresas) return
+    const datos = datosDeSede(empresaSel, solicitud.sucursal_id)
+    if (contactoDifiereDeSede(solicitud, datos)) setEditarContactoManual(true)
+  }, [solicitud, empresaSel, modo, detalleEmpresas])
+
+  const restaurarContactoEmpresa = () => {
+    setEditarContactoManual(false)
+    if (detalleEmpresas) {
+      const datos = datosDeSede(empresaSel, form.sucursal_id)
+      setForm((prev) => ({
+        ...prev,
+        contacto: datos?.contacto || '',
+        telefono_email: datos?.telefono_email || '',
+        telefono_email_2: '',
+      }))
+    } else {
+      setForm((prev) => ({
+        ...prev,
+        contacto: '',
+        telefono_email: '',
+        telefono_email_2: '',
+      }))
+    }
+    setErrors((prev) => ({ ...prev, contacto: undefined, telefono_email: undefined, telefono_email_2: undefined }))
+  }
 
   const cambiarTipoCliente = (tipo) => {
     setForm((prev) => ({
@@ -230,7 +315,10 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
       cedula_cliente: tipo === 'empresarial' ? '' : prev.cedula_cliente,
       nombre_cliente: tipo === 'empresarial' ? '' : prev.nombre_cliente,
     }))
-    if (tipo !== 'empresarial') setEmpresaSel(null)
+    if (tipo !== 'empresarial') {
+      setEmpresaSel(null)
+      setEditarContactoManual(false)
+    }
     setErrors((prev) => ({ ...prev, empresa: undefined, cedula_cliente: undefined, nombre_cliente: undefined }))
   }
 
@@ -257,8 +345,10 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
       e.cantidad_personas = 'La cantidad de personas debe ser mayor a 0'
     if (!form.tipo_publico) e.tipo_publico = 'Selecciona el tipo de público'
     if (!form.tipo_servicio) e.tipo_servicio = 'Selecciona el tipo de servicio'
-    if (!form.contacto.trim()) e.contacto = 'Indica la persona de contacto'
-    if (!form.telefono_email.trim()) e.telefono_email = 'Indica un teléfono o email'
+    if (!ocultarInputsContacto) {
+      if (!form.contacto.trim()) e.contacto = 'Indica la persona de contacto'
+      if (!form.telefono_email.trim()) e.telefono_email = 'Indica un teléfono o email'
+    }
     return e
   }
 
@@ -419,6 +509,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                   onSelect={async (empresa) => {
                     if (!empresa) {
                       setEmpresaSel(null)
+                      setEditarContactoManual(false)
                       setForm((prev) => ({ ...prev, empresa_id: null, sucursal_id: null }))
                       return
                     }
@@ -426,12 +517,17 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                     if (!detalleEmpresas && empresa.id) {
                       try {
                         const { data } = await api.get(`/empresas/catalogo/${empresa.id}/sedes`)
-                        detalle = { ...empresa, sucursales: data?.sucursales || [] }
+                        detalle = {
+                          ...empresa,
+                          sucursales: data?.sucursales || [],
+                          tiene_contacto: Boolean(data?.tiene_contacto ?? empresa.tiene_contacto),
+                        }
                       } catch {
                         detalle = { ...empresa, sucursales: [] }
                       }
                     }
                     setEmpresaSel(detalle)
+                    setEditarContactoManual(false)
                     setForm((prev) => ({
                       ...prev,
                       empresa: empresa.nombre,
@@ -439,6 +535,17 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                       sucursal_id: null,
                     }))
                     if (detalleEmpresas) aplicarSede(detalle, null)
+                    else if (detalle.tiene_contacto) {
+                      setForm((prev) => ({
+                        ...prev,
+                        empresa: empresa.nombre,
+                        empresa_id: empresa.id,
+                        sucursal_id: null,
+                        contacto: '',
+                        telefono_email: '',
+                        telefono_email_2: '',
+                      }))
+                    }
                     if (errors.empresa) setErrors((prev) => ({ ...prev, empresa: undefined }))
                   }}
                 />
@@ -558,23 +665,58 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               </select>
             </Field>
 
-            {/* Contacto */}
-            <Field label="Persona de contacto" required error={errors.contacto}>
-              <input type="text" name="contacto" value={form.contacto} onChange={handleChange}
-                placeholder="Nombre completo" className={inputCls('contacto')} />
-            </Field>
-
-            {/* Teléfono/email */}
-            <Field label="Teléfono o email" required error={errors.telefono_email}>
-              <input type="text" name="telefono_email" value={form.telefono_email} onChange={handleChange}
-                placeholder="3XX XXX XXXX o correo" className={inputCls('telefono_email')} />
-            </Field>
-
-            {/* Teléfono/email 2 (opcional) */}
-            <Field label="Teléfono o email adicional" error={errors.telefono_email_2}>
-              <input type="text" name="telefono_email_2" value={form.telefono_email_2} onChange={handleChange}
-                placeholder="Opcional" className={inputCls('telefono_email_2')} />
-            </Field>
+            {ocultarInputsContacto ? (
+              <div
+                className="sm:col-span-2 rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3"
+                data-testid="contacto-automatico"
+              >
+                <p className="text-sm text-[#475569]">
+                  {detalleEmpresas ? (
+                    <>
+                      {form.sucursal_id ? 'Contacto de la sede:' : 'Contacto de la empresa:'}{' '}
+                      <strong className="text-[#0F172A]">{form.contacto}</strong>
+                      {' · '}
+                      <strong className="text-[#0F172A]">{form.telefono_email}</strong>
+                    </>
+                  ) : (
+                    'Contacto tomado automáticamente de la empresa registrada'
+                  )}
+                </p>
+                <button
+                  type="button"
+                  className="mt-1 text-sm font-semibold text-[#1A6B3A] hover:underline"
+                  onClick={() => setEditarContactoManual(true)}
+                >
+                  Cambiar para este evento
+                </button>
+              </div>
+            ) : (
+              <>
+                {tieneContactoAutomatico && editarContactoManual && (
+                  <div className="sm:col-span-2">
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-[#1A6B3A] hover:underline"
+                      onClick={restaurarContactoEmpresa}
+                    >
+                      Volver al contacto de la empresa
+                    </button>
+                  </div>
+                )}
+                <Field label="Persona de contacto" required error={errors.contacto}>
+                  <input type="text" name="contacto" value={form.contacto} onChange={handleChange}
+                    placeholder="Nombre completo" className={inputCls('contacto')} />
+                </Field>
+                <Field label="Teléfono o email" required error={errors.telefono_email}>
+                  <input type="text" name="telefono_email" value={form.telefono_email} onChange={handleChange}
+                    placeholder="3XX XXX XXXX o correo" className={inputCls('telefono_email')} />
+                </Field>
+                <Field label="Teléfono o email adicional" error={errors.telefono_email_2}>
+                  <input type="text" name="telefono_email_2" value={form.telefono_email_2} onChange={handleChange}
+                    placeholder="Opcional" className={inputCls('telefono_email_2')} />
+                </Field>
+              </>
+            )}
 
             {/* Observaciones */}
             <div className="sm:col-span-2">

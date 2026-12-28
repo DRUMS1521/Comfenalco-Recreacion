@@ -48,8 +48,8 @@ class SolicitudCampos(BaseModel):
     cantidad_personas: int
     tipo_publico: str
     tipo_servicio: str
-    contacto: str
-    telefono_email: str
+    contacto: str = ""
+    telefono_email: str = ""
     telefono_email_2: Optional[str] = None
     observaciones: Optional[str] = None
     empresa_id: Optional[int] = None
@@ -99,11 +99,17 @@ class SolicitudCampos(BaseModel):
 
     @validator(
         "fecha_evento", "hora_inicio", "hora_fin", "ciudad", "direccion",
-        "tipo_publico", "tipo_servicio", "contacto", "telefono_email",
+        "tipo_publico", "tipo_servicio",
     )
     def campo_obligatorio(cls, v):
         if v is None or not str(v).strip():
             raise ValueError("Campo obligatorio")
+        return str(v).strip()
+
+    @validator("contacto", "telefono_email", pre=True, always=True)
+    def contacto_texto(cls, v):
+        if v is None:
+            return ""
         return str(v).strip()
 
     @validator("fecha_evento")
@@ -152,6 +158,18 @@ class SolicitudCampos(BaseModel):
             raise ValueError("Campo obligatorio")
         values["cedula_cliente"] = None
         values["nombre_cliente"] = None
+        return values
+
+    @root_validator(skip_on_failure=True)
+    def contacto_obligatorio_si_no_catalogo(cls, values):
+        tipo = values.get("tipo_cliente") or "empresarial"
+        puede_autocompletar = tipo == "empresarial" and values.get("empresa_id")
+        if puede_autocompletar:
+            return values
+        if not values.get("contacto"):
+            raise ValueError("Falta la persona de contacto")
+        if not values.get("telefono_email"):
+            raise ValueError("Falta el teléfono o email")
         return values
 
 

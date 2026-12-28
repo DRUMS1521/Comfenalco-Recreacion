@@ -185,6 +185,10 @@ def _aplicar_campos(sol: Solicitud, data: SolicitudCampos) -> None:
             payload.get("sucursal_id"),
             exigir_activa=False,
         )
+        from app.services.solicitud_service import completar_contacto_solicitud
+        data = completar_contacto_solicitud(db, data)
+        payload = data.model_dump()
+        payload.pop("nota", None)
     for campo, valor in payload.items():
         setattr(sol, campo, valor)
 
