@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import ModalOverlay from './ui/ModalOverlay'
+import { BTN_CANCEL } from './ui/btnCancel'
 import ExecutivePageHeader from './ui/ExecutivePageHeader'
 import BusSeatMap from './BusSeatMap'
 import {
@@ -616,7 +617,7 @@ export default function CotizadorTurismoView({ onVolver, cotizacionInicialId = n
                 </label>
               </div>
               <div className="flex flex-col-reverse gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <button type="button" onClick={requestClose} className="btn-secondary">Cancelar</button>
+                <button type="button" onClick={requestClose} className={BTN_CANCEL}>Cancelar</button>
                 <button type="submit" className="btn-primary">Enviar / Registrar</button>
               </div>
             </form>

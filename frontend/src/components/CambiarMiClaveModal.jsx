@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
+import { BTN_CANCEL } from './ui/btnCancel'
 
 export default function CambiarMiClaveModal({ onClose, onSave, saving }) {
   const [form, setForm] = useState({ actual: '', password: '', confirm: '' })
@@ -98,7 +99,7 @@ export default function CambiarMiClaveModal({ onClose, onSave, saving }) {
               {errors.confirm && <p className="text-red-700 text-xs mt-1">{errors.confirm}</p>}
             </div>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between pt-2">
-              <button type="button" onClick={requestClose} className="btn-secondary">
+              <button type="button" onClick={requestClose} className={BTN_CANCEL}>
                 Cancelar
               </button>
               <button type="submit" disabled={saving} className="btn-primary">

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import AlertBanner from './ui/AlertBanner'
 import ModalOverlay from './ui/ModalOverlay'
+import { BTN_CANCEL } from './ui/btnCancel'
 import { getErrorMessage } from '../utils/apiError'
 import ExecutivePageHeader from './ui/ExecutivePageHeader'
 
@@ -318,7 +319,7 @@ function CrearMcpModal({ usuarios, roles, onClose, onCreated, guardando }) {
         </div>
         <div className="shrink-0 bg-[#F8FAFC] border-t border-[#E5E7EB] px-5 py-3">
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <button type="button" className="btn-secondary" onClick={onClose}>Cancelar</button>
+            <button type="button" className={BTN_CANCEL} onClick={onClose}>Cancelar</button>
             <button
               type="button"
               className="btn-primary"

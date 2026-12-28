@@ -6,6 +6,7 @@ import EmpresaAutocomplete from './EmpresaAutocomplete'
 import MapPicker from './MapPickerLazy'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
+import { BTN_CANCEL } from './ui/btnCancel'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
 import useAuth from '../hooks/useAuth'
 import { puedeVerDetalleEmpresas } from '../utils/empresa'
@@ -597,7 +598,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
 
           {/* Actions */}
           <div className="flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <button type="button" onClick={requestClose} disabled={loading} className="btn-secondary">
+            <button type="button" onClick={requestClose} disabled={loading} className={BTN_CANCEL}>
               Cancelar
             </button>
             <button type="submit" disabled={loading} className="btn-primary">

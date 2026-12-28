@@ -12,6 +12,7 @@ import TimePicker from './TimePicker'
 import AlertBanner from './ui/AlertBanner'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
+import { BTN_CANCEL } from './ui/btnCancel'
 import { formatFechaCorta, formatFechaLarga, formatSemanaRango } from '../comercial/fechas'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
 import { getErrorMessage } from '../utils/apiError'
@@ -468,7 +469,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
               >
                 {etiquetaContinuarDestino(selected, solicitud.estado)}
               </button>
-              <button type="button" data-testid="btn-cancelar-destino" onClick={requestClose} className="estado-cancelar">
+              <button type="button" data-testid="btn-cancelar-destino" onClick={requestClose} className={`${BTN_CANCEL} estado-cancelar`}>
                 Cancelar
               </button>
             </>

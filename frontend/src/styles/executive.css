@@ -1241,18 +1241,21 @@ html.dark .modal-overlay .estado-modal h3.estado-modal-title {
   filter: brightness(1.05);
 }
 .estado-cancelar {
-  display: block;
+  display: flex;
   width: 100%;
   margin-top: 0.45rem;
   padding: 0.55rem 0.5rem;
-  border: 0;
-  background: transparent;
-  color: var(--cf-muted);
+  border: 1px solid #DC2626;
+  border-radius: 0.375rem;
+  background: #DC2626;
+  color: #FFFFFF;
   font-size: 0.84rem;
   font-weight: 650;
   text-align: center;
+  justify-content: center;
 }
-.estado-cancelar:hover { color: var(--cf-text); }
+.estado-cancelar:hover { background: #B91C1C; border-color: #B91C1C; color: #FFFFFF; }
+.estado-cancelar:active { background: #991B1B; border-color: #991B1B; }
 
 html.dark .estado-transicion {
   background: #1E293B;

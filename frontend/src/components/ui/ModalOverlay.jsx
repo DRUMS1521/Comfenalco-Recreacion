@@ -37,6 +37,7 @@ export default function ModalOverlay({
       {confirmOpen && (
         <ConfirmModal
           stacked
+          warning
           title="¿Estás seguro que deseas cancelar?"
           message="Tienes cambios sin guardar. Si sales ahora se perderán."
           confirmLabel="Sí, cancelar"
