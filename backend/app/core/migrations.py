@@ -64,6 +64,7 @@ _COLUMNAS = [
     ("solicitudes", "tipo_cliente", "VARCHAR DEFAULT 'empresarial'", "VARCHAR DEFAULT 'empresarial'"),
     ("solicitudes", "cedula_cliente", "VARCHAR", "VARCHAR"),
     ("solicitudes", "nombre_cliente", "VARCHAR", "VARCHAR"),
+    ("solicitudes", "lote_id", "INTEGER", "INTEGER"),
 ]
 
 _INDICES = [
@@ -77,6 +78,7 @@ _INDICES = [
     ("idx_solicitudes_user_id", "solicitudes", "user_id"),
     ("idx_solicitudes_recreador_id", "solicitudes", "recreador_id"),
     ("idx_solicitudes_created_at", "solicitudes", "created_at"),
+    ("ix_solicitudes_lote_id", "solicitudes", "lote_id"),
 ]
 
 # Índices compuestos: (nombre, tabla, columnas SQL)
@@ -363,6 +365,58 @@ def _ddl_notificaciones(dialecto: str) -> str:
     """
 
 
+def _ddl_lotes_solicitud(dialecto: str) -> str:
+    if dialecto.startswith("postgres"):
+        return """
+        CREATE TABLE IF NOT EXISTS lotes_solicitud (
+            id SERIAL PRIMARY KEY,
+            codigo VARCHAR NOT NULL UNIQUE,
+            empresa_id INTEGER REFERENCES empresas(id),
+            sucursal_id INTEGER REFERENCES empresa_sucursales(id),
+            empresa_manual VARCHAR,
+            tipo_cliente VARCHAR NOT NULL DEFAULT 'empresarial',
+            tipo_servicio VARCHAR NOT NULL,
+            actividad VARCHAR,
+            municipio VARCHAR,
+            direccion VARCHAR,
+            hora_inicio_base VARCHAR,
+            hora_fin_base VARCHAR,
+            patron_recurrencia TEXT,
+            total_fechas INTEGER NOT NULL DEFAULT 0,
+            estado VARCHAR NOT NULL DEFAULT 'pendiente',
+            observaciones TEXT,
+            created_by INTEGER NOT NULL REFERENCES users(id),
+            gestor_id INTEGER REFERENCES users(id),
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            updated_at TIMESTAMPTZ DEFAULT NOW()
+        )
+        """
+    return """
+    CREATE TABLE IF NOT EXISTS lotes_solicitud (
+        id INTEGER PRIMARY KEY,
+        codigo VARCHAR NOT NULL UNIQUE,
+        empresa_id INTEGER,
+        sucursal_id INTEGER,
+        empresa_manual VARCHAR,
+        tipo_cliente VARCHAR NOT NULL DEFAULT 'empresarial',
+        tipo_servicio VARCHAR NOT NULL,
+        actividad VARCHAR,
+        municipio VARCHAR,
+        direccion VARCHAR,
+        hora_inicio_base VARCHAR,
+        hora_fin_base VARCHAR,
+        patron_recurrencia TEXT,
+        total_fechas INTEGER NOT NULL DEFAULT 0,
+        estado VARCHAR NOT NULL DEFAULT 'pendiente',
+        observaciones TEXT,
+        created_by INTEGER NOT NULL,
+        gestor_id INTEGER,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+    """
+
+
 def _ddl_idempotencia(dialecto: str) -> str:
     if dialecto.startswith("postgres"):
         return """
@@ -578,6 +632,41 @@ def aplicar_migraciones(engine) -> dict:
                     resumen["aplicadas"].append("ix_solicitud_reprogramaciones_solicitud_id")
                 except Exception as e:
                     resumen["errores"].append(f"ix_solicitud_reprogramaciones_solicitud_id: {e}")
+
+        if "lotes_solicitud" not in tablas and "solicitudes" in tablas:
+            try:
+                conn.execute(text(_ddl_lotes_solicitud(dialecto)))
+                conn.commit()
+                resumen["aplicadas"].append("lotes_solicitud")
+                logger.info("Tabla creada: lotes_solicitud")
+                tablas.add("lotes_solicitud")
+            except Exception as e:
+                resumen["errores"].append(f"lotes_solicitud: {e}")
+                logger.error("No se pudo crear lotes_solicitud: %s", e)
+        elif "lotes_solicitud" in tablas:
+            resumen["omitidas"].append("lotes_solicitud (ya existe)")
+
+        if "lotes_solicitud" in tablas:
+            try:
+                existentes_idx = indices_de("lotes_solicitud")
+            except Exception:
+                existentes_idx = set()
+            for nombre, columna in (
+                ("ix_lotes_solicitud_codigo", "codigo"),
+                ("ix_lotes_solicitud_created_by", "created_by"),
+                ("ix_lotes_solicitud_gestor_id", "gestor_id"),
+                ("ix_lotes_solicitud_empresa_id", "empresa_id"),
+            ):
+                if nombre not in existentes_idx:
+                    try:
+                        conn.execute(text(
+                            f"CREATE INDEX IF NOT EXISTS {nombre} "
+                            f"ON lotes_solicitud ({columna})"
+                        ))
+                        conn.commit()
+                        resumen["aplicadas"].append(nombre)
+                    except Exception as e:
+                        resumen["errores"].append(f"{nombre}: {e}")
 
         if "solicitud_idempotencia" not in tablas and "solicitudes" in tablas:
             try:

@@ -88,6 +88,8 @@ class Solicitud(Base):
     nombre_cliente = Column(String, nullable=True)
     latitud = Column(Float, nullable=True)
     longitud = Column(Float, nullable=True)
+    # Lote de solicitud masiva. Nullable para no romper las solicitudes históricas.
+    lote_id = Column(Integer, ForeignKey("lotes_solicitud.id"), nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relación many-to-many con todos los recreadores asignados

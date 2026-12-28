@@ -17,6 +17,7 @@ from app.routes import (
     auth, solicitudes, stats, empresas, users, horas_extra, viaticos,
     cotizaciones, asistente, comercial, mcp, mcp_admin, cotizaciones_eventos,
     cotizaciones_turismo, cotizaciones_hub, dashboard, historial, notificaciones,
+    lotes,
 )
 from app.models.empresa import Empresa, EmpresaSucursal  # noqa: F401
 from app.models.mcp_audit import McpAuditLog  # noqa: F401
@@ -27,6 +28,7 @@ from app.models.solicitud import (  # noqa: F401
     SolicitudIdempotencia,
     SolicitudReprogramacion,
 )
+from app.models.lote import LoteSolicitud  # noqa: F401
 from app.models.notificacion import Notificacion  # noqa: F401
 from app.models.cotizacion_evento import (  # noqa: F401
     CatalogoRubroEvento,
@@ -250,6 +252,7 @@ def _configurar_app(app: FastAPI) -> None:
 
     app.include_router(auth.router)
     app.include_router(solicitudes.router)
+    app.include_router(lotes.router)
     app.include_router(historial.router)
     app.include_router(notificaciones.router)
     app.include_router(stats.router)

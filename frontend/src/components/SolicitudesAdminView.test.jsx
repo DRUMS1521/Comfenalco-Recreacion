@@ -3,6 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../contexts/AuthContext'
 import { writeAuth } from '../services/authStorage'
 import SolicitudesAdminView from './SolicitudesAdminView'
+import api from '../services/api'
+
+vi.mock('../services/api', () => ({
+  default: {
+    get: vi.fn(() => Promise.resolve({ data: [] })),
+    post: vi.fn(),
+  },
+}))
 
 function mockMatchMedia() {
   window.matchMedia = vi.fn((query) => ({

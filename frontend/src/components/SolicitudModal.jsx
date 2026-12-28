@@ -12,6 +12,8 @@ import useAuth from '../hooks/useAuth'
 import { puedeVerDetalleEmpresas } from '../utils/empresa'
 import { esSecretariaRecreacion } from '../utils/tipoCliente'
 import { opcionesTipoServicio } from '../comercial/constants'
+import SolicitudMasivaPanel from './SolicitudMasivaPanel'
+import { MIN_FECHAS_LOTE } from '../utils/recurrenciaMasiva'
 
 const TIPOS_PUBLICO = ['Infantil', 'Adultos', 'Adulto Mayor', 'Mixto', 'Juvenil', 'Empresarial']
 const TIPOS_CLIENTE = [
@@ -147,6 +149,9 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
   const [loading, setLoading] = useState(false)
   const [nota, setNota] = useState('')
   const [editarContactoManual, setEditarContactoManual] = useState(false)
+  const [modoFechas, setModoFechas] = useState('una')
+  const [fechasMasivas, setFechasMasivas] = useState([])
+  const [patronRecurrencia, setPatronRecurrencia] = useState('')
   const contactoEdicionInicializada = useRef(false)
   const [baseline, setBaseline] = useState(() => (solicitud ? {
     tipo_cliente: solicitud.tipo_cliente || 'empresarial',
@@ -174,7 +179,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
   const idempotencyKey = useState(() => (
     globalThis.crypto?.randomUUID?.() || `sol-${Date.now()}-${Math.random().toString(16).slice(2)}`
   ))[0]
-  const isDirty = isFormDirty(form, baseline) || Boolean(nota.trim())
+  const isDirty = isFormDirty(form, baseline) || Boolean(nota.trim()) || modoFechas === 'varias' || fechasMasivas.length > 0
 
   useEffect(() => {
     if (solicitud?.tipo_cliente === 'afiliado' || solicitud?.tipo_cliente === 'particular') return
@@ -329,7 +334,9 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
       if (!form.cedula_cliente.trim()) e.cedula_cliente = 'Indica la cédula'
       if (!form.nombre_cliente.trim()) e.nombre_cliente = 'Indica el nombre completo'
     } else if (!form.empresa.trim()) e.empresa = 'Selecciona la empresa solicitante'
-    if (!form.fecha_evento) e.fecha_evento = 'Indica la fecha del evento'
+    if (modo === 'crear' && modoFechas === 'varias') {
+      if (fechasMasivas.length < MIN_FECHAS_LOTE) e.fechas = 'Selecciona al menos 2 fechas'
+    } else if (!form.fecha_evento) e.fecha_evento = 'Indica la fecha del evento'
     else if (modo === 'crear') {
       const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
       if (form.fecha_evento < hoy) e.fecha_evento = 'La fecha del evento no puede ser anterior a hoy'
@@ -388,6 +395,18 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
       } else if (modo === 'solucionar' && solicitud) {
         await api.post(`/comercial/solicitudes/${solicitud.id}/solucionar`, { ...payload, nota })
         notify.success('Solicitud solucionada y reenviada a Recreación')
+      } else if (modoFechas === 'varias') {
+        await api.post('/solicitudes/masiva', {
+          ...payload,
+          fecha_evento: fechasMasivas[0]?.fecha,
+          fechas: fechasMasivas.map((item) => ({
+            fecha: item.fecha,
+            hora_inicio: item.hora_inicio || form.hora_inicio,
+            hora_fin: item.hora_fin || form.hora_fin,
+          })),
+          patron_recurrencia: patronRecurrencia || `${fechasMasivas.length} fechas`,
+        })
+        notify.success(`Solicitud masiva enviada (${fechasMasivas.length} fechas)`)
       } else {
         await api.post('/solicitudes/', payload, { headers: { 'Idempotency-Key': idempotencyKey } })
         notify.success('¡Solicitud enviada exitosamente!')
@@ -413,7 +432,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
       className="items-center p-4 sm:p-6"
     >
       {({ requestClose }) => (
-      <div className="modal-panel bg-white rounded-md border border-ink-200 w-full max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden">
+      <div className={`modal-panel bg-white rounded-md border border-ink-200 w-full ${modo === 'crear' && modoFechas === 'varias' ? 'max-w-4xl' : 'max-w-3xl'} max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden`}>
         {/* Header */}
         <div className="bg-ink-900 border-b-2 border-[#16A34A] rounded-t-md px-5 py-4 flex items-center justify-between shrink-0">
           <div>
@@ -582,12 +601,56 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               </div>
             )}
 
-            {/* Fecha */}
+            {modo === 'crear' && (
+              <div className="sm:col-span-2">
+                <p className="field-label">Fechas del evento</p>
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Cantidad de fechas" data-testid="toggle-modo-fechas">
+                  {[
+                    { id: 'una', label: 'Una fecha' },
+                    { id: 'varias', label: 'Varias fechas' },
+                  ].map((opcion) => {
+                    const activo = modoFechas === opcion.id
+                    return (
+                      <button
+                        key={opcion.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={activo}
+                        data-testid={`modo-fechas-${opcion.id}`}
+                        onClick={() => setModoFechas(opcion.id)}
+                        className={`rounded-full px-3 py-1.5 text-xs sm:text-sm font-semibold border ${
+                          activo
+                            ? 'bg-[#1A6B3A] text-white border-[#1A6B3A]'
+                            : 'bg-white text-ink-700 border-ink-200 hover:border-[#1A6B3A] hover:text-[#1A6B3A]'
+                        }`}
+                      >
+                        {opcion.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {modo === 'crear' && modoFechas === 'varias' ? (
+              <>
+                <SolicitudMasivaPanel
+                  horaInicio={form.hora_inicio}
+                  horaFin={form.hora_fin}
+                  fechas={fechasMasivas}
+                  onChangeFechas={setFechasMasivas}
+                  patron={patronRecurrencia}
+                  onChangePatron={setPatronRecurrencia}
+                />
+                {errors.fechas && <p className="sm:col-span-2 text-red-700 text-xs">{errors.fechas}</p>}
+              </>
+            ) : (
             <Field label="Fecha del evento" required error={errors.fecha_evento}>
               <input type="date" name="fecha_evento" value={form.fecha_evento} onChange={handleChange}
                 min={today}
                 className={inputCls('fecha_evento')} />
             </Field>
+            )}
 
             {/* Hora inicio */}
             <Field label="Hora de inicio" required error={errors.hora_inicio}>
@@ -746,7 +809,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
             <button type="submit" disabled={loading} className="btn-primary">
               {loading ? (
                 <><ComfenalcoLoader size="sm" tone="onPrimary" />Enviando...</>
-              ) : modo === 'corregir' ? 'Reenviar al Gestor' : modo === 'solucionar' ? 'Reenviar a Recreación' : 'Enviar Solicitud'}
+              ) : modo === 'corregir' ? 'Reenviar al Gestor' : modo === 'solucionar' ? 'Reenviar a Recreación' : modoFechas === 'varias' ? `Enviar solicitud masiva (${fechasMasivas.length} fechas)` : 'Enviar Solicitud'}
             </button>
           </div>
         </form>
