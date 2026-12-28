@@ -14,6 +14,7 @@ import {
   ordenarRango,
   parseYmdLocal,
 } from './rangoFechas'
+import { BTN_CANCEL } from '../ui/btnCancel'
 
 function mesInicial(desde, hasta) {
   const base = parseYmdLocal(desde || hasta || hoyBogota()) || new Date()
@@ -247,7 +248,7 @@ export default function CalendarioRangoPopover({
             <button
               type="button"
               onClick={cerrar}
-              className="flex-1 rounded-md border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#334155]"
+              className={`${BTN_CANCEL} flex-1`}
             >
               Cancelar
             </button>

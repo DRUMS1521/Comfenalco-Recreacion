@@ -8,6 +8,7 @@ import HistorialReprogramacion from './HistorialReprogramacion'
 import useAuth from '../hooks/useAuth'
 import ModalOverlay from '../components/ui/ModalOverlay'
 import { isFormDirty } from '../components/ui/useModalDismiss'
+import { BTN_CANCEL } from '../components/ui/btnCancel'
 import { formatHora } from '../utils/timeFormat'
 import {
   MENSAJE_SIN_CAMBIO,
@@ -257,7 +258,7 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
 
           <div className="shrink-0 bg-[#F8FAFC] border-t border-[#E5E7EB] px-5 py-3">
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <button type="button" onClick={requestClose} className="btn-secondary">Cerrar</button>
+              <button type="button" onClick={requestClose} className={BTN_CANCEL}>Cancelar</button>
               <button type="submit" disabled={enviarDeshabilitado} className="btn-primary">
                 {loading ? 'Enviando…' : recreacion ? 'Guardar y reasignar' : 'Enviar reprogramación'}
               </button>

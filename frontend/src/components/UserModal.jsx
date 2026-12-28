@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
+import { BTN_CANCEL } from './ui/btnCancel'
 import { parseCargo } from '../utils/userDirectory'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
@@ -237,7 +238,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
 
           <div className="shrink-0 bg-[#F8FAFC] border-t border-[#E5E7EB] px-6 py-3">
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <button type="button" onClick={requestClose} className="btn-secondary">
+            <button type="button" onClick={requestClose} className={BTN_CANCEL}>
               Cancelar
             </button>
             <button type="submit" disabled={saving} className="btn-primary">

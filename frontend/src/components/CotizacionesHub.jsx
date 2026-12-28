@@ -14,6 +14,7 @@ import CotizacionesView from './CotizacionesView'
 import CotizadorTurismoView from './CotizadorTurismoView'
 import ResumenCotizacionModal from './ResumenCotizacionModal'
 import ModalOverlay from './ui/ModalOverlay'
+import { BTN_CANCEL } from './ui/btnCancel'
 import ExecutivePageHeader from './ui/ExecutivePageHeader'
 
 const inputCls = 'box-border w-full min-w-0 max-w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A] outline-none focus:border-[#1A6B3A] focus:ring-2 focus:ring-[#1A6B3A]/15'
@@ -483,7 +484,7 @@ export default function CotizacionesHub() {
                 </label>
               </div>
               <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <button type="button" onClick={requestClose} className="btn-secondary">Cancelar</button>
+                <button type="button" onClick={requestClose} className={BTN_CANCEL}>Cancelar</button>
                 <button type="submit" disabled={enviando} className="btn-primary">Enviar / Registrar</button>
               </div>
             </form>

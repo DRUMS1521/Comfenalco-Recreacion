@@ -8,6 +8,7 @@ import MunicipioSelect from './MunicipioSelect'
 import MapPicker from './MapPickerLazy'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
+import { BTN_CANCEL } from './ui/btnCancel'
 
 export default function SucursalModal({ empresa, sucursal = null, onClose, onSuccess }) {
   const editando = Boolean(sucursal?.id)
@@ -165,7 +166,7 @@ export default function SucursalModal({ empresa, sucursal = null, onClose, onSuc
           </div>
           <div className="shrink-0 bg-[#F8FAFC] border-t border-[#E5E7EB] px-5 py-3">
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <button type="button" onClick={requestClose} className="btn-secondary">Cancelar</button>
+              <button type="button" onClick={requestClose} className={BTN_CANCEL}>Cancelar</button>
               <button type="submit" disabled={loading} className="btn-primary">
                 {loading ? 'Guardando…' : editando ? 'Guardar cambios' : 'Crear sucursal'}
               </button>

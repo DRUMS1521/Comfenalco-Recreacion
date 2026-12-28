@@ -106,7 +106,11 @@ describe('EstadoModal — Cambiar estado', () => {
   it('cierra con Cancelar', async () => {
     const user = userEvent.setup()
     const { onClose } = renderModal()
-    await user.click(screen.getByTestId('btn-cancelar-destino'))
+    const cancelar = screen.getByTestId('btn-cancelar-destino')
+    expect(cancelar.className).toContain('bg-[#DC2626]')
+    expect(cancelar.className).toContain('text-white')
+    expect(cancelar.className).not.toContain('bg-white')
+    await user.click(cancelar)
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 

@@ -10,6 +10,7 @@ import MunicipioSelect from './MunicipioSelect'
 import MapPicker from './MapPickerLazy'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
+import { BTN_CANCEL } from './ui/btnCancel'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
 const VACIA = {
@@ -393,7 +394,7 @@ export default function EmpresaModal({ empresa = null, onClose, onSuccess }) {
           </div>
 
           <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
-            <button type="button" onClick={requestClose} className="btn-secondary">
+            <button type="button" onClick={requestClose} className={BTN_CANCEL}>
               Cancelar
             </button>
             <button type="submit" disabled={loading} className="btn-primary">

@@ -4,6 +4,7 @@ import useAuth from '../hooks/useAuth'
 import { useVistaPanelOpcional } from '../contexts/VistaPanelContext'
 import { notify } from '../utils/notify'
 import ModalOverlay from './ui/ModalOverlay'
+import { BTN_CANCEL } from './ui/btnCancel'
 import { SkeletonTable } from './ui/Skeleton'
 import ExecutivePageHeader from './ui/ExecutivePageHeader'
 
@@ -689,7 +690,7 @@ export default function CotizacionesView({ cotizacionInicialId = null, busquedaI
               </div>
             </div>
             <div className="modal-card-footer flex flex-col-reverse gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-              <button type="button" onClick={requestClose} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
+              <button type="button" onClick={requestClose} className={BTN_CANCEL}>Cancelar</button>
               <button type="submit" className="rounded-lg bg-[#1A6B3A] px-3 py-2 text-sm font-semibold text-white">Radicar</button>
             </div>
           </form>
@@ -711,7 +712,7 @@ export default function CotizacionesView({ cotizacionInicialId = null, busquedaI
               </Campo>
             </div>
             <div className="modal-card-footer flex flex-col-reverse gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-              <button type="button" onClick={requestClose} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
+              <button type="button" onClick={requestClose} className={BTN_CANCEL}>Cancelar</button>
               <button type="submit" className="rounded-lg bg-orange-600 px-3 py-2 text-sm font-semibold text-white">Devolver</button>
             </div>
           </form>
@@ -760,7 +761,7 @@ export default function CotizacionesView({ cotizacionInicialId = null, busquedaI
               </div>
             </div>
             <div className="modal-card-footer flex flex-col-reverse gap-2 border-t border-[#E5E7EB] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-              <button type="button" onClick={requestClose} className="rounded-lg border px-3 py-2 text-sm">Cancelar</button>
+              <button type="button" onClick={requestClose} className={BTN_CANCEL}>Cancelar</button>
               <button type="button" onClick={calcularStaff} className="rounded-lg bg-[#1A6B3A] px-3 py-2 text-sm font-semibold text-white">Inyectar jornada</button>
             </div>
           </div>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { formatHora } from '../utils/timeFormat'
 import ModalOverlay from './ui/ModalOverlay'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
+import { BTN_CANCEL } from './ui/btnCancel'
 
 export default function FinalizarModal({ solicitud, onClose, onConfirm }) {
   const [observacion, setObservacion] = useState('')
@@ -85,7 +86,7 @@ export default function FinalizarModal({ solicitud, onClose, onConfirm }) {
         {/* Acciones */}
         <div className="shrink-0 bg-[#F8FAFC] border-t border-[#E5E7EB] px-6 py-3">
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <button onClick={requestClose} className="btn-secondary">
+          <button onClick={requestClose} className={BTN_CANCEL}>
             Cancelar
           </button>
           <button onClick={handleSubmit} disabled={loading} className="btn-primary">

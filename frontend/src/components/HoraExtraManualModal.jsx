@@ -4,6 +4,7 @@ import { notify } from '../utils/notify'
 import TimePicker from './TimePicker'
 import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
+import { BTN_CANCEL } from './ui/btnCancel'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
 
 function formDesdeRegistro(registro) {
@@ -194,7 +195,7 @@ export default function HoraExtraManualModal({ registro, recreadores, onClose, o
 
           {/* Actions */}
           <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
-            <button type="button" onClick={requestClose} disabled={saving} className="btn-secondary">
+            <button type="button" onClick={requestClose} disabled={saving} className={BTN_CANCEL}>
               Cancelar
             </button>
             <button type="submit" disabled={saving} className="btn-primary">

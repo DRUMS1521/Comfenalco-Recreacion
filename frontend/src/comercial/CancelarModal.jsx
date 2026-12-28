@@ -6,6 +6,7 @@ import AlertBanner from '../components/ui/AlertBanner'
 import FieldMessage, { fieldErrorCls } from '../components/ui/FieldMessage'
 import ModalOverlay from '../components/ui/ModalOverlay'
 import { isFormDirty } from '../components/ui/useModalDismiss'
+import { BTN_CANCEL } from '../components/ui/btnCancel'
 import { etiquetaEstado } from './constants'
 import { formatFechaLarga } from './fechas'
 
@@ -126,7 +127,7 @@ export default function CancelarModal({ solicitud, onClose, onSuccess }) {
           </div>
 
           <div className="flex gap-2 pt-1">
-            <button type="button" onClick={requestClose} className="btn-secondary flex-1">Cerrar</button>
+            <button type="button" onClick={requestClose} className={`${BTN_CANCEL} flex-1`}>Cancelar</button>
             <button type="submit" disabled={loading} className="btn-primary flex-1">
               {loading ? 'Enviando…' : 'Solicitar cancelación'}
             </button>
