@@ -230,8 +230,8 @@ export function rechazoReprogramacionPendiente(sol) {
   return Boolean((ultima?.motivo_rechazo || '').trim())
 }
 
-// Reprogramar no aparece en pendiente. Tras un rechazo de reprogramación,
-// la solicitud queda en "por corregir" y se puede proponer otra fecha.
+// Reprogramar no aparece en pendiente. Tras un rechazo, la solicitud vuelve
+// a programado; las filas históricas en "por corregir" siguen reprogramables.
 export function puedeReprogramarSolicitud(sol) {
   if (!sol) return false
   if (ESTADOS_REPROGRAMABLES.includes(sol.estado)) return true
