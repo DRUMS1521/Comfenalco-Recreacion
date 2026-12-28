@@ -14,6 +14,7 @@ import ModalOverlay from './ui/ModalOverlay'
 import { isFormDirty } from './ui/useModalDismiss'
 import { formatFechaCorta, formatFechaLarga, formatSemanaRango } from '../comercial/fechas'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
+import { getErrorMessage } from '../utils/apiError'
 import {
   ESTADOS_DESTINO,
   destinoNuevoLabel,
@@ -108,6 +109,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
     return inicial
   })
   const [loading, setLoading]           = useState(false)
+  const [errorGuardado, setErrorGuardado] = useState('')
   const [motivo, setMotivo]             = useState('')
   const jornadaInicial = horarioRecreador(solicitud)
   const [horaInicio, setHoraInicio]     = useState(jornadaInicial.inicio)
@@ -277,7 +279,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
   const changed = selected !== solicitud.estado || cambioAsignacion || clasificacionCambiada || horarioCambiado
   const canContinue = changed && (!needsRecreador || selectedIds.length > 0) && (!needsRecreador || horarioValido)
   const necesitaMotivo = selected === 'por corregir'
-  const canProceed  = canContinue && (!hayExceso || clasificacionCompleta) && (!necesitaMotivo || motivo.trim())
+  const canProceed  = canContinue && (!hayExceso || clasificacionCompleta) && (!necesitaMotivo || motivo.trim()) && !hayConflicto
 
   const isDirty = isFormDirty(
     { selected, selectedIds: [...selectedIds].sort(), motivo, horaInicio, horaFin, motivoHorario },
@@ -322,6 +324,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
 
   const handleConfirm = async () => {
     setLoading(true)
+    setErrorGuardado('')
     try {
       // Se envía la clasificación por recreador; el campo legado tipo_hora_extra
       // solo se conserva cuando todos coinciden en un mismo tipo.
@@ -351,6 +354,8 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
           : null,
       )
       onClose()
+    } catch (err) {
+      setErrorGuardado(getErrorMessage(err, 'No se pudo actualizar el estado'))
     } finally {
       setLoading(false)
     }
@@ -710,7 +715,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                         d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                     </svg>
                     <div>
-                      <p className="text-xs font-bold text-red-800">Conflicto de horario</p>
+                      <p className="text-xs font-bold text-red-800">Conflicto de horario: no se puede programar</p>
                       <div className="mt-1 space-y-1">
                         {conflictos.map((c) => (
                           <p key={c.id} className="text-xs text-red-600">
@@ -805,6 +810,9 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
               </div>
               {necesitaMotivo && !motivo.trim() && (
                 <p className="text-xs text-ink-500">Continuar está deshabilitado hasta que escribas el motivo de la devolución.</p>
+              )}
+              {hayConflicto && (
+                <p className="text-xs text-red-600">Continuar está deshabilitado mientras exista un choque de horario.</p>
               )}
             </>
           ) : showCountWarning ? (
@@ -915,7 +923,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                           d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                       </svg>
-                      Atención: conflicto de horario
+                      No se puede programar: conflicto de horario
                     </p>
                     {conflictos.map((c) => (
                       <p key={c.id} className="text-xs text-red-600">
@@ -953,6 +961,13 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                 )}
               </div>
 
+              {errorGuardado && (
+                <div className="text-left border border-red-200 bg-red-50 rounded-md p-3" data-testid="estado-modal-error">
+                  <p className="text-xs font-bold text-red-800">No se pudo guardar</p>
+                  <p className="text-xs text-red-600 mt-1">{errorGuardado}</p>
+                </div>
+              )}
+
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <button
                   type="button"
@@ -966,7 +981,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                 >
                   Volver
                 </button>
-                <button onClick={handleConfirm} disabled={loading} className="btn-primary">
+                <button onClick={handleConfirm} disabled={loading || hayConflicto} className="btn-primary">
                   {loading
                     ? <><ComfenalcoLoader size="sm" tone="onPrimary" />Guardando...</>
                     : 'Sí, confirmar'}

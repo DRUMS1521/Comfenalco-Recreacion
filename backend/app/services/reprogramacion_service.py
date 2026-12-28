@@ -1,9 +1,9 @@
 """Flujo versionado de reprogramación de solicitudes.
 
 No duplica filas: enmienda la solicitud existente, guarda un snapshot
-antes/después y recorre Gestor → Recreación. Un rechazo deja la actividad
-en Por corregir, sin reactivar al recreador anterior, para definir una
-nueva fecha y reenviarla.
+antes/después y recorre Gestor → Recreación. Un rechazo restaura fecha,
+horario, actividad y recreadores originales y deja la solicitud en
+programado, igual que el rechazo de una cancelación.
 """
 from __future__ import annotations
 
@@ -162,12 +162,15 @@ def _autorizar_reprogramacion(db: Session, sol: Solicitud, user: User) -> None:
         return
     raise PermissionError("No tienes permiso para reprogramar esta solicitud")
 from app.services.solicitud_service import (
+    ConflictoHorarioError,
     _enrich,
     _enrich_many,
+    exigir_sin_conflicto_horario,
     get_solicitud_orm,
     reservar_estado,
     update_solicitud_estado,
 )
+from app.services.horas_utils import horario_efectivo_de
 
 
 def _ahora() -> datetime:
@@ -194,6 +197,9 @@ def _snapshot_horas(sol: Solicitud) -> Dict[str, Any]:
     return {
         "hora_inicio": sol.hora_inicio,
         "hora_fin": sol.hora_fin,
+        "hora_inicio_recreador": sol.hora_inicio_recreador,
+        "hora_fin_recreador": sol.hora_fin_recreador,
+        "tipo_hora_extra": sol.tipo_hora_extra,
         "horas_extra": [
             {
                 "recreador_id": h.recreador_id,
@@ -210,6 +216,82 @@ def _desvincular_recreadores(sol: Solicitud) -> None:
     sol.tipo_hora_extra = None
     sol.recreadores = []
     sol.horas_extra_clasificadas = []
+    sol.hora_inicio_recreador = None
+    sol.hora_fin_recreador = None
+
+
+def _ids_desde_snapshot(ultima: Optional[SolicitudReprogramacion]) -> List[int]:
+    if not ultima:
+        return []
+    try:
+        previos = json.loads(ultima.recreadores_anteriores or "[]")
+    except (TypeError, ValueError):
+        return []
+    ids: List[int] = []
+    for item in previos:
+        rid = item.get("id") if isinstance(item, dict) else None
+        if rid and rid not in ids:
+            ids.append(int(rid))
+    return ids
+
+
+def _restaurar_programacion_original(
+    db: Session,
+    sol: Solicitud,
+    ultima: Optional[SolicitudReprogramacion],
+    actor: User,
+) -> List[int]:
+    """Devuelve fecha, horario, actividad, jornada y recreadores del snapshot."""
+    from app.models.hora_extra import HorasExtraClasificada
+
+    if not ultima:
+        raise ValueError("No hay un snapshot de la programación original para restaurar")
+    if ultima.fecha_evento_anterior:
+        sol.fecha_evento = ultima.fecha_evento_anterior
+    if ultima.hora_inicio_anterior:
+        sol.hora_inicio = ultima.hora_inicio_anterior
+    if ultima.hora_fin_anterior:
+        sol.hora_fin = ultima.hora_fin_anterior
+    if ultima.tipo_servicio_anterior:
+        sol.tipo_servicio = ultima.tipo_servicio_anterior
+
+    horas_snap: Dict[str, Any] = {}
+    try:
+        horas_snap = json.loads(ultima.horas_anteriores or "{}") or {}
+    except (TypeError, ValueError):
+        horas_snap = {}
+    sol.hora_inicio_recreador = horas_snap.get("hora_inicio_recreador")
+    sol.hora_fin_recreador = horas_snap.get("hora_fin_recreador")
+    sol.tipo_hora_extra = horas_snap.get("tipo_hora_extra")
+
+    ids = _ids_desde_snapshot(ultima)
+    recreadores = []
+    if ids:
+        por_id = {u.id: u for u in db.query(User).filter(User.id.in_(ids)).all()}
+        recreadores = [por_id[i] for i in ids if i in por_id]
+    sol.recreadores = recreadores
+    sol.recreador_id = recreadores[0].id if recreadores else None
+
+    sol.horas_extra_clasificadas = []
+    db.flush()
+    for item in horas_snap.get("horas_extra") or []:
+        rid = item.get("recreador_id")
+        if not rid or (ids and rid not in ids):
+            continue
+        sol.horas_extra_clasificadas.append(HorasExtraClasificada(
+            recreador_id=rid,
+            tipo=item.get("tipo") or "diurnas",
+            horas=round(float(item.get("horas") or 0), 2),
+            creado_por_id=actor.id,
+        ))
+
+    ids_restaurados = [r.id for r in recreadores]
+    if ids_restaurados:
+        inicio, fin = horario_efectivo_de(sol)
+        exigir_sin_conflicto_horario(
+            db, sol, ids_restaurados, inicio, fin, sol.fecha_evento,
+        )
+    return ids_restaurados
 
 
 def serializar_reprogramacion(
@@ -497,29 +579,42 @@ def _devolver_por_rechazo(
     if not motivo:
         raise ValueError("El motivo del rechazo es obligatorio")
     anterior = sol.estado
-    if not reservar_estado(db, sol.id, anterior, ESTADO_POR_CORREGIR):
+    if not reservar_estado(db, sol.id, anterior, ESTADO_PROGRAMADO):
         db.rollback()
         raise ValueError("La reprogramación ya fue decidida")
     db.refresh(sol)
     motivo_visible = motivo_rechazo_reprogramacion(motivo)
-    sol.motivo_congelacion = motivo
-    sol.motivo_devolucion = motivo_visible
-    _desvincular_recreadores(sol)
     ultima = _ultima(sol)
+    try:
+        ids_restaurados = _restaurar_programacion_original(db, sol, ultima, actor)
+    except (ConflictoHorarioError, ValueError):
+        db.rollback()
+        raise
+    sol.motivo_reprogramacion = None
+    sol.motivo_congelacion = None
+    sol.motivo_devolucion = None
     if ultima:
-        ultima.estado_circuito = ESTADO_POR_CORREGIR
+        ultima.estado_circuito = ESTADO_PROGRAMADO
         ultima.motivo_rechazo = motivo
         ultima.rechazado_por_id = actor.id
         ultima.decidido_at = _ahora()
-    registrar_evento(db, sol, actor, accion, anterior, ESTADO_POR_CORREGIR, motivo_visible)
+    registrar_evento(
+        db, sol, actor, accion, anterior, ESTADO_PROGRAMADO, motivo_visible,
+        cambios={
+            "fecha_evento": sol.fecha_evento,
+            "hora_inicio": sol.hora_inicio,
+            "hora_fin": sol.hora_fin,
+            "tipo_servicio": sol.tipo_servicio,
+            "recreadores_restaurados": ids_restaurados,
+            "motivo_rechazo": motivo,
+        },
+        resumen=(
+            "Reprogramación rechazada: se restauró la fecha, el horario "
+            "y los recreadores originales"
+        ),
+    )
     from app.services.notificacion_service import notificar_reprogramacion_decidida
-    ids_aviso = []
-    if ultima:
-        try:
-            previos = json.loads(ultima.recreadores_anteriores or "[]")
-            ids_aviso = [r.get("id") for r in previos if r.get("id")]
-        except (TypeError, ValueError):
-            ids_aviso = []
+    ids_aviso = list(ids_restaurados)
     if ultima and ultima.solicitado_por_id:
         ids_aviso.append(ultima.solicitado_por_id)
     notificar_reprogramacion_decidida(

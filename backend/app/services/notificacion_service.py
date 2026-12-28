@@ -616,7 +616,10 @@ def notificar_reprogramacion_decidida(
         tipo = "reprogramacion"
     else:
         titulo_rec = f"Reprogramación rechazada #{sol.id}"
-        mensaje_rec = f"{resumen}. Motivo: {(motivo or '').strip() or '—'}"
+        mensaje_rec = (
+            f"{resumen}. Motivo: {(motivo or '').strip() or '—'}. "
+            "Se restauró la programación original."
+        )
         tipo = "reprogramacion"
     if ids_recreadores_aviso:
         notificar_usuarios(

@@ -468,6 +468,7 @@ export default function DashboardPage() {
       notify.success(`Estado actualizado: ${ESTADO_CONFIG[estado]?.label || estado}`)
     } catch (err) {
       notify.apiError(err, 'No se pudo actualizar el estado')
+      throw err
     }
   }
 
@@ -1017,13 +1018,13 @@ export default function DashboardPage() {
       {rechazoReprog && (
         <MotivoModal
           title="Rechazar reprogramación"
-          info={`${rechazoReprog.empresa} · la actividad quedará Por corregir para definir una nueva fecha; el recreador anterior no se reactivará`}
-          confirmLabel="Rechazar y devolver"
+          info={`${rechazoReprog.empresa} · la actividad volverá a Programado con su fecha, horario y recreadores originales`}
+          confirmLabel="Rechazar y restaurar"
           onClose={() => setRechazoReprog(null)}
           onConfirm={async (motivo) => {
             try {
               await api.post(`/solicitudes/${rechazoReprog.id}/reprogramacion/rechazar`, { motivo })
-              notify.success('Reprogramación rechazada. La actividad quedó Por corregir')
+              notify.success('Reprogramación rechazada. Se restauró la programación original')
               setRechazoReprog(null)
               await refrescar()
             } catch (err) {

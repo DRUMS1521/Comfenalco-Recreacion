@@ -76,7 +76,7 @@ export default function GestorComercialView({ tab }) {
     try {
       if (motivo.tipo === 'reprogramacion') {
         await api.post(`/comercial/solicitudes/${motivo.id}/reprogramacion/rechazar`, { motivo: texto })
-        notify.success('Reprogramación rechazada. La actividad quedó Por corregir')
+        notify.success('Reprogramación rechazada. Se restauró la programación original')
       } else if (motivo.tipo === 'promotor') {
         await api.post(`/comercial/solicitudes/${motivo.id}/devolver-promotor`, { motivo: texto })
         notify.success('Solicitud devuelta al promotor')
@@ -156,7 +156,7 @@ export default function GestorComercialView({ tab }) {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
             <Kpi label="Por validar hoy" value={k.por_validar || 0} sub="Solicitudes nuevas de tus promotores" tone="violet" />
             <Kpi label="Reprogramaciones por aprobar" value={k.reprogramaciones_por_validar || cola.reprogramaciones?.length || 0} sub="Cambios de fecha, hora o actividad" tone="gold" />
-            <Kpi label="Por corregir" value={(k.devueltas_recreacion || 0) + (k.en_correccion || 0)} sub="Devoluciones y reprogramaciones rechazadas" tone="orange" />
+            <Kpi label="Por corregir" value={(k.devueltas_recreacion || 0) + (k.en_correccion || 0)} sub="Devoluciones pendientes de corrección" tone="orange" />
             <Kpi label="En corrección con promotores" value={k.en_correccion || 0} sub="Esperan ajuste y reenvío" tone="gold" />
           </div>
 
@@ -325,8 +325,10 @@ export default function GestorComercialView({ tab }) {
       {motivo && (
         <MotivoModal
           title={motivo.tipo === 'reprogramacion' ? 'Rechazar reprogramación' : motivo.tipo === 'promotor' ? 'Devolver al Promotor' : 'Devolver → Promotor (Por corregir)'}
-          confirmLabel={motivo.tipo === 'reprogramacion' ? 'Rechazar y devolver' : 'Devolver'}
-          info={`${motivo.empresa}${motivo.motivo ? ` · Motivo de Recreación: ${motivo.motivo}` : ''}`}
+          confirmLabel={motivo.tipo === 'reprogramacion' ? 'Rechazar y restaurar' : 'Devolver'}
+          info={motivo.tipo === 'reprogramacion'
+            ? `${motivo.empresa} · la actividad volverá a Programado con su fecha, horario y recreadores originales${motivo.motivo ? ` · Motivo de Recreación: ${motivo.motivo}` : ''}`
+            : `${motivo.empresa}${motivo.motivo ? ` · Motivo de Recreación: ${motivo.motivo}` : ''}`}
           onClose={() => setMotivo(null)}
           onConfirm={enviarMotivo}
         />

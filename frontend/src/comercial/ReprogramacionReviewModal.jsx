@@ -188,7 +188,7 @@ export default function ReprogramacionReviewModal({
               )}
             </div>
             <p className="mt-2 text-[11px] leading-relaxed text-[#64748B]">
-              Al aprobar, se libera la agenda anterior y hay que reasignar recreadores.
+              Al aprobar hay que reasignar recreadores. Si rechazas, vuelve a Programado con la fecha, el horario y los recreadores originales.
             </p>
           </div>
 
