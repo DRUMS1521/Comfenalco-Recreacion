@@ -14,6 +14,7 @@ const GestorComercialView = lazy(() => import('./GestorComercialView'))
 const PromotorComercialView = lazy(() => import('./PromotorComercialView'))
 const HomeDashboard = lazy(() => import('../components/HomeDashboard'))
 const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
+const EmpresasView = lazy(() => import('../components/EmpresasView'))
 
 function rolDe(user) {
   if (user?.is_jefe_mercadeo || user?.cargo === 'Jefe de Mercadeo') return 'jefe'
@@ -55,7 +56,7 @@ export default function ComercialApp() {
         isSuperAdmin={false}
         isCotizador={false}
         badgeCount={0}
-        onNuevaSolicitud={rol === 'promotor' ? () => setShowNueva(true) : undefined}
+        onNuevaSolicitud={() => setShowNueva(true)}
       />
       <div className="flex-1 min-w-0 ml-0 pt-14 lg:ml-[72px] lg:pt-0">
         <AppTopbar />
@@ -78,10 +79,14 @@ export default function ComercialApp() {
                 <CotizacionesHub />
               </Suspense>
             </div>
+          ) : tab === 'empresas' && (rol === 'gestor' || rol === 'jefe') ? (
+            <Suspense fallback={<LazyFallback label="Cargando empresas…" />}>
+              <EmpresasView soloCrear={rol === 'jefe'} />
+            </Suspense>
           ) : (
             <Suspense fallback={<LazyFallback label="Cargando vista comercial…" />}>
               {rol === 'jefe' ? (
-                <JefeMercadeoView tab={tab === 'empresas' || tab === 'calendario' ? tab : 'resumen'} setTab={setTab} />
+                <JefeMercadeoView tab={tab === 'calendario' ? tab : 'resumen'} setTab={setTab} />
               ) : rol === 'gestor' ? (
                 <GestorComercialView tab={tab === 'calendario' || tab === 'estadisticas' ? tab : 'validacion'} />
               ) : (

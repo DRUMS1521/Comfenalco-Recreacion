@@ -328,3 +328,41 @@ def test_pendientes_incluye_validacion_comercial(client, mundo, db):
     r = client.get(f"/empresas/{empresa.id}/resumen", headers=login(client, "admin"))
     assert r.json()["kpis"]["pendientes"] == 1
     assert r.json()["kpis"]["total_actividades"] == 1
+
+
+def test_gestor_accede_panel_360_empresas(client, mundo, db):
+    empresa = _empresa(db)
+    headers = login(client, "gestor1")
+
+    lista = client.get("/empresas/", headers=headers)
+    assert lista.status_code == 200, lista.text
+    banco = next(e for e in lista.json() if e["id"] == empresa.id)
+    assert banco["nit"]
+    assert "sucursales" in banco
+
+    detalle = client.get(f"/empresas/{empresa.id}", headers=headers)
+    assert detalle.status_code == 200, detalle.text
+    assert detalle.json()["nombre"] == empresa.nombre
+
+    resumen = client.get(f"/empresas/{empresa.id}/resumen", headers=headers)
+    assert resumen.status_code == 200, resumen.text
+    assert "kpis" in resumen.json()
+
+    analitica = client.get(f"/empresas/{empresa.id}/analitica", headers=headers)
+    assert analitica.status_code == 200, analitica.text
+
+    actividades = client.get(f"/empresas/{empresa.id}/actividades", headers=headers)
+    assert actividades.status_code == 200, actividades.text
+    assert "items" in actividades.json()
+
+    municipios = client.get("/empresas/municipios", headers=headers)
+    assert municipios.status_code == 200, municipios.text
+
+
+def test_promotor_sigue_sin_panel_360_empresas(client, mundo, db):
+    empresa = _empresa(db)
+    headers = login(client, "promo1")
+    assert client.get("/empresas/", headers=headers).status_code == 403
+    assert client.get(f"/empresas/{empresa.id}", headers=headers).status_code == 403
+    assert client.get(f"/empresas/{empresa.id}/resumen", headers=headers).status_code == 403
+    assert client.get(f"/empresas/{empresa.id}/actividades", headers=headers).status_code == 403

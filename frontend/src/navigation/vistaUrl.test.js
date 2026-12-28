@@ -48,7 +48,7 @@ describe('restauración de ventanas desde la URL', () => {
     const casos = [
       [RECREADOR, ['home', 'lista', 'calendario', 'estadisticas', 'horas-extra', 'mcp-guia']],
       [PROMOTOR, ['home', 'inicio', 'calendario', 'cotizaciones', 'estadisticas', 'mcp-guia']],
-      [GESTOR, ['home', 'validacion', 'calendario', 'cotizaciones', 'estadisticas', 'mcp-guia']],
+      [GESTOR, ['home', 'validacion', 'calendario', 'empresas', 'cotizaciones', 'estadisticas', 'mcp-guia']],
       [JEFE, ['home', 'calendario', 'empresas', 'cotizaciones', 'resumen', 'mcp-guia']],
       [COTIZADOR, ['home', 'cotizaciones', 'mcp-guia']],
       [ADMIN, ['home', 'lista', 'historial', 'calendario', 'empresas', 'cotizaciones', 'estadisticas', 'horas-extra', 'mcp-guia']],

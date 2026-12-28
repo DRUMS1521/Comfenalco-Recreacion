@@ -196,8 +196,6 @@ def create_solicitud(
     from app.services.comercial_service import iniciar_flujo_comercial
 
     creador = db.query(User).filter(User.id == user_id).first()
-    if creador and (es_gestor_comercial(creador) or es_jefe_mercadeo(creador)):
-        raise PermissionError("Este rol comercial no radica solicitudes")
 
     from app.core.roles import es_secretaria_recreacion
     from app.schemas.solicitud import TIPOS_CLIENTE_PERSONA
@@ -241,6 +239,15 @@ def create_solicitud(
         except ValueError:
             db.rollback()
             raise
+    elif creador and es_gestor_comercial(creador):
+        # El gestor ya validó al radicar: pasa directo a Recreación.
+        solicitud.estado = "pendiente"
+        solicitud.gestor_id = creador.id
+        db.flush()
+    elif creador and es_jefe_mercadeo(creador):
+        # El jefe de mercadeo radica directo para Recreación.
+        solicitud.estado = "pendiente"
+        db.flush()
     try:
         if clave_header:
             db.add(SolicitudIdempotencia(user_id=user_id, clave=clave_header, solicitud_id=solicitud.id))

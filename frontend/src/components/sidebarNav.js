@@ -21,11 +21,9 @@ export function resolveSidebarAccess({
   const soloCotizaciones = Boolean(
     isCotizador && !isAdmin && !isPromotor && !isRecreador && !isGestor && !isJefeMercadeo,
   )
-  // Recreador, promotor, gestor y jefe no crean solicitudes desde el rail:
-  // el recreador no radica, y el comercial lo hace desde su propio tablero.
-  const puedeNuevaSolicitud = Boolean(
-    !isRecreador && !isPromotor && !isGestor && !isJefeMercadeo && !soloCotizaciones,
-  )
+  // Recreador y cotizador exclusivo no radican. Promotor, gestor, jefe,
+  // recreación y admin sí ven el CTA de nueva solicitud en el rail.
+  const puedeNuevaSolicitud = Boolean(!isRecreador && !soloCotizaciones)
   return { puedeCotizar, soloCotizaciones, puedeNuevaSolicitud }
 }
 
@@ -68,10 +66,13 @@ export function buildSidebarGroups(flags = {}, badgeCount = 0) {
   } else if (isGestor) {
     operacion = [
       inicio,
-      item('validacion', 'Validación de mi equipo'),
+      item('validacion', 'Solicitudes'),
       item('calendario', 'Calendario completo'),
     ]
-    comercial = puedeCotizar ? [item('cotizaciones', 'Cotizaciones')] : []
+    comercial = [
+      item('empresas', 'Empresas'),
+      ...(puedeCotizar ? [item('cotizaciones', 'Cotizaciones')] : []),
+    ]
     control = [item('estadisticas', 'Estadísticas de mi equipo')]
     sistema = [item('mcp-guia', 'Conectar mi IA')]
   } else if (isPromotor) {

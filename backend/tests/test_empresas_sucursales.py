@@ -171,6 +171,24 @@ def test_promotor_no_crea_sucursal(client, mundo):
     assert r.status_code == 403
 
 
+def test_gestor_crea_y_edita_empresa_y_sucursal(client, mundo):
+    headers = login(client, "gestor1")
+    creada = client.post("/empresas/", json=EMPRESA_COMPLETA, headers=headers)
+    assert creada.status_code == 201, creada.text
+    eid = creada.json()["id"]
+
+    editada = client.put(
+        f"/empresas/{eid}",
+        json=dict(EMPRESA_COMPLETA, observacion="Actualizada por el gestor"),
+        headers=headers,
+    )
+    assert editada.status_code == 200, editada.text
+    assert editada.json()["observacion"] == "Actualizada por el gestor"
+
+    suc = client.post(f"/empresas/{eid}/sucursales", json=SUCURSAL_IBAGUE, headers=headers)
+    assert suc.status_code == 201, suc.text
+
+
 def test_radicar_solicitud_con_sucursal(client, mundo, db):
     admin = login(client, "admin")
     empresa = client.post(
