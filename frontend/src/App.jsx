@@ -7,6 +7,7 @@ import NotificationToastContainer from './components/NotificationToastContainer'
 import SolicitudDesdeUrlModal from './components/SolicitudDesdeUrlModal'
 import PrivateRoute from './components/PrivateRoute'
 import LoginPage from './pages/LoginPage'
+import SolicitudPublicaPage from './pages/SolicitudPublicaPage'
 import Footer from './components/Footer'
 import LazyFallback from './components/ui/LazyFallback'
 import useAuth from './hooks/useAuth'
@@ -33,27 +34,36 @@ function PanelAutenticado() {
   )
 }
 
+function AppShell() {
+  const { pathname } = useLocation()
+  const publica = pathname.startsWith('/solicitud/')
+  return (
+    <div className="flex flex-col min-h-screen bg-[var(--cf-bg)] text-[var(--cf-text)]">
+      <div className="flex-grow">
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/solicitud/:token" element={<SolicitudPublicaPage />} />
+          <Route
+            path="/dashboard"
+            element={
+              <PrivateRoute>
+                <PanelAutenticado />
+              </PrivateRoute>
+            }
+          />
+          <Route path="/" element={<RedirectConBusqueda to="/dashboard" />} />
+          <Route path="*" element={<RedirectConBusqueda to="/dashboard" />} />
+        </Routes>
+      </div>
+      {!publica && <Footer />}
+    </div>
+  )
+}
+
 export default function App() {
   return (
     <AuthProvider>
-      <div className="flex flex-col min-h-screen bg-[var(--cf-bg)] text-[var(--cf-text)]">
-        <div className="flex-grow">
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route
-              path="/dashboard"
-              element={
-                <PrivateRoute>
-                  <PanelAutenticado />
-                </PrivateRoute>
-              }
-            />
-            <Route path="/" element={<RedirectConBusqueda to="/dashboard" />} />
-            <Route path="*" element={<RedirectConBusqueda to="/dashboard" />} />
-          </Routes>
-        </div>
-        <Footer />
-      </div>
+      <AppShell />
     </AuthProvider>
   )
 }

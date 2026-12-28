@@ -5,6 +5,7 @@ import HistorialReprogramacion from '../comercial/HistorialReprogramacion'
 import AbrirEnGoogleMaps from './AbrirEnGoogleMaps'
 import ModalOverlay from './ui/ModalOverlay'
 import TipoClienteBadge from './TipoClienteBadge'
+import EnlaceExternoBadge from './EnlaceExternoBadge'
 import { esSolicitantePersona, nombreVisibleSolicitud } from '../utils/tipoCliente'
 import api from '../services/api'
 import { getErrorMessage } from '../utils/apiError'
@@ -131,6 +132,7 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-white font-bold text-base truncate">{nombreVisibleSolicitud(sol)}</h2>
               <TipoClienteBadge tipo={sol.tipo_cliente} />
+              <EnlaceExternoBadge solicitud={sol} />
               <span className={`text-[10px] uppercase tracking-wide px-2 py-0.5 font-semibold border-l-2 ${estado.cls}`}>
                 {estado.label}
               </span>
@@ -148,7 +150,14 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
         {/* Body */}
         <div className="overflow-y-auto overflow-x-hidden overscroll-contain flex-1 min-h-0 p-5 space-y-5">
 
-          {esSolicitantePersona(sol) && (
+          {sol.origen_publico && (
+            <Section title="Origen del enlace">
+              <Row label="Nombre" value={sol.solicitante_externo_nombre || sol.nombre_cliente} />
+              <Row label="Área" value={sol.solicitante_externo_area || sol.empresa} />
+            </Section>
+          )}
+
+          {esSolicitantePersona(sol) && !sol.origen_publico && (
             <Section title="Solicitante">
               <Row label="Nombre completo" value={sol.nombre_cliente || sol.empresa} />
               <Row label="Cédula" value={sol.cedula_cliente} />

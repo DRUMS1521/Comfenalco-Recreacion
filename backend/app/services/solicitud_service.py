@@ -110,6 +110,10 @@ def _enrich(
         data.user_cargo = creator.cargo
     data.origen_calendario = origen_calendario(sol, creator)
     data.lote_id = getattr(sol, "lote_id", None)
+    data.origen_publico = bool(getattr(sol, "origen_publico", False))
+    data.enlace_publico_id = getattr(sol, "enlace_publico_id", None)
+    data.solicitante_externo_nombre = getattr(sol, "solicitante_externo_nombre", None)
+    data.solicitante_externo_area = getattr(sol, "solicitante_externo_area", None)
     if data.lote_id and db is not None:
         from app.models.lote import LoteSolicitud
         lote = db.query(LoteSolicitud).filter(LoteSolicitud.id == data.lote_id).first()

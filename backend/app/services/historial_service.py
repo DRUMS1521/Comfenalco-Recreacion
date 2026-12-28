@@ -40,6 +40,7 @@ ACCION_BASE = "registro_base"
 ETIQUETAS_ACCION = {
     ACCION_CREADA: "Solicitud creada",
     "radicada": "Solicitud radicada",
+    "radicada_enlace": "Radicada vía enlace temporal",
     "confirmada_gestor": "Validación comercial aprobada",
     "devuelta_gestor": "Devuelta por el gestor",
     "devuelta_recreacion": "Devuelta por Recreación",

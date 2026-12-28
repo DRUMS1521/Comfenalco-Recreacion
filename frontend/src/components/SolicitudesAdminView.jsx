@@ -18,7 +18,10 @@ import {
   togglePanelFiltros,
 } from './solicitudesFiltros'
 import TipoClienteBadge from './TipoClienteBadge'
+import EnlaceExternoBadge from './EnlaceExternoBadge'
+import EnlacesTemporalesPanel from './EnlacesTemporalesPanel'
 import { nombreVisibleSolicitud } from '../utils/tipoCliente'
+import { puedeGestionarEnlaces } from '../utils/enlacePublico'
 import LoteMasivaCard from './LoteMasivaCard'
 import ProgramarLoteModal from './ProgramarLoteModal'
 import { loteDesdeApi, loteTienePendientesBandeja } from '../utils/agruparLotes'
@@ -189,6 +192,7 @@ function EmpresaServicio({ sol }) {
         <div className="flex items-center gap-1.5 min-w-0">
           <p className="font-semibold text-sm text-[#111827] truncate">{nombre}</p>
           <TipoClienteBadge tipo={sol.tipo_cliente} />
+          <EnlaceExternoBadge solicitud={sol} />
           {sol.lote_codigo && (
             <span className="inline-flex rounded-full bg-[#E8F5EE] px-1.5 py-0.5 text-[10px] font-semibold text-[#1A6B3A]">
               {sol.lote_codigo}
@@ -424,6 +428,7 @@ export default function SolicitudesAdminView({
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(panelFiltrosInicial)
   const [lotes, setLotes] = useState([])
   const [loteProgramar, setLoteProgramar] = useState(null)
+  const [enlacesAbiertos, setEnlacesAbiertos] = useState(false)
 
   useEffect(() => {
     let vigente = true
@@ -549,6 +554,16 @@ export default function SolicitudesAdminView({
             >
               Actualizar
             </button>
+            {puedeGestionarEnlaces(user) && (
+              <button
+                type="button"
+                onClick={() => setEnlacesAbiertos(true)}
+                data-testid="btn-enlaces-temporales"
+                className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 py-1.5 sm:px-3 text-[11px] sm:text-xs font-semibold uppercase tracking-wide hover:bg-white/15"
+              >
+                Enlaces temporales
+              </button>
+            )}
             {puedeCrearSolicitud && (
               <button
                 type="button"
@@ -1086,6 +1101,9 @@ export default function SolicitudesAdminView({
           onClose={() => setLoteProgramar(null)}
           onSuccess={() => { setLoteProgramar(null); onRefresh?.() }}
         />
+      )}
+      {enlacesAbiertos && (
+        <EnlacesTemporalesPanel onClose={() => setEnlacesAbiertos(false)} />
       )}
     </div>
   )

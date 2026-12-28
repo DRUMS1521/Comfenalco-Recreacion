@@ -411,6 +411,32 @@ def _creador(db: Session, sol: Solicitud) -> Optional[User]:
 
 
 @con_copia_jefes
+def notificar_solicitud_enlace_publico(db: Session, sol: Solicitud) -> None:
+    """Avisa a Secretaria y a los Jefes de una radicación por enlace temporal."""
+    resumen = resumen_solicitud(sol)
+    nombre = (getattr(sol, "solicitante_externo_nombre", None) or sol.nombre_cliente or "").strip()
+    area = (getattr(sol, "solicitante_externo_area", None) or sol.empresa or "").strip()
+    origen = f"{nombre} ({area})" if nombre and area else (nombre or area or "un enlace temporal")
+    titulo = f"Solicitud #{sol.id} por enlace externo"
+    mensaje = f"{resumen}. Radicada vía enlace temporal por {origen}."
+    preparar_evento(
+        tipo="nueva_solicitud",
+        titulo=titulo,
+        mensaje=mensaje,
+        solicitud_id=sol.id,
+        actor_id=None,
+    )
+    notificar_usuarios(
+        db, secretarias(db) + jefes_recreacion(db) + super_admins(db),
+        tipo="nueva_solicitud",
+        titulo=titulo,
+        mensaje=mensaje,
+        solicitud_id=sol.id,
+        actor_id=None,
+    )
+
+
+@con_copia_jefes
 def notificar_solicitud_creada(db: Session, sol: Solicitud, actor: Optional[User]) -> None:
     actor_id = _actor_id(actor)
     resumen = resumen_solicitud(sol)

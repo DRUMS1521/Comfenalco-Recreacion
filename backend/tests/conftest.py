@@ -44,6 +44,7 @@ from app.models.solicitud import (  # noqa: E402,F401
     SolicitudReprogramacion,
 )
 from app.models.lote import LoteSolicitud  # noqa: E402,F401
+from app.models.enlace_publico import EnlacePublico  # noqa: E402,F401
 from app.models.notificacion import Notificacion  # noqa: E402,F401
 from app.models.cotizacion_evento import (  # noqa: E402,F401
     CatalogoRubroEvento,
@@ -89,9 +90,12 @@ def db(engine):
 @pytest.fixture(autouse=True)
 def _reset_login_rate_limit():
     from app.services.login_rate_limit import reset_rate_limit
+    from app.services.enlace_publico_rate_limit import reset_rate_limit as reset_enlace_rate_limit
     reset_rate_limit()
+    reset_enlace_rate_limit()
     yield
     reset_rate_limit()
+    reset_enlace_rate_limit()
 
 
 @pytest.fixture()

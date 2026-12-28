@@ -135,6 +135,11 @@ def puede_ver_historial_solicitudes(user: Optional[User]) -> bool:
     return bool(user.is_admin or user.is_super_admin)
 
 
+def puede_gestionar_enlaces_publicos(user: Optional[User]) -> bool:
+    """Enlaces temporales: Secretaria, Jefe de Recreación y Super Admin."""
+    return puede_ver_historial_solicitudes(user)
+
+
 def es_secretaria_recreacion(user: Optional[User]) -> bool:
     """Solo el cargo exacto Secretaria de Recreación (alias con tilde incluido)."""
     if not user:

@@ -30,6 +30,7 @@ def ventana_cancelacion_abierta(monkeypatch):
         return ahora.astimezone(BOGOTA)
 
     monkeypatch.setattr("app.core.jornada.ahora_bogota", _ahora)
+    return fijo
 
 
 def _items(client, headers, **params):

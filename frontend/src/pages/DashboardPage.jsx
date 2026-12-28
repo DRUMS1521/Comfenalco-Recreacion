@@ -20,6 +20,7 @@ import { ymdLocal } from '../components/calendar/calendarioDia'
 import { hayFiltrosActivos as hayFiltrosSolicitudesActivos } from '../components/solicitudesFiltros'
 import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 import TipoClienteBadge from '../components/TipoClienteBadge'
+import EnlaceExternoBadge from '../components/EnlaceExternoBadge'
 import { nombreVisibleSolicitud } from '../utils/tipoCliente'
 import ChipFiltroSolicitudes from '../components/ChipFiltroSolicitudes'
 import { esCotizacionesRecreacion, esSolicitanteArea, puedeVerCotizaciones } from '../utils/roles'
@@ -104,6 +105,7 @@ function SolicitudCard({ sol, isAdmin, onVerDetalle, onCambiarEstado, onFinaliza
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-semibold text-ink-800 text-sm">{nombreVisibleSolicitud(sol)}</span>
             <TipoClienteBadge tipo={sol.tipo_cliente} />
+            <EnlaceExternoBadge solicitud={sol} />
             <EstadoBadge estado={sol.estado} />
           </div>
           {sol.estado === 'cancelado' && sol.motivo_cancelacion && (

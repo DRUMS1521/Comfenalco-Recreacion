@@ -167,6 +167,34 @@ describe('SolicitudesAdminView', () => {
     expect(onVerDetalle).toHaveBeenCalledTimes(1)
   })
 
+  it('muestra el badge de enlace externo en la bandeja', async () => {
+    renderSolicitudes({
+      pagina: {
+        items: [{
+          id: 44,
+          empresa: 'Talento Humano',
+          tipo_servicio: 'Fiesta Infantil',
+          fecha_evento: '2026-12-22',
+          hora_inicio: '09:00',
+          hora_fin: '11:00',
+          ciudad: 'Ibagué',
+          estado: 'pendiente',
+          cantidad_recreadores: 1,
+          origen_publico: true,
+          solicitante_externo_area: 'Talento Humano',
+          solicitante_externo_nombre: 'Laura Méndez',
+        }],
+        total: 1,
+        page: 1,
+        page_size: 20,
+        total_pages: 1,
+      },
+    })
+    const badges = await screen.findAllByTestId('badge-enlace-externo')
+    expect(badges[0]).toHaveTextContent('Enlace externo · Talento Humano')
+    expect(screen.getByTestId('btn-enlaces-temporales')).toBeTruthy()
+  })
+
   it('el chip Canceladas activa el filtro cancelado y lo desactiva al segundo clic', async () => {
     const user = userEvent.setup()
     const aplicarEstado = vi.fn()

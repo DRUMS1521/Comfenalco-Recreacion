@@ -90,6 +90,12 @@ class Solicitud(Base):
     longitud = Column(Float, nullable=True)
     # Lote de solicitud masiva. Nullable para no romper las solicitudes históricas.
     lote_id = Column(Integer, ForeignKey("lotes_solicitud.id"), nullable=True, index=True)
+    # Origen por enlace temporal público. Nullable / default False para no
+    # romper solicitudes históricas ni el resto de flujos.
+    origen_publico = Column(Boolean, default=False, server_default=false())
+    enlace_publico_id = Column(Integer, ForeignKey("enlaces_publicos.id"), nullable=True, index=True)
+    solicitante_externo_nombre = Column(String, nullable=True)
+    solicitante_externo_area = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relación many-to-many con todos los recreadores asignados
