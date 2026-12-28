@@ -66,7 +66,7 @@ export function buildSidebarGroups(flags = {}, badgeCount = 0) {
   } else if (isGestor) {
     operacion = [
       inicio,
-      item('validacion', 'Validación de mi equipo'),
+      item('validacion', 'Solicitudes'),
       item('calendario', 'Calendario completo'),
     ]
     comercial = [

@@ -350,7 +350,7 @@ export default function GestorComercialView({ tab }) {
 
   return (
     <div className="bg-[#F8FAFC] min-h-[calc(100vh-3.5rem)]" data-testid="gestor-validacion">
-      {encabezado('Validación comercial')}
+      {encabezado('Solicitudes')}
       <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-4 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
         {errorCarga && (
           <AlertBanner tone="error" title="No se pudo cargar la validación" onRetry={cargar}>
