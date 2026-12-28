@@ -9,6 +9,11 @@ from app.models.empresa import Empresa, EmpresaSucursal
 from app.schemas.empresa import EmpresaResponse, SucursalResponse, nit_solo_digitos
 
 
+def tiene_contacto_registrado(persona_contacto: Optional[str], celular: Optional[str]) -> bool:
+    """True si hay persona de contacto y celular, sin exponer esos valores."""
+    return bool((persona_contacto or "").strip() and (celular or "").strip())
+
+
 def empresa_to_response(empresa: Empresa) -> EmpresaResponse:
     sucursales = [SucursalResponse.model_validate(s) for s in (empresa.sucursales or [])]
     data = EmpresaResponse.model_validate(empresa)

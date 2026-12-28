@@ -27,7 +27,11 @@ from app.services.empresa_analitica_service import (
     listar_actividades_empresa,
     resumen_empresa,
 )
-from app.services.empresa_service import empresa_to_response, nit_duplicado
+from app.services.empresa_service import (
+    empresa_to_response,
+    nit_duplicado,
+    tiene_contacto_registrado,
+)
 from app.models.user import User
 from app.core.roles import (
     es_recreador,
@@ -150,9 +154,13 @@ def catalogo_empresas(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_catalogo_empresas),
 ):
-    """Catálogo mínimo para selectores: solo id y nombre, sin datos sensibles."""
+    """Catálogo mínimo para selectores: id, nombre y si hay contacto, sin PII."""
     return [
-        EmpresaCatalogoItem(id=emp.id, nombre=emp.nombre)
+        EmpresaCatalogoItem(
+            id=emp.id,
+            nombre=emp.nombre,
+            tiene_contacto=tiene_contacto_registrado(emp.persona_contacto, emp.celular),
+        )
         for emp in _filtrar_empresas(db, q).all()
     ]
 
@@ -163,7 +171,7 @@ def catalogo_sedes_empresa(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_catalogo_empresas),
 ):
-    """Sedes para el formulario de solicitud: ids y etiquetas, sin contacto ni dirección."""
+    """Sedes para el formulario de solicitud: ids, etiquetas y tiene_contacto, sin PII."""
     empresa = _empresa_or_404(db, empresa_id)
     sedes = []
     for indice, suc in enumerate(empresa.sucursales or [], start=1):
@@ -172,8 +180,14 @@ def catalogo_sedes_empresa(
             id=suc.id,
             activa=bool(suc.activa),
             etiqueta=f"{estado} {indice}",
+            tiene_contacto=tiene_contacto_registrado(suc.persona_contacto, suc.celular),
         ))
-    return EmpresaSedesCatalogo(id=empresa.id, nombre=empresa.nombre, sucursales=sedes)
+    return EmpresaSedesCatalogo(
+        id=empresa.id,
+        nombre=empresa.nombre,
+        tiene_contacto=tiene_contacto_registrado(empresa.persona_contacto, empresa.celular),
+        sucursales=sedes,
+    )
 
 
 @router.get("/", response_model=List[EmpresaResponse])

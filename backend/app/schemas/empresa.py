@@ -261,17 +261,20 @@ class EmpresaUpdate(BaseModel):
 class EmpresaCatalogoItem(BaseModel):
     id: int
     nombre: str
+    tiene_contacto: bool = False
 
 
 class SedeCatalogoItem(BaseModel):
     id: int
     activa: bool = True
     etiqueta: str
+    tiene_contacto: bool = False
 
 
 class EmpresaSedesCatalogo(BaseModel):
     id: int
     nombre: str
+    tiene_contacto: bool = False
     sucursales: List[SedeCatalogoItem] = []
 
 

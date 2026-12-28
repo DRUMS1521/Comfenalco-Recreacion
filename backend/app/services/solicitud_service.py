@@ -11,7 +11,13 @@ from app.models.solicitud import (
 )
 from app.models.user import User
 from app.models.hora_extra import HorasExtraClasificada
-from app.schemas.solicitud import SolicitudCreate, SolicitudResponse, RecreadorInfo, ReprogramacionOut
+from app.schemas.solicitud import (
+    SolicitudCampos,
+    SolicitudCreate,
+    SolicitudResponse,
+    RecreadorInfo,
+    ReprogramacionOut,
+)
 from app.core.estados import (
     ESTADO_CANCELACION_POR_APROBAR,
     ESTADO_CANCELADO,
@@ -186,6 +192,49 @@ def _solicitud_por_clave(db: Session, user_id: int, clave: str, horas: float) ->
     return db.query(Solicitud).filter(Solicitud.id == fila.solicitud_id).first()
 
 
+def _texto_contacto(valor: Optional[str]) -> str:
+    return (valor or "").strip()
+
+
+def completar_contacto_solicitud(db: Session, data: SolicitudCampos) -> SolicitudCampos:
+    """Completa contacto vacío desde la sucursal o la empresa y exige ambos campos."""
+    from app.models.empresa import Empresa, EmpresaSucursal
+
+    tipo_cliente = (data.tipo_cliente or "empresarial").strip().lower()
+    contacto = _texto_contacto(data.contacto)
+    telefono = _texto_contacto(data.telefono_email)
+
+    if tipo_cliente == "empresarial" and data.empresa_id:
+        empresa = db.query(Empresa).filter(Empresa.id == data.empresa_id).first()
+        sucursal = None
+        if data.sucursal_id:
+            sucursal = (
+                db.query(EmpresaSucursal)
+                .filter(
+                    EmpresaSucursal.id == data.sucursal_id,
+                    EmpresaSucursal.empresa_id == data.empresa_id,
+                )
+                .first()
+            )
+        if not contacto:
+            if sucursal and _texto_contacto(sucursal.persona_contacto):
+                contacto = _texto_contacto(sucursal.persona_contacto)
+            elif empresa:
+                contacto = _texto_contacto(empresa.persona_contacto)
+        if not telefono:
+            if sucursal and _texto_contacto(sucursal.celular):
+                telefono = _texto_contacto(sucursal.celular)
+            elif empresa:
+                telefono = _texto_contacto(empresa.celular)
+
+    if not contacto:
+        raise ValueError("Falta la persona de contacto")
+    if not telefono:
+        raise ValueError("Falta el teléfono o email")
+
+    return data.model_copy(update={"contacto": contacto, "telefono_email": telefono})
+
+
 def create_solicitud(
     db: Session,
     data: SolicitudCreate,
@@ -219,6 +268,7 @@ def create_solicitud(
 
     from app.services.empresa_service import validar_sede_solicitud
     validar_sede_solicitud(db, data.empresa_id, data.sucursal_id, exigir_activa=True)
+    data = completar_contacto_solicitud(db, data)
 
     solicitud = Solicitud(**data.model_dump(), user_id=user_id)
     db.add(solicitud)
