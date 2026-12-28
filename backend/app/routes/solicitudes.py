@@ -49,6 +49,7 @@ from app.services.reprogramacion_service import (
 )
 from app.services.cancelacion_service import (
     aprobar_cancelacion,
+    cancelar_directo,
     listar_cancelaciones_recreacion,
     rechazar_cancelacion,
 )
@@ -430,6 +431,23 @@ def cambiar_estado(
     if not sol:
         raise HTTPException(status_code=404, detail="Solicitud no encontrada")
     return sol
+
+
+@router.post("/{solicitud_id}/cancelacion/directa", response_model=SolicitudResponse)
+def recreacion_cancela_directo(
+    solicitud_id: int,
+    data: MotivoRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return cancelar_directo(db, solicitud_id, current_user, data.motivo)
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.post("/{solicitud_id}/cancelacion/aprobar", response_model=SolicitudResponse)

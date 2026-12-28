@@ -371,9 +371,16 @@ def revisar_lote_gestor(
 
     for sol in pendientes:
         if sol.id in excluir:
+            ids_previos = [r.id for r in (sol.recreadores or [])]
+            if sol.recreador_id and sol.recreador_id not in ids_previos:
+                ids_previos.append(sol.recreador_id)
             sol.estado = ESTADO_CANCELADO
             sol.motivo_cancelacion = "Excluida por el Gestor Comercial al aprobar el lote"
             db.flush()
+            from app.services.notificacion_service import notificar_cancelacion_directa
+            notificar_cancelacion_directa(
+                db, sol, gestor, ids_previos, sol.motivo_cancelacion,
+            )
         else:
             confirmar_validacion(db, sol.id, gestor)
 
@@ -500,6 +507,9 @@ def cancelar_lote(db: Session, lote_id: int, actor: User, motivo: Optional[str] 
     motivo_limpio = (motivo or "").strip() or "Cancelación de fechas pendientes del lote"
     for sol in afectadas:
         anterior = sol.estado
+        ids_previos = [r.id for r in (sol.recreadores or [])]
+        if sol.recreador_id and sol.recreador_id not in ids_previos:
+            ids_previos.append(sol.recreador_id)
         sol.estado = ESTADO_CANCELADO
         sol.motivo_cancelacion = motivo_limpio
         sol.recreador_id = None
@@ -514,6 +524,8 @@ def cancelar_lote(db: Session, lote_id: int, actor: User, motivo: Optional[str] 
             motivo=motivo_limpio,
             resumen=f"Fecha pendiente del lote {lote.codigo} cancelada",
         )
+        from app.services.notificacion_service import notificar_cancelacion_directa
+        notificar_cancelacion_directa(db, sol, actor, ids_previos, motivo_limpio)
     sincronizar_estado_lote(db, lote)
     db.commit()
     db.refresh(lote)
