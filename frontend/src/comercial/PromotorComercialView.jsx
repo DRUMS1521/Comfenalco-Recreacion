@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import { formatHora } from '../utils/timeFormat'
@@ -16,6 +16,7 @@ import LazyFallback from '../components/ui/LazyFallback'
 import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 import LoteMasivaCard from '../components/LoteMasivaCard'
 import { agruparSolicitudesLote } from '../utils/agruparLotes'
+import ChipFiltroSolicitudes, { claseAcentoEstado } from '../components/ChipFiltroSolicitudes'
 
 const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
 const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
@@ -32,6 +33,7 @@ export default function PromotorComercialView({ tab }) {
   const [reprogramar, setReprogramar] = useState(null)
   const [cancelar, setCancelar] = useState(null)
   const [detalle, setDetalle] = useState(null)
+  const [filtroChip, setFiltroChip] = useState('')
   const rango = rangoPeriodo(filtros.periodo)
 
   const cargar = useCallback(async () => {
@@ -58,10 +60,17 @@ export default function PromotorComercialView({ tab }) {
   useEffect(() => { cargar() }, [cargar])
 
   const porCorregir = lista.filter((s) => s.estado === 'por corregir')
-  const filasLista = agruparSolicitudesLote(lista, { estados: ['pendiente', 'en validacion comercial'] })
+  const k = dash?.kpis || {}
+  const conteoPorProgramar = k.por_programar ?? lista.filter((s) => s.estado === 'pendiente').length
+  const conteoCanceladas = k.canceladas ?? lista.filter((s) => s.estado === 'cancelado').length
+  const listaVisible = useMemo(() => {
+    if (filtroChip === 'pendiente') return lista.filter((s) => s.estado === 'pendiente')
+    if (filtroChip === 'cancelado') return lista.filter((s) => s.estado === 'cancelado')
+    return lista
+  }, [lista, filtroChip])
+  const filasLista = agruparSolicitudesLote(listaVisible, { estados: ['pendiente', 'en validacion comercial'] })
   const puedeReprogramar = (s) => puedeReprogramarSolicitud(s)
   const puedeCancelar = (s) => puedeCancelarSolicitud(s)
-  const k = dash?.kpis || {}
   const gestor = catalogos?.mi_gestor?.nombre || 'tu Gestor'
 
   if (tab === 'calendario') {
@@ -154,8 +163,34 @@ export default function PromotorComercialView({ tab }) {
               <Card title="Mi mix por tipo de solicitud" extra="Colores por tipo">
                 <MixDona items={dash?.mix_tipos} total={k.radicadas} />
               </Card>
-              <Card title="Mis solicitudes" extra={String(lista.length)}>
-                {lista.length === 0 ? <p className="text-sm text-ink-400">Sin solicitudes con estos filtros</p> : (
+              <Card title="Mis solicitudes" extra={String(listaVisible.length)}>
+                <div className="flex flex-wrap items-center gap-2 mb-3" data-testid="promotor-filtros-solicitudes">
+                  <ChipFiltroSolicitudes
+                    testId="chip-todas"
+                    tono="neutro"
+                    label="Todas"
+                    count={lista.length}
+                    activo={!filtroChip}
+                    onClick={() => setFiltroChip('')}
+                  />
+                  <ChipFiltroSolicitudes
+                    testId="chip-por-programar"
+                    tono="por_programar"
+                    label="Por programar"
+                    count={conteoPorProgramar}
+                    activo={filtroChip === 'pendiente'}
+                    onClick={() => setFiltroChip((actual) => (actual === 'pendiente' ? '' : 'pendiente'))}
+                  />
+                  <ChipFiltroSolicitudes
+                    testId="chip-canceladas"
+                    tono="canceladas"
+                    label="Canceladas"
+                    count={conteoCanceladas}
+                    activo={filtroChip === 'cancelado'}
+                    onClick={() => setFiltroChip((actual) => (actual === 'cancelado' ? '' : 'cancelado'))}
+                  />
+                </div>
+                {listaVisible.length === 0 ? <p className="text-sm text-ink-400">Sin solicitudes con estos filtros</p> : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
@@ -178,10 +213,11 @@ export default function PromotorComercialView({ tab }) {
                           ) : (
                           <tr
                             key={s.id}
+                            data-testid={`promotor-fila-${s.id}`}
                             className={`border-b align-top ${
                               ['en reprogramacion comercial', 'reprogramacion por aprobar'].includes(s.estado)
                                 ? 'border-[#FDE68A] bg-[#FFFBEB] dark:bg-amber-500/15'
-                                : 'border-ink-50'
+                                : `border-ink-50 ${claseAcentoEstado(s.estado)}`
                             }`}
                           >
                             <td className="py-2 text-ink-400">{s.id}</td>
@@ -192,6 +228,9 @@ export default function PromotorComercialView({ tab }) {
                             <td className="py-2">{s.fecha_evento}</td>
                             <td className="py-2">
                               <EstadoBadge estado={s.estado} visible={s.estado_visible} />
+                              {s.estado === 'cancelado' && s.motivo_cancelacion && (
+                                <p className="text-[11px] text-[#334155] mt-0.5">Motivo: {s.motivo_cancelacion}</p>
+                              )}
                               {s.es_reprogramacion && (
                                 <p className="text-[10px] text-[#14532D] mt-0.5 font-semibold uppercase">Cambio de programación</p>
                               )}

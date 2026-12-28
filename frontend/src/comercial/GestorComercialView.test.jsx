@@ -37,6 +37,23 @@ const solicitudValidacion = {
   user_id: 3,
 }
 
+const solicitudPendiente = {
+  ...solicitudValidacion,
+  id: 88,
+  empresa: 'Alkosto Ibagué',
+  estado: 'pendiente',
+  tipo_servicio: 'Pausa Activa',
+}
+
+const solicitudCancelada = {
+  ...solicitudValidacion,
+  id: 99,
+  empresa: 'Coomeva',
+  estado: 'cancelado',
+  tipo_servicio: 'Rumba Dorada',
+  motivo_cancelacion: 'La empresa canceló el evento',
+}
+
 const solicitudReprog = {
   ...solicitudValidacion,
   id: 77,
@@ -66,6 +83,9 @@ function mockCarga({ cola, lista } = {}) {
     reprogramaciones: [solicitudReprog],
     devueltas_recreacion: [],
     en_correccion: [],
+    por_programar: [solicitudPendiente],
+    canceladas: [solicitudCancelada],
+    conteos: { por_programar: 1, canceladas: 1 },
   }
   api.get.mockImplementation((url) => {
     if (url === '/comercial/catalogos') {
@@ -78,13 +98,13 @@ function mockCarga({ cola, lista } = {}) {
       })
     }
     if (url === '/comercial/dashboard') {
-      return Promise.resolve({ data: { kpis: { por_validar: 1, reprogramaciones_por_validar: 1 } } })
+      return Promise.resolve({ data: { kpis: { por_validar: 1, reprogramaciones_por_validar: 1, por_programar: 1, canceladas: 1 } } })
     }
     if (url === '/comercial/cola') return Promise.resolve({ data: colaData })
-    if (url === '/comercial/solicitudes') return Promise.resolve({ data: lista || [solicitudValidacion, solicitudReprog] })
+    if (url === '/comercial/solicitudes') return Promise.resolve({ data: lista || [solicitudValidacion, solicitudReprog, solicitudPendiente, solicitudCancelada] })
     if (String(url).startsWith('/solicitudes/')) {
       const id = Number(String(url).split('/').pop())
-      const found = [solicitudValidacion, solicitudReprog].find((s) => s.id === id)
+      const found = [solicitudValidacion, solicitudReprog, solicitudPendiente, solicitudCancelada].find((s) => s.id === id)
       return Promise.resolve({ data: found || solicitudValidacion })
     }
     if (String(url).startsWith('/lotes/')) {
@@ -253,6 +273,9 @@ describe('GestorComercialView — revisión en 2 pasos', () => {
         reprogramaciones: [],
         devueltas_recreacion: [],
         en_correccion: [],
+        por_programar: [],
+        canceladas: [],
+        conteos: { por_programar: 0, canceladas: 0 },
       },
       lista: [],
     })
@@ -261,5 +284,28 @@ describe('GestorComercialView — revisión en 2 pasos', () => {
     await user.click(within(lote).getByText('Lote Andino'))
     expect(await screen.findByTestId('revisar-lote-modal')).toBeTruthy()
     expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it('muestra los chips Por programar y Canceladas con conteo y filtra el listado', async () => {
+    const user = userEvent.setup()
+    await renderVista()
+    expect(screen.getByTestId('gestor-kpis').querySelectorAll('button')).toHaveLength(4)
+    expect(screen.getByTestId('chip-por-programar')).toHaveTextContent('Por programar (1)')
+    expect(screen.getByTestId('chip-canceladas')).toHaveTextContent('Canceladas (1)')
+
+    await user.click(screen.getByTestId('chip-por-programar'))
+    const filaPendiente = await screen.findByTestId('gestor-fila-88')
+    expect(within(filaPendiente).getByText('Por programar')).toBeTruthy()
+    expect(screen.queryByTestId('gestor-fila-41')).toBeNull()
+
+    await user.click(screen.getByTestId('chip-canceladas'))
+    const fila = await screen.findByTestId('gestor-fila-99')
+    expect(within(fila).getByText('Cancelada')).toBeTruthy()
+    expect(within(fila).getByText(/La empresa canceló el evento/)).toBeTruthy()
+    await user.click(fila)
+    expect(await screen.findByTestId('solicitud-detail-modal') || screen.getByText('Coomeva')).toBeTruthy()
+
+    await user.click(screen.getByTestId('chip-canceladas'))
+    expect(screen.getByTestId('gestor-filtro-todas').className).toMatch(/bg-\[#0F172A\]/)
   })
 })

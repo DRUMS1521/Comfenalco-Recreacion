@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import Filtros, { filtrosVacios, paramsDeFiltros } from './Filtros'
@@ -16,6 +16,7 @@ import { getErrorMessage } from '../utils/apiError'
 import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 import LoteMasivaCard from '../components/LoteMasivaCard'
 import { agruparSolicitudesLote } from '../utils/agruparLotes'
+import ChipFiltroSolicitudes, { claseAcentoEstado } from '../components/ChipFiltroSolicitudes'
 
 const EmpresasView = lazy(() => import('../components/EmpresasView'))
 const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
@@ -31,6 +32,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
   const [solicitudes, setSolicitudes] = useState([])
   const [detalle, setDetalle] = useState(null)
   const [reprogramar, setReprogramar] = useState(null)
+  const [filtroChip, setFiltroChip] = useState('')
   const rango = rangoPeriodo(filtros.periodo)
 
   const cargar = useCallback(async () => {
@@ -57,6 +59,13 @@ export default function JefeMercadeoView({ tab, setTab }) {
   useEffect(() => { cargar() }, [cargar])
 
   const k = dash?.kpis || {}
+  const conteoPorProgramar = k.por_programar ?? solicitudes.filter((s) => s.estado === 'pendiente').length
+  const conteoCanceladas = k.canceladas ?? solicitudes.filter((s) => s.estado === 'cancelado').length
+  const solicitudesVisibles = useMemo(() => {
+    if (filtroChip === 'pendiente') return solicitudes.filter((s) => s.estado === 'pendiente')
+    if (filtroChip === 'cancelado') return solicitudes.filter((s) => s.estado === 'cancelado')
+    return solicitudes
+  }, [solicitudes, filtroChip])
 
   if (tab === 'empresas') {
     return (
@@ -242,13 +251,42 @@ export default function JefeMercadeoView({ tab, setTab }) {
                 </Card>
               </div>
 
-              <Card title="Solicitudes y reprogramaciones" extra={`${solicitudes.length}`}>
-                {solicitudes.length === 0 ? <p className="text-sm text-ink-400">Sin solicitudes en este periodo</p> : (
+              <Card title="Solicitudes" extra={`${solicitudesVisibles.length}`}>
+                <div className="flex flex-wrap items-center gap-2 mb-3" data-testid="jefe-filtros-solicitudes">
+                  <ChipFiltroSolicitudes
+                    testId="chip-todas"
+                    tono="neutro"
+                    label="Todas"
+                    count={solicitudes.length}
+                    activo={!filtroChip}
+                    onClick={() => setFiltroChip('')}
+                  />
+                  <ChipFiltroSolicitudes
+                    testId="chip-por-programar"
+                    tono="por_programar"
+                    label="Por programar"
+                    count={conteoPorProgramar}
+                    activo={filtroChip === 'pendiente'}
+                    onClick={() => setFiltroChip((actual) => (actual === 'pendiente' ? '' : 'pendiente'))}
+                  />
+                  <ChipFiltroSolicitudes
+                    testId="chip-canceladas"
+                    tono="canceladas"
+                    label="Canceladas"
+                    count={conteoCanceladas}
+                    activo={filtroChip === 'cancelado'}
+                    onClick={() => setFiltroChip((actual) => (actual === 'cancelado' ? '' : 'cancelado'))}
+                  />
+                </div>
+                {solicitudesVisibles.length === 0 ? <p className="text-sm text-ink-400">Sin solicitudes en este periodo</p> : (
                   <div className="space-y-2 max-h-[420px] overflow-y-auto">
                     {agruparSolicitudesLote(
-                      solicitudes.filter((s) => s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'por corregir'].includes(s.estado)).concat(
-                        solicitudes.filter((s) => !(s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'por corregir'].includes(s.estado)))
-                      ).slice(0, 12),
+                      (filtroChip
+                        ? solicitudesVisibles
+                        : solicitudesVisibles.filter((s) => s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'por corregir'].includes(s.estado)).concat(
+                          solicitudesVisibles.filter((s) => !(s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'por corregir'].includes(s.estado)))
+                        ).slice(0, 12)
+                      ),
                       { estados: ['pendiente', 'en validacion comercial'] },
                     ).map((s) => (
                       s.esLote ? (
@@ -259,7 +297,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
                         className={`w-full text-left rounded-md p-3 ${
                           ['en reprogramacion comercial', 'reprogramacion por aprobar'].includes(s.estado)
                             ? 'border border-[#FDE68A] dark:border-amber-400/35 border-l-4 border-l-[#D97706] dark:border-l-amber-500 bg-[#FFFBEB] dark:bg-amber-500/15'
-                            : 'border border-ink-100 hover:bg-ink-50'
+                            : `border border-ink-100 hover:bg-ink-50 ${claseAcentoEstado(s.estado)}`
                         }`}
                       >
                         <button type="button" onClick={() => setDetalle(s)} className="w-full text-left">
@@ -274,6 +312,9 @@ export default function JefeMercadeoView({ tab, setTab }) {
                             )}
                           </div>
                           <p className={`text-xs mt-1 ${['en reprogramacion comercial', 'reprogramacion por aprobar'].includes(s.estado) ? 'text-[#92400E] dark:text-amber-300' : 'text-ink-500'}`}>{s.tipo_servicio} · {s.fecha_evento} · {s.promotor_nombre}</p>
+                          {s.estado === 'cancelado' && s.motivo_cancelacion && (
+                            <p className="text-[11px] text-[#334155] mt-1">Motivo: {s.motivo_cancelacion}</p>
+                          )}
                         </button>
                         {puedeReprogramarSolicitud(s) && (
                           <button className="btn-outline btn-sm mt-2" onClick={() => setReprogramar(s)}>Reprogramar</button>

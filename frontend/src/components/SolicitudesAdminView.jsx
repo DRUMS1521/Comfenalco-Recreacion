@@ -27,6 +27,7 @@ import {
   detenerPropagacion,
   manejarTeclaFila,
 } from '../utils/filaClickeable'
+import ChipFiltroSolicitudes from './ChipFiltroSolicitudes'
 
 const PAGE_SIZES = [20, 50, 100]
 
@@ -205,7 +206,10 @@ function EmpresaServicio({ sol }) {
 }
 
 function claseTarjetaEstado(estado) {
-  if (estado === 'por corregir' || estado === 'devuelta por recreacion' || estado === 'eliminado' || estado === 'cancelado') {
+  if (estado === 'cancelado') {
+    return 'solicitud-card solicitud-card--cancelada'
+  }
+  if (estado === 'por corregir' || estado === 'devuelta por recreacion' || estado === 'eliminado') {
     return 'solicitud-card solicitud-card--corregir'
   }
   if (estado === 'pendiente') return 'solicitud-card solicitud-card--pendiente'
@@ -444,7 +448,9 @@ export default function SolicitudesAdminView({
   const finalizadasTotal = resumen.finalizadas_total ?? resumen.por_estado?.finalizado ?? 0
   const reprogramaciones = resumen.reprogramaciones_por_aprobar ?? resumen.por_estado?.['reprogramacion por aprobar'] ?? 0
   const cancelacionesCount = resumen.cancelaciones_por_aprobar ?? resumen.por_estado?.['cancelacion por aprobar'] ?? cancelaciones.length ?? 0
+  const canceladasCount = resumen.canceladas ?? resumen.kpis?.canceladas ?? resumen.por_estado?.cancelado ?? 0
   const totalSolicitudes = resumen.total ?? 0
+  const canceladasActivo = tipoSolicitud === 'todas' && filtroEstado === 'cancelado'
 
   const kpis = [
     {
@@ -681,7 +687,7 @@ export default function SolicitudesAdminView({
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-1.5 flex-wrap" role="tablist" aria-label="Colas de solicitudes">
                 {tabs.map((tab) => {
-                  const activo = tipoSolicitud === tab.key
+                  const activo = tipoSolicitud === tab.key && !canceladasActivo
                   return (
                     <button
                       key={tab.key}
@@ -699,6 +705,14 @@ export default function SolicitudesAdminView({
                     </button>
                   )
                 })}
+                <ChipFiltroSolicitudes
+                  testId="chip-canceladas"
+                  tono="canceladas"
+                  label="Canceladas"
+                  count={canceladasCount}
+                  activo={canceladasActivo}
+                  onClick={() => aplicarEstado(canceladasActivo ? 'pendiente' : 'cancelado')}
+                />
               </div>
               <div className="flex items-center gap-2 flex-wrap shrink-0">
                 <button

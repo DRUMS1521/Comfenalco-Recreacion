@@ -38,6 +38,7 @@ import {
   detenerPropagacion,
   manejarTeclaFila,
 } from '../utils/filaClickeable'
+import ChipFiltroSolicitudes, { claseAcentoEstado } from '../components/ChipFiltroSolicitudes'
 
 const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
 const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
@@ -78,6 +79,8 @@ const LEYENDA_FILTRO = {
   reprogramaciones: 'Mostrando reprogramaciones por aprobar',
   por_corregir: 'Mostrando solicitudes por corregir',
   en_correccion: 'Mostrando solicitudes en corrección',
+  por_programar: 'Mostrando solicitudes por programar',
+  canceladas: 'Mostrando solicitudes canceladas',
 }
 
 function coincideEmpresa(solicitud, termino) {
@@ -176,7 +179,7 @@ function FilaSolicitud({ solicitud, acciones, variant = 'tabla' }) {
   if (variant === 'movil') {
     return (
       <div
-        className={`space-y-2 px-3 py-3 border-b border-[#F1F5F9] last:border-b-0 ${CLASE_TARJETA_CLICKEABLE}`}
+        className={`space-y-2 px-3 py-3 border-b border-[#F1F5F9] last:border-b-0 ${CLASE_TARJETA_CLICKEABLE} ${claseAcentoEstado(solicitud.estado)}`}
         data-testid={`gestor-fila-movil-${solicitud.id}`}
         tabIndex={0}
         aria-label={etiqueta}
@@ -194,6 +197,9 @@ function FilaSolicitud({ solicitud, acciones, variant = 'tabla' }) {
           <p className="text-sm text-[#334155] truncate">{solicitud.promotor_nombre || solicitud.user_full_name || '—'}</p>
         </div>
         <EstadoBadge estado={solicitud.estado} visible={solicitud.estado_visible} />
+        {solicitud.estado === 'cancelado' && solicitud.motivo_cancelacion && (
+          <p className="text-[11px] text-[#334155]">Motivo: {solicitud.motivo_cancelacion}</p>
+        )}
         <AccionesFila solicitud={solicitud} {...acciones} />
       </div>
     )
@@ -201,7 +207,7 @@ function FilaSolicitud({ solicitud, acciones, variant = 'tabla' }) {
 
   return (
     <tr
-      className={`border-b border-[#F1F5F9] last:border-b-0 ${CLASE_FILA_CLICKEABLE}`}
+      className={`border-b border-[#F1F5F9] last:border-b-0 ${CLASE_FILA_CLICKEABLE} ${claseAcentoEstado(solicitud.estado)}`}
       data-testid={`gestor-fila-${solicitud.id}`}
       tabIndex={0}
       aria-label={etiqueta}
@@ -218,6 +224,9 @@ function FilaSolicitud({ solicitud, acciones, variant = 'tabla' }) {
       </td>
       <td className="px-3 py-3 align-middle whitespace-nowrap">
         <EstadoBadge estado={solicitud.estado} visible={solicitud.estado_visible} />
+        {solicitud.estado === 'cancelado' && solicitud.motivo_cancelacion && (
+          <p className="text-[11px] text-[#334155] mt-1 whitespace-normal">Motivo: {solicitud.motivo_cancelacion}</p>
+        )}
       </td>
       <td className="px-4 py-3 align-middle">
         <AccionesFila solicitud={solicitud} {...acciones} />
@@ -279,6 +288,8 @@ export default function GestorComercialView({ tab }) {
     reprogramaciones: cola.reprogramaciones?.length ?? k.reprogramaciones_por_validar ?? 0,
     por_corregir: cola.devueltas_recreacion?.length ?? k.devueltas_recreacion ?? 0,
     en_correccion: cola.en_correccion?.length ?? k.en_correccion ?? 0,
+    por_programar: cola.conteos?.por_programar ?? cola.por_programar?.length ?? k.por_programar ?? lista.filter((s) => s.estado === 'pendiente').length,
+    canceladas: cola.conteos?.canceladas ?? cola.canceladas?.length ?? k.canceladas ?? lista.filter((s) => s.estado === 'cancelado').length,
   }
 
   const filas = useMemo(() => {
@@ -287,6 +298,8 @@ export default function GestorComercialView({ tab }) {
     else if (filtroKpi === 'reprogramaciones') fuente = cola.reprogramaciones || []
     else if (filtroKpi === 'por_corregir') fuente = cola.devueltas_recreacion || []
     else if (filtroKpi === 'en_correccion') fuente = cola.en_correccion || []
+    else if (filtroKpi === 'por_programar') fuente = (cola.por_programar && cola.por_programar.length) ? cola.por_programar : lista.filter((s) => s.estado === 'pendiente')
+    else if (filtroKpi === 'canceladas') fuente = (cola.canceladas && cola.canceladas.length) ? cola.canceladas : lista.filter((s) => s.estado === 'cancelado')
     const filtradas = fuente.filter((s) => coincideEmpresa(s, busqueda) && coincidePromotor(s, filtros.promotor_id))
     if (filtroKpi === 'por_validar' || !filtroKpi) {
       return agruparSolicitudesLote(filtradas, { estados: ['en validacion comercial'] })
@@ -479,6 +492,22 @@ export default function GestorComercialView({ tab }) {
             >
               Todas
             </button>
+            <ChipFiltroSolicitudes
+              testId="chip-por-programar"
+              tono="por_programar"
+              label="Por programar"
+              count={conteos.por_programar}
+              activo={filtroKpi === 'por_programar'}
+              onClick={() => setFiltroKpi((actual) => (actual === 'por_programar' ? '' : 'por_programar'))}
+            />
+            <ChipFiltroSolicitudes
+              testId="chip-canceladas"
+              tono="canceladas"
+              label="Canceladas"
+              count={conteos.canceladas}
+              activo={filtroKpi === 'canceladas'}
+              onClick={() => setFiltroKpi((actual) => (actual === 'canceladas' ? '' : 'canceladas'))}
+            />
             <div className="ml-auto inline-flex rounded-lg border border-[#E5E7EB] bg-white p-0.5" role="group" aria-label="Vista">
               <button
                 type="button"
@@ -516,7 +545,7 @@ export default function GestorComercialView({ tab }) {
           <div className="bg-white border border-[#E5E7EB] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]" data-testid="gestor-lista">
             <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b border-[#F8FAFC]">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
-                {filtroKpi ? (KPI_FILTROS.find((item) => item.id === filtroKpi)?.label || 'Filtro') : 'Todas'} · {filas.length}
+                {filtroKpi === 'canceladas' ? 'Canceladas' : filtroKpi === 'por_programar' ? 'Por programar' : filtroKpi ? (KPI_FILTROS.find((item) => item.id === filtroKpi)?.label || 'Filtro') : 'Todas'} · {filas.length}
               </p>
               <p className="text-[11px] text-[#94A3B8] hidden sm:block">
                 {filtroKpi ? LEYENDA_FILTRO[filtroKpi] : 'Solicitudes del equipo'}

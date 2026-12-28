@@ -94,6 +94,12 @@ describe('restauración de sub-vistas', () => {
     assert.equal(lista.estado, 'programado')
     assert.equal(lista.tipo, 'por_programar')
 
+    const canceladas = resolverEstadoUrl(ADMIN, 'vista=lista&estado=cancelado')
+    assert.equal(canceladas.vista, 'lista')
+    assert.equal(canceladas.estado, 'cancelado')
+    assert.equal(urlPanel(canceladas), '/dashboard?vista=lista&estado=cancelado')
+    assert.equal(resolverEstadoUrl(RECREADOR, 'vista=lista&estado=cancelado').estado, 'cancelado')
+
     const guia = resolverEstadoUrl(ADMIN, 'vista=mcp-guia&guia=cursor')
     assert.equal(guia.guia, 'cursor')
   })

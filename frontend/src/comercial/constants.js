@@ -1,6 +1,6 @@
 export const ESTADOS = {
   'en validacion comercial': { label: 'En validación comercial', corto: 'En validación', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]', chip: 'bg-[#1D4ED8] text-white', color: '#1D4ED8' },
-  pendiente: { label: 'Pendiente Recreación', corto: 'Pendiente', cls: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]', chip: 'bg-[#B45309] text-white', color: '#B45309' },
+  pendiente: { label: 'Por programar', corto: 'Por programar', cls: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]', chip: 'bg-[#D97706] text-white', color: '#D97706' },
   programado: { label: 'Programado', corto: 'Programado', cls: 'bg-[#ECFDF5] text-[#166534] border-[#BBF7D0]', chip: 'bg-[#1A6B3A] text-white', color: '#1A6B3A' },
   'por corregir': { label: 'Por corregir', corto: 'Por corregir', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]', chip: 'bg-[#B91C1C] text-white', color: '#B91C1C' },
   'devuelta por recreacion': { label: 'Por corregir', corto: 'Por corregir', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]', chip: 'bg-[#B91C1C] text-white', color: '#B91C1C' },
