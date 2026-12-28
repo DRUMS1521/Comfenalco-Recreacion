@@ -600,10 +600,11 @@ html.dark .daily-hours-bar-fill--overload { background-color: #FB7185; }
 .cronograma-semanal {
   --cronograma-row-even: #FFFFFF;
   --cronograma-row-odd: #F1F5F9;
-  --cronograma-hoy-even: #F3FBF6;
-  --cronograma-hoy-odd: #E7F3EC;
-  --cronograma-head: #F8FAFC;
-  --cronograma-head-hoy: #F0FDF4;
+  --cronograma-hoy-even: #F0FDF4;
+  --cronograma-hoy-odd: #F0FDF4;
+  --cronograma-finde: #F8FAFC;
+  --cronograma-head: #0F172A;
+  --cronograma-head-hoy: #1A6B3A;
   --cronograma-border: #CBD5E1;
   --cronograma-grid: #CBD5E1;
   --cronograma-accent-busy: #86EFAC;
@@ -678,9 +679,17 @@ html.dark .cronograma-recreador-col.border {
 }
 .cronograma-head-cell {
   background-color: var(--cronograma-head);
+  color: #FFFFFF;
 }
 .cronograma-head-cell.is-hoy {
   background-color: var(--cronograma-head-hoy);
+  color: #FFFFFF;
+}
+.cronograma-head-cell.is-finde:not(.is-hoy) {
+  background-color: #1E293B;
+}
+.cronograma-day-cell.is-finde:not(.is-hoy) {
+  background-color: var(--cronograma-finde);
 }
 .cronograma-recreador-row.is-even .cronograma-recreador-cell,
 .cronograma-recreador-row.is-even .cronograma-day-cell {
@@ -720,8 +729,9 @@ html.dark .cronograma-semanal {
   --cronograma-row-odd: #172235;
   --cronograma-hoy-even: #12241C;
   --cronograma-hoy-odd: #1A2C28;
-  --cronograma-head: #0B1120;
-  --cronograma-head-hoy: #12241C;
+  --cronograma-finde: #0B1120;
+  --cronograma-head: #0F172A;
+  --cronograma-head-hoy: #1A6B3A;
   --cronograma-border: #334155;
   --cronograma-grid: #1E293B;
   --cronograma-accent-busy: #34D399;
@@ -811,8 +821,9 @@ html.dark [data-origen="municipio"] .cal-badge-origen {
 .cal-mes {
   --cal-mes-linea: #CBD5E1;
   --cal-mes-fondo: #FFFFFF;
-  --cal-mes-head: #F8FAFC;
+  --cal-mes-head: #0F172A;
   --cal-mes-fuera: #F8FAFC;
+  --cal-mes-finde: #F8FAFC;
   --cal-mes-hoy: #F0FDF4;
   --cal-mes-hoy-borde: #1A6B3A;
   border: 1px solid var(--cal-mes-linea);
@@ -830,8 +841,16 @@ html.dark [data-origen="municipio"] .cal-badge-origen {
   padding: 0.5rem 0.25rem;
   text-align: center;
   font-size: 0.75rem;
-  font-weight: 600;
-  color: #64748B;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #FFFFFF;
+}
+.cal-mes-head-cell.is-hoy {
+  background: #1A6B3A;
+}
+.cal-mes-head-cell.is-finde:not(.is-hoy) {
+  background: #1E293B;
 }
 .cal-mes-grid {
   display: grid;
@@ -863,11 +882,14 @@ html.dark [data-origen="municipio"] .cal-badge-origen {
 .cal-mes-celda.is-fuera {
   background: var(--cal-mes-fuera);
 }
+.cal-mes-celda.is-finde:not(.is-hoy):not(.is-selected) {
+  background: var(--cal-mes-finde);
+}
 .cal-mes-celda.has-events {
-  background: #F0FDF4;
+  background: #F8FAFC;
 }
 .cal-mes-celda.has-events:hover {
-  background: #ECFDF5;
+  background: #F1F5F9;
 }
 .cal-mes-celda:not(.is-fuera):not(.has-events):not(.is-selected):hover {
   background: #F8FAFC;
@@ -902,7 +924,8 @@ html.dark [data-origen="municipio"] .cal-badge-origen {
 .cal-semana {
   --cal-mes-linea: #CBD5E1;
   --cal-mes-fondo: #FFFFFF;
-  --cal-mes-head: #F8FAFC;
+  --cal-mes-head: #0F172A;
+  --cal-mes-finde: #F8FAFC;
   --cal-mes-hoy: #F0FDF4;
   --cal-mes-hoy-borde: #1A6B3A;
   display: grid;
@@ -921,12 +944,65 @@ html.dark [data-origen="municipio"] .cal-badge-origen {
 .cal-semana-col {
   min-height: 120px;
   min-width: 0;
-  padding: 0.5rem;
+  padding: 0;
   background: var(--cal-mes-fondo);
+  display: flex;
+  flex-direction: column;
+}
+.cal-semana-col.is-finde:not(.is-hoy) {
+  background: var(--cal-mes-finde);
 }
 .cal-semana-col.is-hoy {
   background: var(--cal-mes-hoy);
   box-shadow: inset 0 0 0 2px var(--cal-mes-hoy-borde);
+}
+.cal-semana-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.5rem 0.5rem 0.45rem;
+  background: var(--cal-mes-head);
+  color: #FFFFFF;
+  text-align: left;
+}
+.cal-semana-col.is-hoy .cal-semana-head {
+  background: #1A6B3A;
+}
+.cal-semana-col.is-finde:not(.is-hoy) .cal-semana-head {
+  background: #1E293B;
+}
+.cal-semana-head-dia {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.82);
+}
+.cal-semana-head-fecha {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+.cal-semana-body {
+  padding: 0.5rem;
+  min-width: 0;
+  flex: 1;
+}
+.cal-head-count {
+  display: inline-flex;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .cal-dia-semana {
@@ -977,12 +1053,13 @@ html.dark .cal-semana,
 html.dark .cal-dia-semana {
   --cal-mes-linea: #475569;
   --cal-mes-fondo: #111827;
-  --cal-mes-head: #0B1120;
+  --cal-mes-head: #0F172A;
   --cal-mes-fuera: #0F172A;
+  --cal-mes-finde: #0B1120;
   --cal-mes-hoy: rgba(34, 197, 94, 0.12);
   --cal-mes-hoy-borde: #34D399;
 }
-html.dark .cal-mes-head-cell { color: #94A3B8; }
+html.dark .cal-mes-head-cell { color: #FFFFFF; }
 html.dark .cal-mes-celda.has-events { background: rgba(34, 197, 94, 0.12); }
 html.dark .cal-mes-celda.has-events:hover { background: rgba(34, 197, 94, 0.18); }
 html.dark .cal-mes-celda:not(.is-fuera):not(.has-events):not(.is-selected):hover {
@@ -1008,3 +1085,152 @@ html.dark .cal-dia-semana-btn.is-activo {
 }
 html.dark .cal-dia-franja + .cal-dia-franja { border-top-color: #475569; }
 html.dark .border-\[\#CBD5E1\] { border-color: #475569 !important; }
+
+/* Opción 3: tarjetas semánticas, resumen del período y franjas Mañana/Tarde. */
+.cal-tarjeta {
+  border-width: 1px;
+  border-style: solid;
+}
+.cal-tarjeta--programada {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  border-left: 4px solid #16A34A;
+  color: #1E293B;
+}
+.cal-tarjeta--sin_recreador {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  border-left: 4px solid #D97706;
+  color: #1E293B;
+}
+.cal-tarjeta--interna {
+  background: #F1F5F9;
+  border-color: #CBD5E1;
+  border-left: 4px solid #64748B;
+  color: #1E293B;
+}
+.cal-tarjeta--permiso,
+.cal-tarjeta--turismo,
+.cal-tarjeta--municipio {
+  color: #FFFFFF;
+}
+.cal-hora-programada {
+  color: #15803D;
+  font-weight: 700;
+}
+.cal-pill-sin-recreador {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: #FEF3C7;
+  color: #92400E;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  padding: 0.2rem 0.4rem;
+  white-space: nowrap;
+}
+.cal-resumen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  background: #F8FAFC;
+}
+.cal-resumen-pulso {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0F172A;
+  line-height: 1.35;
+}
+.cal-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+  font-size: 10px;
+  font-weight: 600;
+  color: #475569;
+}
+.cal-leyenda-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.cal-leyenda-punto {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.cal-franja-sep {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.15rem 0 0.1rem;
+  color: #64748B;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cal-franja-sep::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #E2E8F0;
+}
+.cal-mes-celda-count {
+  display: inline-flex;
+  min-width: 1rem;
+  height: 1rem;
+  align-items: center;
+  justify-content: center;
+  margin-left: 0.25rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: #0F172A;
+  color: #FFFFFF;
+  font-size: 9px;
+  font-weight: 700;
+}
+.cal-mes-celda.is-hoy .cal-mes-celda-count {
+  background: #1A6B3A;
+}
+
+html.dark .cal-tarjeta--programada {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: #166534;
+  color: #F8FAFC;
+}
+html.dark .cal-tarjeta--sin_recreador {
+  background: rgba(251, 191, 36, 0.16);
+  border-color: #92400E;
+  color: #F8FAFC;
+}
+html.dark .cal-tarjeta--interna {
+  background: #1E293B;
+  border-color: #475569;
+  color: #F8FAFC;
+}
+html.dark .cal-hora-programada { color: #86EFAC; }
+html.dark .cal-pill-sin-recreador {
+  background: rgba(251, 191, 36, 0.22);
+  color: #FDE68A;
+}
+html.dark .cal-resumen {
+  background: #0B1120;
+  border-color: #334155;
+}
+html.dark .cal-resumen-pulso { color: #F8FAFC; }
+html.dark .cal-leyenda { color: #94A3B8; }
+html.dark .cal-franja-sep { color: #94A3B8; }
+html.dark .cal-franja-sep::after { background: #334155; }
+html.dark .cal-semana-col.is-finde:not(.is-hoy),
+html.dark .cal-mes-celda.is-finde:not(.is-hoy):not(.is-selected) {
+  background: #0B1120;
+}

@@ -6,7 +6,9 @@ import TipoClienteBadge from './TipoClienteBadge'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
-import { TEXTO_SECUNDARIO_CALENDARIO, estiloCalendario, origenCalendario } from '../comercial/constants'
+import { TEXTO_SECUNDARIO_CALENDARIO } from '../comercial/constants'
+import { aparienciaTarjetaCalendario, clasesColumnaDia, esFinDeSemana } from './calendar/calendarioSemantico'
+import { PillSinRecreador } from './calendar/CalendarioFranjas'
 
 const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 const MESES = [
@@ -32,23 +34,24 @@ function EventChip({ evento, isAdmin, isSelected }) {
       ? `@${evento.recreador_username}`
       : null
 
-  const origen = origenCalendario(evento)
-  const estilo = isSelected ? undefined : estiloCalendario(evento)
+  const apariencia = aparienciaTarjetaCalendario(evento)
   return (
     <div
-      data-origen={origen || 'normal'}
-      className={`w-full text-left px-1 py-0.5 rounded border text-[10px] leading-tight truncate
+      data-origen={apariencia.origen || 'normal'}
+      data-cal-tipo={apariencia.tipo}
+      className={`w-full text-left px-1 py-0.5 rounded text-[10px] leading-tight truncate
       ${isSelected
         ? 'border-transparent bg-white/20 text-white'
-        : estilo ? 'text-white' : 'border-[#E2E8F0] bg-white text-[#0F172A]'}`}
-      style={estilo || undefined}
+        : apariencia.className}`}
+      style={!isSelected ? apariencia.style : undefined}
     >
       <span className="font-semibold truncate block">{empresa}</span>
       <TipoClienteBadge tipo={evento.tipo_cliente} />
+      {!isSelected && apariencia.mostrarPillSinRecreador && <PillSinRecreador />}
       {isAdmin && recreador && (
         <span
-          className={`truncate block ${isSelected ? 'text-white/80' : estilo ? '' : 'text-ink-500'}`}
-          style={!isSelected && estilo ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
+          className={`truncate block ${isSelected ? 'text-white/80' : apariencia.textoClaro ? '' : 'text-ink-500'}`}
+          style={!isSelected && apariencia.textoClaro ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
         >
           {recreador}
         </span>
@@ -165,20 +168,38 @@ export default function CalendarView({ isAdmin = false, onVerDetalle, fecha, onF
       {/* Grilla mensual con líneas entre todos los días */}
       <div className="cal-mes" data-testid="calendario-mes">
         <div className="cal-mes-head">
-          {DIAS.map((d) => (
-            <div key={d} className="cal-mes-head-cell">
-              {d}
-            </div>
-          ))}
+          {DIAS.map((d, idx) => {
+            const mesActual = today.getMonth() === current.month && today.getFullYear() === current.year
+            const cuenta = Object.entries(eventsByDay).reduce((n, [day, events]) => {
+              const fecha = new Date(current.year, current.month, Number(day))
+              return fecha.getDay() === idx ? n + events.length : n
+            }, 0)
+            return (
+              <div
+                key={d}
+                className={`cal-mes-head-cell ${clasesColumnaDia({
+                  esHoy: mesActual && idx === today.getDay(),
+                  esFinde: idx === 0 || idx === 6,
+                })}`}
+              >
+                <span className="inline-flex items-center justify-center gap-1">
+                  {d}
+                  {cuenta > 0 && <span className="cal-head-count">{cuenta}</span>}
+                </span>
+              </div>
+            )
+          })}
         </div>
 
         <div className="cal-mes-grid">
           {cells.map((celda) => {
             if (celda.tipo === 'fuera') {
+              const idx = cells.indexOf(celda)
+              const finde = idx % 7 === 0 || idx % 7 === 6
               return (
                 <div
                   key={celda.key}
-                  className="cal-mes-celda is-fuera"
+                  className={`cal-mes-celda is-fuera ${finde ? 'is-finde' : ''}`}
                   data-testid="calendario-mes-fuera"
                   aria-hidden="true"
                 >
@@ -191,6 +212,7 @@ export default function CalendarView({ isAdmin = false, onVerDetalle, fecha, onF
             const events = eventsByDay[day] || []
             const hasEvents = events.length > 0
             const isSelected = selected === day
+            const fechaDia = new Date(current.year, current.month, day)
             const MAX_VISIBLE = isAdmin ? 2 : 2
             const visibleEvents = events.slice(0, MAX_VISIBLE)
             const extra = events.length - MAX_VISIBLE
@@ -203,11 +225,14 @@ export default function CalendarView({ isAdmin = false, onVerDetalle, fecha, onF
                 data-testid="calendario-mes-dia"
                 data-day={day}
                 className={`cal-mes-celda ${isToday(day) ? 'is-hoy' : ''} ${
+                  esFinDeSemana(fechaDia) ? 'is-finde' : ''
+                } ${
                   isSelected ? 'is-selected' : hasEvents ? 'has-events' : ''
                 }`}
               >
                 <span className="cal-mes-celda-num">
                   {day}
+                  {hasEvents && <span className="cal-mes-celda-count">{events.length}</span>}
                 </span>
 
                 {visibleEvents.map((ev) => (
