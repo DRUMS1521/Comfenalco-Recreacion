@@ -9,9 +9,17 @@ from tests.conftest import SOLICITUD, _user, login
 
 
 SENSIBLES = (
-    "nit", "direccion", "municipio", "persona_contacto", "celular",
-    "observacion", "sucursales", "latitud", "longitud",
+    "nit", "persona_contacto", "celular",
+    "observacion", "sucursales",
 )
+CAMPOS_CATALOGO = {
+    "id", "nombre", "tiene_contacto",
+    "municipio", "direccion", "latitud", "longitud", "tiene_ubicacion",
+}
+CAMPOS_SEDE_CATALOGO = {
+    "id", "activa", "etiqueta", "tiene_contacto",
+    "municipio", "direccion", "latitud", "longitud", "tiene_ubicacion",
+}
 
 
 def _auth(token: str) -> dict:
@@ -70,8 +78,9 @@ def test_roles_comerciales_solo_ven_catalogo_minimo(client, mundo, db):
         assert catalogo.status_code == 200, catalogo.text
         assert catalogo.json()
         for item in catalogo.json():
-            assert set(item.keys()) == {"id", "nombre", "tiene_contacto"}
+            assert set(item.keys()) == CAMPOS_CATALOGO
             assert isinstance(item["tiene_contacto"], bool)
+            assert isinstance(item["tiene_ubicacion"], bool)
             for campo in SENSIBLES:
                 assert campo not in item
     assert cotiz.is_cotizador
@@ -80,15 +89,17 @@ def test_roles_comerciales_solo_ven_catalogo_minimo(client, mundo, db):
     sedes = client.get(f"/empresas/catalogo/{empresa['id']}/sedes", headers=hp)
     assert sedes.status_code == 200, sedes.text
     cuerpo = sedes.json()
-    assert set(cuerpo.keys()) == {"id", "nombre", "tiene_contacto", "sucursales"}
+    assert set(cuerpo.keys()) == CAMPOS_CATALOGO | {"sucursales"}
     assert isinstance(cuerpo["tiene_contacto"], bool)
+    assert isinstance(cuerpo["tiene_ubicacion"], bool)
     for campo in SENSIBLES:
         if campo != "sucursales":
             assert campo not in cuerpo
     for sede in cuerpo["sucursales"]:
-        assert set(sede.keys()) <= {"id", "activa", "etiqueta", "tiene_contacto"}
+        assert set(sede.keys()) <= CAMPOS_SEDE_CATALOGO
         assert isinstance(sede.get("tiene_contacto"), bool)
-        for campo in ("direccion", "celular", "persona_contacto", "municipio"):
+        assert isinstance(sede.get("tiene_ubicacion"), bool)
+        for campo in ("celular", "persona_contacto"):
             assert campo not in sede
 
 

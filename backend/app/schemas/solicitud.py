@@ -42,8 +42,8 @@ class SolicitudCampos(BaseModel):
     fecha_evento: str
     hora_inicio: str
     hora_fin: str
-    ciudad: str
-    direccion: str
+    ciudad: str = ""
+    direccion: str = ""
     cantidad_recreadores: int
     cantidad_personas: int
     tipo_publico: str
@@ -98,7 +98,7 @@ class SolicitudCampos(BaseModel):
         return texto or None
 
     @validator(
-        "fecha_evento", "hora_inicio", "hora_fin", "ciudad", "direccion",
+        "fecha_evento", "hora_inicio", "hora_fin",
         "tipo_publico", "tipo_servicio",
     )
     def campo_obligatorio(cls, v):
@@ -106,7 +106,7 @@ class SolicitudCampos(BaseModel):
             raise ValueError("Campo obligatorio")
         return str(v).strip()
 
-    @validator("contacto", "telefono_email", pre=True, always=True)
+    @validator("ciudad", "direccion", "contacto", "telefono_email", pre=True, always=True)
     def contacto_texto(cls, v):
         if v is None:
             return ""
@@ -166,6 +166,10 @@ class SolicitudCampos(BaseModel):
         puede_autocompletar = tipo == "empresarial" and values.get("empresa_id")
         if puede_autocompletar:
             return values
+        if not values.get("ciudad"):
+            raise ValueError("Falta el municipio")
+        if not values.get("direccion"):
+            raise ValueError("Falta la dirección")
         if not values.get("contacto"):
             raise ValueError("Falta la persona de contacto")
         if not values.get("telefono_email"):

@@ -40,7 +40,7 @@ from app.services.comercial_service import (
 from app.services.horas_utils import calc_hours_recreador, rango_semana
 from app.services.solicitud_service import (
     ConflictoHorarioError,
-    completar_contacto_solicitud,
+    completar_datos_solicitud,
     conflictos_horario_recreadores,
     update_solicitud_estado,
 )
@@ -226,7 +226,7 @@ def crear_lote(db: Session, data: SolicitudMasivaCreate, user: User) -> LoteResp
     from app.services.empresa_service import validar_sede_solicitud
 
     validar_sede_solicitud(db, data.empresa_id, data.sucursal_id, exigir_activa=True)
-    data = completar_contacto_solicitud(db, data)
+    data = completar_datos_solicitud(db, data)
 
     fechas_ordenadas = sorted(data.fechas, key=lambda item: item.fecha)
     lote = LoteSolicitud(

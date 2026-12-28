@@ -150,6 +150,49 @@ def test_contacto_automatico_en_lote_sin_pii_catalogo_promotor(client, mundo, db
     hija = db.query(Solicitud).filter(Solicitud.lote_id == lote["id"]).first()
     assert hija.contacto == "Carlos Ruiz"
     assert hija.telefono_email == "3109876543"
+    assert hija.ciudad == "Ibagué"
+    assert hija.direccion == "Calle 60 # 8-15"
+    assert lote["municipio"] == "Ibagué"
+    assert lote["direccion"] == "Calle 60 # 8-15"
+
+
+def test_lote_override_ubicacion_no_muta_empresa(client, mundo, db):
+    empresa, sucursal = _crear_empresa(client, db, con_sucursal=True)
+    payload = _payload(
+        empresa,
+        sucursal,
+        ciudad="Espinal",
+        direccion="Cancha municipal",
+        contacto="Contacto Lote",
+        telefono_email="3005556677",
+    )
+    payload.pop("fecha_evento", None)
+    payload["fechas"] = [{"fecha": f} for f in _fechas_habiles(2)]
+    r = client.post("/solicitudes/masiva", json=payload, headers=login(client, "admin"))
+    assert r.status_code == 201, r.text
+    lote = r.json()
+    assert lote["municipio"] == "Espinal"
+    assert lote["direccion"] == "Cancha municipal"
+    db.refresh(empresa)
+    db.refresh(sucursal)
+    assert empresa.direccion == "Cra 5 # 12-40"
+    assert sucursal.direccion == "Calle 60 # 8-15"
+
+
+def test_lote_sin_direccion_en_bd_devuelve_error(client, mundo, db):
+    empresa, _ = _crear_empresa(client, db)
+    empresa.direccion = None
+    db.commit()
+    payload = _payload(empresa)
+    payload.pop("fecha_evento", None)
+    payload["fechas"] = [{"fecha": f} for f in _fechas_habiles(2)]
+    r = client.post("/solicitudes/masiva", json=payload, headers=login(client, "admin"))
+    assert r.status_code in (400, 422), r.text
+    detalle = r.json().get("detail")
+    texto = detalle if isinstance(detalle, str) else " ".join(
+        item.get("msg") or "" for item in (detalle or [])
+    )
+    assert "direcci" in texto.lower()
 
 
 def test_gestor_aprueba_lote_con_exclusion(client, mundo):

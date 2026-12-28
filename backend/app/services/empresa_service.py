@@ -14,6 +14,11 @@ def tiene_contacto_registrado(persona_contacto: Optional[str], celular: Optional
     return bool((persona_contacto or "").strip() and (celular or "").strip())
 
 
+def tiene_ubicacion_registrada(municipio: Optional[str], direccion: Optional[str]) -> bool:
+    """True si hay municipio y dirección de sede, sin datos de contacto."""
+    return bool((municipio or "").strip() and (direccion or "").strip())
+
+
 def empresa_to_response(empresa: Empresa) -> EmpresaResponse:
     sucursales = [SucursalResponse.model_validate(s) for s in (empresa.sucursales or [])]
     data = EmpresaResponse.model_validate(empresa)

@@ -266,7 +266,7 @@ export default function SolicitudMasivaPanel({
                       <X className="w-4 h-4" />
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="flex min-w-0 flex-col gap-1.5" data-testid={`masiva-horas-${item.fecha}`}>
                     <TimePicker value={item.hora_inicio || horaInicio} onChange={(v) => actualizarHora(item.fecha, 'hora_inicio', v)} />
                     <TimePicker value={item.hora_fin || horaFin} onChange={(v) => actualizarHora(item.fecha, 'hora_fin', v)} />
                   </div>

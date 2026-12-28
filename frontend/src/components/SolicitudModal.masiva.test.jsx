@@ -50,6 +50,49 @@ describe('SolicitudModal — varias fechas', () => {
     expect(screen.getByRole('button', { name: 'Cancelar' }).className).toMatch(/DC2626|btn-cancel/)
   })
 
+  it('en varias fechas muestra la tarjeta resumen de empresa y sucursal', async () => {
+    const user = userEvent.setup()
+    api.get.mockImplementation((url) => {
+      if (url === '/empresas/' || String(url).startsWith('/empresas')) {
+        return Promise.resolve({
+          data: [{
+            id: 11,
+            nombre: 'Hotel Estelar Altamira',
+            nit: '830.045.678-9',
+            municipio: 'Ibagué',
+            direccion: 'Cra 5 # 12-40',
+            persona_contacto: 'María López',
+            celular: '3001234567',
+            sucursales: [{
+              id: 21,
+              activa: true,
+              municipio: 'Espinal',
+              direccion: 'Calle 60 # 8-15',
+              persona_contacto: 'Carlos Ruiz',
+              celular: '3109876543',
+            }],
+            sucursales_activas_count: 1,
+          }],
+        })
+      }
+      return Promise.resolve({ data: [] })
+    })
+    render(<SolicitudModal onClose={vi.fn()} onSuccess={vi.fn()} />)
+    const input = screen.getByPlaceholderText(/Buscar empresa/)
+    await user.click(input)
+    await user.click(await screen.findByRole('button', { name: /Hotel Estelar Altamira/ }))
+    await user.selectOptions(document.querySelector('select[name="sede"]'), '21')
+    await user.click(screen.getByTestId('modo-fechas-varias'))
+
+    const resumen = await screen.findByTestId('datos-empresa-resumen')
+    expect(resumen).toHaveTextContent('Espinal')
+    expect(resumen).toHaveTextContent('Calle 60 # 8-15')
+    expect(resumen).toHaveTextContent('Carlos Ruiz')
+    expect(screen.queryByPlaceholderText('Ej: Ibagué')).toBeNull()
+    expect(screen.queryByPlaceholderText('Nombre completo')).toBeNull()
+    expect(screen.getByTestId('panel-varias-fechas')).toBeInTheDocument()
+  })
+
   it('genera fechas omitiendo festivos y permite marcar el calendario', async () => {
     const user = userEvent.setup()
     render(<SolicitudModal onClose={vi.fn()} onSuccess={vi.fn()} />)
