@@ -88,10 +88,26 @@ def es_recreador(user: Optional[User]) -> bool:
 
 
 def puede_ver_empresas_sensibles(user: Optional[User]) -> bool:
-    """Panel completo de empresas: Recreación (admin/super admin) y Jefe de Mercadeo."""
+    """Panel 360° de empresas: Recreación, Jefe de Mercadeo y Gestor Comercial.
+
+    El Gestor consulta el catálogo y el detalle de las empresas con las que
+    trabaja su equipo. El Promotor y Cotizaciones siguen en el catálogo mínimo.
+    """
     if not user:
         return False
-    return bool(user.is_admin or user.is_super_admin or es_jefe_mercadeo(user))
+    return bool(
+        user.is_admin
+        or user.is_super_admin
+        or es_jefe_mercadeo(user)
+        or es_gestor_comercial(user)
+    )
+
+
+def puede_gestionar_empresas(user: Optional[User]) -> bool:
+    """Alta y edición de empresas y sucursales. Eliminar sigue siendo de Recreación."""
+    if not user:
+        return False
+    return bool(user.is_admin or es_jefe_mercadeo(user) or es_gestor_comercial(user))
 
 
 def puede_ver_catalogo_empresas(user: Optional[User]) -> bool:

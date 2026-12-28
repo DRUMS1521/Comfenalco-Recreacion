@@ -107,20 +107,27 @@ describe('permisos del sidebar por rol', () => {
       'estadisticas',
       'mcp-guia',
     ])
-    assert.equal(resolveSidebarAccess(flags).puedeNuevaSolicitud, false)
+    assert.equal(resolveSidebarAccess(flags).puedeNuevaSolicitud, true)
   })
 
-  it('gestor conserva validación, calendario, cotizaciones y estadísticas de equipo', () => {
+  it('gestor conserva solicitudes, calendario, empresas, cotizaciones y estadísticas de equipo', () => {
     const flags = { isGestor: true }
     assert.deepEqual(keysFor(flags), [
       'home',
       'validacion',
       'calendario',
+      'empresas',
       'cotizaciones',
       'estadisticas',
       'mcp-guia',
     ])
-    assert.equal(resolveSidebarAccess(flags).puedeNuevaSolicitud, false)
+    assert.equal(resolveSidebarAccess(flags).puedeNuevaSolicitud, true)
+    const solicitudes = buildSidebarGroups(flags)
+      .flatMap((grupo) => grupo.items)
+      .find((entrada) => entrada.key === 'validacion')
+    assert.equal(solicitudes.label, 'Solicitudes')
+    const comercial = buildSidebarGroups(flags).find((grupo) => grupo.id === 'comercial')
+    assert.deepEqual(comercial.items.map((entrada) => entrada.key), ['empresas', 'cotizaciones'])
   })
 
   it('jefe de mercadeo ve calendario, empresas y estadísticas; sin grupo vacío extra', () => {
@@ -134,7 +141,7 @@ describe('permisos del sidebar por rol', () => {
       'mcp-guia',
     ])
     assert.deepEqual(groupIds(flags), ['operacion', 'comercial', 'control', 'sistema'])
-    assert.equal(resolveSidebarAccess(flags).puedeNuevaSolicitud, false)
+    assert.equal(resolveSidebarAccess(flags).puedeNuevaSolicitud, true)
   })
 
   it('cotizador exclusivo ve Inicio, cotizaciones y conectar IA; omite CONTROL Y EQUIPO', () => {

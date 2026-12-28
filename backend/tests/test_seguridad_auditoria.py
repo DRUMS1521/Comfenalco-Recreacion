@@ -60,7 +60,7 @@ def test_roles_comerciales_solo_ven_catalogo_minimo(client, mundo, db):
         db, username="cotiz1", email="cotiz@t.com", full_name="Andrea",
         cargo="Persona de Cotizaciones", is_cotizador=True,
     )
-    for username in ("promo1", "gestor1", "cotiz1"):
+    for username in ("promo1", "cotiz1"):
         h = login(client, username)
         sensible = client.get("/empresas/", headers=h)
         assert sensible.status_code == 403, username
@@ -90,7 +90,7 @@ def test_roles_comerciales_solo_ven_catalogo_minimo(client, mundo, db):
 
 
 def test_panel_empresas_sigue_disponible_para_roles_autorizados(client, mundo):
-    for username in ("admin", "superadmin", "jefe"):
+    for username in ("admin", "superadmin", "jefe", "gestor1"):
         h = login(client, username)
         r = client.get("/empresas/", headers=h)
         assert r.status_code == 200, (username, r.text)

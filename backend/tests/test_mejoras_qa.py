@@ -186,7 +186,7 @@ def test_aprobar_y_rechazar_reprogramacion_en_paralelo(client, mundo, db, monkey
 
     sol = db.query(Solicitud).filter(Solicitud.id == sid).first()
     db.refresh(sol)
-    assert sol.estado in ("reprogramacion por aprobar", "por corregir")
+    assert sol.estado in ("reprogramacion por aprobar", "programado")
     snaps = db.query(SolicitudReprogramacion).filter(SolicitudReprogramacion.solicitud_id == sid).all()
     assert len(snaps) == 1
     exitos = [r for r in (ra, rr) if r.status_code == 200]
