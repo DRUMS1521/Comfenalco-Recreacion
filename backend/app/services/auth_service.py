@@ -5,6 +5,7 @@ from app.models.user import User
 from app.core.security import verify_password, create_access_token, decode_token
 from app.schemas.auth import TokenResponse
 from app.core.database import get_db
+from app.core.roles import es_solicitante_area
 
 security = HTTPBearer()
 
@@ -36,6 +37,7 @@ def emitir_token_usuario(user: User) -> TokenResponse:
         is_cotizador=user.is_cotizador,
         is_gestor=bool(getattr(user, "is_gestor", False)) or user.cargo == "Gestor Comercial",
         is_jefe_mercadeo=bool(getattr(user, "is_jefe_mercadeo", False)) or user.cargo == "Jefe de Mercadeo",
+        is_solicitante_area=es_solicitante_area(user),
         gestor_id=getattr(user, "gestor_id", None),
         cargo=user.cargo,
     )

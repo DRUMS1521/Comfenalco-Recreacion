@@ -16,8 +16,12 @@ export function resolveSidebarAccess({
   isGestor = false,
   isJefeMercadeo = false,
   isCotizador = false,
+  isSolicitanteArea = false,
+  isCotizacionesRecreacion = false,
 } = {}) {
-  const puedeCotizar = Boolean(isAdmin || isPromotor || isGestor || isCotizador)
+  const puedeCotizar = Boolean(
+    isAdmin || isPromotor || isGestor || isCotizador || isCotizacionesRecreacion,
+  )
   const soloCotizaciones = Boolean(
     isCotizador && !isAdmin && !isPromotor && !isRecreador && !isGestor && !isJefeMercadeo,
   )
@@ -39,6 +43,8 @@ export function buildSidebarGroups(flags = {}, badgeCount = 0) {
     isGestor = false,
     isJefeMercadeo = false,
     isSuperAdmin = false,
+    isSolicitanteArea = false,
+    isCotizacionesRecreacion = false,
   } = flags
 
   const { puedeCotizar, soloCotizaciones } = resolveSidebarAccess(flags)
@@ -83,6 +89,14 @@ export function buildSidebarGroups(flags = {}, badgeCount = 0) {
     ]
     comercial = puedeCotizar ? [item('cotizaciones', 'Cotizaciones')] : []
     control = [item('estadisticas', 'Estadísticas')]
+    sistema = [item('mcp-guia', 'Conectar mi IA')]
+  } else if (isSolicitanteArea) {
+    operacion = [
+      inicio,
+      item('lista', 'Solicitudes'),
+      item('calendario', 'Calendario'),
+    ]
+    comercial = isCotizacionesRecreacion ? [item('cotizaciones', 'Cotizaciones')] : []
     sistema = [item('mcp-guia', 'Conectar mi IA')]
   } else {
     operacion = [

@@ -18,7 +18,7 @@ BOGOTA = ZoneInfo("America/Bogota")
 
 @pytest.fixture(autouse=True)
 def ventana_cancelacion_abierta(monkeypatch):
-    """Las cancelaciones de programado exigen jornada; estos avisos corren en ventana abierta."""
+    """Cancelar programado exige jornada; estos casos corren con la ventana abierta."""
     fecha = date.fromisoformat(FECHA_EVENTO)
     fijo = datetime.combine(dia_habil_anterior(fecha, 5), time(10, 0), tzinfo=BOGOTA)
 

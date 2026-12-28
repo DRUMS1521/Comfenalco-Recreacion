@@ -374,7 +374,8 @@ def eliminar_cotizacion(db: Session, cot: Cotizacion) -> None:
 def _scope(db: Session, user: User):
     q = db.query(Cotizacion)
     # El rol de cotizaciones y los administradores ven todas; un promotor, las suyas.
-    if user.is_admin or getattr(user, "is_cotizador", False):
+    from app.core.roles import puede_operar_cotizaciones_internas
+    if puede_operar_cotizaciones_internas(user):
         return q
     return q.filter(Cotizacion.creado_por_id == user.id)
 

@@ -127,6 +127,7 @@ def _user(db, **kwargs) -> User:
         is_cotizador=False,
         is_gestor=False,
         is_jefe_mercadeo=False,
+        is_solicitante_area=False,
     )
     defaults.update(kwargs)
     user = User(**defaults)

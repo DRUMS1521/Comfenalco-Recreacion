@@ -15,8 +15,21 @@ CARGO_PROMOTOR = "Promotor Comercial"
 CARGO_GESTOR = "Gestor Comercial"
 CARGO_JEFE_MERCADEO = "Jefe de Mercadeo"
 CARGO_COTIZADOR = "Persona de Cotizaciones"
+CARGO_COORDINADOR_DEPORTES = "Coordinador de Deportes"
+CARGO_TURISMO = "Turismo"
+CARGO_COTIZACIONES_RECREACION = "Cotizaciones Recreación"
+CARGO_ESCUELAS_DEPORTIVAS = "Escuelas Deportivas"
 
 CARGOS_COMERCIALES = {CARGO_JEFE_MERCADEO, CARGO_GESTOR, CARGO_PROMOTOR}
+
+# Capacidad genérica: sumar un área nueva solo agrega el cargo aquí.
+# No hace falta una columna booleana por cargo.
+CARGOS_SOLICITANTES_AREA = {
+    CARGO_COORDINADOR_DEPORTES,
+    CARGO_TURISMO,
+    CARGO_COTIZACIONES_RECREACION,
+    CARGO_ESCUELAS_DEPORTIVAS,
+}
 
 
 def es_jefe_mercadeo(user: Optional[User]) -> bool:
@@ -43,6 +56,47 @@ def es_rol_comercial(user: Optional[User]) -> bool:
     return es_jefe_mercadeo(user) or es_gestor_comercial(user) or es_promotor_comercial(user)
 
 
+def _cargo_limpio(user: Optional[User]) -> str:
+    if not user:
+        return ""
+    return (user.cargo or "").strip()
+
+
+def es_solicitante_area(user: Optional[User]) -> bool:
+    """Solicitante de Área: radica directo a Recreación y solo ve lo propio.
+
+    El flag `is_solicitante_area` cubre cargos futuros. El conjunto
+    `CARGOS_SOLICITANTES_AREA` cubre filas aún no migradas.
+    """
+    if not user:
+        return False
+    if user.is_admin or user.is_super_admin:
+        return False
+    if es_rol_comercial(user) or bool(user.is_recreador) or bool(user.is_cotizador):
+        return False
+    if bool(getattr(user, "is_solicitante_area", False)):
+        return True
+    return _cargo_limpio(user) in CARGOS_SOLICITANTES_AREA
+
+
+def es_cotizaciones_recreacion(user: Optional[User]) -> bool:
+    if not es_solicitante_area(user):
+        return False
+    return _cargo_limpio(user) == CARGO_COTIZACIONES_RECREACION
+
+
+def puede_operar_cotizaciones_internas(user: Optional[User]) -> bool:
+    """Catálogo, P&G y bandeja completa de cotizaciones."""
+    if not user:
+        return False
+    return bool(
+        user.is_admin
+        or user.is_super_admin
+        or user.is_cotizador
+        or es_cotizaciones_recreacion(user)
+    )
+
+
 def etiqueta_rol_usuario(user: Optional[User]) -> Optional[str]:
     """Cargo visible para bitácoras. Prioriza `cargo` y cae al flag de rol."""
     if not user:
@@ -60,6 +114,8 @@ def etiqueta_rol_usuario(user: Optional[User]) -> Optional[str]:
         return CARGO_GESTOR
     if bool(getattr(user, "is_cotizador", False)):
         return CARGO_COTIZADOR
+    if es_solicitante_area(user):
+        return _cargo_limpio(user) or "Solicitante de Área"
     if es_promotor_comercial(user):
         return CARGO_PROMOTOR
     if user.is_recreador:
@@ -138,6 +194,7 @@ def puede_ver_catalogo_empresas(user: Optional[User]) -> bool:
         or es_gestor_comercial(user)
         or es_promotor_comercial(user)
         or es_rol_comercial(user)
+        or es_solicitante_area(user)
     )
 
 
@@ -150,4 +207,5 @@ def puede_cotizar_usuario(user: Optional[User]) -> bool:
         or user.is_cotizador
         or es_gestor_comercial(user)
         or es_jefe_mercadeo(user)
+        or es_cotizaciones_recreacion(user)
     )

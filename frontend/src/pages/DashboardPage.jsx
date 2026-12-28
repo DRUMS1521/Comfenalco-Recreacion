@@ -8,7 +8,7 @@ import { SkeletonList } from '../components/ui/Skeleton'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import { formatHora } from '../utils/timeFormat'
-import { puedeReprogramarSolicitud, rechazoReprogramacionPendiente } from '../comercial/constants'
+import { puedeCancelarSolicitud, puedeReprogramarSolicitud, rechazoReprogramacionPendiente } from '../comercial/constants'
 import { MotivoModal } from '../comercial/ui'
 import AlertBanner from '../components/ui/AlertBanner'
 import LazyFallback from '../components/ui/LazyFallback'
@@ -22,6 +22,8 @@ import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 import TipoClienteBadge from '../components/TipoClienteBadge'
 import EnlaceExternoBadge from '../components/EnlaceExternoBadge'
 import { nombreVisibleSolicitud } from '../utils/tipoCliente'
+import ChipFiltroSolicitudes from '../components/ChipFiltroSolicitudes'
+import { esCotizacionesRecreacion, esSolicitanteArea, puedeVerCotizaciones } from '../utils/roles'
 
 // Diferidas: no hacen falta en /login ni en el primer paint del panel.
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
@@ -43,6 +45,7 @@ const WelcomeModal = lazy(() => import('../components/WelcomeModal'))
 const ReprogramarModal = lazy(() => import('../comercial/ReprogramarModal'))
 const ReprogramacionReviewModal = lazy(() => import('../comercial/ReprogramacionReviewModal'))
 const CancelacionReviewModal = lazy(() => import('../comercial/CancelacionReviewModal'))
+const CancelarModal = lazy(() => import('../comercial/CancelarModal'))
 const HomeDashboard = lazy(() => import('../components/HomeDashboard'))
 const HistorialSolicitudesView = lazy(() => import('../components/HistorialSolicitudesView'))
 
@@ -94,6 +97,8 @@ function SolicitudCard({ sol, isAdmin, onVerDetalle, onCambiarEstado, onFinaliza
           sol.estado === 'por corregir' ? 'bg-orange-400' :
           sol.estado === 'finalizado'   ? 'bg-emerald-500' :
           sol.estado === 'reprogramacion por aprobar' ? 'bg-[#16A34A]' :
+          sol.estado === 'cancelado' ? 'bg-[#475569]' :
+          sol.estado === 'pendiente' ? 'bg-[#D97706]' :
           'bg-red-300'
         }`} />
         <div className="flex-1 min-w-0">
@@ -103,6 +108,9 @@ function SolicitudCard({ sol, isAdmin, onVerDetalle, onCambiarEstado, onFinaliza
             <EnlaceExternoBadge solicitud={sol} />
             <EstadoBadge estado={sol.estado} />
           </div>
+          {sol.estado === 'cancelado' && sol.motivo_cancelacion && (
+            <p className="text-[11px] text-[#334155] mt-1">Motivo: {sol.motivo_cancelacion}</p>
+          )}
           <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1">
             <span className="text-ink-500 text-xs flex items-center gap-1">
               <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -196,12 +204,16 @@ export default function DashboardPage() {
   const [cancelaciones, setCancelaciones] = useState([])
   const [revisionCancel, setRevisionCancel] = useState(null)
   const [rechazoCancel, setRechazoCancel] = useState(null)
+  const [cancelarTarget, setCancelarTarget] = useState(null)
 
   const isRecreador = user?.is_recreador
   const isAdmin = user?.is_admin
   const isPromotor = user?.is_promotor
   const isSuperAdmin = user?.is_super_admin
   const isCotizador = user?.is_cotizador
+  const isSolicitanteArea = esSolicitanteArea(user)
+  const isCotizacionesRecreacion = esCotizacionesRecreacion(user)
+  const usaListadoSolicitudes = isAdmin || isSolicitanteArea
 
   // Fecha de hoy estable durante la sesión (evita recrear los callbacks en cada render)
   const hoy = useMemo(() => toYMD(new Date()), [])
@@ -277,15 +289,16 @@ export default function DashboardPage() {
   const fetchListaCompleta = useCallback(async (force = false) => {
     if (!force && solicitudes.length) return
     try {
-      const { data } = await api.get('/solicitudes/', {
-        params: { incluir_administrativo: incluirAdmin, limit: 2000 },
-      })
+      const params = { incluir_administrativo: incluirAdmin, limit: 2000 }
+      if (isRecreador && filtroEstado === 'cancelado') params.estado = 'cancelado'
+      else if (isRecreador && filtroEstado == null) params.estado = 'todas'
+      const { data } = await api.get('/solicitudes/', { params })
       setSolicitudes(data)
       setErrorCarga(null)
     } catch (e) {
       setErrorCarga(getErrorMessage(e, 'No se pudieron cargar las solicitudes'))
     }
-  }, [solicitudes.length, incluirAdmin])
+  }, [solicitudes.length, incluirAdmin, isRecreador, filtroEstado])
 
   const fetchReprogramaciones = useCallback(async () => {
     if (!isAdmin) return
@@ -325,13 +338,13 @@ export default function DashboardPage() {
 
   /** Recarga lo que el usuario está viendo ahora mismo. */
   const refrescar = useCallback(async () => {
-    if (isAdmin) {
+    if (usaListadoSolicitudes) {
       await Promise.all([fetchPagina(), fetchResumen(), fetchReprogramaciones(), fetchCancelaciones()])
       fetchEventosHoy()
     } else {
       await fetchListaCompleta(true)
     }
-  }, [isAdmin, fetchPagina, fetchResumen, fetchEventosHoy, fetchListaCompleta, fetchReprogramaciones, fetchCancelaciones])
+  }, [usaListadoSolicitudes, fetchPagina, fetchResumen, fetchEventosHoy, fetchListaCompleta, fetchReprogramaciones, fetchCancelaciones])
 
   useEffect(() => { fetchResumen() }, [fetchResumen])
   useEffect(() => { fetchReprogramaciones() }, [fetchReprogramaciones])
@@ -340,15 +353,15 @@ export default function DashboardPage() {
   // El admin pagina en el servidor; el resto de roles usan su lista completa
   // (los recreadores solo ven sus asignaciones, un conjunto pequeño).
   useEffect(() => {
-    if (isAdmin) {
+    if (usaListadoSolicitudes) {
       fetchPagina()
     } else {
       // El resto de roles usan su lista completa: al terminar se apaga el spinner
-      fetchListaCompleta()
+      fetchListaCompleta(true)
         .catch(() => {})
         .finally(() => setLoading(false))
     }
-  }, [isAdmin, fetchPagina, fetchListaCompleta])
+  }, [usaListadoSolicitudes, fetchPagina, fetchListaCompleta, filtroEstado])
 
   useEffect(() => { if (tab === 'lista') fetchEventosHoy() }, [tab, fetchEventosHoy])
 
@@ -528,7 +541,7 @@ export default function DashboardPage() {
     )
   }
 
-  const vistaSolicitudesAdmin = tab === 'lista' && isAdmin
+  const vistaSolicitudesAdmin = tab === 'lista' && usaListadoSolicitudes
   const vistaHome = tab === 'home'
 
   return (
@@ -541,6 +554,8 @@ export default function DashboardPage() {
         isPromotor={isPromotor}
         isSuperAdmin={isSuperAdmin}
         isCotizador={isCotizador}
+        isSolicitanteArea={isSolicitanteArea}
+        isCotizacionesRecreacion={isCotizacionesRecreacion}
         badgeCount={isAdmin ? conteo('programado') : solicitudes.filter((s) => s.estado === 'programado').length}
         onNuevaSolicitud={() => setShowSolicitudModal(true)}
       />
@@ -624,9 +639,11 @@ export default function DashboardPage() {
               onRefresh={refrescar}
               onNuevaSolicitud={() => setShowSolicitudModal(true)}
               puedeCrearSolicitud={!isRecreador && !isPromotor}
+              modoSolicitante={isSolicitanteArea}
               onVerDetalle={setDetailTarget}
-              onCambiarEstado={setEstadoTarget}
+              onCambiarEstado={isAdmin ? setEstadoTarget : undefined}
               onReprogramar={setReprogramarTarget}
+              onSolicitarCancelacion={isSolicitanteArea ? setCancelarTarget : undefined}
               onRevisarReprog={setRevisionReprog}
               onRechazarReprog={setRechazoReprog}
               cancelaciones={cancelaciones}
@@ -680,9 +697,84 @@ export default function DashboardPage() {
                     {errorCarga}
                   </AlertBanner>
                 )}
+                {isRecreador && (
+                  <div className="flex flex-wrap items-center gap-2" data-testid="recreador-filtros-solicitudes">
+                    <ChipFiltroSolicitudes
+                      testId="chip-activas"
+                      tono="neutro"
+                      label="Activas"
+                      count={resumen.programadas ?? solicitudes.filter((s) => s.estado !== 'cancelado').length}
+                      activo={filtroEstado !== 'cancelado' && filtroEstado != null}
+                      onClick={() => aplicarEstado('pendiente')}
+                    />
+                    <ChipFiltroSolicitudes
+                      testId="chip-todas"
+                      tono="neutro"
+                      label="Todas"
+                      count={resumen.total ?? solicitudes.length}
+                      activo={filtroEstado == null}
+                      onClick={() => aplicarEstado(filtroEstado == null ? 'pendiente' : 'todas')}
+                    />
+                    <ChipFiltroSolicitudes
+                      testId="chip-canceladas"
+                      tono="canceladas"
+                      label="Canceladas"
+                      count={resumen.canceladas ?? resumen.por_estado?.cancelado ?? 0}
+                      activo={filtroEstado === 'cancelado'}
+                      onClick={() => aplicarEstado(filtroEstado === 'cancelado' ? 'pendiente' : 'cancelado')}
+                    />
+                  </div>
+                )}
                 <div className="card-corp overflow-hidden bg-white border-[#E5E7EB]">
                 {loading ? (
                   <SkeletonList rows={6} />
+                ) : isRecreador && filtroEstado === 'cancelado' ? (
+                  (() => {
+                    const canceladas = solicitudes
+                      .filter((s) => s.estado === 'cancelado')
+                      .sort((a, b) => String(b.fecha_evento || '').localeCompare(String(a.fecha_evento || '')))
+                    return canceladas.length === 0 ? (
+                      <div className="text-center py-14 text-ink-400">
+                        <p className="text-sm font-medium">No hay solicitudes canceladas asignadas</p>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-ink-100 max-h-[520px] overflow-y-auto scroll-area" data-testid="recreador-lista-canceladas">
+                        {canceladas.map((sol) => (
+                          <SolicitudCard
+                            key={sol.id}
+                            sol={sol}
+                            isAdmin={false}
+                            onVerDetalle={setDetailTarget}
+                            onCambiarEstado={null}
+                          />
+                        ))}
+                      </div>
+                    )
+                  })()
+                ) : isRecreador && filtroEstado == null ? (
+                  (() => {
+                    const todas = solicitudes
+                      .filter((s) => s.estado !== 'eliminado')
+                      .sort((a, b) => String(a.fecha_evento || '').localeCompare(String(b.fecha_evento || '')))
+                    return todas.length === 0 ? (
+                      <div className="text-center py-14 text-ink-400">
+                        <p className="text-sm font-medium">Sin solicitudes asignadas</p>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-ink-100 max-h-[520px] overflow-y-auto scroll-area" data-testid="recreador-lista-todas">
+                        {todas.map((sol) => (
+                          <SolicitudCard
+                            key={sol.id}
+                            sol={sol}
+                            isAdmin={false}
+                            onVerDetalle={setDetailTarget}
+                            onCambiarEstado={null}
+                            onFinalizar={setFinalizarTarget}
+                          />
+                        ))}
+                      </div>
+                    )
+                  })()
                 ) : isRecreador ? (
                   /* ───── Vista Recreador por día ───── */
                   (() => {
@@ -820,7 +912,7 @@ export default function DashboardPage() {
             )}
 
             {/* Tab: Cotizaciones (admin, promotor y persona de cotizaciones) */}
-            {tab === 'cotizaciones' && (isAdmin || isPromotor || isCotizador) && (
+            {tab === 'cotizaciones' && puedeVerCotizaciones(user) && (
               <div className="view-enter">
                 <Suspense fallback={<LazyFallback label="Cargando cotizaciones…" />}>
                   <CotizacionesHub />
@@ -877,7 +969,7 @@ export default function DashboardPage() {
                     onAsignar={isAdmin ? setEstadoTarget : undefined}
                     onFinalizar={isRecreador ? setFinalizarTarget : undefined}
                     onCrearSolicitud={() => setShowSolicitudModal(true)}
-                    puedeCrearSolicitud={isAdmin}
+                    puedeCrearSolicitud={isAdmin || isSolicitanteArea}
                   />
                 </Suspense>
               </div>
@@ -912,8 +1004,11 @@ export default function DashboardPage() {
             && detailTarget.estado !== 'cancelado'
             ? (sol) => { setDetailTarget(null); setEstadoTarget(sol) }
             : null}
-          onReprogramar={isAdmin && puedeReprogramarSolicitud(detailTarget)
+          onReprogramar={(isAdmin || isSolicitanteArea) && puedeReprogramarSolicitud(detailTarget)
             ? (sol) => { setDetailTarget(null); setReprogramarTarget(sol) }
+            : null}
+          onSolicitarCancelacion={isSolicitanteArea && puedeCancelarSolicitud(detailTarget)
+            ? (sol) => { setDetailTarget(null); setCancelarTarget(sol) }
             : null}
         />
       )}
@@ -973,7 +1068,7 @@ export default function DashboardPage() {
             onSuccess={async (actualizada) => {
               setReprogramarTarget(null)
               await refrescar()
-              if (actualizada) setEstadoTarget(actualizada)
+              if (isAdmin && actualizada) setEstadoTarget(actualizada)
             }}
           />
         </Suspense>
@@ -994,6 +1089,7 @@ export default function DashboardPage() {
         isRecreador={isRecreador}
         isPromotor={isPromotor}
         isCotizador={isCotizador}
+        isSolicitanteArea={isSolicitanteArea}
       />
 
       {/* Asistente flotante: disponible en todo el panel, saluda por su nombre */}
@@ -1037,6 +1133,19 @@ export default function DashboardPage() {
             }
           }}
         />
+      )}
+
+      {cancelarTarget && (
+        <Suspense fallback={null}>
+          <CancelarModal
+            solicitud={cancelarTarget}
+            onClose={() => setCancelarTarget(null)}
+            onSuccess={async () => {
+              setCancelarTarget(null)
+              await refrescar()
+            }}
+          />
+        </Suspense>
       )}
 
       {showWelcome && (

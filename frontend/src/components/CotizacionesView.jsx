@@ -104,7 +104,10 @@ function CerrarModalBtn({ onClick, label = 'Cerrar' }) {
 export default function CotizacionesView({ cotizacionInicialId = null, busquedaInicial = '', onVolver } = {}) {
   const { user } = useAuth()
   const panel = useVistaPanelOpcional()
-  const interno = Boolean(user?.is_admin || user?.is_super_admin || user?.is_cotizador)
+  const interno = Boolean(
+    user?.is_admin || user?.is_super_admin || user?.is_cotizador
+    || user?.cargo === 'Cotizaciones Recreación',
+  )
   const jefatura = Boolean(user?.is_admin || user?.is_super_admin)
 
   const [lista, setLista] = useState({ items: [], total: 0, por_estado: {}, por_linea: {}, aprobadas_valor: 0, en_vobo: 0 })

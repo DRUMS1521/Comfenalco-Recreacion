@@ -54,7 +54,8 @@ def puede_cotizar(current_user: User = Depends(get_current_user)) -> User:
 
 
 def puede_editar_catalogo(current_user: User = Depends(get_current_user)) -> User:
-    if not (current_user.is_admin or current_user.is_cotizador):
+    from app.core.roles import puede_operar_cotizaciones_internas
+    if not puede_operar_cotizaciones_internas(current_user):
         raise HTTPException(
             status_code=403,
             detail="Solo administración o la persona de cotizaciones puede modificar el catálogo",

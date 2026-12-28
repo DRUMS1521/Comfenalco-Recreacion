@@ -105,6 +105,15 @@ function mockCarga(lista = listaDemo) {
       })
     }
     if (url === '/comercial/solicitudes') return Promise.resolve({ data: lista })
+    if (String(url).includes('/historial')) {
+      return Promise.resolve({
+        data: {
+          historial: [
+            { id: 1, accion: 'creada', accion_etiqueta: 'Solicitud creada', created_at: '2026-12-01T10:00:00-05:00', usuario_nombre: 'Laura Gómez', usuario_rol: 'Promotor Comercial' },
+          ],
+        },
+      })
+    }
     if (String(url).startsWith('/solicitudes/')) {
       const id = Number(String(url).split('/').pop())
       const found = lista.find((s) => s.id === id)

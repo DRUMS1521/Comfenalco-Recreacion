@@ -21,6 +21,7 @@ from app.core.roles import (
     es_gestor_comercial,
     es_jefe_mercadeo,
     es_promotor_comercial,
+    es_solicitante_area,
 )
 from app.models.notificacion import TIPOS_NOTIFICACION, Notificacion
 from app.models.solicitud import Solicitud
@@ -187,6 +188,8 @@ def url_destino_para(
         return f"/dashboard?vista=inicio{sid}"
     if es_jefe_mercadeo(user):
         return f"/dashboard?vista=home{sid}"
+    if es_solicitante_area(user):
+        return f"/dashboard?vista=lista{sid}"
     if user.is_cotizador:
         return "/dashboard?vista=cotizaciones"
     if solicitud_id:
@@ -711,7 +714,6 @@ def notificar_asignacion(
             solicitud_id=sol.id,
             actor_id=actor_id,
         )
-
 
 @con_copia_jefes
 def notificar_finalizacion(

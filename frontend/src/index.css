@@ -819,6 +819,11 @@
   border-color: #BBF7D0;
   border-left-color: #16A34A;
 }
+.solicitud-card--cancelada {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+  border-left-color: #475569;
+}
 .solicitud-card-motivo {
   border: 1px solid #FECDD3;
   background: rgba(255, 255, 255, 0.72);

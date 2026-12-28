@@ -310,7 +310,12 @@ def create_solicitud(
     user_id: int,
     idempotency_key: Optional[str] = None,
 ) -> SolicitudResponse:
-    from app.core.roles import es_gestor_comercial, es_jefe_mercadeo, es_promotor_comercial
+    from app.core.roles import (
+        es_gestor_comercial,
+        es_jefe_mercadeo,
+        es_promotor_comercial,
+        es_solicitante_area,
+    )
     from app.services.comercial_service import iniciar_flujo_comercial
 
     creador = db.query(User).filter(User.id == user_id).first()
@@ -367,6 +372,11 @@ def create_solicitud(
         # El jefe de mercadeo radica directo para Recreación.
         solicitud.estado = "pendiente"
         db.flush()
+    elif creador and es_solicitante_area(creador):
+        # El solicitante de área entra directo a la bandeja de Recreación.
+        solicitud.estado = "pendiente"
+        solicitud.gestor_id = None
+        db.flush()
     try:
         if clave_header:
             db.add(SolicitudIdempotencia(user_id=user_id, clave=clave_header, solicitud_id=solicitud.id))
@@ -422,13 +432,13 @@ def _scope_query(
         else:
             user_id = current_user.id
     if recreador_id:
-        from app.core.estados import ESTADOS_AGENDA_RECREADOR
+        from app.core.estados import ESTADOS_LISTA_RECREADOR
         query = query.filter(
             or_(
                 Solicitud.recreador_id == recreador_id,
                 Solicitud.recreadores.any(User.id == recreador_id),
             ),
-            Solicitud.estado.in_(list(ESTADOS_AGENDA_RECREADOR)),
+            Solicitud.estado.in_(list(ESTADOS_LISTA_RECREADOR)),
         )
     elif user_id:
         query = query.filter(Solicitud.user_id == user_id)
@@ -544,6 +554,28 @@ def _validar_fecha(valor: Optional[str], campo: str) -> Optional[str]:
     return texto
 
 
+def _estado_explicito_todas(estado: Optional[str]) -> bool:
+    if not estado:
+        return False
+    return estado.strip().lower() in ("todas", "todos", "all")
+
+
+def _ocultar_canceladas_agenda_recreador(query, current_user: Optional[User], estado: Optional[str]):
+    """La agenda y el listado por defecto del recreador no mezclan canceladas.
+
+    `?estado=cancelado` y `?estado=todas` sí las incluyen, siempre recortadas
+    a las solicitudes en las que ese recreador estaba asignado.
+    """
+    if not current_user or current_user.is_admin or not current_user.is_recreador:
+        return query
+    estado_norm = _normalizar_estado(estado)
+    if estado_norm == ESTADO_CANCELADO or _estado_explicito_todas(estado):
+        return query
+    if estado_norm:
+        return query
+    return query.filter(Solicitud.estado != ESTADO_CANCELADO)
+
+
 def _apply_filters(
     query,
     estado: Optional[str] = None,
@@ -552,9 +584,11 @@ def _apply_filters(
     fecha_hasta: Optional[str] = None,
     incluir_administrativo: bool = False,
     tipo_solicitud: Optional[str] = None,
+    current_user: Optional[User] = None,
 ):
     query = excluir_administrativas(query, incluir_administrativo)
     tipo = _normalizar_tipo_solicitud(tipo_solicitud)
+    estado_original = estado
     estado = _normalizar_estado(estado)
     # Las colas de trabajo definen su propio estado: un KPI incompatible
     # (p. ej. Finalizadas + Por programar) no debe vaciar el listado.
@@ -569,6 +603,7 @@ def _apply_filters(
         query = query.filter(_clause_por_cancelar())
     elif estado:
         query = query.filter(Solicitud.estado == estado)
+    query = _ocultar_canceladas_agenda_recreador(query, current_user, estado_original)
     fecha_desde = _validar_fecha(fecha_desde, "fecha_desde")
     fecha_hasta = _validar_fecha(fecha_hasta, "fecha_hasta")
     if fecha_desde:
@@ -632,7 +667,8 @@ def get_solicitudes(
 ) -> List[SolicitudResponse]:
     query = _scope_query(db, user_id, recreador_id, current_user)
     query = _apply_filters(
-        query, estado, search, fecha_desde, fecha_hasta, incluir_administrativo, tipo_solicitud
+        query, estado, search, fecha_desde, fecha_hasta, incluir_administrativo, tipo_solicitud,
+        current_user=current_user,
     )
     query = _ordenar(query, sort_dir)
     if offset:
@@ -665,7 +701,8 @@ def get_solicitudes_paginadas(
 
     query = _scope_query(db, user_id, recreador_id, current_user)
     query = _apply_filters(
-        query, estado, search, fecha_desde, fecha_hasta, incluir_administrativo, tipo_solicitud
+        query, estado, search, fecha_desde, fecha_hasta, incluir_administrativo, tipo_solicitud,
+        current_user=current_user,
     )
 
     total = query.order_by(None).with_entities(sqlfunc.count(Solicitud.id)).scalar() or 0

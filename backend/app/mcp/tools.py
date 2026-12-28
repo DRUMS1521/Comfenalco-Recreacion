@@ -139,6 +139,7 @@ def _user_publico(user: User) -> Dict[str, Any]:
         "is_cotizador": bool(user.is_cotizador),
         "is_gestor": bool(user.is_gestor),
         "is_jefe_mercadeo": bool(user.is_jefe_mercadeo),
+        "is_solicitante_area": bool(getattr(user, "is_solicitante_area", False)),
         "gestor_id": user.gestor_id,
         "created_at": user.created_at.isoformat() if user.created_at else None,
     }
@@ -643,6 +644,14 @@ def create_user(
     cargo_final = (cargo or "").strip() or None
     gestor_final = _gestor_id_valido(db, cargo_final, _int_opcional(gestor_id, "gestor_id"))
 
+    from app.core.roles import CARGOS_SOLICITANTES_AREA
+    from app.routes.users import CARGO_ROLES
+    roles_cargo = CARGO_ROLES.get(cargo_final or "", {})
+    solicitante = bool(
+        roles_cargo.get("is_solicitante_area")
+        or (cargo_final in CARGOS_SOLICITANTES_AREA)
+    )
+
     user = User(
         username=username,
         email=email,
@@ -652,13 +661,14 @@ def create_user(
         cargo=cargo_final,
         gestor_id=gestor_final,
         is_active=True,
-        is_admin=bool(_bool_opcional(is_admin) or False),
-        is_recreador=bool(_bool_opcional(is_recreador) or False),
-        is_promotor=bool(_bool_opcional(is_promotor) or False),
-        is_gestor=bool(_bool_opcional(is_gestor) or False),
-        is_jefe_mercadeo=bool(_bool_opcional(is_jefe_mercadeo) or False),
-        is_cotizador=bool(_bool_opcional(is_cotizador) or False),
-        is_super_admin=quiere_super,
+        is_admin=bool(_bool_opcional(is_admin) or False) and not solicitante,
+        is_recreador=bool(_bool_opcional(is_recreador) or False) and not solicitante,
+        is_promotor=bool(_bool_opcional(is_promotor) or False) and not solicitante,
+        is_gestor=bool(_bool_opcional(is_gestor) or False) and not solicitante,
+        is_jefe_mercadeo=bool(_bool_opcional(is_jefe_mercadeo) or False) and not solicitante,
+        is_cotizador=bool(_bool_opcional(is_cotizador) or False) and not solicitante,
+        is_solicitante_area=solicitante,
+        is_super_admin=quiere_super and not solicitante,
     )
     db.add(user)
     db.commit()

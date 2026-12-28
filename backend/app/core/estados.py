@@ -77,6 +77,10 @@ ESTADOS_AGENDA_RECREADOR = {
     ESTADO_CANCELACION_POR_APROBAR,
 }
 
+# El recreador puede consultar canceladas asignadas a él (filtro Canceladas),
+# sin devolverlas a la agenda ni al conteo de horas.
+ESTADOS_LISTA_RECREADOR = ESTADOS_AGENDA_RECREADOR | {ESTADO_CANCELADO}
+
 # Horas semanales y conflictos de asignación: la cancelación pendiente
 # todavía ocupa al recreador; `cancelado` ya no.
 ESTADOS_HORAS_RECREADOR = {

@@ -44,6 +44,7 @@ function propsBase(overrides = {}) {
       finalizadas_semana: 4,
       finalizadas_total: 8,
       reprogramaciones_por_aprobar: 0,
+      canceladas: 5,
       total: 14,
       administrativas: 0,
     },
@@ -123,6 +124,8 @@ describe('SolicitudesAdminView', () => {
     expect(screen.getByTestId('kpi-por-corregir')).toHaveTextContent('1')
     expect(screen.getByTestId('kpi-por-corregir')).toHaveTextContent('Por Corregir')
     expect(screen.getByTestId('kpi-finalizado')).toHaveTextContent('4')
+    expect(screen.getByTestId('solicitudes-kpis').querySelectorAll('button')).toHaveLength(4)
+    expect(screen.getByTestId('chip-canceladas')).toHaveTextContent('Canceladas (5)')
 
     await waitFor(() => {
       expect(screen.getByTestId('executive-header-greeting')).toHaveTextContent(/Adriana/)
@@ -190,5 +193,42 @@ describe('SolicitudesAdminView', () => {
     const badges = await screen.findAllByTestId('badge-enlace-externo')
     expect(badges[0]).toHaveTextContent('Enlace externo · Talento Humano')
     expect(screen.getByTestId('btn-enlaces-temporales')).toBeTruthy()
+  })
+
+  it('el chip Canceladas activa el filtro cancelado y lo desactiva al segundo clic', async () => {
+    const user = userEvent.setup()
+    const aplicarEstado = vi.fn()
+    renderSolicitudes({ aplicarEstado, filtroEstado: 'pendiente' })
+    await user.click(screen.getByTestId('chip-canceladas'))
+    expect(aplicarEstado).toHaveBeenCalledWith('cancelado')
+  })
+
+  it('el chip Canceladas activo vuelve al filtro por defecto', async () => {
+    const user = userEvent.setup()
+    const aplicarEstado = vi.fn()
+    renderSolicitudes({ aplicarEstado, filtroEstado: 'cancelado', tipoSolicitud: 'todas' })
+    expect(screen.getByTestId('chip-canceladas')).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByTestId('chip-canceladas'))
+    expect(aplicarEstado).toHaveBeenCalledWith('pendiente')
+  })
+
+  it('el solicitante de área ve Solicitudes, 4 KPI y filtro Canceladas', async () => {
+    const user = userEvent.setup()
+    const aplicarEstado = vi.fn()
+    renderSolicitudes({
+      modoSolicitante: true,
+      aplicarEstado,
+      filtroEstado: 'pendiente',
+      user: { username: 'deportes', full_name: 'Coord Deportes', cargo: 'Coordinador de Deportes' },
+    })
+    expect(screen.getByRole('heading', { name: 'Solicitudes' })).toBeTruthy()
+    expect(screen.getByTestId('solicitudes-kpis').querySelectorAll('button')).toHaveLength(4)
+    expect(screen.getByTestId('kpi-pendiente').getAttribute('style') || '').toMatch(/245,\s*158,\s*11|#F59E0B/i)
+    expect(screen.getByTestId('chip-canceladas')).toHaveTextContent('Canceladas (5)')
+    await user.click(screen.getByTestId('chip-canceladas'))
+    expect(aplicarEstado).toHaveBeenCalledWith('cancelado')
+    await user.click(screen.getByTestId('btn-filtros-busqueda'))
+    expect(screen.getByRole('option', { name: 'Cancelada' })).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: /Por programar/ })).toBeNull()
   })
 })

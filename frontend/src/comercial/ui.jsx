@@ -9,7 +9,13 @@ export function EstadoBadge({ estado, visible }) {
     ? 'por corregir'
     : key
   const cfg = ESTADOS[normalizado] || { label: normalizado, cls: 'border-ink-400 text-ink-600' }
-  return <span className={`badge-corp ${cfg.cls}`}>{cfg.label}</span>
+  const punto = normalizado === 'pendiente' ? '#D97706' : normalizado === 'cancelado' ? '#475569' : null
+  return (
+    <span className={`badge-corp ${cfg.cls}`}>
+      {punto && <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: punto }} aria-hidden="true" />}
+      {cfg.label}
+    </span>
+  )
 }
 
 export function Kpi({ label, value, sub, tone = 'ink' }) {

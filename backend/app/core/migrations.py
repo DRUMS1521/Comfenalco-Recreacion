@@ -25,6 +25,7 @@ _COLUMNAS = [
     ("users", "is_cotizador", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
     ("users", "is_gestor", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
     ("users", "is_jefe_mercadeo", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
+    ("users", "is_solicitante_area", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
     ("users", "gestor_id", "INTEGER", "INTEGER"),
     ("users", "token_version", "INTEGER NOT NULL DEFAULT 1", "INTEGER NOT NULL DEFAULT 1"),
     ("mcp_audit_logs", "token_id", "INTEGER", "INTEGER"),
@@ -1113,6 +1114,14 @@ def aplicar_migraciones(engine) -> dict:
                         f"UPDATE users SET is_jefe_mercadeo = {verdadero} "
                         f"WHERE cargo = 'Jefe de Mercadeo' "
                         f"AND (is_jefe_mercadeo IS NULL OR is_jefe_mercadeo = {falso})"
+                    ))
+                if "is_solicitante_area" in cols_users:
+                    conn.execute(text(
+                        f"UPDATE users SET is_solicitante_area = {verdadero} "
+                        f"WHERE cargo IN ("
+                        f"'Coordinador de Deportes', 'Turismo', "
+                        f"'Cotizaciones Recreación', 'Escuelas Deportivas'"
+                        f") AND (is_solicitante_area IS NULL OR is_solicitante_area = {falso})"
                     ))
                 conn.commit()
             except Exception as e:

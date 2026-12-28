@@ -190,6 +190,8 @@ export default function Sidebar({
   isJefeMercadeo = false,
   isSuperAdmin,
   isCotizador,
+  isSolicitanteArea = false,
+  isCotizacionesRecreacion = false,
   badgeCount = 0,
   onNuevaSolicitud,
 }) {
@@ -211,7 +213,10 @@ export default function Sidebar({
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true,
   )
 
-  const flags = { isAdmin, isRecreador, isPromotor, isGestor, isJefeMercadeo, isSuperAdmin, isCotizador }
+  const flags = {
+    isAdmin, isRecreador, isPromotor, isGestor, isJefeMercadeo, isSuperAdmin, isCotizador,
+    isSolicitanteArea, isCotizacionesRecreacion,
+  }
   const grupos = buildSidebarGroups(flags, badgeCount)
   const { puedeNuevaSolicitud } = resolveSidebarAccess(flags)
   const atajoNueva = esMac() ? '⌘N' : 'Ctrl+N'

@@ -97,6 +97,18 @@ describe('permisos del sidebar por rol', () => {
     assert.deepEqual(submenuDeItem(buildSidebarGroups(flags), 'lista'), [])
   })
 
+  it('solicitante de área ve Solicitudes y Calendario, y Cotizaciones solo si es Cotizaciones Recreación', () => {
+    const deportes = { isSolicitanteArea: true }
+    assert.deepEqual(keysFor(deportes), ['home', 'lista', 'calendario', 'mcp-guia'])
+    const solicitudes = buildSidebarGroups(deportes).flatMap((g) => g.items).find((e) => e.key === 'lista')
+    assert.equal(solicitudes.label, 'Solicitudes')
+    assert.ok(!keysFor(deportes).includes('cotizaciones'))
+    const cotiza = { isSolicitanteArea: true, isCotizacionesRecreacion: true }
+    assert.ok(keysFor(cotiza).includes('cotizaciones'))
+    assert.ok(keysFor(cotiza).includes('lista'))
+    assert.equal(resolveSidebarAccess(cotiza).puedeCotizar, true)
+  })
+
   it('promotor ve Solicitudes, calendario, cotizaciones y estadísticas', () => {
     const flags = { isPromotor: true }
     assert.deepEqual(keysFor(flags), [
@@ -199,6 +211,7 @@ describe('Historial como submenú de Solicitudes', () => {
       { isGestor: true },
       { isJefeMercadeo: true },
       { isCotizador: true },
+      { isSolicitanteArea: true },
     ]) {
       const groups = buildSidebarGroups(flags)
       assert.ok(!visibleNavKeys(groups).includes('historial'))

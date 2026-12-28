@@ -254,14 +254,16 @@ def obtener(db: Session, cotizacion_id: int) -> Optional[CotizacionTurismo]:
 
 
 def puede_ver(cot: CotizacionTurismo, user: User) -> bool:
-    if user.is_admin or user.is_super_admin or getattr(user, "is_cotizador", False):
+    from app.core.roles import puede_operar_cotizaciones_internas
+    if puede_operar_cotizaciones_internas(user):
         return True
     return cot.creado_por_id == user.id
 
 
 def listar(db: Session, user: User) -> List[Dict[str, Any]]:
     q = db.query(CotizacionTurismo)
-    if not (user.is_admin or user.is_super_admin or getattr(user, "is_cotizador", False)):
+    from app.core.roles import puede_operar_cotizaciones_internas
+    if not puede_operar_cotizaciones_internas(user):
         q = q.filter(CotizacionTurismo.creado_por_id == user.id)
     filas = q.order_by(CotizacionTurismo.id.desc()).all()
     return [enrich(c) for c in filas]
