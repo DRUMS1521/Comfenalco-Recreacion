@@ -1,7 +1,30 @@
 """Filtro estado=cancelado y conteos por_programar/canceladas, con aislamiento por rol."""
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from app.core.jornada import dia_habil_anterior
 from tests.conftest import FECHA_EVENTO, SOLICITUD, login
 
 MOTIVO = "La empresa canceló el evento y pidió no reprogramar"
+BOGOTA = ZoneInfo("America/Bogota")
+
+
+@pytest.fixture(autouse=True)
+def ventana_cancelacion_abierta(monkeypatch):
+    """Cancelar programado exige jornada; estos casos corren con la ventana abierta."""
+    fecha = date.fromisoformat(FECHA_EVENTO)
+    fijo = datetime.combine(dia_habil_anterior(fecha, 5), time(10, 0), tzinfo=BOGOTA)
+
+    def _ahora(ahora=None):
+        if ahora is None:
+            return fijo
+        if ahora.tzinfo is None:
+            return ahora.replace(tzinfo=BOGOTA)
+        return ahora.astimezone(BOGOTA)
+
+    monkeypatch.setattr("app.core.jornada.ahora_bogota", _ahora)
 
 _SEQ = {"n": 0}
 
