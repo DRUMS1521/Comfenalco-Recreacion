@@ -170,6 +170,10 @@ export default function CalendarView({ isAdmin = false, onVerDetalle, fecha, onF
         <div className="cal-mes-head">
           {DIAS.map((d, idx) => {
             const mesActual = today.getMonth() === current.month && today.getFullYear() === current.year
+            const cuenta = Object.entries(eventsByDay).reduce((n, [day, events]) => {
+              const fecha = new Date(current.year, current.month, Number(day))
+              return fecha.getDay() === idx ? n + events.length : n
+            }, 0)
             return (
               <div
                 key={d}
@@ -178,7 +182,10 @@ export default function CalendarView({ isAdmin = false, onVerDetalle, fecha, onF
                   esFinde: idx === 0 || idx === 6,
                 })}`}
               >
-                {d}
+                <span className="inline-flex items-center justify-center gap-1">
+                  {d}
+                  {cuenta > 0 && <span className="cal-head-count">{cuenta}</span>}
+                </span>
               </div>
             )
           })}

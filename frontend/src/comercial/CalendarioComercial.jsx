@@ -357,12 +357,20 @@ export default function CalendarioComercial({ rol, titulo = 'Calendario', compac
                   {DIAS.map((d, idx) => {
                     const mesActual = cursor.getMonth() === hoy.getMonth() && cursor.getFullYear() === hoy.getFullYear()
                     const idxHoy = (hoy.getDay() + 6) % 7
+                    const cuenta = celdasMes.reduce((n, fecha) => {
+                      if (fecha.getMonth() !== cursor.getMonth()) return n
+                      if (((fecha.getDay() + 6) % 7) !== idx) return n
+                      return n + (porFecha[ymd(fecha)] || []).length
+                    }, 0)
                     return (
                       <div
                         key={d}
                         className={`cal-mes-head-cell ${clasesColumnaDia({ esHoy: mesActual && idx === idxHoy, esFinde: idx >= 5 })}`}
                       >
-                        {d}
+                        <span className="inline-flex items-center justify-center gap-1">
+                          {d}
+                          {cuenta > 0 && <span className="cal-head-count">{cuenta}</span>}
+                        </span>
                       </div>
                     )
                   })}
