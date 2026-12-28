@@ -17,9 +17,11 @@ from app.core.estados import (
     ACCION_CANCELACION_SOLICITADA,
     ESTADO_CANCELACION_POR_APROBAR,
     ESTADO_CANCELADO,
+    ESTADO_PROGRAMADO,
     ESTADOS_CANCELABLES,
     ESTADOS_REPROGRAMACION_PENDIENTE,
 )
+from app.core.jornada import exigir_ventana_cancelacion
 from app.core.roles import es_gestor_comercial, es_promotor_comercial
 from app.models.solicitud import Solicitud
 from app.models.user import User
@@ -90,6 +92,7 @@ def solicitar_cancelacion(
     solicitud_id: int,
     actor: User,
     motivo: str,
+    ahora=None,
 ) -> SolicitudResponse:
     sol = get_solicitud_orm(db, solicitud_id)
     if not sol:
@@ -104,6 +107,8 @@ def solicitar_cancelacion(
         raise ValueError(MENSAJE_ESTADO_NO_CANCELABLE)
 
     estado_origen = sol.estado
+    if estado_origen == ESTADO_PROGRAMADO:
+        exigir_ventana_cancelacion(sol.fecha_evento, ahora)
     if not reservar_estado(db, sol.id, estado_origen, ESTADO_CANCELACION_POR_APROBAR):
         db.rollback()
         raise ValueError(MENSAJE_ESTADO_NO_CANCELABLE)
