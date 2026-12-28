@@ -38,6 +38,7 @@ class TokenResponse(BaseModel):
     is_cotizador: bool = False
     is_gestor: bool = False
     is_jefe_mercadeo: bool = False
+    is_solicitante_area: bool = False
     gestor_id: Optional[int] = None
     cargo: Optional[str] = None
 
@@ -67,6 +68,7 @@ class UserResponse(BaseModel):
     is_cotizador: bool = False
     is_gestor: bool = False
     is_jefe_mercadeo: bool = False
+    is_solicitante_area: bool = False
     gestor_id: Optional[int] = None
     is_active: bool = True
     cargo: Optional[str] = None

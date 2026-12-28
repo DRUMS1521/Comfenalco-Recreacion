@@ -183,4 +183,24 @@ describe('SolicitudesAdminView', () => {
     await user.click(screen.getByTestId('chip-canceladas'))
     expect(aplicarEstado).toHaveBeenCalledWith('pendiente')
   })
+
+  it('el solicitante de área ve Solicitudes, 4 KPI y filtro Canceladas', async () => {
+    const user = userEvent.setup()
+    const aplicarEstado = vi.fn()
+    renderSolicitudes({
+      modoSolicitante: true,
+      aplicarEstado,
+      filtroEstado: 'pendiente',
+      user: { username: 'deportes', full_name: 'Coord Deportes', cargo: 'Coordinador de Deportes' },
+    })
+    expect(screen.getByRole('heading', { name: 'Solicitudes' })).toBeTruthy()
+    expect(screen.getByTestId('solicitudes-kpis').querySelectorAll('button')).toHaveLength(4)
+    expect(screen.getByTestId('kpi-pendiente').getAttribute('style') || '').toMatch(/245,\s*158,\s*11|#F59E0B/i)
+    expect(screen.getByTestId('chip-canceladas')).toHaveTextContent('Canceladas (5)')
+    await user.click(screen.getByTestId('chip-canceladas'))
+    expect(aplicarEstado).toHaveBeenCalledWith('cancelado')
+    await user.click(screen.getByTestId('btn-filtros-busqueda'))
+    expect(screen.getByRole('option', { name: 'Cancelada' })).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: /Por programar/ })).toBeNull()
+  })
 })

@@ -8,7 +8,7 @@ import HistorialReprogramacion from './HistorialReprogramacion'
 import useAuth from '../hooks/useAuth'
 import ModalOverlay from '../components/ui/ModalOverlay'
 import { isFormDirty } from '../components/ui/useModalDismiss'
-import { BTN_CANCEL } from '../components/ui/btnCancel'
+import { BTN_CANCEL, BTN_REPROGRAMAR } from '../components/ui/btnCancel'
 import { formatHora } from '../utils/timeFormat'
 import {
   MENSAJE_SIN_CAMBIO,
@@ -28,7 +28,9 @@ function saltaValidacionComercial(user) {
     || user?.is_gestor
     || user?.is_jefe_mercadeo
     || user?.cargo === 'Gestor Comercial'
-    || user?.cargo === 'Jefe de Mercadeo',
+    || user?.cargo === 'Jefe de Mercadeo'
+    || user?.is_solicitante_area
+    || ['Coordinador de Deportes', 'Turismo', 'Cotizaciones Recreación', 'Escuelas Deportivas'].includes(user?.cargo),
   )
 }
 
@@ -259,7 +261,7 @@ export default function ReprogramarModal({ solicitud, onClose, onSuccess }) {
           <div className="shrink-0 bg-[#F8FAFC] border-t border-[#E5E7EB] px-5 py-3">
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
               <button type="button" onClick={requestClose} className={BTN_CANCEL}>Cancelar</button>
-              <button type="submit" disabled={enviarDeshabilitado} className="btn-primary">
+              <button type="submit" disabled={enviarDeshabilitado} className={recreacion ? 'btn-primary' : BTN_REPROGRAMAR}>
                 {loading ? 'Enviando…' : recreacion ? 'Guardar y reasignar' : 'Enviar reprogramación'}
               </button>
             </div>

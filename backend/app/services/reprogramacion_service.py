@@ -32,6 +32,7 @@ from app.core.roles import (
     es_gestor_comercial,
     es_jefe_mercadeo,
     es_promotor_comercial,
+    es_solicitante_area,
 )
 from app.models.solicitud import Solicitud, SolicitudReprogramacion
 from app.models.user import User
@@ -145,7 +146,12 @@ def _salta_jornada(user: User) -> bool:
 
 
 def _salta_validacion_comercial(user: User) -> bool:
-    return es_recreacion(user) or es_jefe_mercadeo(user) or es_gestor_comercial(user)
+    return (
+        es_recreacion(user)
+        or es_jefe_mercadeo(user)
+        or es_gestor_comercial(user)
+        or es_solicitante_area(user)
+    )
 
 
 def _autorizar_reprogramacion(db: Session, sol: Solicitud, user: User) -> None:
@@ -157,6 +163,10 @@ def _autorizar_reprogramacion(db: Session, sol: Solicitud, user: User) -> None:
         _exigir_gestor_de(db, sol, user)
         return
     if es_promotor_comercial(user):
+        if sol.user_id != user.id:
+            raise PermissionError("Solo puedes reprogramar tus propias solicitudes")
+        return
+    if es_solicitante_area(user):
         if sol.user_id != user.id:
             raise PermissionError("Solo puedes reprogramar tus propias solicitudes")
         return

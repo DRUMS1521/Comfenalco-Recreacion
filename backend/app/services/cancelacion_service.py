@@ -22,7 +22,7 @@ from app.core.estados import (
     ESTADOS_REPROGRAMACION_PENDIENTE,
 )
 from app.core.jornada import exigir_ventana_cancelacion
-from app.core.roles import es_gestor_comercial, es_promotor_comercial
+from app.core.roles import es_gestor_comercial, es_promotor_comercial, es_solicitante_area
 from app.models.solicitud import Solicitud
 from app.models.user import User
 from app.schemas.solicitud import SolicitudResponse
@@ -61,6 +61,10 @@ def _autorizar_solicitud_cancelacion(db: Session, sol: Solicitud, user: User) ->
         _exigir_gestor_de(db, sol, user)
         return
     if es_promotor_comercial(user):
+        if sol.user_id != user.id:
+            raise PermissionError("Solo puedes solicitar la cancelación de tus propias solicitudes")
+        return
+    if es_solicitante_area(user):
         if sol.user_id != user.id:
             raise PermissionError("Solo puedes solicitar la cancelación de tus propias solicitudes")
         return

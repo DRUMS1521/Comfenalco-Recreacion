@@ -32,6 +32,7 @@ from app.core.roles import (
     es_gestor_comercial,
     es_jefe_mercadeo,
     es_promotor_comercial,
+    es_solicitante_area,
 )
 from app.services.comercial_service import aplicar_alcance_comercial, ids_promotores_de_gestor
 
@@ -433,6 +434,20 @@ def resolver_alcance_stats(user: User) -> Dict[str, Any]:
             "cargo_label": user.cargo or CARGO_RECREADOR,
             "puede_filtrar_recreador": False,
             "puede_filtrar_promotor": True,
+            "puede_filtrar_empresa": True,
+            "puede_alternar_area": False,
+            "areas_disponibles": ["recreacion"],
+            "area_default": "recreacion",
+        }
+    if es_solicitante_area(user):
+        return {
+            "rol": "solicitante_area",
+            "alcance_rol": "mis_solicitudes",
+            "alcance_label": "Mis solicitudes",
+            "alcance_badge": "Mis solicitudes · Área",
+            "cargo_label": user.cargo or "Solicitante de Área",
+            "puede_filtrar_recreador": False,
+            "puede_filtrar_promotor": False,
             "puede_filtrar_empresa": True,
             "puede_alternar_area": False,
             "areas_disponibles": ["recreacion"],

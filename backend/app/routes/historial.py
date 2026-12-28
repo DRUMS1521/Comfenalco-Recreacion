@@ -10,6 +10,7 @@ from app.services.historial_service import (
     PAGE_SIZE_MAX,
     detalle_solicitud_con_historial,
     exigir_acceso_historial,
+    exigir_acceso_historial_solicitud,
     listar_solicitudes_historial,
 )
 
@@ -56,9 +57,11 @@ def historial_de_solicitud(
     current_user: User = Depends(get_current_user),
 ):
     try:
-        exigir_acceso_historial(current_user)
+        exigir_acceso_historial_solicitud(db, current_user, solicitud_id)
     except PermissionError:
         _prohibido()
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Solicitud no encontrada")
     data = detalle_solicitud_con_historial(db, solicitud_id)
     if not data:
         raise HTTPException(status_code=404, detail="Solicitud no encontrada")

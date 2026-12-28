@@ -8,7 +8,7 @@ import { SkeletonList } from '../components/ui/Skeleton'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import { formatHora } from '../utils/timeFormat'
-import { puedeReprogramarSolicitud, rechazoReprogramacionPendiente } from '../comercial/constants'
+import { puedeCancelarSolicitud, puedeReprogramarSolicitud, rechazoReprogramacionPendiente } from '../comercial/constants'
 import { MotivoModal } from '../comercial/ui'
 import AlertBanner from '../components/ui/AlertBanner'
 import LazyFallback from '../components/ui/LazyFallback'
@@ -22,6 +22,7 @@ import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 import TipoClienteBadge from '../components/TipoClienteBadge'
 import { nombreVisibleSolicitud } from '../utils/tipoCliente'
 import ChipFiltroSolicitudes from '../components/ChipFiltroSolicitudes'
+import { esCotizacionesRecreacion, esSolicitanteArea, puedeVerCotizaciones } from '../utils/roles'
 
 // Diferidas: no hacen falta en /login ni en el primer paint del panel.
 const StatsPanel = lazy(() => import('../components/StatsPanel'))
@@ -43,6 +44,7 @@ const WelcomeModal = lazy(() => import('../components/WelcomeModal'))
 const ReprogramarModal = lazy(() => import('../comercial/ReprogramarModal'))
 const ReprogramacionReviewModal = lazy(() => import('../comercial/ReprogramacionReviewModal'))
 const CancelacionReviewModal = lazy(() => import('../comercial/CancelacionReviewModal'))
+const CancelarModal = lazy(() => import('../comercial/CancelarModal'))
 const HomeDashboard = lazy(() => import('../components/HomeDashboard'))
 const HistorialSolicitudesView = lazy(() => import('../components/HistorialSolicitudesView'))
 
@@ -200,12 +202,16 @@ export default function DashboardPage() {
   const [cancelaciones, setCancelaciones] = useState([])
   const [revisionCancel, setRevisionCancel] = useState(null)
   const [rechazoCancel, setRechazoCancel] = useState(null)
+  const [cancelarTarget, setCancelarTarget] = useState(null)
 
   const isRecreador = user?.is_recreador
   const isAdmin = user?.is_admin
   const isPromotor = user?.is_promotor
   const isSuperAdmin = user?.is_super_admin
   const isCotizador = user?.is_cotizador
+  const isSolicitanteArea = esSolicitanteArea(user)
+  const isCotizacionesRecreacion = esCotizacionesRecreacion(user)
+  const usaListadoSolicitudes = isAdmin || isSolicitanteArea
 
   // Fecha de hoy estable durante la sesión (evita recrear los callbacks en cada render)
   const hoy = useMemo(() => toYMD(new Date()), [])
@@ -330,13 +336,13 @@ export default function DashboardPage() {
 
   /** Recarga lo que el usuario está viendo ahora mismo. */
   const refrescar = useCallback(async () => {
-    if (isAdmin) {
+    if (usaListadoSolicitudes) {
       await Promise.all([fetchPagina(), fetchResumen(), fetchReprogramaciones(), fetchCancelaciones()])
       fetchEventosHoy()
     } else {
       await fetchListaCompleta(true)
     }
-  }, [isAdmin, fetchPagina, fetchResumen, fetchEventosHoy, fetchListaCompleta, fetchReprogramaciones, fetchCancelaciones])
+  }, [usaListadoSolicitudes, fetchPagina, fetchResumen, fetchEventosHoy, fetchListaCompleta, fetchReprogramaciones, fetchCancelaciones])
 
   useEffect(() => { fetchResumen() }, [fetchResumen])
   useEffect(() => { fetchReprogramaciones() }, [fetchReprogramaciones])
@@ -345,7 +351,7 @@ export default function DashboardPage() {
   // El admin pagina en el servidor; el resto de roles usan su lista completa
   // (los recreadores solo ven sus asignaciones, un conjunto pequeño).
   useEffect(() => {
-    if (isAdmin) {
+    if (usaListadoSolicitudes) {
       fetchPagina()
     } else {
       // El resto de roles usan su lista completa: al terminar se apaga el spinner
@@ -353,7 +359,7 @@ export default function DashboardPage() {
         .catch(() => {})
         .finally(() => setLoading(false))
     }
-  }, [isAdmin, fetchPagina, fetchListaCompleta, filtroEstado])
+  }, [usaListadoSolicitudes, fetchPagina, fetchListaCompleta, filtroEstado])
 
   useEffect(() => { if (tab === 'lista') fetchEventosHoy() }, [tab, fetchEventosHoy])
 
@@ -533,7 +539,7 @@ export default function DashboardPage() {
     )
   }
 
-  const vistaSolicitudesAdmin = tab === 'lista' && isAdmin
+  const vistaSolicitudesAdmin = tab === 'lista' && usaListadoSolicitudes
   const vistaHome = tab === 'home'
 
   return (
@@ -546,6 +552,8 @@ export default function DashboardPage() {
         isPromotor={isPromotor}
         isSuperAdmin={isSuperAdmin}
         isCotizador={isCotizador}
+        isSolicitanteArea={isSolicitanteArea}
+        isCotizacionesRecreacion={isCotizacionesRecreacion}
         badgeCount={isAdmin ? conteo('programado') : solicitudes.filter((s) => s.estado === 'programado').length}
         onNuevaSolicitud={() => setShowSolicitudModal(true)}
       />
@@ -629,9 +637,11 @@ export default function DashboardPage() {
               onRefresh={refrescar}
               onNuevaSolicitud={() => setShowSolicitudModal(true)}
               puedeCrearSolicitud={!isRecreador && !isPromotor}
+              modoSolicitante={isSolicitanteArea}
               onVerDetalle={setDetailTarget}
-              onCambiarEstado={setEstadoTarget}
+              onCambiarEstado={isAdmin ? setEstadoTarget : undefined}
               onReprogramar={setReprogramarTarget}
+              onSolicitarCancelacion={isSolicitanteArea ? setCancelarTarget : undefined}
               onRevisarReprog={setRevisionReprog}
               onRechazarReprog={setRechazoReprog}
               cancelaciones={cancelaciones}
@@ -900,7 +910,7 @@ export default function DashboardPage() {
             )}
 
             {/* Tab: Cotizaciones (admin, promotor y persona de cotizaciones) */}
-            {tab === 'cotizaciones' && (isAdmin || isPromotor || isCotizador) && (
+            {tab === 'cotizaciones' && puedeVerCotizaciones(user) && (
               <div className="view-enter">
                 <Suspense fallback={<LazyFallback label="Cargando cotizaciones…" />}>
                   <CotizacionesHub />
@@ -957,7 +967,7 @@ export default function DashboardPage() {
                     onAsignar={isAdmin ? setEstadoTarget : undefined}
                     onFinalizar={isRecreador ? setFinalizarTarget : undefined}
                     onCrearSolicitud={() => setShowSolicitudModal(true)}
-                    puedeCrearSolicitud={isAdmin}
+                    puedeCrearSolicitud={isAdmin || isSolicitanteArea}
                   />
                 </Suspense>
               </div>
@@ -992,8 +1002,11 @@ export default function DashboardPage() {
             && detailTarget.estado !== 'cancelado'
             ? (sol) => { setDetailTarget(null); setEstadoTarget(sol) }
             : null}
-          onReprogramar={isAdmin && puedeReprogramarSolicitud(detailTarget)
+          onReprogramar={(isAdmin || isSolicitanteArea) && puedeReprogramarSolicitud(detailTarget)
             ? (sol) => { setDetailTarget(null); setReprogramarTarget(sol) }
+            : null}
+          onSolicitarCancelacion={isSolicitanteArea && puedeCancelarSolicitud(detailTarget)
+            ? (sol) => { setDetailTarget(null); setCancelarTarget(sol) }
             : null}
         />
       )}
@@ -1053,7 +1066,7 @@ export default function DashboardPage() {
             onSuccess={async (actualizada) => {
               setReprogramarTarget(null)
               await refrescar()
-              if (actualizada) setEstadoTarget(actualizada)
+              if (isAdmin && actualizada) setEstadoTarget(actualizada)
             }}
           />
         </Suspense>
@@ -1074,6 +1087,7 @@ export default function DashboardPage() {
         isRecreador={isRecreador}
         isPromotor={isPromotor}
         isCotizador={isCotizador}
+        isSolicitanteArea={isSolicitanteArea}
       />
 
       {/* Asistente flotante: disponible en todo el panel, saluda por su nombre */}
@@ -1117,6 +1131,19 @@ export default function DashboardPage() {
             }
           }}
         />
+      )}
+
+      {cancelarTarget && (
+        <Suspense fallback={null}>
+          <CancelarModal
+            solicitud={cancelarTarget}
+            onClose={() => setCancelarTarget(null)}
+            onSuccess={async () => {
+              setCancelarTarget(null)
+              await refrescar()
+            }}
+          />
+        </Suspense>
       )}
 
       {showWelcome && (

@@ -29,6 +29,7 @@ from app.core.roles import (
     es_gestor_comercial,
     es_jefe_mercadeo,
     es_promotor_comercial,
+    es_solicitante_area,
 )
 from app.models.cotizacion_evento import CotizacionEvento
 from app.models.solicitud import Solicitud, solicitud_recreadores
@@ -84,6 +85,8 @@ def detectar_perfil(user: User) -> str:
         return "recreador"
     if user.is_cotizador:
         return "cotizador"
+    if es_solicitante_area(user):
+        return "solicitante_area"
     return "usuario"
 
 
@@ -1183,6 +1186,7 @@ def _titulo_timeline(perfil: str) -> str:
         "admin_recreacion": "Agenda del equipo · Ahora y siguiente",
         "jefe_mercadeo": "Agenda comercial · Ahora y siguiente",
         "promotor": "Tus eventos · Ahora y siguiente",
+        "solicitante_area": "Tus eventos · Ahora y siguiente",
         "recreador": "Tu jornada · Ahora y siguiente",
         "cotizador": "Cotizaciones del periodo · Ahora y siguiente",
         "gestor": "Agenda del grupo · Ahora y siguiente",

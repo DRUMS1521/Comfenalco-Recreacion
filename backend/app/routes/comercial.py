@@ -5,7 +5,13 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.jornada import config_publica, evaluar_ventana
-from app.core.roles import es_gestor_comercial, es_jefe_mercadeo, es_promotor_comercial, es_rol_comercial
+from app.core.roles import (
+    es_gestor_comercial,
+    es_jefe_mercadeo,
+    es_promotor_comercial,
+    es_rol_comercial,
+    es_solicitante_area,
+)
 from app.models.user import User
 from app.schemas.solicitud import MotivoRequest, ReprogramacionRequest, SolicitudCorreccion, SolicitudResponse
 from app.services.auth_service import get_current_user
@@ -233,8 +239,15 @@ def corregir(
 def ventana_reprogramacion(
     fecha_evento: str = Query(...),
     accion: str = Query("reprogramar"),
-    current_user: User = Depends(require_comercial),
+    current_user: User = Depends(get_current_user),
 ):
+    if not (
+        es_rol_comercial(current_user)
+        or current_user.is_admin
+        or current_user.is_super_admin
+        or es_solicitante_area(current_user)
+    ):
+        raise HTTPException(status_code=403, detail="No autorizado")
     return evaluar_ventana(fecha_evento, accion=accion)
 
 

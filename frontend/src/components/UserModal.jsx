@@ -13,6 +13,10 @@ const CARGOS = [
   'Gestor Comercial',
   'Jefe de Mercadeo',
   'Persona de Cotizaciones',
+  'Coordinador de Deportes',
+  'Turismo',
+  'Cotizaciones Recreación',
+  'Escuelas Deportivas',
 ]
 
 const CARGO_DESCRIPCION = {
@@ -23,6 +27,10 @@ const CARGO_DESCRIPCION = {
   'Gestor Comercial': 'Valida las solicitudes de sus promotores asignados',
   'Jefe de Mercadeo': 'Visión estratégica del área comercial y creación de empresas',
   'Persona de Cotizaciones': 'Gestiona el catálogo de proveedores y las cotizaciones',
+  'Coordinador de Deportes': 'Radica solicitudes de Deportes directo a Recreación',
+  'Turismo': 'Radica solicitudes de Turismo directo a Recreación',
+  'Cotizaciones Recreación': 'Radica solicitudes del área y opera el módulo de Cotizaciones',
+  'Escuelas Deportivas': 'Radica solicitudes de Escuelas Deportivas directo a Recreación',
 }
 
 function cargoParaFormulario(cargo) {

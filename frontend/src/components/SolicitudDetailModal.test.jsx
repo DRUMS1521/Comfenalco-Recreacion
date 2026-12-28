@@ -1,8 +1,15 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import api from '../services/api'
 import SolicitudDetailModal from './SolicitudDetailModal'
 import { BTN_CANCEL } from './ui/btnCancel'
+
+vi.mock('../services/api', () => ({
+  default: {
+    get: vi.fn(),
+  },
+}))
 
 const solicitud = {
   id: 22,
@@ -24,6 +31,33 @@ const solicitud = {
 }
 
 describe('SolicitudDetailModal', () => {
+  beforeEach(() => {
+    api.get.mockReset()
+    api.get.mockResolvedValue({
+      data: {
+        historial: [
+          {
+            id: 1,
+            accion: 'creada',
+            accion_etiqueta: 'Solicitud creada',
+            created_at: '2026-12-01T10:00:00-05:00',
+            usuario_nombre: 'Laura Gómez',
+            usuario_rol: 'Promotor Comercial',
+            resumen: 'Solicitud creada',
+          },
+          {
+            id: 2,
+            accion: 'asignada',
+            accion_etiqueta: 'Programada',
+            created_at: '2026-12-02T09:00:00-05:00',
+            usuario_nombre: 'Jennifer',
+            usuario_rol: 'Secretaria de Recreación',
+          },
+        ],
+      },
+    })
+  })
+
   it('muestra Reprogramar y Solicitar cancelación y cierra el detalle al pulsarlos', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
@@ -69,5 +103,15 @@ describe('SolicitudDetailModal', () => {
     render(<SolicitudDetailModal solicitud={solicitud} onClose={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'Reprogramar' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Solicitar cancelación' })).toBeNull()
+  })
+
+  it('muestra la línea de tiempo completa del flujo', async () => {
+    render(<SolicitudDetailModal solicitud={solicitud} onClose={() => {}} />)
+    expect(screen.getByTestId('solicitud-detail-modal')).toBeTruthy()
+    await waitFor(() => {
+      expect(screen.getByTestId('solicitud-timeline')).toHaveTextContent('Solicitud creada')
+    })
+    expect(screen.getByTestId('solicitud-timeline')).toHaveTextContent('Programada')
+    expect(api.get).toHaveBeenCalledWith('/solicitudes/22/historial')
   })
 })

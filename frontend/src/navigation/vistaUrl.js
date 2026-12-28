@@ -6,6 +6,7 @@
  */
 
 import { buildSidebarGroups, visibleNavKeys } from '../components/sidebarNav.js'
+import { esCotizacionesRecreacion, esSolicitanteArea } from '../utils/roles.js'
 
 export const RUTA_PANEL = '/dashboard'
 export const VISTA_DEFAULT = 'home'
@@ -47,6 +48,8 @@ export function flagsDesdeUsuario(user = {}) {
     isJefeMercadeo,
     isSuperAdmin: Boolean(user?.is_super_admin),
     isCotizador: Boolean(user?.is_cotizador),
+    isSolicitanteArea: esSolicitanteArea(user),
+    isCotizacionesRecreacion: esCotizacionesRecreacion(user),
   }
 }
 

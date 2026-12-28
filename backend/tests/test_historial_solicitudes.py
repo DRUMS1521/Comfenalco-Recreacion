@@ -232,13 +232,25 @@ def test_acceso_historial_por_rol(client, mundo, db):
         assert detalle.status_code == 200, (username, detalle.text)
         assert detalle.json()["id"] == sid
 
-    prohibidos = ["recre1", "promo1", "gestor1", "jefe", "cotiza1"]
-    for username in prohibidos:
+    prohibidos_lista = ["recre1", "promo1", "gestor1", "jefe", "cotiza1"]
+    for username in prohibidos_lista:
         headers = login(client, username)
         lista = client.get("/historial/solicitudes", headers=headers)
-        detalle = client.get(f"/solicitudes/{sid}/historial", headers=headers)
         assert lista.status_code == 403, (username, lista.status_code, lista.text)
+
+    # Recreador y cotizador no ven la línea de tiempo de una solicitud ajena.
+    for username in ["recre1", "cotiza1", "promo2"]:
+        headers = login(client, username)
+        detalle = client.get(f"/solicitudes/{sid}/historial", headers=headers)
         assert detalle.status_code == 403, (username, detalle.status_code, detalle.text)
+
+    # Promotor dueño, su Gestor y Jefe de Mercadeo sí ven la trazabilidad.
+    for username in ["promo1", "gestor1", "jefe"]:
+        headers = login(client, username)
+        detalle = client.get(f"/solicitudes/{sid}/historial", headers=headers)
+        assert detalle.status_code == 200, (username, detalle.text)
+        assert detalle.json()["id"] == sid
+        assert detalle.json()["historial"]
 
 
 def test_filtro_por_fecha_evento(client, mundo):
