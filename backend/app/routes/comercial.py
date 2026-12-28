@@ -232,9 +232,10 @@ def corregir(
 @router.get("/reprogramacion/ventana")
 def ventana_reprogramacion(
     fecha_evento: str = Query(...),
+    accion: str = Query("reprogramar"),
     current_user: User = Depends(require_comercial),
 ):
-    return evaluar_ventana(fecha_evento)
+    return evaluar_ventana(fecha_evento, accion=accion)
 
 
 @router.get("/reprogramacion/config")

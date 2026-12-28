@@ -238,12 +238,22 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
             </button>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               {onReprogramar && (
-                <button onClick={() => { onClose(); onReprogramar(sol) }} className="btn-outline">
+                <button
+                  type="button"
+                  data-testid="detalle-reprogramar"
+                  onClick={() => { onClose(); onReprogramar(sol) }}
+                  className="btn-outline"
+                >
                   Reprogramar
                 </button>
               )}
               {onSolicitarCancelacion && (
-                <button onClick={() => { onClose(); onSolicitarCancelacion(sol) }} className="btn-outline">
+                <button
+                  type="button"
+                  data-testid="detalle-cancelar"
+                  onClick={() => { onClose(); onSolicitarCancelacion(sol) }}
+                  className="btn-outline"
+                >
                   Solicitar cancelación
                 </button>
               )}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import { notify } from '../utils/notify'
 import { formatHora } from '../utils/timeFormat'
@@ -19,13 +19,37 @@ function nombresRecreadores(sol) {
   return []
 }
 
+const REGLA_CANCELACION = (
+  'Lunes a viernes, 7:00 a. m.–12:00 m. y 2:00 p. m.–5:00 p. m. (America/Bogota), '
+  + 'con al menos 1 día hábil de anticipación.'
+)
+
 export default function CancelarModal({ solicitud, onClose, onSuccess }) {
+  const exigeVentana = solicitud?.estado === 'programado'
   const [motivo, setMotivo] = useState('')
   const [initialForm] = useState({ motivo: '' })
   const isDirty = isFormDirty({ motivo }, initialForm)
   const [loading, setLoading] = useState(false)
   const [tocado, setTocado] = useState(false)
   const [intentoEnvio, setIntentoEnvio] = useState(false)
+  const [ventana, setVentana] = useState(null)
+
+  useEffect(() => {
+    if (!exigeVentana) {
+      setVentana({ permitido: true })
+      return
+    }
+    setVentana(null)
+    api.get('/comercial/reprogramacion/ventana', {
+      params: { fecha_evento: solicitud.fecha_evento, accion: 'cancelar' },
+    })
+      .then(({ data }) => setVentana(data))
+      .catch(() => setVentana({
+        permitido: false,
+        mensaje: 'No se pudo validar la ventana laboral.',
+        regla: REGLA_CANCELACION,
+      }))
+  }, [exigeVentana, solicitud.fecha_evento])
 
   const errorMotivo = useMemo(() => {
     if (!motivo.trim()) return 'El motivo de la cancelación es obligatorio'
@@ -33,9 +57,13 @@ export default function CancelarModal({ solicitud, onClose, onSuccess }) {
   }, [motivo])
   const mostrarError = Boolean((tocado || intentoEnvio) && errorMotivo)
   const recreadores = nombresRecreadores(solicitud)
+  const bloqueado = exigeVentana && ventana && !ventana.permitido
+  const validandoVentana = exigeVentana && !ventana
+  const enviarDeshabilitado = loading || Boolean(bloqueado) || validandoVentana
 
   const submit = async (e) => {
     e.preventDefault()
+    if (bloqueado || validandoVentana) return
     setIntentoEnvio(true)
     if (errorMotivo) {
       notify.error('Revisa el motivo antes de enviar')
@@ -85,6 +113,22 @@ export default function CancelarModal({ solicitud, onClose, onSuccess }) {
             </p>
           </AlertBanner>
 
+          {exigeVentana && (
+            <AlertBanner
+              tone={bloqueado ? 'warning' : 'success'}
+              title={bloqueado ? 'Fuera de la ventana de cancelación' : 'Dentro de la jornada laboral'}
+            >
+              <p>
+                {validandoVentana
+                  ? 'Validando horario de Comfenalco Tolima…'
+                  : (ventana?.detalle || ventana?.mensaje || REGLA_CANCELACION)}
+              </p>
+              <p className="text-[11px] mt-1 opacity-80">
+                {ventana?.regla || REGLA_CANCELACION}
+              </p>
+            </AlertBanner>
+          )}
+
           <div className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] p-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="min-w-0">
@@ -119,6 +163,7 @@ export default function CancelarModal({ solicitud, onClose, onSuccess }) {
               rows={3}
               className={`field-input resize-none ${mostrarError ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
               value={motivo}
+              disabled={Boolean(bloqueado)}
               onChange={(e) => setMotivo(e.target.value)}
               onBlur={() => setTocado(true)}
               placeholder="Por qué se debe cancelar esta actividad"
@@ -128,7 +173,12 @@ export default function CancelarModal({ solicitud, onClose, onSuccess }) {
 
           <div className="flex gap-2 pt-1">
             <button type="button" onClick={requestClose} className={`${BTN_CANCEL} flex-1`}>Cancelar</button>
-            <button type="submit" disabled={loading} className="btn-primary flex-1">
+            <button
+              type="submit"
+              disabled={enviarDeshabilitado}
+              data-testid="cancelar-confirmar"
+              className={`${BTN_CANCEL} flex-1`}
+            >
               {loading ? 'Enviando…' : 'Solicitar cancelación'}
             </button>
           </div>
