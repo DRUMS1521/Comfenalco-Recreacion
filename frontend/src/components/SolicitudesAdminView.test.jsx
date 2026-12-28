@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../contexts/AuthContext'
 import { writeAuth } from '../services/authStorage'
@@ -126,5 +127,40 @@ describe('SolicitudesAdminView', () => {
     await waitFor(() => {
       expect(screen.getByTestId('executive-header-greeting')).toHaveTextContent(/Adriana/)
     })
+  })
+
+  it('clic en la fila abre Ver detalle y Aprobar no se dispara desde la fila', async () => {
+    const user = userEvent.setup()
+    const onVerDetalle = vi.fn()
+    const onCambiarEstado = vi.fn()
+    renderSolicitudes({
+      onVerDetalle,
+      onCambiarEstado,
+      pagina: {
+        items: [{
+          id: 12,
+          empresa: 'Banco Agrario',
+          tipo_servicio: 'Dance Ball Fit',
+          fecha_evento: '2026-12-22',
+          hora_inicio: '18:00',
+          hora_fin: '20:00',
+          ciudad: 'Ibagué',
+          estado: 'pendiente',
+          cantidad_recreadores: 2,
+          recreadores: [],
+        }],
+        total: 1,
+        page: 1,
+        page_size: 20,
+        total_pages: 1,
+      },
+    })
+    const fila = await screen.findByTestId('solicitud-fila-12')
+    await user.click(within(fila).getByText('Ibagué'))
+    expect(onVerDetalle).toHaveBeenCalledTimes(1)
+    expect(onCambiarEstado).not.toHaveBeenCalled()
+    await user.click(within(fila).getByRole('button', { name: 'Aprobar' }))
+    expect(onCambiarEstado).toHaveBeenCalledTimes(1)
+    expect(onVerDetalle).toHaveBeenCalledTimes(1)
   })
 })

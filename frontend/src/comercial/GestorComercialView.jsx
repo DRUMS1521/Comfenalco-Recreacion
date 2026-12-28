@@ -32,6 +32,12 @@ import RevisarSolicitudModal from './RevisarSolicitudModal'
 import RevisarLoteModal from './RevisarLoteModal'
 import LoteMasivaCard from '../components/LoteMasivaCard'
 import { agruparSolicitudesLote } from '../utils/agruparLotes'
+import {
+  CLASE_FILA_CLICKEABLE,
+  CLASE_TARJETA_CLICKEABLE,
+  detenerPropagacion,
+  manejarTeclaFila,
+} from '../utils/filaClickeable'
 
 const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
 const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
@@ -92,6 +98,15 @@ function inicialesEmpresa(nombre) {
   return `${partes[0][0]}${partes[1][0]}`.toUpperCase()
 }
 
+function esFilaRevision(solicitud) {
+  return solicitud.estado === 'en validacion comercial' || solicitud.estado === 'en reprogramacion comercial'
+}
+
+function abrirDesdeFila(solicitud, acciones) {
+  if (esFilaRevision(solicitud)) acciones.onRevisar(solicitud)
+  else acciones.onDetalle(solicitud)
+}
+
 function AccionesFila({ solicitud, onRevisar, onDevolver, onRechazarReprog, onSolucionar, onDetalle, onReprogramar, onCancelar }) {
   const btn = 'inline-flex items-center justify-center rounded-md border px-2.5 py-1.5 text-[11px] font-semibold min-h-[36px]'
   const ghost = `${btn} border-[#E5E7EB] bg-white text-[#334155] hover:border-[#1A6B3A] hover:text-[#1A6B3A]`
@@ -103,34 +118,34 @@ function AccionesFila({ solicitud, onRevisar, onDevolver, onRechazarReprog, onSo
     <div className="flex flex-wrap items-center justify-end gap-1.5">
       {estado === 'en validacion comercial' && (
         <>
-          <button type="button" className={primary} onClick={() => onRevisar(solicitud)}>Revisar</button>
-          <button type="button" className={danger} onClick={() => onDevolver(solicitud, 'validacion')}>Devolver</button>
+          <button type="button" className={primary} onClick={detenerPropagacion(() => onRevisar(solicitud))}>Revisar</button>
+          <button type="button" className={danger} onClick={detenerPropagacion(() => onDevolver(solicitud, 'validacion'))}>Devolver</button>
         </>
       )}
       {estado === 'en reprogramacion comercial' && (
         <>
-          <button type="button" className={primary} onClick={() => onRevisar(solicitud)}>Revisar</button>
-          <button type="button" className={danger} onClick={() => onRechazarReprog(solicitud)}>Devolver</button>
+          <button type="button" className={primary} onClick={detenerPropagacion(() => onRevisar(solicitud))}>Revisar</button>
+          <button type="button" className={danger} onClick={detenerPropagacion(() => onRechazarReprog(solicitud))}>Devolver</button>
         </>
       )}
       {estado === 'devuelta por recreacion' && (
         <>
-          <button type="button" className={ghost} onClick={() => onDetalle(solicitud)}>Ver detalle</button>
-          <button type="button" className={primary} onClick={() => onSolucionar(solicitud)}>Solucionar</button>
-          <button type="button" className={danger} onClick={() => onDevolver(solicitud, 'promotor')}>Devolver</button>
+          <button type="button" className={ghost} onClick={detenerPropagacion(() => onDetalle(solicitud))}>Ver detalle</button>
+          <button type="button" className={primary} onClick={detenerPropagacion(() => onSolucionar(solicitud))}>Solucionar</button>
+          <button type="button" className={danger} onClick={detenerPropagacion(() => onDevolver(solicitud, 'promotor'))}>Devolver</button>
         </>
       )}
       {estado === 'por corregir' && (
-        <button type="button" className={ghost} onClick={() => onDetalle(solicitud)}>Ver detalle</button>
+        <button type="button" className={ghost} onClick={detenerPropagacion(() => onDetalle(solicitud))}>Ver detalle</button>
       )}
       {!['en validacion comercial', 'en reprogramacion comercial', 'devuelta por recreacion', 'por corregir'].includes(estado) && (
         <>
-          <button type="button" className={ghost} onClick={() => onDetalle(solicitud)}>Ver detalle</button>
+          <button type="button" className={ghost} onClick={detenerPropagacion(() => onDetalle(solicitud))}>Ver detalle</button>
           {puedeReprogramarSolicitud(solicitud) && (
-            <button type="button" className={ghost} onClick={() => onReprogramar(solicitud)}>Reprogramar</button>
+            <button type="button" className={ghost} onClick={detenerPropagacion(() => onReprogramar(solicitud))}>Reprogramar</button>
           )}
           {puedeCancelarSolicitud(solicitud) && (
-            <button type="button" className={danger} onClick={() => onCancelar(solicitud)}>Cancelar</button>
+            <button type="button" className={danger} onClick={detenerPropagacion(() => onCancelar(solicitud))}>Cancelar</button>
           )}
         </>
       )}
@@ -153,11 +168,20 @@ function EmpresaCelda({ solicitud }) {
 }
 
 function FilaSolicitud({ solicitud, acciones, variant = 'tabla' }) {
+  const abrir = () => abrirDesdeFila(solicitud, acciones)
+  const etiqueta = esFilaRevision(solicitud)
+    ? `Revisar solicitud de ${solicitud.empresa}`
+    : `Ver detalle de ${solicitud.empresa}`
+
   if (variant === 'movil') {
     return (
       <div
-        className="space-y-2 px-3 py-3 border-b border-[#F1F5F9] last:border-b-0"
+        className={`space-y-2 px-3 py-3 border-b border-[#F1F5F9] last:border-b-0 ${CLASE_TARJETA_CLICKEABLE}`}
         data-testid={`gestor-fila-movil-${solicitud.id}`}
+        tabIndex={0}
+        aria-label={etiqueta}
+        onClick={abrir}
+        onKeyDown={manejarTeclaFila(abrir)}
       >
         <EmpresaCelda solicitud={solicitud} />
         <div>
@@ -176,7 +200,14 @@ function FilaSolicitud({ solicitud, acciones, variant = 'tabla' }) {
   }
 
   return (
-    <tr className="border-b border-[#F1F5F9] last:border-b-0" data-testid={`gestor-fila-${solicitud.id}`}>
+    <tr
+      className={`border-b border-[#F1F5F9] last:border-b-0 ${CLASE_FILA_CLICKEABLE}`}
+      data-testid={`gestor-fila-${solicitud.id}`}
+      tabIndex={0}
+      aria-label={etiqueta}
+      onClick={abrir}
+      onKeyDown={manejarTeclaFila(abrir)}
+    >
       <td className="px-4 py-3 align-middle"><EmpresaCelda solicitud={solicitud} /></td>
       <td className="px-3 py-3 align-middle whitespace-nowrap">
         <p className="text-sm font-medium text-[#0F172A]">{formatFechaCorta(solicitud.fecha_evento)}</p>
@@ -519,7 +550,15 @@ export default function GestorComercialView({ tab }) {
                   <tbody>
                     {filas.map((s) => (
                       s.esLote ? (
-                        <tr key={s.id} data-testid={`gestor-lote-${s.lote_id}`}>
+                        <tr
+                          key={s.id}
+                          data-testid={`gestor-lote-${s.lote_id}`}
+                          className={CLASE_FILA_CLICKEABLE}
+                          tabIndex={0}
+                          aria-label={`Revisar lote de ${s.empresa}`}
+                          onClick={() => setRevisarLote(s.lote_id)}
+                          onKeyDown={manejarTeclaFila(() => setRevisarLote(s.lote_id))}
+                        >
                           <td colSpan={5} className="px-3 py-2">
                             <LoteMasivaCard lote={s} accionLabel="Revisar" onAccion={() => setRevisarLote(s.lote_id)} />
                           </td>
@@ -533,7 +572,15 @@ export default function GestorComercialView({ tab }) {
                 <div className="lg:hidden">
                   {filas.map((s) => (
                     s.esLote ? (
-                      <div key={`m-${s.id}`} className="p-3">
+                      <div
+                        key={`m-${s.id}`}
+                        className={`p-3 ${CLASE_TARJETA_CLICKEABLE}`}
+                        data-testid={`gestor-lote-movil-${s.lote_id}`}
+                        tabIndex={0}
+                        aria-label={`Revisar lote de ${s.empresa}`}
+                        onClick={() => setRevisarLote(s.lote_id)}
+                        onKeyDown={manejarTeclaFila(() => setRevisarLote(s.lote_id))}
+                      >
                         <LoteMasivaCard lote={s} accionLabel="Revisar" onAccion={() => setRevisarLote(s.lote_id)} />
                       </div>
                     ) : (
