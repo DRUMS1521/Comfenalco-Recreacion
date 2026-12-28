@@ -8,7 +8,9 @@ flujo.
 from __future__ import annotations
 
 import logging
+from contextvars import ContextVar
 from datetime import date, datetime, timedelta
+from functools import wraps
 from typing import Callable, Iterable, List, Optional, Sequence
 from zoneinfo import ZoneInfo
 
@@ -125,6 +127,18 @@ def jefes_mercadeo(db: Session) -> List[User]:
     return usuarios_por_rol(db, es_jefe_mercadeo)
 
 
+def jefes_supervision(db: Session) -> List[User]:
+    """Jefes de Recreación, Jefes de Mercadeo y Super Admins, sin duplicados."""
+    vistos = set()
+    resultado: List[User] = []
+    for user in jefes_recreacion(db) + jefes_mercadeo(db) + super_admins(db):
+        if not user or user.id in vistos:
+            continue
+        vistos.add(user.id)
+        resultado.append(user)
+    return resultado
+
+
 def cotizadores_y_admin(db: Session) -> List[User]:
     return [
         u for u in _usuarios_activos(db)
@@ -153,23 +167,30 @@ def recreadores_de(db: Session, ids: Iterable[int]) -> List[User]:
     )
 
 
-def url_destino_para(user: User, solicitud_id: Optional[int] = None, cotizacion: bool = False) -> str:
+def url_destino_para(
+    user: User,
+    solicitud_id: Optional[int] = None,
+    cotizacion: bool = False,
+    tipo: Optional[str] = None,
+) -> str:
     if cotizacion:
         return "/dashboard?vista=cotizaciones"
+    sid = f"&solicitud={int(solicitud_id)}" if solicitud_id else ""
     if user.is_admin or user.is_super_admin:
-        if solicitud_id:
-            return f"/dashboard?vista=historial&solicitud={solicitud_id}"
-        return "/dashboard?vista=lista"
+        extra_tipo = f"&tipo={tipo}" if tipo else ""
+        return f"/dashboard?vista=lista{extra_tipo}{sid}"
     if user.is_recreador:
-        return "/dashboard?vista=lista"
+        return f"/dashboard?vista=lista{sid}"
     if es_gestor_comercial(user):
-        return "/dashboard?vista=validacion"
+        return f"/dashboard?vista=validacion{sid}"
     if es_promotor_comercial(user):
-        return "/dashboard?vista=inicio"
+        return f"/dashboard?vista=inicio{sid}"
     if es_jefe_mercadeo(user):
-        return "/dashboard?vista=home"
+        return f"/dashboard?vista=home{sid}"
     if user.is_cotizador:
         return "/dashboard?vista=cotizaciones"
+    if solicitud_id:
+        return f"/dashboard?solicitud={int(solicitud_id)}"
     return "/dashboard"
 
 
@@ -219,6 +240,7 @@ def crear_notificacion(
         mensaje=(mensaje or "").strip() or titulo,
         solicitud_id=solicitud_id,
         url_destino=url_destino or url_destino_para(destinatario, solicitud_id),
+
         leida=False,
         created_at=ahora_colombia(),
     )
@@ -232,6 +254,95 @@ def crear_notificacion(
     return fila
 
 
+class _EventoNotificacion:
+    """Acumula destinatarios de un mismo evento para copiar a jefes una sola vez."""
+
+    def __init__(self) -> None:
+        self.notificados: set[int] = set()
+        self.actor_id: Optional[int] = None
+        self.solicitud_id: Optional[int] = None
+        self.tipo: Optional[str] = None
+        self.titulo: Optional[str] = None
+        self.mensaje: Optional[str] = None
+        self.cotizacion: bool = False
+        self.tipo_vista: Optional[str] = None
+        self.url_destino: Optional[str] = None
+
+
+_EVENTO_ACTUAL: ContextVar[Optional[_EventoNotificacion]] = ContextVar(
+    "evento_notificacion", default=None,
+)
+
+
+def preparar_evento(
+    *,
+    tipo: str,
+    titulo: str,
+    mensaje: str,
+    solicitud_id: Optional[int] = None,
+    actor_id: Optional[int] = None,
+    cotizacion: bool = False,
+    tipo_vista: Optional[str] = None,
+    url_destino: Optional[str] = None,
+) -> None:
+    evento = _EVENTO_ACTUAL.get()
+    if not evento:
+        return
+    evento.tipo = tipo
+    evento.titulo = titulo
+    evento.mensaje = mensaje
+    evento.solicitud_id = solicitud_id
+    evento.actor_id = actor_id
+    evento.cotizacion = cotizacion
+    evento.tipo_vista = tipo_vista
+    evento.url_destino = url_destino
+
+
+def _despachar_copia_jefes(db: Session, evento: _EventoNotificacion) -> None:
+    if not evento.tipo or not evento.titulo:
+        return
+    destinos = []
+    for jefe in jefes_supervision(db):
+        if evento.actor_id is not None and jefe.id == evento.actor_id:
+            continue
+        if jefe.id in evento.notificados:
+            continue
+        destinos.append(jefe)
+    if not destinos:
+        return
+    notificar_usuarios(
+        db,
+        destinos,
+        tipo=evento.tipo,
+        titulo=evento.titulo,
+        mensaje=evento.mensaje or evento.titulo,
+        solicitud_id=evento.solicitud_id,
+        url_destino=evento.url_destino,
+        actor_id=evento.actor_id,
+        tipo_vista=evento.tipo_vista,
+        cotizacion=evento.cotizacion,
+    )
+
+
+def con_copia_jefes(fn):
+    """Al terminar un evento, copia una sola notificación a cada jefe de supervisión."""
+
+    @wraps(fn)
+    def wrapper(db: Session, *args, **kwargs):
+        if _EVENTO_ACTUAL.get() is not None:
+            return fn(db, *args, **kwargs)
+        evento = _EventoNotificacion()
+        token = _EVENTO_ACTUAL.set(evento)
+        try:
+            resultado = fn(db, *args, **kwargs)
+            _despachar_copia_jefes(db, evento)
+            return resultado
+        finally:
+            _EVENTO_ACTUAL.reset(token)
+
+    return wrapper
+
+
 def notificar_usuarios(
     db: Session,
     usuarios: Sequence[User] | Iterable[User],
@@ -242,15 +353,33 @@ def notificar_usuarios(
     solicitud_id: Optional[int] = None,
     url_destino: Optional[str] = None,
     actor_id: Optional[int] = None,
+    tipo_vista: Optional[str] = None,
+    cotizacion: bool = False,
 ) -> List[Notificacion]:
     """Notifica a varios usuarios, omitiendo al actor y duplicados."""
     creadas: List[Notificacion] = []
     vistos = set()
+    evento = _EVENTO_ACTUAL.get()
+    if evento and evento.tipo is None:
+        preparar_evento(
+            tipo=tipo,
+            titulo=titulo,
+            mensaje=mensaje,
+            solicitud_id=solicitud_id,
+            actor_id=actor_id,
+            cotizacion=cotizacion,
+            tipo_vista=tipo_vista,
+            url_destino=url_destino,
+        )
     for user in usuarios:
         if not user or user.id in vistos:
             continue
         vistos.add(user.id)
-        destino = url_destino or url_destino_para(user, solicitud_id)
+        if evento and user.id in evento.notificados:
+            continue
+        destino = url_destino or url_destino_para(
+            user, solicitud_id, cotizacion=cotizacion, tipo=tipo_vista,
+        )
         fila = crear_notificacion(
             db,
             user_id=user.id,
@@ -263,6 +392,10 @@ def notificar_usuarios(
         )
         if fila:
             creadas.append(fila)
+            if evento:
+                evento.notificados.add(user.id)
+        elif evento and actor_id is not None and user.id == actor_id:
+            evento.notificados.add(user.id)
     return creadas
 
 
@@ -274,9 +407,17 @@ def _creador(db: Session, sol: Solicitud) -> Optional[User]:
     return db.query(User).filter(User.id == sol.user_id).first()
 
 
+@con_copia_jefes
 def notificar_solicitud_creada(db: Session, sol: Solicitud, actor: Optional[User]) -> None:
     actor_id = _actor_id(actor)
     resumen = resumen_solicitud(sol)
+    preparar_evento(
+        tipo="nueva_solicitud",
+        titulo=f"Nueva solicitud #{sol.id}",
+        mensaje=f"{resumen}. Se radicó una solicitud en el sistema.",
+        solicitud_id=sol.id,
+        actor_id=actor_id,
+    )
     if sol.estado == "en validacion comercial":
         destinatarios = gestores_de(db, sol) + jefes_mercadeo(db)
         notificar_usuarios(
@@ -307,9 +448,17 @@ def notificar_solicitud_creada(db: Session, sol: Solicitud, actor: Optional[User
         )
 
 
+@con_copia_jefes
 def notificar_validacion_comercial(db: Session, sol: Solicitud, actor: Optional[User]) -> None:
     actor_id = _actor_id(actor)
     resumen = resumen_solicitud(sol)
+    preparar_evento(
+        tipo="nueva_solicitud",
+        titulo=f"Solicitud #{sol.id} validada por Comercial",
+        mensaje=f"{resumen}. Comercial validó la solicitud.",
+        solicitud_id=sol.id,
+        actor_id=actor_id,
+    )
     notificar_usuarios(
         db, secretarias(db),
         tipo="nueva_solicitud",
@@ -339,12 +488,20 @@ def notificar_validacion_comercial(db: Session, sol: Solicitud, actor: Optional[
         )
 
 
+@con_copia_jefes
 def notificar_devolucion_promotor(
     db: Session, sol: Solicitud, actor: Optional[User], motivo: str,
 ) -> None:
     actor_id = _actor_id(actor)
     creador = _creador(db, sol)
     motivo = (motivo or "").strip()
+    preparar_evento(
+        tipo="devuelta",
+        titulo=f"Solicitud #{sol.id} devuelta para corregir",
+        mensaje=f"{resumen_solicitud(sol)}. Motivo: {motivo}",
+        solicitud_id=sol.id,
+        actor_id=actor_id,
+    )
     if creador:
         notificar_usuarios(
             db, [creador],
@@ -356,12 +513,20 @@ def notificar_devolucion_promotor(
         )
 
 
+@con_copia_jefes
 def notificar_devolucion_recreacion(
     db: Session, sol: Solicitud, actor: Optional[User], motivo: str,
 ) -> None:
     actor_id = _actor_id(actor)
     resumen = resumen_solicitud(sol)
     motivo = (motivo or "").strip()
+    preparar_evento(
+        tipo="devuelta",
+        titulo=f"Solicitud #{sol.id} devuelta por Recreación",
+        mensaje=f"{resumen}. Motivo: {motivo}",
+        solicitud_id=sol.id,
+        actor_id=actor_id,
+    )
     comercial = gestores_de(db, sol) + jefes_mercadeo(db)
     notificar_usuarios(
         db, comercial,
@@ -382,9 +547,17 @@ def notificar_devolucion_recreacion(
     )
 
 
+@con_copia_jefes
 def notificar_correccion_promotor(db: Session, sol: Solicitud, actor: Optional[User]) -> None:
     actor_id = _actor_id(actor)
     resumen = resumen_solicitud(sol)
+    preparar_evento(
+        tipo="corregida",
+        titulo=f"Solicitud #{sol.id} corregida por el promotor",
+        mensaje=f"{resumen}. El promotor corrigió y reenvió la solicitud.",
+        solicitud_id=sol.id,
+        actor_id=actor_id,
+    )
     comercial = gestores_de(db, sol) + jefes_mercadeo(db)
     notificar_usuarios(
         db, comercial,
@@ -404,8 +577,16 @@ def notificar_correccion_promotor(db: Session, sol: Solicitud, actor: Optional[U
     )
 
 
+@con_copia_jefes
 def notificar_solucion_gestor(db: Session, sol: Solicitud, actor: Optional[User]) -> None:
     actor_id = _actor_id(actor)
+    preparar_evento(
+        tipo="corregida",
+        titulo=f"Solicitud #{sol.id} lista para programar",
+        mensaje=f"{resumen_solicitud(sol)}. Comercial resolvió la devolución de Recreación.",
+        solicitud_id=sol.id,
+        actor_id=actor_id,
+    )
     notificar_usuarios(
         db, secretarias(db),
         tipo="corregida",
@@ -416,6 +597,7 @@ def notificar_solucion_gestor(db: Session, sol: Solicitud, actor: Optional[User]
     )
 
 
+@con_copia_jefes
 def notificar_asignacion(
     db: Session,
     sol: Solicitud,
@@ -424,6 +606,7 @@ def notificar_asignacion(
     ids_despues: Sequence[int],
     jornada_cambio: bool = False,
     horas_extra: bool = False,
+    estado_anterior: Optional[str] = None,
 ) -> None:
     actor_id = _actor_id(actor)
     resumen = resumen_solicitud(sol)
@@ -432,6 +615,17 @@ def notificar_asignacion(
     nuevos = despues - antes
     retirados = antes - despues
     permanecen = despues & antes
+    nombres = ", ".join(
+        (u.full_name or u.username) for u in recreadores_de(db, despues)
+    ) if despues else ""
+    detalle_rec = f" Recreador asignado: {nombres}." if nombres else ""
+    preparar_evento(
+        tipo="asignacion",
+        titulo=f"Solicitud #{sol.id} programada",
+        mensaje=f"{resumen}.{detalle_rec}",
+        solicitud_id=sol.id,
+        actor_id=actor_id,
+    )
 
     if nuevos:
         notificar_usuarios(
@@ -480,20 +674,20 @@ def notificar_asignacion(
 
     creador = _creador(db, sol)
     asignacion_cambio = bool(nuevos or retirados or (despues and not antes))
-    if creador and despues and asignacion_cambio:
-        nombres = ", ".join(
-            (u.full_name or u.username) for u in recreadores_de(db, despues)
-        ) or "recreador asignado"
+    paso_a_programado = bool(estado_anterior and estado_anterior != "programado")
+    if creador and (paso_a_programado or (despues and asignacion_cambio)):
+        nombres_promo = nombres or "recreador asignado"
         notificar_usuarios(
             db, [creador],
             tipo="asignacion",
             titulo=f"Solicitud #{sol.id} programada",
-            mensaje=f"{resumen}. Recreador asignado: {nombres}.",
+            mensaje=f"{resumen}. Recreador asignado: {nombres_promo}.",
             solicitud_id=sol.id,
             actor_id=actor_id,
         )
 
 
+@con_copia_jefes
 def notificar_finalizacion(
     db: Session, sol: Solicitud, actor: Optional[User], observacion: str,
 ) -> None:
@@ -501,6 +695,13 @@ def notificar_finalizacion(
     resumen = resumen_solicitud(sol)
     obs = (observacion or "").strip()
     extra = f" Observaciones: {obs}" if obs else ""
+    preparar_evento(
+        tipo="finalizada",
+        titulo=f"Actividad #{sol.id} finalizada",
+        mensaje=f"{resumen}.{extra}",
+        solicitud_id=sol.id,
+        actor_id=actor_id,
+    )
     notificar_usuarios(
         db, secretarias(db),
         tipo="finalizada",
@@ -530,6 +731,7 @@ def notificar_finalizacion(
         )
 
 
+@con_copia_jefes
 def notificar_reprogramacion_solicitada(
     db: Session,
     sol: Solicitud,
@@ -539,6 +741,13 @@ def notificar_reprogramacion_solicitada(
 ) -> None:
     actor_id = _actor_id(actor)
     resumen = resumen_solicitud(sol)
+    preparar_evento(
+        tipo="reprogramacion",
+        titulo=f"Reprogramación #{sol.id}",
+        mensaje=f"{resumen}. Se registró un cambio de programación.",
+        solicitud_id=sol.id,
+        actor_id=actor_id,
+    )
     if ids_recreadores_previos:
         notificar_usuarios(
             db, recreadores_de(db, ids_recreadores_previos),
@@ -586,10 +795,18 @@ def notificar_reprogramacion_solicitada(
         )
 
 
+@con_copia_jefes
 def notificar_reprogramacion_aprobada_gestor(
     db: Session, sol: Solicitud, actor: Optional[User],
 ) -> None:
     actor_id = _actor_id(actor)
+    preparar_evento(
+        tipo="reprogramacion",
+        titulo=f"Reprogramación pendiente #{sol.id}",
+        mensaje=f"{resumen_solicitud(sol)}. Comercial aprobó la reprogramación; falta reasignar.",
+        solicitud_id=sol.id,
+        actor_id=actor_id,
+    )
     notificar_usuarios(
         db, secretarias(db) + jefes_recreacion(db),
         tipo="reprogramacion",
@@ -600,6 +817,7 @@ def notificar_reprogramacion_aprobada_gestor(
     )
 
 
+@con_copia_jefes
 def notificar_reprogramacion_decidida(
     db: Session,
     sol: Solicitud,
@@ -621,6 +839,13 @@ def notificar_reprogramacion_decidida(
             "Se restauró la programación original."
         )
         tipo = "reprogramacion"
+    preparar_evento(
+        tipo=tipo,
+        titulo=titulo_rec,
+        mensaje=mensaje_rec,
+        solicitud_id=sol.id,
+        actor_id=actor_id,
+    )
     if ids_recreadores_aviso:
         notificar_usuarios(
             db, recreadores_de(db, ids_recreadores_aviso),
@@ -651,6 +876,7 @@ def notificar_reprogramacion_decidida(
         )
 
 
+@con_copia_jefes
 def notificar_cancelacion_solicitada(
     db: Session,
     sol: Solicitud,
@@ -659,6 +885,14 @@ def notificar_cancelacion_solicitada(
     actor_id = _actor_id(actor)
     resumen = resumen_solicitud(sol)
     motivo = (sol.motivo_cancelacion or "").strip() or "—"
+    preparar_evento(
+        tipo="cancelacion",
+        titulo=f"Cancelación por aprobar #{sol.id}",
+        mensaje=f"{resumen}. Se pidió cancelar la actividad. Motivo: {motivo}",
+        solicitud_id=sol.id,
+        actor_id=actor_id,
+        tipo_vista="por_cancelar",
+    )
     notificar_usuarios(
         db, secretarios_recreacion(db),
         tipo="cancelacion",
@@ -666,7 +900,7 @@ def notificar_cancelacion_solicitada(
         mensaje=f"{resumen}. Se pidió cancelar la actividad. Motivo: {motivo}",
         solicitud_id=sol.id,
         actor_id=actor_id,
-        url_destino="/dashboard?vista=lista&tipo=por_cancelar",
+        tipo_vista="por_cancelar",
     )
     if actor and es_promotor_comercial(actor):
         notificar_usuarios(
@@ -679,6 +913,7 @@ def notificar_cancelacion_solicitada(
         )
 
 
+@con_copia_jefes
 def notificar_cancelacion_decidida(
     db: Session,
     sol: Solicitud,
@@ -689,15 +924,26 @@ def notificar_cancelacion_decidida(
 ) -> None:
     actor_id = _actor_id(actor)
     resumen = resumen_solicitud(sol)
+    motivo_cancel = (sol.motivo_cancelacion or motivo or "").strip() or "—"
     if aprobada:
         titulo = f"Cancelación aprobada #{sol.id}"
-        mensaje = f"{resumen}. Recreación aprobó la cancelación. La actividad quedó cancelada y la agenda se liberó."
-        mensaje_rec = f"{resumen}. La actividad fue cancelada y tu agenda quedó libre."
+        mensaje = (
+            f"{resumen}. Recreación aprobó la cancelación. "
+            f"La actividad quedó cancelada y la agenda se liberó. Motivo: {motivo_cancel}"
+        )
+        mensaje_rec = f"{resumen}. La actividad fue cancelada y tu agenda quedó libre. Motivo: {motivo_cancel}"
     else:
         motivo_txt = (motivo or "").strip() or "—"
         titulo = f"Cancelación rechazada #{sol.id}"
         mensaje = f"{resumen}. Recreación rechazó la cancelación. Motivo: {motivo_txt}"
         mensaje_rec = mensaje
+    preparar_evento(
+        tipo="cancelacion",
+        titulo=titulo,
+        mensaje=mensaje,
+        solicitud_id=sol.id,
+        actor_id=actor_id,
+    )
 
     solicitante = None
     if sol.cancelacion_solicitada_por_id:
@@ -744,9 +990,70 @@ def notificar_cancelacion_decidida(
         )
 
 
+@con_copia_jefes
+def notificar_cancelacion_directa(
+    db: Session,
+    sol: Solicitud,
+    actor: Optional[User],
+    ids_recreadores_aviso: Sequence[int],
+    motivo: Optional[str] = None,
+) -> None:
+    """Cancelación inmediata (Recreación o lote) sin flujo de aprobación."""
+    actor_id = _actor_id(actor)
+    resumen = resumen_solicitud(sol)
+    motivo_txt = (motivo or sol.motivo_cancelacion or "").strip() or "—"
+    titulo = f"Solicitud #{sol.id} cancelada"
+    mensaje = f"{resumen}. La actividad quedó cancelada. Motivo: {motivo_txt}"
+    mensaje_rec = f"{resumen}. La actividad fue cancelada y tu agenda quedó libre. Motivo: {motivo_txt}"
+    preparar_evento(
+        tipo="cancelacion",
+        titulo=titulo,
+        mensaje=mensaje,
+        solicitud_id=sol.id,
+        actor_id=actor_id,
+    )
+    creador = _creador(db, sol)
+    if creador:
+        notificar_usuarios(
+            db, [creador],
+            tipo="cancelacion",
+            titulo=titulo,
+            mensaje=mensaje,
+            solicitud_id=sol.id,
+            actor_id=actor_id,
+        )
+    gestores = gestores_de(db, sol)
+    if gestores:
+        notificar_usuarios(
+            db, gestores,
+            tipo="cancelacion",
+            titulo=titulo,
+            mensaje=mensaje,
+            solicitud_id=sol.id,
+            actor_id=actor_id,
+        )
+    if ids_recreadores_aviso:
+        notificar_usuarios(
+            db, recreadores_de(db, ids_recreadores_aviso),
+            tipo="cancelacion",
+            titulo=titulo,
+            mensaje=mensaje_rec,
+            solicitud_id=sol.id,
+            actor_id=actor_id,
+        )
+
+
+@con_copia_jefes
 def notificar_hora_extra_manual(
     db: Session, recreador: User, actor: Optional[User], fecha: str, empresa: str,
 ) -> None:
+    preparar_evento(
+        tipo="horas_extra",
+        titulo="Horas extras registradas",
+        mensaje=f"{recreador.full_name or recreador.username} · {empresa} · {fecha}.",
+        actor_id=_actor_id(actor),
+        url_destino="/dashboard?vista=horas-extra",
+    )
     notificar_usuarios(
         db, [recreador],
         tipo="horas_extra",
@@ -765,6 +1072,7 @@ def notificar_hora_extra_manual(
     )
 
 
+@con_copia_jefes
 def notificar_cotizacion(
     db: Session,
     *,
@@ -774,6 +1082,15 @@ def notificar_cotizacion(
     destinatarios: Sequence[User],
     solicitud_id: Optional[int] = None,
 ) -> None:
+    preparar_evento(
+        tipo="cotizacion",
+        titulo=titulo,
+        mensaje=mensaje,
+        solicitud_id=solicitud_id,
+        actor_id=_actor_id(actor),
+        cotizacion=True,
+        url_destino="/dashboard?vista=cotizaciones",
+    )
     notificar_usuarios(
         db, destinatarios,
         tipo="cotizacion",
@@ -782,6 +1099,7 @@ def notificar_cotizacion(
         solicitud_id=solicitud_id,
         actor_id=_actor_id(actor),
         url_destino="/dashboard?vista=cotizaciones",
+        cotizacion=True,
     )
 
 
