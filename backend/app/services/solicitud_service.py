@@ -109,6 +109,13 @@ def _enrich(
         data.user_email = creator.email
         data.user_cargo = creator.cargo
     data.origen_calendario = origen_calendario(sol, creator)
+    data.lote_id = getattr(sol, "lote_id", None)
+    if data.lote_id and db is not None:
+        from app.models.lote import LoteSolicitud
+        lote = db.query(LoteSolicitud).filter(LoteSolicitud.id == data.lote_id).first()
+        data.lote_codigo = lote.codigo if lote else None
+    elif data.lote_id:
+        data.lote_codigo = getattr(sol, "lote_codigo", None)
 
     # Recreador primario (backwards compat)
     if sol.recreador_id:
@@ -150,7 +157,16 @@ def _enrich(
 
 def _enrich_many(solicitudes: List[Solicitud], db: Session) -> List[SolicitudResponse]:
     users = _users_map(db, solicitudes)
-    return [_enrich(s, users) for s in solicitudes]
+    from app.services.lote_service import mapa_codigos_lote
+    codigos = mapa_codigos_lote(db, [getattr(s, "lote_id", None) for s in solicitudes])
+    out = []
+    for sol in solicitudes:
+        data = _enrich(sol, users, db=None)
+        lote_id = getattr(sol, "lote_id", None)
+        data.lote_id = lote_id
+        data.lote_codigo = codigos.get(lote_id) if lote_id else None
+        out.append(data)
+    return out
 
 
 IDEMPOTENCIA_VENTANA_SEGUNDOS = 20

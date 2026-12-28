@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from app.core.database import get_db
+from app.schemas.lote import LoteResponse, SolicitudMasivaCreate
 from app.schemas.solicitud import (
     SolicitudCreate,
     SolicitudResponse,
@@ -59,6 +60,7 @@ from app.services.comercial_service import (
     solicitud_es_comercial,
 )
 from app.services.solicitud_service import get_solicitud_orm as _get_sol
+from app.services.lote_service import crear_lote
 
 router = APIRouter(prefix="/solicitudes", tags=["solicitudes"])
 
@@ -102,6 +104,20 @@ def _sort_dir(sort_dir: Optional[str], orden: Optional[str]) -> str:
             return "asc"
         raise HTTPException(status_code=400, detail="orden debe ser fecha_asc o fecha_desc")
     return "asc"
+
+
+@router.post("/masiva", response_model=LoteResponse, status_code=status.HTTP_201_CREATED)
+def crear_solicitud_masiva(
+    payload: SolicitudMasivaCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return crear_lote(db, payload, current_user)
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.post("/", response_model=SolicitudResponse, status_code=status.HTTP_201_CREATED)

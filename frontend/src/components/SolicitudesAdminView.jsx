@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import api from '../services/api'
 import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react'
 import { formatHora } from '../utils/timeFormat'
 import { textoJornadaOperativa } from '../utils/horarioAjustado'
@@ -17,6 +18,9 @@ import {
 } from './solicitudesFiltros'
 import TipoClienteBadge from './TipoClienteBadge'
 import { nombreVisibleSolicitud } from '../utils/tipoCliente'
+import LoteMasivaCard from './LoteMasivaCard'
+import ProgramarLoteModal from './ProgramarLoteModal'
+import { loteDesdeApi, loteTienePendientesBandeja } from '../utils/agruparLotes'
 
 const PAGE_SIZES = [20, 50, 100]
 
@@ -177,6 +181,11 @@ function EmpresaServicio({ sol }) {
         <div className="flex items-center gap-1.5 min-w-0">
           <p className="font-semibold text-sm text-[#111827] truncate">{nombre}</p>
           <TipoClienteBadge tipo={sol.tipo_cliente} />
+          {sol.lote_codigo && (
+            <span className="inline-flex rounded-full bg-[#E8F5EE] px-1.5 py-0.5 text-[10px] font-semibold text-[#1A6B3A]">
+              {sol.lote_codigo}
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
           <span className="inline-flex max-w-full truncate rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-medium text-[#475569]">
@@ -384,6 +393,16 @@ export default function SolicitudesAdminView({
   listaRef,
 }) {
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(panelFiltrosInicial)
+  const [lotes, setLotes] = useState([])
+  const [loteProgramar, setLoteProgramar] = useState(null)
+
+  useEffect(() => {
+    let vigente = true
+    api.get('/lotes')
+      .then(({ data }) => { if (vigente) setLotes(data || []) })
+      .catch(() => { if (vigente) setLotes([]) })
+    return () => { vigente = false }
+  }, [pagina, filtroEstado, tipoSolicitud])
   const filtrosActivos = contarFiltrosActivos({
     search,
     incluirAdmin,
@@ -393,7 +412,13 @@ export default function SolicitudesAdminView({
     sortDir,
     tipoSolicitud,
   })
-  const items = pagina.items || []
+  const itemsBrutos = pagina.items || []
+  const mostrarLotes = (filtroEstado === 'pendiente' || tipoSolicitud === 'por_programar' || (!filtroEstado && tipoSolicitud === 'todas'))
+  const lotesPendientes = useMemo(
+    () => (mostrarLotes ? (lotes || []).filter((l) => loteTienePendientesBandeja(l, 'secretaria')).map(loteDesdeApi) : []),
+    [lotes, mostrarLotes],
+  )
+  const items = itemsBrutos.filter((sol) => !(sol.lote_id && sol.estado === 'pendiente' && mostrarLotes))
   const totalPages = pagina.total_pages ?? pagina.pages ?? 0
   const totalResultados = pagina.total || 0
   const mostrandoDesde = totalResultados === 0 ? 0 : (pagina.page - 1) * pagina.page_size + 1
@@ -814,9 +839,22 @@ export default function SolicitudesAdminView({
             </div>
           </div>
 
+          {lotesPendientes.length > 0 && (
+            <div className="space-y-2" data-testid="lotes-pendientes-secretaria">
+              {lotesPendientes.map((lote) => (
+                <LoteMasivaCard
+                  key={lote.lote_id}
+                  lote={lote}
+                  accionLabel="Programar fechas"
+                  onAccion={() => setLoteProgramar(lote.lote_id)}
+                />
+              ))}
+            </div>
+          )}
+
           {loading ? (
             <SkeletonList rows={6} />
-          ) : items.length === 0 ? (
+          ) : items.length === 0 && lotesPendientes.length === 0 ? (
             <div className="text-center py-14 px-4">
               <p className="text-sm font-medium text-[#334155]">
                 {search
@@ -981,6 +1019,13 @@ export default function SolicitudesAdminView({
           )}
         </section>
       </div>
+      {loteProgramar && (
+        <ProgramarLoteModal
+          loteId={loteProgramar}
+          onClose={() => setLoteProgramar(null)}
+          onSuccess={() => { setLoteProgramar(null); onRefresh?.() }}
+        />
+      )}
     </div>
   )
 }

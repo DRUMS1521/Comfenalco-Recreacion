@@ -14,6 +14,8 @@ import { getErrorMessage } from '../utils/apiError'
 import { SkeletonWeekGrid } from '../components/ui/Skeleton'
 import LazyFallback from '../components/ui/LazyFallback'
 import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
+import LoteMasivaCard from '../components/LoteMasivaCard'
+import { agruparSolicitudesLote } from '../utils/agruparLotes'
 
 const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
 const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
@@ -56,6 +58,7 @@ export default function PromotorComercialView({ tab }) {
   useEffect(() => { cargar() }, [cargar])
 
   const porCorregir = lista.filter((s) => s.estado === 'por corregir')
+  const filasLista = agruparSolicitudesLote(lista, { estados: ['pendiente', 'en validacion comercial'] })
   const puedeReprogramar = (s) => puedeReprogramarSolicitud(s)
   const puedeCancelar = (s) => puedeCancelarSolicitud(s)
   const k = dash?.kpis || {}
@@ -165,7 +168,14 @@ export default function PromotorComercialView({ tab }) {
                         </tr>
                       </thead>
                       <tbody>
-                        {lista.map((s) => (
+                        {filasLista.map((s) => (
+                          s.esLote ? (
+                            <tr key={s.id} className="border-b border-ink-50">
+                              <td colSpan={5} className="py-2">
+                                <LoteMasivaCard lote={s} />
+                              </td>
+                            </tr>
+                          ) : (
                           <tr
                             key={s.id}
                             className={`border-b align-top ${
@@ -201,6 +211,7 @@ export default function PromotorComercialView({ tab }) {
                               )}
                             </td>
                           </tr>
+                          )
                         ))}
                       </tbody>
                     </table>

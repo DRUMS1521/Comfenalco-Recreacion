@@ -29,6 +29,9 @@ import SolicitudDetailModal from '../components/SolicitudDetailModal'
 import ReprogramarModal from './ReprogramarModal'
 import CancelarModal from './CancelarModal'
 import RevisarSolicitudModal from './RevisarSolicitudModal'
+import RevisarLoteModal from './RevisarLoteModal'
+import LoteMasivaCard from '../components/LoteMasivaCard'
+import { agruparSolicitudesLote } from '../utils/agruparLotes'
 
 const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
 const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
@@ -206,6 +209,7 @@ export default function GestorComercialView({ tab }) {
   const [cancelar, setCancelar] = useState(null)
   const [detalle, setDetalle] = useState(null)
   const [revisar, setRevisar] = useState(null)
+  const [revisarLote, setRevisarLote] = useState(null)
   const [filtroKpi, setFiltroKpi] = useState('por_validar')
   const [modoVista, setModoVista] = useState('lista')
   const [busqueda, setBusqueda] = useState('')
@@ -252,7 +256,11 @@ export default function GestorComercialView({ tab }) {
     else if (filtroKpi === 'reprogramaciones') fuente = cola.reprogramaciones || []
     else if (filtroKpi === 'por_corregir') fuente = cola.devueltas_recreacion || []
     else if (filtroKpi === 'en_correccion') fuente = cola.en_correccion || []
-    return fuente.filter((s) => coincideEmpresa(s, busqueda) && coincidePromotor(s, filtros.promotor_id))
+    const filtradas = fuente.filter((s) => coincideEmpresa(s, busqueda) && coincidePromotor(s, filtros.promotor_id))
+    if (filtroKpi === 'por_validar' || !filtroKpi) {
+      return agruparSolicitudesLote(filtradas, { estados: ['en validacion comercial'] })
+    }
+    return filtradas
   }, [lista, cola, filtroKpi, busqueda, filtros.promotor_id])
 
   const confirmar = async (id) => {
@@ -509,11 +517,29 @@ export default function GestorComercialView({ tab }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {filas.map((s) => <FilaSolicitud key={s.id} solicitud={s} acciones={acciones} variant="tabla" />)}
+                    {filas.map((s) => (
+                      s.esLote ? (
+                        <tr key={s.id} data-testid={`gestor-lote-${s.lote_id}`}>
+                          <td colSpan={5} className="px-3 py-2">
+                            <LoteMasivaCard lote={s} accionLabel="Revisar" onAccion={() => setRevisarLote(s.lote_id)} />
+                          </td>
+                        </tr>
+                      ) : (
+                        <FilaSolicitud key={s.id} solicitud={s} acciones={acciones} variant="tabla" />
+                      )
+                    ))}
                   </tbody>
                 </table>
                 <div className="lg:hidden">
-                  {filas.map((s) => <FilaSolicitud key={`m-${s.id}`} solicitud={s} acciones={acciones} variant="movil" />)}
+                  {filas.map((s) => (
+                    s.esLote ? (
+                      <div key={`m-${s.id}`} className="p-3">
+                        <LoteMasivaCard lote={s} accionLabel="Revisar" onAccion={() => setRevisarLote(s.lote_id)} />
+                      </div>
+                    ) : (
+                      <FilaSolicitud key={`m-${s.id}`} solicitud={s} acciones={acciones} variant="movil" />
+                    )
+                  ))}
                 </div>
               </>
             )}
@@ -541,6 +567,13 @@ export default function GestorComercialView({ tab }) {
             onSuccess={() => { setSolucionar(null); cargar() }}
           />
         </Suspense>
+      )}
+      {revisarLote && (
+        <RevisarLoteModal
+          loteId={revisarLote}
+          onClose={() => setRevisarLote(null)}
+          onSuccess={() => { setRevisarLote(null); cargar() }}
+        />
       )}
       {revisar && (
         <RevisarSolicitudModal

@@ -14,6 +14,8 @@ import SolicitudDetailModal from '../components/SolicitudDetailModal'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
 import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
+import LoteMasivaCard from '../components/LoteMasivaCard'
+import { agruparSolicitudesLote } from '../utils/agruparLotes'
 
 const EmpresasView = lazy(() => import('../components/EmpresasView'))
 const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
@@ -243,9 +245,15 @@ export default function JefeMercadeoView({ tab, setTab }) {
               <Card title="Solicitudes y reprogramaciones" extra={`${solicitudes.length}`}>
                 {solicitudes.length === 0 ? <p className="text-sm text-ink-400">Sin solicitudes en este periodo</p> : (
                   <div className="space-y-2 max-h-[420px] overflow-y-auto">
-                    {solicitudes.filter((s) => s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'por corregir'].includes(s.estado)).concat(
-                      solicitudes.filter((s) => !(s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'por corregir'].includes(s.estado)))
-                    ).slice(0, 12).map((s) => (
+                    {agruparSolicitudesLote(
+                      solicitudes.filter((s) => s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'por corregir'].includes(s.estado)).concat(
+                        solicitudes.filter((s) => !(s.reprogramaciones?.length || ['en reprogramacion comercial', 'reprogramacion por aprobar', 'por corregir'].includes(s.estado)))
+                      ).slice(0, 12),
+                      { estados: ['pendiente', 'en validacion comercial'] },
+                    ).map((s) => (
+                      s.esLote ? (
+                        <LoteMasivaCard key={s.id} lote={s} />
+                      ) : (
                       <div
                         key={s.id}
                         className={`w-full text-left rounded-md p-3 ${
@@ -274,6 +282,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
                           <div className="mt-2"><HistorialReprogramacion items={s.reprogramaciones} compact /></div>
                         )}
                       </div>
+                      )
                     ))}
                   </div>
                 )}

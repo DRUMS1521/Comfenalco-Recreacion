@@ -408,6 +408,8 @@ class SolicitudResponse(BaseModel):
     nombre_cliente: Optional[str] = None
     latitud: Optional[float] = None
     longitud: Optional[float] = None
+    lote_id: Optional[int] = None
+    lote_codigo: Optional[str] = None
     reprogramaciones: List[ReprogramacionOut] = []
     user_id: int
     user_username: Optional[str] = None

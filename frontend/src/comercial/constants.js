@@ -301,6 +301,10 @@ export function rangoPeriodo(periodo) {
 export function opcionesPeriodo() {
   const hoy = new Date()
   const opts = [{ value: 'mes', label: labelMes(hoy) }]
+  for (let i = 1; i <= 11; i += 1) {
+    const d = new Date(hoy.getFullYear(), hoy.getMonth() + i, 1)
+    opts.push({ value: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: labelMes(d) })
+  }
   for (let i = 1; i <= 5; i += 1) {
     const d = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1)
     opts.push({ value: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: labelMes(d) })
