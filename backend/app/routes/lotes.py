@@ -11,6 +11,7 @@ from app.schemas.lote import (
     LoteResponse,
     MotivoLoteRequest,
     ProgramarFechaLoteRequest,
+    ProgramarMesLoteRequest,
     RevisarLoteRequest,
 )
 from app.services.auth_service import get_current_user
@@ -19,7 +20,10 @@ from app.services.lote_service import (
     devolver_lote,
     listar_lotes,
     obtener_lote,
+    disponibilidad_mes,
+    disponibilidad_recreadores,
     programar_fecha_lote,
+    programar_mes_lote,
     revisar_lote_gestor,
 )
 from app.services.solicitud_service import ConflictoHorarioError
@@ -93,6 +97,60 @@ def post_revisar_gestor(
             data.motivo,
         )
     except (PermissionError, LookupError, ValueError) as e:
+        _http(e)
+
+
+@router.get("/lotes/{lote_id}/disponibilidad")
+def get_disponibilidad(
+    lote_id: int,
+    solicitud_id: int = Query(...),
+    hora_inicio: Optional[str] = Query(None),
+    hora_fin: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return disponibilidad_recreadores(
+            db, lote_id, current_user, solicitud_id, hora_inicio, hora_fin
+        )
+    except (PermissionError, LookupError, ValueError) as e:
+        _http(e)
+
+
+@router.get("/lotes/{lote_id}/disponibilidad-mes")
+def get_disponibilidad_mes(
+    lote_id: int,
+    mes: str = Query(...),
+    recreador_ids: str = Query(""),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    ids = []
+    for token in (recreador_ids or "").split(","):
+        token = token.strip()
+        if not token:
+            continue
+        if not token.isdigit():
+            raise HTTPException(status_code=400, detail=f"Id de recreador inválido: {token}")
+        ids.append(int(token))
+    try:
+        return disponibilidad_mes(db, lote_id, current_user, mes, ids)
+    except (PermissionError, LookupError, ValueError) as e:
+        _http(e)
+
+
+@router.post("/lotes/{lote_id}/programar-mes")
+def post_programar_mes(
+    lote_id: int,
+    data: ProgramarMesLoteRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return programar_mes_lote(
+            db, lote_id, current_user, data.solicitud_ids, data.recreador_ids
+        )
+    except (PermissionError, LookupError, ValueError, ConflictoHorarioError) as e:
         _http(e)
 
 

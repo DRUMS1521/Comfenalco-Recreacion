@@ -276,6 +276,121 @@ def test_devolver_y_cancelar_lote_respetan_programadas(client, mundo, db):
     assert programada.recreador_id == mundo["rec2"].id
 
 
+def _fechas_mismo_mes(cantidad=3):
+    fechas = _fechas_habiles(cantidad + 4, inicio_dias=21)
+    mes = fechas[0][:7]
+    mismas = [f for f in fechas if f.startswith(mes)]
+    while len(mismas) < cantidad:
+        fechas = _fechas_habiles(cantidad + 10, inicio_dias=21)
+        mes = fechas[0][:7]
+        mismas = [f for f in fechas if f.startswith(mes)]
+    return mismas[:cantidad]
+
+
+def test_disponibilidad_recreadores_disponible_ocupado_y_horas(client, mundo):
+    fechas = _fechas_mismo_mes(3)
+    creado = client.post(
+        "/solicitudes/masiva",
+        json=_payload_masiva(cantidad_recreadores=1, fechas=[{"fecha": f} for f in fechas]),
+        headers=login(client, "admin"),
+    )
+    lote = creado.json()
+    primera = lote["fechas"][0]
+    admin = login(client, "admin")
+    ocupada = client.post(
+        "/solicitudes/",
+        json=dict(SOLICITUD, fecha_evento=primera["fecha"], hora_inicio="18:00", hora_fin="19:00", cantidad_recreadores=1),
+        headers=admin,
+    )
+    assert ocupada.status_code == 201, ocupada.text
+    prog = client.patch(
+        f"/solicitudes/{ocupada.json()['id']}/estado",
+        json={"estado": "programado", "recreador_ids": [mundo["rec1"].id]},
+        headers=admin,
+    )
+    assert prog.status_code == 200, prog.text
+
+    r = client.get(
+        f"/lotes/{lote['id']}/disponibilidad",
+        params={"solicitud_id": primera["id"], "hora_inicio": "18:00", "hora_fin": "19:00"},
+        headers=admin,
+    )
+    assert r.status_code == 200, r.text
+    filas = {item["id"]: item for item in r.json()["recreadores"]}
+    ocupado = filas[mundo["rec1"].id]
+    libre = filas[mundo["rec2"].id]
+    assert ocupado["disponible"] is False
+    assert ocupado["conflicto"]["solicitud_id"] == ocupada.json()["id"]
+    assert ocupado["conflicto"]["hora_inicio"] == "18:00"
+    assert ocupado["horas_semana"] >= 1
+    assert libre["disponible"] is True
+    assert libre["conflicto"] is None
+    nombres = [item["nombre"] for item in r.json()["recreadores"]]
+    disponibles = [item for item in r.json()["recreadores"] if item["disponible"]]
+    ocupados = [item for item in r.json()["recreadores"] if not item["disponible"]]
+    assert r.json()["recreadores"][: len(disponibles)] == disponibles
+    assert all(item["disponible"] for item in r.json()["recreadores"][: len(disponibles)])
+    assert ocupados
+    assert nombres
+
+
+def test_disponibilidad_mes_y_programar_mes_con_409(client, mundo):
+    fechas = _fechas_mismo_mes(3)
+    creado = client.post(
+        "/solicitudes/masiva",
+        json=_payload_masiva(cantidad_recreadores=1, fechas=[{"fecha": f} for f in fechas]),
+        headers=login(client, "admin"),
+    )
+    lote = creado.json()
+    admin = login(client, "admin")
+    mes = fechas[0][:7]
+    ocupada = client.post(
+        "/solicitudes/",
+        json=dict(SOLICITUD, fecha_evento=fechas[0], hora_inicio="18:00", hora_fin="19:00", cantidad_recreadores=1),
+        headers=admin,
+    )
+    client.patch(
+        f"/solicitudes/{ocupada.json()['id']}/estado",
+        json={"estado": "programado", "recreador_ids": [mundo["rec1"].id]},
+        headers=admin,
+    )
+
+    disp = client.get(
+        f"/lotes/{lote['id']}/disponibilidad-mes",
+        params={"mes": mes, "recreador_ids": str(mundo["rec1"].id)},
+        headers=admin,
+    )
+    assert disp.status_code == 200, disp.text
+    cuerpo = disp.json()
+    ids_libres = {item["solicitud_id"] for item in cuerpo["libres"]}
+    ids_choque = {item["solicitud_id"] for item in cuerpo["con_choque"]}
+    assert lote["fechas"][0]["id"] in ids_choque
+    assert lote["fechas"][1]["id"] in ids_libres
+    assert cuerpo["con_choque"][0]["choques"]
+
+    choque = client.post(
+        f"/lotes/{lote['id']}/programar-mes",
+        json={"solicitud_ids": [lote["fechas"][0]["id"]], "recreador_ids": [mundo["rec1"].id]},
+        headers=admin,
+    )
+    assert choque.status_code == 409, choque.text
+
+    ok = client.post(
+        f"/lotes/{lote['id']}/programar-mes",
+        json={
+            "solicitud_ids": [lote["fechas"][1]["id"], lote["fechas"][2]["id"]],
+            "recreador_ids": [mundo["rec1"].id],
+        },
+        headers=admin,
+    )
+    assert ok.status_code == 200, ok.text
+    actualizado = ok.json()["lote"]
+    estados = {f["id"]: f["estado"] for f in actualizado["fechas"]}
+    assert estados[lote["fechas"][1]["id"]] == "programado"
+    assert estados[lote["fechas"][2]["id"]] == "programado"
+    assert estados[lote["fechas"][0]["id"]] == "pendiente"
+
+
 def test_permisos_listado_lotes(client, mundo):
     client.post("/solicitudes/masiva", json=_payload_masiva(), headers=login(client, "promo1"))
     propios = client.get("/lotes", headers=login(client, "promo1"))

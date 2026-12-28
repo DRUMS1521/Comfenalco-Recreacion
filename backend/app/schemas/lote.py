@@ -111,6 +111,17 @@ class CancelarLoteRequest(BaseModel):
     motivo: Optional[str] = None
 
 
+class ProgramarMesLoteRequest(BaseModel):
+    solicitud_ids: List[int]
+    recreador_ids: List[int]
+
+    @validator("solicitud_ids", "recreador_ids")
+    def al_menos_uno(cls, v):
+        if not v:
+            raise ValueError("Debes indicar fechas y recreadores")
+        return list(dict.fromkeys(v))
+
+
 class ProgramarFechaLoteRequest(BaseModel):
     recreador_ids: List[int]
     hora_inicio: Optional[str] = None

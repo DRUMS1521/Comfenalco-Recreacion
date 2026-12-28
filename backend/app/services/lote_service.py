@@ -13,6 +13,7 @@ from app.core.estados import (
     ESTADO_POR_CORREGIR,
     ESTADO_PROGRAMADO,
     ESTADO_VALIDACION,
+    ESTADOS_HORAS_RECREADOR,
 )
 from app.core.roles import (
     es_gestor_comercial,
@@ -36,12 +37,13 @@ from app.services.comercial_service import (
     ids_promotores_de_gestor,
     iniciar_flujo_comercial,
 )
+from app.services.horas_utils import calc_hours_recreador, rango_semana
 from app.services.solicitud_service import (
     ConflictoHorarioError,
     completar_contacto_solicitud,
+    conflictos_horario_recreadores,
     update_solicitud_estado,
 )
-
 ESTADOS_PENDIENTES_LOTE = {ESTADO_PENDIENTE, ESTADO_VALIDACION}
 ESTADOS_PROGRAMADOS_LOTE = {ESTADO_PROGRAMADO, ESTADO_FINALIZADO}
 ESTADOS_RECHAZADOS_LOTE = {ESTADO_POR_CORREGIR, "devuelta por recreacion"}
@@ -516,6 +518,210 @@ def cancelar_lote(db: Session, lote_id: int, actor: User, motivo: Optional[str] 
     db.commit()
     db.refresh(lote)
     return serializar_lote(db, lote, user=actor)
+
+
+def _exigir_admin_recreacion(user: User) -> None:
+    if not (user.is_admin or user.is_super_admin):
+        raise PermissionError("Solo Recreación puede consultar o programar disponibilidad del lote")
+
+
+def _solicitud_del_lote(db: Session, lote: LoteSolicitud, solicitud_id: int) -> Solicitud:
+    sol = db.query(Solicitud).filter(Solicitud.id == solicitud_id).first()
+    if not sol or sol.lote_id != lote.id:
+        raise LookupError("La fecha no pertenece a este lote")
+    return sol
+
+
+def _horas_semana_recreador(db: Session, recreador_id: int, fecha: str) -> float:
+    desde, hasta = rango_semana(fecha)
+    otras = (
+        db.query(Solicitud)
+        .filter(
+            Solicitud.estado.in_(list(ESTADOS_HORAS_RECREADOR)),
+            Solicitud.fecha_evento >= desde,
+            Solicitud.fecha_evento <= hasta,
+        )
+        .all()
+    )
+    total = 0.0
+    for sol in otras:
+        ids = []
+        if sol.recreador_id:
+            ids.append(sol.recreador_id)
+        ids.extend(r.id for r in (sol.recreadores or []))
+        if recreador_id in ids:
+            total += calc_hours_recreador(sol)
+    return round(total, 2)
+
+
+def disponibilidad_recreadores(
+    db: Session,
+    lote_id: int,
+    user: User,
+    solicitud_id: int,
+    hora_inicio: Optional[str] = None,
+    hora_fin: Optional[str] = None,
+) -> Dict[str, Any]:
+    _exigir_admin_recreacion(user)
+    lote = _lote_o_404(db, lote_id)
+    sol = _solicitud_del_lote(db, lote, solicitud_id)
+    inicio = hora_inicio or sol.hora_inicio
+    fin = hora_fin or sol.hora_fin
+    if inicio and fin and fin <= inicio:
+        raise ValueError("La hora de fin debe ser mayor a la de inicio")
+
+    recreadores = (
+        db.query(User)
+        .filter(User.is_recreador == True, User.is_active == True)  # noqa: E712
+        .all()
+    )
+    ids = [r.id for r in recreadores]
+    conflictos = conflictos_horario_recreadores(
+        db, sol, ids, hora_inicio=inicio, hora_fin=fin, fecha_evento=sol.fecha_evento
+    )
+    por_recreador: Dict[int, Dict[str, Any]] = {}
+    for item in conflictos:
+        rid = item["recreador_id"]
+        if rid in por_recreador:
+            continue
+        otra = db.query(Solicitud).filter(Solicitud.id == item["solicitud_id"]).first()
+        por_recreador[rid] = {
+            "solicitud_id": item["solicitud_id"],
+            "empresa": item["empresa"],
+            "actividad": (otra.tipo_servicio if otra else None),
+            "hora_inicio": item["hora_inicio"],
+            "hora_fin": item["hora_fin"],
+        }
+
+    filas = []
+    for rec in recreadores:
+        conflicto = por_recreador.get(rec.id)
+        filas.append({
+            "id": rec.id,
+            "nombre": rec.full_name or rec.username,
+            "disponible": conflicto is None,
+            "horas_semana": _horas_semana_recreador(db, rec.id, sol.fecha_evento),
+            "conflicto": conflicto,
+        })
+    filas.sort(key=lambda item: (not item["disponible"], item["horas_semana"], item["nombre"] or ""))
+    return {
+        "lote_id": lote.id,
+        "solicitud_id": sol.id,
+        "fecha": sol.fecha_evento,
+        "hora_inicio": inicio,
+        "hora_fin": fin,
+        "recreadores": filas,
+    }
+
+
+def disponibilidad_mes(
+    db: Session,
+    lote_id: int,
+    user: User,
+    mes: str,
+    recreador_ids: List[int],
+) -> Dict[str, Any]:
+    _exigir_admin_recreacion(user)
+    lote = _lote_o_404(db, lote_id)
+    mes = (mes or "").strip()
+    if len(mes) != 7 or mes[4] != "-":
+        raise ValueError("El mes debe tener formato YYYY-MM")
+    ids = list(dict.fromkeys(recreador_ids or []))
+    if not ids:
+        raise ValueError("Debes indicar al menos un recreador")
+
+    pendientes = [
+        s for s in _hijas(db, lote.id)
+        if s.estado == ESTADO_PENDIENTE and (s.fecha_evento or "").startswith(mes)
+    ]
+    libres = []
+    con_choque = []
+    for sol in pendientes:
+        conflictos = conflictos_horario_recreadores(
+            db, sol, ids, hora_inicio=sol.hora_inicio, hora_fin=sol.hora_fin, fecha_evento=sol.fecha_evento
+        )
+        base = {
+            "solicitud_id": sol.id,
+            "fecha": sol.fecha_evento,
+            "hora_inicio": sol.hora_inicio,
+            "hora_fin": sol.hora_fin,
+        }
+        if not conflictos:
+            libres.append(base)
+            continue
+        detalle = []
+        vistos = set()
+        for item in conflictos:
+            clave = (item["recreador_id"], item["solicitud_id"])
+            if clave in vistos:
+                continue
+            vistos.add(clave)
+            otra = db.query(Solicitud).filter(Solicitud.id == item["solicitud_id"]).first()
+            detalle.append({
+                "recreador_id": item["recreador_id"],
+                "nombre": item["nombre"],
+                "solicitud_id": item["solicitud_id"],
+                "empresa": item["empresa"],
+                "actividad": otra.tipo_servicio if otra else None,
+                "hora_inicio": item["hora_inicio"],
+                "hora_fin": item["hora_fin"],
+            })
+        con_choque.append({**base, "choques": detalle})
+    return {
+        "lote_id": lote.id,
+        "mes": mes,
+        "recreador_ids": ids,
+        "libres": libres,
+        "con_choque": con_choque,
+    }
+
+
+def programar_mes_lote(
+    db: Session,
+    lote_id: int,
+    admin: User,
+    solicitud_ids: List[int],
+    recreador_ids: List[int],
+) -> Dict[str, Any]:
+    _exigir_admin_recreacion(admin)
+    lote = _lote_o_404(db, lote_id)
+    ids_fecha = list(dict.fromkeys(solicitud_ids or []))
+    ids_rec = list(dict.fromkeys(recreador_ids or []))
+    if not ids_fecha or not ids_rec:
+        raise ValueError("Debes indicar fechas libres y recreadores")
+
+    hijas = {s.id: s for s in _hijas(db, lote.id)}
+    for sid in ids_fecha:
+        sol = hijas.get(sid)
+        if not sol:
+            raise LookupError("La fecha no pertenece a este lote")
+        if sol.estado != ESTADO_PENDIENTE:
+            raise ValueError("Solo se programan fechas pendientes del lote")
+        from app.services.solicitud_service import exigir_sin_conflicto_horario
+        exigir_sin_conflicto_horario(db, sol, ids_rec, sol.hora_inicio, sol.hora_fin, sol.fecha_evento)
+
+    programadas = []
+    for sid in ids_fecha:
+        actualizada = update_solicitud_estado(
+            db,
+            sid,
+            ESTADO_PROGRAMADO,
+            ids_rec,
+            None,
+            None,
+            creado_por_id=admin.id,
+            actor=admin,
+        )
+        programadas.append(actualizada)
+
+    lote = _lote_o_404(db, lote_id)
+    sincronizar_estado_lote(db, lote)
+    db.commit()
+    db.refresh(lote)
+    return {
+        "lote": serializar_lote(db, lote, user=admin),
+        "programadas": programadas,
+    }
 
 
 def mapa_codigos_lote(db: Session, lote_ids: List[int]) -> Dict[int, str]:
