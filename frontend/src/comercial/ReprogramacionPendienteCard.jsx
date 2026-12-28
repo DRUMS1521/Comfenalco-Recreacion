@@ -1,4 +1,9 @@
 import { formatFechaCorta, formatPedidoEn } from './fechas'
+import {
+  CLASE_TARJETA_CLICKEABLE,
+  detenerPropagacion,
+  manejarTeclaFila,
+} from '../utils/filaClickeable'
 
 export default function ReprogramacionPendienteCard({
   solicitud: s,
@@ -15,10 +20,16 @@ export default function ReprogramacionPendienteCard({
     : (ultima?.fecha_evento_nueva ? formatFechaCorta(ultima.fecha_evento_nueva) : null)
   const motivo = ultima?.motivo || s.motivo_reprogramacion
 
+  const abrir = () => onRevisar?.(s)
+
   return (
     <article
       data-testid="reprogramacion-pendiente-card"
-      className="bg-[#FFFBEB] dark:bg-amber-500/15 border border-[#FDE68A] dark:border-amber-400/35 border-l-4 border-l-[#D97706] dark:border-l-amber-500 rounded-md px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3"
+      className={`bg-[#FFFBEB] dark:bg-amber-500/15 border border-[#FDE68A] dark:border-amber-400/35 border-l-4 border-l-[#D97706] dark:border-l-amber-500 rounded-md px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3 ${onRevisar ? CLASE_TARJETA_CLICKEABLE : ''}`}
+      tabIndex={onRevisar ? 0 : undefined}
+      aria-label={onRevisar ? `Revisar reprogramación de ${s.empresa}` : undefined}
+      onClick={onRevisar ? abrir : undefined}
+      onKeyDown={onRevisar ? manejarTeclaFila(abrir) : undefined}
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
@@ -41,7 +52,7 @@ export default function ReprogramacionPendienteCard({
           <button
             type="button"
             className="btn-sm inline-flex items-center justify-center px-3 py-2 sm:py-1.5 rounded-md border border-red-200 text-red-700 bg-white hover:bg-red-50 text-[11px] font-semibold"
-            onClick={() => onRechazar(s)}
+            onClick={detenerPropagacion(() => onRechazar(s))}
           >
             Rechazar
           </button>
@@ -49,7 +60,7 @@ export default function ReprogramacionPendienteCard({
         <button
           type="button"
           className="btn-sm inline-flex items-center justify-center px-3 py-2 sm:py-1.5 rounded-md bg-[#1a6b3a] text-white hover:bg-[#165830] text-[11px] font-semibold uppercase tracking-wider"
-          onClick={() => onRevisar(s)}
+          onClick={detenerPropagacion(() => onRevisar(s))}
         >
           Revisar reprogramación
         </button>

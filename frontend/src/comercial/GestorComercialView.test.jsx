@@ -87,6 +87,19 @@ function mockCarga({ cola, lista } = {}) {
       const found = [solicitudValidacion, solicitudReprog].find((s) => s.id === id)
       return Promise.resolve({ data: found || solicitudValidacion })
     }
+    if (String(url).startsWith('/lotes/')) {
+      return Promise.resolve({
+        data: {
+          id: 9,
+          codigo: 'LM-009',
+          empresa: 'Lote Andino',
+          fechas: [
+            { id: 101, fecha_evento: '2026-12-22', hora_inicio: '18:00', hora_fin: '20:00', estado: 'en validacion comercial' },
+            { id: 102, fecha_evento: '2026-12-23', hora_inicio: '18:00', hora_fin: '20:00', estado: 'en validacion comercial' },
+          ],
+        },
+      })
+    }
     return Promise.resolve({ data: {} })
   })
 }
@@ -191,6 +204,62 @@ describe('GestorComercialView — revisión en 2 pasos', () => {
     await user.click(await screen.findByTestId('revisar-devolver'))
     expect(screen.queryByTestId('revisar-solicitud-modal')).toBeNull()
     expect(screen.getByRole('heading', { name: 'Devolver al promotor' })).toBeTruthy()
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it('clic en el cuerpo de la fila abre Revisar', async () => {
+    const user = userEvent.setup()
+    await renderVista()
+    const fila = screen.getByTestId('gestor-fila-41')
+    await user.click(within(fila).getByText('Banco Agrario'))
+    expect(await screen.findByTestId('revisar-solicitud-modal')).toBeTruthy()
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it('clic en Devolver no abre Revisar', async () => {
+    const user = userEvent.setup()
+    await renderVista()
+    const fila = screen.getByTestId('gestor-fila-41')
+    await user.click(within(fila).getByRole('button', { name: 'Devolver' }))
+    expect(screen.queryByTestId('revisar-solicitud-modal')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Devolver al promotor' })).toBeTruthy()
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it('clic en Revisar abre el modal una sola vez', async () => {
+    const user = userEvent.setup()
+    await renderVista()
+    await user.click(within(screen.getByTestId('gestor-fila-41')).getByRole('button', { name: 'Revisar' }))
+    expect(await screen.findAllByTestId('revisar-solicitud-modal')).toHaveLength(1)
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it('clic en la tarjeta móvil abre Revisar', async () => {
+    const user = userEvent.setup()
+    await renderVista()
+    const tarjeta = screen.getByTestId('gestor-fila-movil-41')
+    await user.click(within(tarjeta).getByText('Dance Ball Fit'))
+    expect(await screen.findByTestId('revisar-solicitud-modal')).toBeTruthy()
+  })
+
+  it('clic en un lote masivo abre Revisar lote', async () => {
+    const user = userEvent.setup()
+    mockCarga({
+      cola: {
+        en_validacion: [
+          { ...solicitudValidacion, id: 101, lote_id: 9, lote_codigo: 'LM-009', empresa: 'Lote Andino' },
+          { ...solicitudValidacion, id: 102, lote_id: 9, lote_codigo: 'LM-009', empresa: 'Lote Andino', fecha_evento: '2026-12-23' },
+        ],
+        reprogramaciones: [],
+        devueltas_recreacion: [],
+        en_correccion: [],
+      },
+      lista: [],
+    })
+    await renderVista()
+    const lote = await screen.findByTestId('gestor-lote-9')
+    await user.click(within(lote).getByText('Lote Andino'))
+    expect(await screen.findByTestId('revisar-lote-modal')).toBeTruthy()
     expect(api.post).not.toHaveBeenCalled()
   })
 })

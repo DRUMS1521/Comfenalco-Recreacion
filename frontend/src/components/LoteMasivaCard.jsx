@@ -1,5 +1,10 @@
 import { formatHora } from '../utils/timeFormat'
 import { formatFechaCorta } from '../comercial/fechas'
+import {
+  CLASE_TARJETA_CLICKEABLE,
+  detenerPropagacion,
+  manejarTeclaFila,
+} from '../utils/filaClickeable'
 
 export default function LoteMasivaCard({
   lote,
@@ -13,11 +18,17 @@ export default function LoteMasivaCard({
   const rango = lote.fecha_hasta && lote.fecha_hasta !== lote.fecha_evento
     ? `${formatFechaCorta(lote.fecha_evento)} – ${formatFechaCorta(lote.fecha_hasta)}`
     : formatFechaCorta(lote.fecha_evento)
+  const clickable = Boolean(onAccion)
+  const abrir = () => onAccion(lote)
 
   return (
     <div
-      className="rounded-md border border-[#E5E7EB] bg-white p-3 sm:p-4"
+      className={`rounded-md border border-[#E5E7EB] bg-white p-3 sm:p-4 ${clickable ? CLASE_TARJETA_CLICKEABLE : ''}`}
       data-testid={`lote-card-${lote.lote_id}`}
+      tabIndex={clickable ? 0 : undefined}
+      aria-label={clickable ? `${accionLabel || 'Abrir'} lote de ${lote.empresa}` : undefined}
+      onClick={clickable ? abrir : undefined}
+      onKeyDown={clickable ? manejarTeclaFila(abrir) : undefined}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
@@ -39,7 +50,7 @@ export default function LoteMasivaCard({
           <button
             type="button"
             data-testid={`lote-accion-${lote.lote_id}`}
-            onClick={() => onAccion(lote)}
+            onClick={detenerPropagacion(() => onAccion(lote))}
             className="inline-flex items-center justify-center rounded-md bg-[#1A6B3A] px-3 py-2 text-xs font-semibold text-white hover:bg-[#14532D] min-h-[36px]"
           >
             {accionLabel}

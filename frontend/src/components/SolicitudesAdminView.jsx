@@ -21,6 +21,12 @@ import { nombreVisibleSolicitud } from '../utils/tipoCliente'
 import LoteMasivaCard from './LoteMasivaCard'
 import ProgramarLoteModal from './ProgramarLoteModal'
 import { loteDesdeApi, loteTienePendientesBandeja } from '../utils/agruparLotes'
+import {
+  CLASE_FILA_CLICKEABLE,
+  CLASE_TARJETA_CLICKEABLE,
+  detenerPropagacion,
+  manejarTeclaFila,
+} from '../utils/filaClickeable'
 
 const PAGE_SIZES = [20, 50, 100]
 
@@ -236,12 +242,12 @@ function AccionesSolicitud({
   if (sol.estado === 'reprogramacion por aprobar') {
     return (
       <div className={layout}>
-        <button type="button" className={ghost} onClick={() => onVerDetalle(sol)}>Ver detalle</button>
+        <button type="button" className={ghost} onClick={detenerPropagacion(() => onVerDetalle(sol))}>Ver detalle</button>
         {onRechazarReprog && (
-          <button type="button" className={danger} onClick={() => onRechazarReprog(sol)}>Rechazar</button>
+          <button type="button" className={danger} onClick={detenerPropagacion(() => onRechazarReprog(sol))}>Rechazar</button>
         )}
         {onRevisarReprog && (
-          <button type="button" className={primary} onClick={() => onRevisarReprog(sol)}>Revisar</button>
+          <button type="button" className={primary} onClick={detenerPropagacion(() => onRevisarReprog(sol))}>Revisar</button>
         )}
       </div>
     )
@@ -250,12 +256,12 @@ function AccionesSolicitud({
   if (sol.estado === 'cancelacion por aprobar') {
     return (
       <div className={layout}>
-        <button type="button" className={ghost} onClick={() => onVerDetalle(sol)}>Ver detalle</button>
+        <button type="button" className={ghost} onClick={detenerPropagacion(() => onVerDetalle(sol))}>Ver detalle</button>
         {onRechazarCancelacion && (
-          <button type="button" className={danger} onClick={() => onRechazarCancelacion(sol)}>Rechazar</button>
+          <button type="button" className={danger} onClick={detenerPropagacion(() => onRechazarCancelacion(sol))}>Rechazar</button>
         )}
         {onRevisarCancelacion && (
-          <button type="button" className={primary} onClick={() => onRevisarCancelacion(sol)}>Revisar</button>
+          <button type="button" className={primary} onClick={detenerPropagacion(() => onRevisarCancelacion(sol))}>Revisar</button>
         )}
       </div>
     )
@@ -263,21 +269,21 @@ function AccionesSolicitud({
 
   return (
     <div className={layout}>
-      <button type="button" className={ghost} onClick={() => onVerDetalle(sol)}>Ver detalle</button>
+      <button type="button" className={ghost} onClick={detenerPropagacion(() => onVerDetalle(sol))}>Ver detalle</button>
       {!bloqueada && sol.estado === 'pendiente' && (
-        <button type="button" className={primary} onClick={() => onCambiarEstado(sol)}>Aprobar</button>
+        <button type="button" className={primary} onClick={detenerPropagacion(() => onCambiarEstado(sol))}>Aprobar</button>
       )}
       {!bloqueada && sol.estado === 'programado' && !cob.completa && (
-        <button type="button" className={primary} onClick={() => onCambiarEstado(sol)}>Asignar</button>
+        <button type="button" className={primary} onClick={detenerPropagacion(() => onCambiarEstado(sol))}>Asignar</button>
       )}
       {!bloqueada && sol.estado === 'programado' && cob.completa && (
-        <button type="button" className={ghost} onClick={() => onCambiarEstado(sol)}>Estado</button>
+        <button type="button" className={ghost} onClick={detenerPropagacion(() => onCambiarEstado(sol))}>Estado</button>
       )}
       {!bloqueada && (sol.estado === 'por corregir' || sol.estado === 'devuelta por recreacion') && (
-        <button type="button" className={primary} onClick={() => onCambiarEstado(sol)}>Corregir</button>
+        <button type="button" className={primary} onClick={detenerPropagacion(() => onCambiarEstado(sol))}>Corregir</button>
       )}
       {puedeReprogramarSolicitud(sol) && onReprogramar && (
-        <button type="button" className={ghost} onClick={() => onReprogramar(sol)}>Reprogramar</button>
+        <button type="button" className={ghost} onClick={detenerPropagacion(() => onReprogramar(sol))}>Reprogramar</button>
       )}
     </div>
   )
@@ -313,7 +319,14 @@ function TarjetaMovil({
     )
   }
   return (
-    <article className={`${claseTarjetaEstado(sol.estado)} rounded-xl p-3.5`} data-testid="solicitud-card">
+    <article
+      className={`${claseTarjetaEstado(sol.estado)} rounded-xl p-3.5 ${CLASE_TARJETA_CLICKEABLE}`}
+      data-testid="solicitud-card"
+      tabIndex={0}
+      aria-label={`Ver detalle de ${sol.empresa}`}
+      onClick={() => onVerDetalle(sol)}
+      onKeyDown={manejarTeclaFila(() => onVerDetalle(sol))}
+    >
       <div className="flex items-start justify-between gap-2">
         <EmpresaServicio sol={sol} />
         <EstadoPill estado={sol.estado} />
@@ -903,9 +916,17 @@ export default function SolicitudesAdminView({
                           </td>
                         </tr>
                       ) : (
-                        <tr key={sol.id} className="hover:bg-[#F8FAFC] align-top">
+                        <tr
+                          key={sol.id}
+                          data-testid={`solicitud-fila-${sol.id}`}
+                          className={`align-top ${CLASE_FILA_CLICKEABLE}`}
+                          tabIndex={0}
+                          aria-label={`Ver detalle de ${sol.empresa}`}
+                          onClick={() => onVerDetalle(sol)}
+                          onKeyDown={manejarTeclaFila(() => onVerDetalle(sol))}
+                        >
                           <td className="px-4 py-3">
-                            <button type="button" className="text-left w-full" onClick={() => onVerDetalle(sol)}>
+                            <button type="button" className="text-left w-full" onClick={detenerPropagacion(() => onVerDetalle(sol))}>
                               <EmpresaServicio sol={sol} />
                             </button>
                           </td>
