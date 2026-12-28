@@ -78,8 +78,8 @@ export function buildSidebarGroups(flags = {}, badgeCount = 0) {
   } else if (isPromotor) {
     operacion = [
       inicio,
-      item('inicio', 'Mi gestión'),
-      item('calendario', 'Mi calendario'),
+      item('inicio', 'Solicitudes'),
+      item('calendario', 'Calendario'),
     ]
     comercial = puedeCotizar ? [item('cotizaciones', 'Cotizaciones')] : []
     control = [item('estadisticas', 'Estadísticas')]

@@ -100,6 +100,28 @@ describe('restauración de sub-vistas', () => {
     assert.equal(urlPanel(canceladas), '/dashboard?vista=lista&estado=cancelado')
     assert.equal(resolverEstadoUrl(RECREADOR, 'vista=lista&estado=cancelado').estado, 'cancelado')
 
+    const listaDetalle = resolverEstadoUrl(ADMIN, 'vista=lista&solicitud=1042')
+    assert.equal(listaDetalle.vista, 'lista')
+    assert.equal(listaDetalle.solicitud, '1042')
+    assert.equal(urlPanel(listaDetalle), '/dashboard?vista=lista&solicitud=1042')
+
+    const recreadorLista = resolverEstadoUrl(RECREADOR, 'vista=lista&solicitud=77')
+    assert.equal(recreadorLista.solicitud, '77')
+
+    const promotorInicio = resolverEstadoUrl(PROMOTOR, 'vista=inicio&solicitud=88')
+    assert.equal(promotorInicio.vista, 'inicio')
+    assert.equal(promotorInicio.solicitud, '88')
+    assert.equal(urlPanel(promotorInicio), '/dashboard?vista=inicio&solicitud=88')
+
+    const gestorValidacion = resolverEstadoUrl(GESTOR, 'vista=validacion&solicitud=99')
+    assert.equal(gestorValidacion.vista, 'validacion')
+    assert.equal(gestorValidacion.solicitud, '99')
+
+    const jefeHome = resolverEstadoUrl(JEFE, 'vista=home&solicitud=55')
+    assert.equal(jefeHome.vista, 'home')
+    assert.equal(jefeHome.solicitud, '55')
+    assert.equal(urlPanel(jefeHome), '/dashboard?solicitud=55')
+
     const guia = resolverEstadoUrl(ADMIN, 'vista=mcp-guia&guia=cursor')
     assert.equal(guia.guia, 'cursor')
   })

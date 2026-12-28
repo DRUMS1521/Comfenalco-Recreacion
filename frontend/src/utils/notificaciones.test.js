@@ -1,6 +1,12 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { acentoDeTipo, recortarResumen, tiempoRelativo } from './notificaciones.js'
+import {
+  acentoDeTipo,
+  destinoDeNotificacion,
+  recortarResumen,
+  solicitudIdDesdeNotificacion,
+  tiempoRelativo,
+} from './notificaciones.js'
 
 describe('notificaciones UI helpers', () => {
   it('asigna acento por tipo', () => {
@@ -19,5 +25,23 @@ describe('notificaciones UI helpers', () => {
   it('recorta el resumen del toast', () => {
     assert.equal(recortarResumen('corto'), 'corto')
     assert.ok(recortarResumen('x'.repeat(200), 20).endsWith('…'))
+  })
+
+  it('completa solicitud= en el destino del clic', () => {
+    assert.equal(solicitudIdDesdeNotificacion({ solicitud_id: 42 }), '42')
+    assert.equal(
+      destinoDeNotificacion({
+        solicitud_id: 42,
+        url_destino: '/dashboard?vista=lista',
+      }),
+      '/dashboard?vista=lista&solicitud=42',
+    )
+    assert.equal(
+      destinoDeNotificacion({
+        solicitud_id: 7,
+        url_destino: '/dashboard?vista=inicio&solicitud=7',
+      }),
+      '/dashboard?vista=inicio&solicitud=7',
+    )
   })
 })

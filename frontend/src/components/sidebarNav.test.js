@@ -97,7 +97,7 @@ describe('permisos del sidebar por rol', () => {
     assert.deepEqual(submenuDeItem(buildSidebarGroups(flags), 'lista'), [])
   })
 
-  it('promotor conserva mi gestión, calendario, cotizaciones y estadísticas', () => {
+  it('promotor ve Solicitudes, calendario, cotizaciones y estadísticas', () => {
     const flags = { isPromotor: true }
     assert.deepEqual(keysFor(flags), [
       'home',
@@ -108,6 +108,12 @@ describe('permisos del sidebar por rol', () => {
       'mcp-guia',
     ])
     assert.equal(resolveSidebarAccess(flags).puedeNuevaSolicitud, true)
+    const items = buildSidebarGroups(flags).flatMap((grupo) => grupo.items)
+    const solicitudes = items.find((entrada) => entrada.key === 'inicio')
+    const calendario = items.find((entrada) => entrada.key === 'calendario')
+    assert.equal(solicitudes.label, 'Solicitudes')
+    assert.equal(calendario.label, 'Calendario')
+    assert.ok(!items.some((entrada) => /mi gesti[oó]n/i.test(entrada.label)))
   })
 
   it('gestor conserva solicitudes, calendario, empresas, cotizaciones y estadísticas de equipo', () => {

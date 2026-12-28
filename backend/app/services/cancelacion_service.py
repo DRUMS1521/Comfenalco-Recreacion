@@ -17,9 +17,11 @@ from app.core.estados import (
     ACCION_CANCELACION_SOLICITADA,
     ESTADO_CANCELACION_POR_APROBAR,
     ESTADO_CANCELADO,
+    ESTADO_PROGRAMADO,
     ESTADOS_CANCELABLES,
     ESTADOS_REPROGRAMACION_PENDIENTE,
 )
+from app.core.jornada import exigir_ventana_cancelacion
 from app.core.roles import es_gestor_comercial, es_promotor_comercial
 from app.models.solicitud import Solicitud
 from app.models.user import User
@@ -90,6 +92,7 @@ def solicitar_cancelacion(
     solicitud_id: int,
     actor: User,
     motivo: str,
+    ahora=None,
 ) -> SolicitudResponse:
     sol = get_solicitud_orm(db, solicitud_id)
     if not sol:
@@ -104,6 +107,8 @@ def solicitar_cancelacion(
         raise ValueError(MENSAJE_ESTADO_NO_CANCELABLE)
 
     estado_origen = sol.estado
+    if estado_origen == ESTADO_PROGRAMADO:
+        exigir_ventana_cancelacion(sol.fecha_evento, ahora)
     if not reservar_estado(db, sol.id, estado_origen, ESTADO_CANCELACION_POR_APROBAR):
         db.rollback()
         raise ValueError(MENSAJE_ESTADO_NO_CANCELABLE)
@@ -206,6 +211,58 @@ def rechazar_cancelacion(
     notificar_cancelacion_decidida(
         db, sol, admin, False, ids_recreadores, motivo,
     )
+    db.commit()
+    db.refresh(sol)
+    return _enrich(sol, db=db)
+
+
+def cancelar_directo(
+    db: Session,
+    solicitud_id: int,
+    actor: User,
+    motivo: str,
+) -> SolicitudResponse:
+    """Secretaria, Jefe o Super Admin cancela de inmediato, sin flujo de aprobación."""
+    if not es_recreacion(actor):
+        raise PermissionError("Solo Recreación puede cancelar una solicitud de forma directa")
+    sol = get_solicitud_orm(db, solicitud_id)
+    if not sol:
+        raise LookupError("Solicitud no encontrada")
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ValueError("El motivo de la cancelación es obligatorio")
+    if sol.estado in ESTADOS_REPROGRAMACION_PENDIENTE:
+        raise ValueError(MENSAJE_REPROGRAMACION_PENDIENTE)
+    if sol.estado == ESTADO_CANCELACION_POR_APROBAR:
+        raise ValueError("Esta solicitud ya tiene una cancelación por aprobar")
+    if sol.estado == ESTADO_CANCELADO:
+        raise ValueError("La solicitud ya está cancelada")
+    if sol.estado not in ESTADOS_CANCELABLES:
+        raise ValueError(MENSAJE_ESTADO_NO_CANCELABLE)
+
+    estado_origen = sol.estado
+    if not reservar_estado(db, sol.id, estado_origen, ESTADO_CANCELADO):
+        db.rollback()
+        raise ValueError(MENSAJE_ESTADO_NO_CANCELABLE)
+    db.refresh(sol)
+
+    ids_recreadores = _ids_recreadores(sol)
+    sol.estado_previo_cancelacion = estado_origen
+    sol.motivo_cancelacion = motivo
+    sol.cancelacion_solicitada_por_id = actor.id
+    sol.fecha_solicitud_cancelacion = _ahora()
+    registrar_evento(
+        db, sol, actor, "cancelada",
+        estado_origen, ESTADO_CANCELADO, motivo,
+        cambios={
+            "estado_previo_cancelacion": estado_origen,
+            "motivo_cancelacion": motivo,
+            "recreadores_liberados": ids_recreadores,
+            "directa": True,
+        },
+    )
+    from app.services.notificacion_service import notificar_cancelacion_directa
+    notificar_cancelacion_directa(db, sol, actor, ids_recreadores, motivo)
     db.commit()
     db.refresh(sol)
     return _enrich(sol, db=db)

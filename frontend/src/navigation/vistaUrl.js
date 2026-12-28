@@ -138,12 +138,12 @@ function sanitizarExtras(vista, parsed) {
   } else if (vista === 'mcp-guia') {
     extras.guia = unoDe(parsed.guia, GUIAS_MCP, '')
   } else if (vista === 'historial') {
-    extras.solicitud = /^\d+$/.test(parsed.solicitud) ? parsed.solicitud : ''
     extras.q = parsed.q || ''
     extras.estado = unoDe(parsed.estado, ESTADOS_SOLICITUD, '')
     extras.fecha_desde = esFechaYmd(parsed.fecha_desde) ? parsed.fecha_desde : ''
     extras.fecha_hasta = esFechaYmd(parsed.fecha_hasta) ? parsed.fecha_hasta : ''
   }
+  extras.solicitud = /^\d+$/.test(parsed.solicitud) ? parsed.solicitud : ''
   return extras
 }
 
@@ -189,8 +189,9 @@ export function busquedaDesdeEstado(estado = {}) {
     if (extras.estado && extras.estado !== 'todas') params.set('estado', extras.estado)
     if (extras.fecha_desde) params.set('fecha_desde', extras.fecha_desde)
     if (extras.fecha_hasta) params.set('fecha_hasta', extras.fecha_hasta)
-    if (extras.solicitud) params.set('solicitud', extras.solicitud)
   }
+
+  if (extras.solicitud) params.set('solicitud', extras.solicitud)
 
   return params.toString()
 }

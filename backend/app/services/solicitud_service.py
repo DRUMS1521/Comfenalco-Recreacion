@@ -845,7 +845,7 @@ def usuario_puede_ver_solicitud(sol: Solicitud, user: User, db: Optional[Session
     recreador primario; el creador la ve; el admin ve todo. Antes solo se
     comprobaba `recreador_id` (primario), así que del 2.º recreador asignado en
     adelante recibía 403 al abrir el detalle."""
-    if user.is_admin:
+    if user.is_admin or user.is_super_admin:
         return True
     from app.core.roles import es_rol_comercial
     from app.services.comercial_service import usuario_puede_ver_comercial
@@ -1373,6 +1373,7 @@ def update_solicitud_estado(
             ids_despues,
             jornada_cambio=jornada_antes != jornada_despues,
             horas_extra=hay_extras,
+            estado_anterior=estado_anterior,
         )
     elif estado == "por corregir":
         notificar_devolucion_promotor(db, sol, actor, motivo or sol.motivo_devolucion or "")

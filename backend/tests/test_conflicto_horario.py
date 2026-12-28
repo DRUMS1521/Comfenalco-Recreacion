@@ -84,7 +84,7 @@ def test_bloques_adyacentes_se_permiten(client, mundo):
     assert r.json()["estado"] == ESTADO_PROGRAMADO
 
 
-def test_cancelado_no_bloquea(client, mundo):
+def test_cancelado_no_bloquea(client, mundo, ventana_abierta):
     hp = login(client, "promo1")
     ha = login(client, "admin")
     hg = login(client, "gestor1")
