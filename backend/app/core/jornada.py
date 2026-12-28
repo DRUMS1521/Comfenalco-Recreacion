@@ -1,4 +1,4 @@
-"""Ventana laboral de reprogramación de Comfenalco Tolima.
+"""Ventana laboral de reprogramación y cancelación de Comfenalco Tolima.
 
 Los parámetros viven aquí para que jefatura pueda ajustarlos sin tocar el
 flujo: días hábiles, franjas, zona horaria y anticipación mínima.
@@ -33,6 +33,16 @@ MENSAJE_REGLA = (
     "(hora de America/Bogota), con al menos 1 día hábil de anticipación "
     "antes de la fecha del servicio."
 )
+
+MENSAJE_REGLA_CANCELACION = (
+    "Solo se puede solicitar la cancelación de una actividad programada en jornada laboral "
+    "de Comfenalco Tolima: lunes a viernes, de 7:00 a. m. a 12:00 m. y de 2:00 p. m. a 5:00 p. m. "
+    "(hora de America/Bogota), con al menos 1 día hábil de anticipación "
+    "antes de la fecha del servicio."
+)
+
+ACCION_REPROGRAMAR = "reprogramar"
+ACCION_CANCELAR = "cancelar"
 
 
 def zona() -> ZoneInfo:
@@ -99,12 +109,24 @@ def _parse_fecha(valor: str) -> date:
     return date.fromisoformat(str(valor)[:10])
 
 
+def _es_cancelacion(accion: Optional[str]) -> bool:
+    texto = (accion or ACCION_REPROGRAMAR).strip().lower()
+    return texto in {ACCION_CANCELAR, "cancelacion", "cancelación"}
+
+
+def _regla_de(accion: Optional[str]) -> str:
+    return MENSAJE_REGLA_CANCELACION if _es_cancelacion(accion) else MENSAJE_REGLA
+
+
 def evaluar_ventana(
     fecha_evento: str,
     ahora: Optional[datetime] = None,
+    accion: str = ACCION_REPROGRAMAR,
 ) -> Dict[str, Any]:
-    """Indica si AHORA se puede reprogramar un servicio de `fecha_evento`."""
+    """Indica si AHORA se puede reprogramar o cancelar un servicio de `fecha_evento`."""
     local = ahora_bogota(ahora)
+    regla = _regla_de(accion)
+    cancelacion = _es_cancelacion(accion)
     try:
         fecha = _parse_fecha(fecha_evento)
     except ValueError:
@@ -115,7 +137,7 @@ def evaluar_ventana(
             "ahora": local.isoformat(),
             "fecha_limite": None,
             "mensaje": "La fecha del servicio no es válida.",
-            "regla": MENSAJE_REGLA,
+            "regla": regla,
             "config": config_publica(),
         }
 
@@ -126,35 +148,67 @@ def evaluar_ventana(
 
     detalles = []
     if not jornada_ok:
-        detalles.append(
-            "Ahora mismo estás fuera de la jornada laboral "
-            "(lunes a viernes, 7:00–12:00 y 14:00–17:00, America/Bogota)."
-        )
+        if cancelacion:
+            detalles.append("fuera de jornada")
+        else:
+            detalles.append(
+                "Ahora mismo estás fuera de la jornada laboral "
+                "(lunes a viernes, 7:00–12:00 y 14:00–17:00, America/Bogota)."
+            )
     if not anticipacion_ok:
-        detalles.append(
-            "Ya venció el plazo de 1 día hábil de anticipación: "
-            f"el límite era el {limite.strftime('%d/%m/%Y')} a las 5:00 p. m."
-        )
+        if cancelacion:
+            detalles.append(
+                f"ya venció el plazo límite el {limite.strftime('%d/%m/%Y')} a las 5:00 p. m."
+            )
+        else:
+            detalles.append(
+                "Ya venció el plazo de 1 día hábil de anticipación: "
+                f"el límite era el {limite.strftime('%d/%m/%Y')} a las 5:00 p. m."
+            )
 
+    mensaje_ok = (
+        "Dentro de la ventana de cancelación."
+        if cancelacion
+        else "Dentro de la ventana de reprogramación."
+    )
     return {
         "permitido": permitido,
         "en_jornada": jornada_ok,
         "anticipacion_ok": anticipacion_ok,
         "ahora": local.isoformat(),
         "fecha_limite": limite.isoformat(),
-        "mensaje": MENSAJE_REGLA if not permitido else "Dentro de la ventana de reprogramación.",
+        "mensaje": regla if not permitido else mensaje_ok,
         "detalle": " ".join(detalles) if detalles else None,
-        "regla": MENSAJE_REGLA,
+        "regla": regla,
         "config": config_publica(),
+        "accion": ACCION_CANCELAR if cancelacion else ACCION_REPROGRAMAR,
     }
 
 
-def exigir_ventana(fecha_evento: str, ahora: Optional[datetime] = None) -> Dict[str, Any]:
-    resultado = evaluar_ventana(fecha_evento, ahora)
+def exigir_ventana(
+    fecha_evento: str,
+    ahora: Optional[datetime] = None,
+    accion: str = ACCION_REPROGRAMAR,
+) -> Dict[str, Any]:
+    resultado = evaluar_ventana(fecha_evento, ahora, accion=accion)
     if not resultado["permitido"]:
         extra = resultado.get("detalle") or ""
-        raise ValueError(f"{MENSAJE_REGLA} {extra}".strip())
+        raise ValueError(f"{resultado['regla']} {extra}".strip())
     return resultado
+
+
+def evaluar_ventana_cancelacion(
+    fecha_evento: str,
+    ahora: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    return evaluar_ventana(fecha_evento, ahora, accion=ACCION_CANCELAR)
+
+
+def exigir_ventana_cancelacion(
+    fecha_evento: str,
+    ahora: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    return exigir_ventana(fecha_evento, ahora, accion=ACCION_CANCELAR)
 
 
 def exigir_fecha_nueva(fecha_nueva: str, ahora: Optional[datetime] = None) -> None:

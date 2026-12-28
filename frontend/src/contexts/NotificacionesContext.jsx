@@ -4,7 +4,7 @@ import {
 import { useNavigate } from 'react-router-dom'
 import api from '../services/api'
 import useAuth from '../hooks/useAuth'
-import { MAX_TOASTS, POLL_MS } from '../utils/notificaciones'
+import { destinoDeNotificacion, MAX_TOASTS, POLL_MS } from '../utils/notificaciones'
 
 const NotificacionesContext = createContext(null)
 
@@ -130,8 +130,7 @@ export function NotificacionesProvider({ children }) {
     }
     setBandejaAbierta(false)
     setToasts((prev) => prev.filter((t) => t.id !== notif.id))
-    const destino = notif.url_destino || '/dashboard'
-    navigate(destino)
+    navigate(destinoDeNotificacion(notif))
   }, [marcarLeida, navigate])
 
   const cerrarToast = useCallback((id) => {

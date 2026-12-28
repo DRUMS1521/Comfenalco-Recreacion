@@ -4,6 +4,7 @@ import { AuthProvider } from './contexts/AuthContext'
 import { VistaPanelProvider } from './contexts/VistaPanelContext'
 import { NotificacionesProvider } from './contexts/NotificacionesContext'
 import NotificationToastContainer from './components/NotificationToastContainer'
+import SolicitudDesdeUrlModal from './components/SolicitudDesdeUrlModal'
 import PrivateRoute from './components/PrivateRoute'
 import LoginPage from './pages/LoginPage'
 import SolicitudPublicaPage from './pages/SolicitudPublicaPage'
@@ -27,6 +28,7 @@ function PanelAutenticado() {
           <DashboardPage />
         </Suspense>
         <NotificationToastContainer />
+        <SolicitudDesdeUrlModal />
       </NotificacionesProvider>
     </VistaPanelProvider>
   )

@@ -248,6 +248,8 @@ def test_admin_directo_notifica_secretaria_no_a_si_mismo(client, mundo):
     sid = creada.json()["id"]
     propia = _items(client, ha)
     assert all(i["solicitud_id"] != sid for i in propia["items"])
-    # Fecha futura: Super Admin no se satura con una radicación ordinaria.
+    # Supervisión recibe una sola copia del evento, sin duplicados.
     ajena = _items(client, hs)
-    assert all(i["solicitud_id"] != sid for i in ajena["items"])
+    copias = [i for i in ajena["items"] if i["solicitud_id"] == sid]
+    assert len(copias) == 1
+    assert copias[0]["tipo"] == "nueva_solicitud"

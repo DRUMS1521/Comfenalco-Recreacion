@@ -41,3 +41,25 @@ export function recortarResumen(texto, max = 110) {
   if (limpio.length <= max) return limpio
   return `${limpio.slice(0, max - 1).trim()}…`
 }
+
+export function solicitudIdDesdeNotificacion(notif) {
+  if (!notif) return ''
+  if (notif.solicitud_id != null && /^\d+$/.test(String(notif.solicitud_id))) {
+    return String(notif.solicitud_id)
+  }
+  const destino = String(notif.url_destino || '')
+  const query = destino.includes('?') ? destino.slice(destino.indexOf('?') + 1) : ''
+  const sid = new URLSearchParams(query).get('solicitud')
+  return sid && /^\d+$/.test(sid) ? sid : ''
+}
+
+export function destinoDeNotificacion(notif) {
+  const destino = (notif && notif.url_destino) || '/dashboard'
+  const sid = solicitudIdDesdeNotificacion(notif)
+  if (!sid) return destino
+  const [path, search = ''] = String(destino).split('?')
+  const params = new URLSearchParams(search)
+  if (!params.get('solicitud')) params.set('solicitud', sid)
+  const qs = params.toString()
+  return qs ? `${path}?${qs}` : path
+}
