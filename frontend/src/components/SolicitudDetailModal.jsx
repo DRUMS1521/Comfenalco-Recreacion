@@ -156,7 +156,7 @@ export default function SolicitudDetailModal({
               <span className={`text-[10px] uppercase tracking-wide px-2 py-0.5 font-semibold border-l-2 ${estado.cls}`}>
                 {estado.label}
               </span>
-              <BadgeSinRecreadorUrgente sol={sol} />
+              <BadgeSinRecreadorUrgente sol={sol} user={user} />
               <BadgeFaltanRecreadores sol={sol} />
             </div>
             <p className="text-ink-300 text-xs mt-0.5">Solicitud #{sol.id}</p>
@@ -172,7 +172,7 @@ export default function SolicitudDetailModal({
         {/* Body */}
         <div className="overflow-y-auto overflow-x-hidden overscroll-contain flex-1 min-h-0 p-5 space-y-5">
 
-          <AvisoAlertaDetalle sol={sol} />
+          <AvisoAlertaDetalle sol={sol} user={user} />
 
           {sol.origen_publico && (
             <Section title="Origen del enlace">

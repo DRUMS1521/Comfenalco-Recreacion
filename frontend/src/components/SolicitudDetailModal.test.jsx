@@ -125,6 +125,25 @@ describe('SolicitudDetailModal', () => {
     expect(screen.getByTestId('aviso-ultimo-recreador')).toHaveTextContent('Por programar')
   })
 
+  it('oculta la alerta urgente y el motivo interno al promotor', async () => {
+    render(
+      <SolicitudDetailModal
+        solicitud={{
+          ...solicitud,
+          estado: 'pendiente',
+          alerta_sin_recreador: true,
+          alerta_sin_recreador_motivo: 'Incapacidad',
+          recreadores_asignados: [],
+        }}
+        user={{ is_promotor: true, is_admin: false }}
+        onClose={vi.fn()}
+      />,
+    )
+    expect(screen.queryByTestId('badge-sin-recreador-urgente')).toBeNull()
+    expect(screen.queryByTestId('aviso-alerta-sin-recreador')).toBeNull()
+    expect(screen.queryByText(/Incapacidad/)).toBeNull()
+  })
+
   it('muestra la línea de tiempo completa del flujo', async () => {
     render(<SolicitudDetailModal solicitud={solicitud} onClose={() => {}} />)
     expect(screen.getByTestId('solicitud-detail-modal')).toBeTruthy()

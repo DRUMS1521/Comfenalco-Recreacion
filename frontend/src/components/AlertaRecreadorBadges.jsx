@@ -6,8 +6,8 @@ import {
   tieneFaltantesParciales,
 } from '../utils/alertaRecreador'
 
-export function BadgeSinRecreadorUrgente({ sol, className = '' }) {
-  if (!esAlertaSinRecreador(sol)) return null
+export function BadgeSinRecreadorUrgente({ sol, user = null, className = '' }) {
+  if (!esAlertaSinRecreador(sol, user)) return null
   const motivo = motivoAlerta(sol)
   return (
     <span
@@ -35,8 +35,8 @@ export function BadgeFaltanRecreadores({ sol, className = '' }) {
   )
 }
 
-export function AvisoAlertaDetalle({ sol }) {
-  if (esAlertaSinRecreador(sol)) {
+export function AvisoAlertaDetalle({ sol, user = null }) {
+  if (esAlertaSinRecreador(sol, user)) {
     const motivo = motivoAlerta(sol)
     return (
       <div

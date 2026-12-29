@@ -235,6 +235,47 @@ def test_permisos_y_motivo_obligatorio(client, mundo):
     assert otro_sin_detalle.status_code in (400, 422), otro_sin_detalle.text
 
 
+def test_promotor_no_ve_alerta_ni_motivo_interno(client, mundo):
+    hp = login(client, "promo1")
+    hg = login(client, "gestor1")
+    ha = login(client, "admin")
+    hs = login(client, "superadmin")
+    creada = client.post("/solicitudes/", json=dict(SOLICITUD, cantidad_recreadores=1), headers=hp)
+    assert creada.status_code == 201, creada.text
+    sid = creada.json()["id"]
+    conf = client.post(f"/comercial/solicitudes/{sid}/confirmar", headers=hg)
+    assert conf.status_code == 200, conf.text
+    _programar(client, ha, sid, [mundo["rec1"].id])
+    baja = _desasignar(client, ha, sid, mundo["rec1"].id, motivo="Incapacidad")
+    assert baja.status_code == 200, baja.text
+    assert baja.json()["alerta_sin_recreador"] is True
+    assert baja.json()["alerta_sin_recreador_motivo"] == "Incapacidad"
+
+    detalle_promo = client.get(f"/solicitudes/{sid}", headers=hp)
+    assert detalle_promo.status_code == 200, detalle_promo.text
+    cuerpo = detalle_promo.json()
+    assert cuerpo["alerta_sin_recreador"] is False
+    assert cuerpo["alerta_sin_recreador_motivo"] is None
+    assert cuerpo["alerta_sin_recreador_en"] is None
+
+    lista_promo = client.get("/solicitudes/", headers=hp)
+    assert lista_promo.status_code == 200, lista_promo.text
+    propia = next(item for item in lista_promo.json() if item["id"] == sid)
+    assert propia["alerta_sin_recreador"] is False
+    assert propia["alerta_sin_recreador_motivo"] is None
+    assert propia["alerta_sin_recreador_en"] is None
+
+    for headers in (ha, hs):
+        visto = client.get(f"/solicitudes/{sid}", headers=headers).json()
+        assert visto["alerta_sin_recreador"] is True
+        assert visto["alerta_sin_recreador_motivo"] == "Incapacidad"
+        assert visto["alerta_sin_recreador_en"]
+        listado = client.get("/solicitudes/", headers=headers).json()
+        fila = next(item for item in listado if item["id"] == sid)
+        assert fila["alerta_sin_recreador"] is True
+        assert fila["alerta_sin_recreador_motivo"] == "Incapacidad"
+
+
 def test_alertas_quedan_arriba_en_por_programar(client, mundo):
     ha = login(client, "admin")
     normal = _crear(client, ha, empresa="Pendiente normal", cantidad_recreadores=1)

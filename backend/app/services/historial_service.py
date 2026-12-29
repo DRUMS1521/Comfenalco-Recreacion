@@ -311,11 +311,15 @@ def listar_historial_solicitud(db: Session, sol: Solicitud) -> List[Dict[str, An
     return historial
 
 
-def detalle_solicitud_con_historial(db: Session, solicitud_id: int) -> Optional[Dict[str, Any]]:
+def detalle_solicitud_con_historial(
+    db: Session,
+    solicitud_id: int,
+    viewer=None,
+) -> Optional[Dict[str, Any]]:
     sol = get_solicitud_orm(db, solicitud_id)
     if not sol:
         return None
-    data = solicitud_to_response(sol, db).model_dump()
+    data = solicitud_to_response(sol, db, viewer=viewer).model_dump()
     empresa_nit = None
     sucursal_nombre = None
     empresa = None

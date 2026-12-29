@@ -6,6 +6,7 @@ describe('badges de alerta y faltantes', () => {
   it('muestra el badge rojo de alerta urgente', () => {
     render(
       <BadgeSinRecreadorUrgente
+        user={{ is_admin: true }}
         sol={{
           alerta_sin_recreador: true,
           alerta_sin_recreador_motivo: 'Permiso: cita médica',
@@ -28,5 +29,18 @@ describe('badges de alerta y faltantes', () => {
       />,
     )
     expect(screen.getByTestId('badge-faltan-recreadores')).toHaveTextContent('Falta 1 recreador (2/3)')
+  })
+
+  it('oculta la alerta urgente si el usuario no es de Recreación', () => {
+    render(
+      <BadgeSinRecreadorUrgente
+        user={{ is_promotor: true }}
+        sol={{
+          alerta_sin_recreador: true,
+          alerta_sin_recreador_motivo: 'Incapacidad',
+        }}
+      />,
+    )
+    expect(screen.queryByTestId('badge-sin-recreador-urgente')).toBeNull()
   })
 })

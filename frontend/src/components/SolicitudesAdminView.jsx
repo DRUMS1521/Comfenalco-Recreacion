@@ -39,7 +39,7 @@ import {
 } from '../utils/filaClickeable'
 import ChipFiltroSolicitudes from './ChipFiltroSolicitudes'
 import { BadgeFaltanRecreadores, BadgeSinRecreadorUrgente } from './AlertaRecreadorBadges'
-import { esAlertaSinRecreador } from '../utils/alertaRecreador'
+import { esAlertaSinRecreador, puedeVerAlertaSinRecreador } from '../utils/alertaRecreador'
 
 const PAGE_SIZES = [20, 50, 100]
 
@@ -189,7 +189,7 @@ function FechaHorario({ sol }) {
   )
 }
 
-function EmpresaServicio({ sol }) {
+function EmpresaServicio({ sol, user }) {
   const nombre = nombreVisibleSolicitud(sol)
   return (
     <div className="flex items-center gap-3 min-w-0">
@@ -201,7 +201,7 @@ function EmpresaServicio({ sol }) {
           <p className="font-semibold text-sm text-[#111827] truncate">{nombre}</p>
           <TipoClienteBadge tipo={sol.tipo_cliente} />
           <EnlaceExternoBadge solicitud={sol} />
-          <BadgeSinRecreadorUrgente sol={sol} />
+          <BadgeSinRecreadorUrgente sol={sol} user={user} />
           <BadgeFaltanRecreadores sol={sol} />
           {sol.lote_codigo && (
             <span className="inline-flex rounded-full bg-[#E8F5EE] px-1.5 py-0.5 text-[10px] font-semibold text-[#1A6B3A]">
@@ -220,8 +220,8 @@ function EmpresaServicio({ sol }) {
   )
 }
 
-function claseTarjetaEstado(estado, sol) {
-  if (esAlertaSinRecreador(sol)) {
+function claseTarjetaEstado(estado, sol, user) {
+  if (esAlertaSinRecreador(sol, user)) {
     return 'solicitud-card solicitud-card--alerta-urgente'
   }
   if (estado === 'cancelado') {
@@ -328,6 +328,7 @@ function TarjetaMovil({
   onRevisarCancelacion,
   onRechazarCancelacion,
   modoSolicitante = false,
+  user = null,
 }) {
   if (tipoSolicitud === 'por_reprogramar' && sol.estado === 'reprogramacion por aprobar') {
     return (
@@ -349,7 +350,7 @@ function TarjetaMovil({
   }
   return (
     <article
-      className={`${claseTarjetaEstado(sol.estado, sol)} rounded-xl p-3.5 ${CLASE_TARJETA_CLICKEABLE}`}
+      className={`${claseTarjetaEstado(sol.estado, sol, user)} rounded-xl p-3.5 ${CLASE_TARJETA_CLICKEABLE}`}
       data-testid="solicitud-card"
       tabIndex={0}
       aria-label={`Ver detalle de ${sol.empresa}`}
@@ -357,7 +358,7 @@ function TarjetaMovil({
       onKeyDown={manejarTeclaFila(() => onVerDetalle(sol))}
     >
       <div className="flex items-start justify-between gap-2">
-        <EmpresaServicio sol={sol} />
+        <EmpresaServicio sol={sol} user={user} />
         <EstadoPill estado={sol.estado} />
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
@@ -764,7 +765,7 @@ export default function SolicitudesAdminView({
                   activo={canceladasActivo}
                   onClick={() => aplicarEstado(canceladasActivo ? 'pendiente' : 'cancelado')}
                 />
-                {!modoSolicitante && alertasCount > 0 && onToggleAlertaSinRecreador && (
+                {!modoSolicitante && puedeVerAlertaSinRecreador(user) && alertasCount > 0 && onToggleAlertaSinRecreador && (
                   <ChipFiltroSolicitudes
                     testId="chip-alertas-sin-recreador"
                     tono="urgente"
@@ -995,7 +996,7 @@ export default function SolicitudesAdminView({
                           key={sol.id}
                           data-testid={`solicitud-fila-${sol.id}`}
                           className={`align-top ${CLASE_FILA_CLICKEABLE} ${
-                            esAlertaSinRecreador(sol)
+                            esAlertaSinRecreador(sol, user)
                               ? 'solicitud-fila--alerta-urgente'
                               : ''
                           }`}
@@ -1006,7 +1007,7 @@ export default function SolicitudesAdminView({
                         >
                           <td className="px-4 py-3">
                             <button type="button" className="text-left w-full" onClick={detenerPropagacion(() => onVerDetalle(sol))}>
-                              <EmpresaServicio sol={sol} />
+                              <EmpresaServicio sol={sol} user={user} />
                             </button>
                           </td>
                           <td className="px-4 py-3"><FechaHorario sol={sol} /></td>
@@ -1054,6 +1055,7 @@ export default function SolicitudesAdminView({
                     onRevisarCancelacion={onRevisarCancelacion}
                     onRechazarCancelacion={onRechazarCancelacion}
                     modoSolicitante={modoSolicitante}
+                    user={user}
                   />
                 ))}
               </div>

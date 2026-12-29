@@ -202,7 +202,7 @@ def bandeja_reprogramaciones(
 ):
     if not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Solo Recreación ve esta bandeja")
-    return listar_reprogramaciones_recreacion(db)
+    return listar_reprogramaciones_recreacion(db, viewer=current_user)
 
 
 @router.get("/cancelaciones")
@@ -212,7 +212,7 @@ def bandeja_cancelaciones(
 ):
     if not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Solo Recreación ve esta bandeja")
-    return listar_cancelaciones_recreacion(db)
+    return listar_cancelaciones_recreacion(db, viewer=current_user)
 
 
 @router.get("/resumen", response_model=ResumenSolicitudes)
@@ -279,7 +279,7 @@ def obtener_solicitud(
     # Comprueba también la asignación many-to-many (no solo el recreador primario).
     if not usuario_puede_ver_solicitud(sol, current_user, db):
         raise HTTPException(status_code=403, detail="No autorizado")
-    return solicitud_to_response(sol, db)
+    return solicitud_to_response(sol, db, viewer=current_user)
 
 
 @router.get("/{solicitud_id}/validacion", response_model=ValidacionAsignacion)
@@ -412,7 +412,7 @@ def cambiar_estado(
             db.refresh(actual)
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
-        return solicitud_to_response(actual, db)
+        return solicitud_to_response(actual, db, viewer=current_user)
     try:
         sol = update_solicitud_estado(
             db,

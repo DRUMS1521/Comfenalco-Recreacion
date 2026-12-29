@@ -453,7 +453,7 @@ def solicitar_reprogramacion(
     )
     db.commit()
     db.refresh(sol)
-    return _enrich(sol, db=db)
+    return _enrich(sol, db=db, viewer=actor)
 
 
 def aprobar_reprogramacion_gestor(
@@ -484,7 +484,7 @@ def aprobar_reprogramacion_gestor(
     notificar_reprogramacion_aprobada_gestor(db, sol, gestor)
     db.commit()
     db.refresh(sol)
-    return _enrich(sol, db=db)
+    return _enrich(sol, db=db, viewer=gestor)
 
 
 def rechazar_reprogramacion_gestor(
@@ -635,10 +635,10 @@ def _devolver_por_rechazo(
     )
     db.commit()
     db.refresh(sol)
-    return _enrich(sol, db=db)
+    return _enrich(sol, db=db, viewer=actor)
 
 
-def listar_reprogramaciones_recreacion(db: Session) -> List[Dict[str, Any]]:
+def listar_reprogramaciones_recreacion(db: Session, viewer=None) -> List[Dict[str, Any]]:
     sols = (
         db.query(Solicitud)
         .filter(Solicitud.estado == ESTADO_REPROG_RECREACION)
@@ -650,7 +650,7 @@ def listar_reprogramaciones_recreacion(db: Session) -> List[Dict[str, Any]]:
         for u in db.query(User).filter(User.id.in_({s.user_id for s in sols} or {-1})).all()
     } if sols else {}
     out = []
-    for s, item in zip(sols, _enrich_many(sols, db)):
+    for s, item in zip(sols, _enrich_many(sols, db, viewer=viewer)):
         data = item.model_dump()
         creador = users.get(s.user_id)
         data["promotor_nombre"] = (creador.full_name or creador.username) if creador else None

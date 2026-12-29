@@ -965,6 +965,7 @@ export default function DashboardPage() {
                     }, { replace: true })}
                     isAdmin={isAdmin}
                     isRecreador={isRecreador}
+                    user={user}
                     userId={user?.id}
                     onVerDetalle={setDetailTarget}
                     onAsignar={isAdmin ? setEstadoTarget : undefined}

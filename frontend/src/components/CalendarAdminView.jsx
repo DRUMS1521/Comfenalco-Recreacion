@@ -22,7 +22,7 @@ const MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov'
 const MESES_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
 /** Tarjeta de evento dentro de la celda */
-function EventCard({ sol, onClick }) {
+function EventCard({ sol, onClick, user = null }) {
   const jornada = horarioRecreador(sol)
   const dur = horasRecreador(sol)
   const empresa = nombreVisibleSolicitud(sol)
@@ -38,7 +38,7 @@ function EventCard({ sol, onClick }) {
     >
       <div className="flex items-start justify-between gap-1">
         <p className="font-bold leading-tight line-clamp-2 break-words">{empresa}</p>
-        {sol.alerta_sin_recreador ? <BadgeSinRecreadorUrgente sol={sol} /> : (apariencia.mostrarPillSinRecreador && <PillSinRecreador />)}
+        {sol.alerta_sin_recreador ? <BadgeSinRecreadorUrgente sol={sol} user={user} /> : (apariencia.mostrarPillSinRecreador && <PillSinRecreador />)}
         <BadgeFaltanRecreadores sol={sol} />
       </div>
       <TipoClienteBadge tipo={sol.tipo_cliente} />
@@ -69,7 +69,7 @@ function fechaADate(fecha) {
   return new Date(y, (m || 1) - 1, d || 1)
 }
 
-export default function CalendarAdminView({ onVerDetalle, fecha, onFechaChange }) {
+export default function CalendarAdminView({ onVerDetalle, fecha, onFechaChange, user = null }) {
   const [weekInterna, setWeekInterna] = useState(() => getMondayOf(new Date()))
   const weekStart = fecha ? getMondayOf(fechaADate(fecha)) : weekInterna
   const setWeekStart = (valor) => {
@@ -325,7 +325,7 @@ export default function CalendarAdminView({ onVerDetalle, fecha, onFechaChange }
                                   eventos={eventos}
                                   className=""
                                   renderEvento={(ev) => (
-                                    <EventCard key={ev.id} sol={ev} onClick={onVerDetalle} />
+                                    <EventCard key={ev.id} sol={ev} onClick={onVerDetalle} user={user} />
                                   )}
                                 />
                               </>

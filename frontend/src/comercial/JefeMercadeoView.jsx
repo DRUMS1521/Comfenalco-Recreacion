@@ -11,6 +11,7 @@ import HistorialReprogramacion from './HistorialReprogramacion'
 import ReprogramarModal from './ReprogramarModal'
 import { puedeReprogramarSolicitud } from './constants'
 import SolicitudDetailModal from '../components/SolicitudDetailModal'
+import useAuth from '../hooks/useAuth'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
 import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
@@ -23,6 +24,7 @@ const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
 const EmpresaModal = lazy(() => import('../components/EmpresaModal'))
 
 export default function JefeMercadeoView({ tab, setTab }) {
+  const { user } = useAuth()
   const [filtros, setFiltros] = useState(filtrosVacios)
   const [catalogos, setCatalogos] = useState(null)
   const [dash, setDash] = useState(null)
@@ -342,6 +344,7 @@ export default function JefeMercadeoView({ tab, setTab }) {
       {detalle && (
         <SolicitudDetailModal
           solicitud={detalle}
+          user={user}
           onClose={() => setDetalle(null)}
           onReprogramar={puedeReprogramarSolicitud(detalle) ? (sol) => { setDetalle(null); setReprogramar(sol) } : null}
         />

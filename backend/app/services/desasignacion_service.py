@@ -144,7 +144,7 @@ def desasignar_recreador(
     )
     db.commit()
     db.refresh(sol)
-    return solicitud_to_response(sol, db)
+    return solicitud_to_response(sol, db, viewer=actor)
 
 
 def destinatarios_jefes_desasignacion(db: Session, actor: User) -> list[User]:

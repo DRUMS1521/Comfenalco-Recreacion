@@ -9,6 +9,10 @@ export function puedeDesasignarRecreador(user) {
   return Boolean(user?.is_admin || user?.is_super_admin)
 }
 
+export function puedeVerAlertaSinRecreador(user) {
+  return puedeDesasignarRecreador(user)
+}
+
 export function recreadoresAsignados(sol) {
   if (Array.isArray(sol?.recreadores_asignados) && sol.recreadores_asignados.length) {
     return sol.recreadores_asignados
@@ -34,12 +38,13 @@ export function recreadoresFaltantes(sol) {
   return Math.max(0, necesarios - conteoAsignados(sol))
 }
 
-export function esAlertaSinRecreador(sol) {
+export function esAlertaSinRecreador(sol, user) {
+  if (!puedeVerAlertaSinRecreador(user)) return false
   return Boolean(sol?.alerta_sin_recreador)
 }
 
 export function tieneFaltantesParciales(sol) {
-  if (!sol || esAlertaSinRecreador(sol)) return false
+  if (!sol || Boolean(sol?.alerta_sin_recreador)) return false
   if (sol.estado !== 'programado') return false
   const asignados = conteoAsignados(sol)
   const faltan = recreadoresFaltantes(sol)

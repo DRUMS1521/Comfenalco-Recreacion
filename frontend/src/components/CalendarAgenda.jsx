@@ -57,6 +57,7 @@ function CalendarDayLoader({
   puedeCrearSolicitud,
   fecha: fechaProp,
   onFechaChange,
+  user = null,
 }) {
   const [fechaInterna, setFechaInterna] = useState(() => parseYMD(ymdBogota()))
   const fecha = fechaProp ? parseYMD(fechaProp) : fechaInterna
@@ -95,6 +96,7 @@ function CalendarDayLoader({
         onFinalizar={isRecreador ? onFinalizar : undefined}
         onCrearSolicitud={onCrearSolicitud}
         mostrarJornadaRecreador={isAdmin || isRecreador}
+        user={user}
       />
     </>
   )
@@ -113,6 +115,7 @@ export default function CalendarAgenda({
   puedeCrearSolicitud = false,
   fecha,
   onFechaChange,
+  user = null,
 }) {
   const { desde, hasta } = rangoResumenAgenda(vista, fecha)
   const { solicitudes } = useSolicitudesRango(desde, hasta)
@@ -148,19 +151,20 @@ export default function CalendarAgenda({
           puedeCrearSolicitud={puedeCrearSolicitud}
           fecha={fecha}
           onFechaChange={onFechaChange}
+          user={user}
         />
       )}
 
       {vista === 'semana' && (
         isAdmin
-          ? <CalendarAdminView onVerDetalle={onVerDetalle} fecha={fecha} onFechaChange={onFechaChange} />
+          ? <CalendarAdminView onVerDetalle={onVerDetalle} fecha={fecha} onFechaChange={onFechaChange} user={user} />
           : isRecreador
             ? <CalendarRecreadorView userId={userId} onVerDetalle={onVerDetalle} onFinalizar={onFinalizar} fecha={fecha} onFechaChange={onFechaChange} />
-            : <CalendarView isAdmin={false} onVerDetalle={onVerDetalle} fecha={fecha} onFechaChange={onFechaChange} />
+            : <CalendarView isAdmin={false} onVerDetalle={onVerDetalle} fecha={fecha} onFechaChange={onFechaChange} user={user} />
       )}
 
       {vista === 'mes' && (
-        <CalendarView isAdmin={isAdmin} onVerDetalle={onVerDetalle} fecha={fecha} onFechaChange={onFechaChange} />
+        <CalendarView isAdmin={isAdmin} onVerDetalle={onVerDetalle} fecha={fecha} onFechaChange={onFechaChange} user={user} />
       )}
       </div>
     </div>
