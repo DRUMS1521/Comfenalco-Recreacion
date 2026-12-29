@@ -804,12 +804,38 @@ html.dark .acento-ambar { border-left-color: #F59E0B; }
 html.dark .acento-coral { border-left-color: #FB7185; }
 html.dark .acento-azul { border-left-color: #34D399; }
 
-/* Las cajas blancas dentro del gradiente no deben oscurecerse. */
+/* Pills de estado sobre el gradiente: fondo claro y texto oscuro explícito. */
 html.dark [data-origen="permiso"] .cal-caja-clara,
 html.dark [data-origen="turismo"] .cal-caja-clara,
 html.dark [data-origen="municipio"] .cal-caja-clara {
   background-color: #FFFFFF !important;
   color: #0F172A !important;
+}
+
+/* Caja del recreador: en oscuro, slate translúcido y texto claro en todos los orígenes. */
+html.dark .cal-banda-recreador.is-origen,
+html.dark [data-origen="permiso"] .cal-banda-recreador,
+html.dark [data-origen="turismo"] .cal-banda-recreador,
+html.dark [data-origen="municipio"] .cal-banda-recreador {
+  background-color: rgba(15, 23, 42, 0.62) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+  color: #F8FAFC !important;
+}
+html.dark .cal-banda-recreador.is-completa {
+  background-color: rgba(34, 197, 94, 0.18) !important;
+  border-color: #166534 !important;
+  color: #DCFCE7 !important;
+}
+html.dark .cal-banda-recreador.is-incompleta {
+  background-color: rgba(248, 113, 113, 0.16) !important;
+  border-color: rgba(251, 113, 133, 0.4) !important;
+  color: #FECDD3 !important;
+}
+html.dark .cal-banda-recreador-label,
+html.dark .cal-banda-recreador-nombre,
+html.dark .cal-banda-recreador.is-origen .cal-banda-recreador-label,
+html.dark .cal-banda-recreador.is-origen .cal-banda-recreador-nombre {
+  color: #F8FAFC !important;
 }
 html.dark [data-origen="permiso"] .cal-badge-origen,
 html.dark [data-origen="turismo"] .cal-badge-origen,

@@ -1,6 +1,10 @@
+import { vistasPermitidas } from '../navigation/vistaUrl.js'
+
 export const POLL_MS = 15000
 export const TOAST_MS = 5000
 export const MAX_TOASTS = 2
+
+const VISTAS_ESPECIALES = new Set(['cotizaciones', 'horas-extra'])
 
 const ACENTOS = {
   nueva_solicitud: 'verde',
@@ -53,13 +57,43 @@ export function solicitudIdDesdeNotificacion(notif) {
   return sid && /^\d+$/.test(sid) ? sid : ''
 }
 
-export function destinoDeNotificacion(notif) {
-  const destino = (notif && notif.url_destino) || '/dashboard'
+export function vistaSolicitudesDeRol(user) {
+  if (!user) return ''
+  const permitidas = vistasPermitidas(user)
+  if (permitidas.includes('lista')) return 'lista'
+  if (permitidas.includes('validacion')) return 'validacion'
+  if (permitidas.includes('inicio')) return 'inicio'
+  return 'home'
+}
+
+function parseDestino(destino) {
+  const raw = String(destino || '/dashboard')
+  const corte = raw.indexOf('?')
+  const path = corte >= 0 ? raw.slice(0, corte) : raw
+  const search = corte >= 0 ? raw.slice(corte + 1) : ''
+  return {
+    path: path.startsWith('/dashboard') ? '/dashboard' : '/dashboard',
+    params: new URLSearchParams(search),
+  }
+}
+
+export function destinoDeNotificacion(notif, user) {
+  const { path, params } = parseDestino((notif && notif.url_destino) || '/dashboard')
   const sid = solicitudIdDesdeNotificacion(notif)
-  if (!sid) return destino
-  const [path, search = ''] = String(destino).split('?')
-  const params = new URLSearchParams(search)
-  if (!params.get('solicitud')) params.set('solicitud', sid)
+  const vistaActual = params.get('vista') || ''
+
+  if (user) {
+    const permitidas = new Set(vistasPermitidas(user))
+    const especialPermitida = VISTAS_ESPECIALES.has(vistaActual) && permitidas.has(vistaActual)
+    if (!especialPermitida && (!vistaActual || !permitidas.has(vistaActual))) {
+      const vistaRol = vistaSolicitudesDeRol(user)
+      if (vistaRol && vistaRol !== 'home') params.set('vista', vistaRol)
+      else params.delete('vista')
+    }
+  }
+
+  const vistaFinal = params.get('vista') || ''
+  if (sid && vistaFinal !== 'cotizaciones') params.set('solicitud', sid)
   const qs = params.toString()
   return qs ? `${path}?${qs}` : path
 }

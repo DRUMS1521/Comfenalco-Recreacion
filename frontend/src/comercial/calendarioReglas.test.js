@@ -109,13 +109,21 @@ describe('reglas de color del calendario', () => {
     const dia = readFileSync(join(raiz, 'components/CalendarDayView.jsx'), 'utf8')
     assert.match(dia, /cal-badge-origen/)
     assert.match(dia, /cal-caja-clara/)
+    assert.match(dia, /cal-banda-recreador/)
     assert.match(dia, /ETIQUETA_CALENDARIO/)
+    assert.doesNotMatch(dia, /cal-banda-recreador-nombre[^"]*text-\[#0F172A\]/)
   })
 
-  it('en modo oscuro las cajas blancas del gradiente siguen claras', () => {
+  it('en modo oscuro la caja del recreador queda legible en todos los orígenes', () => {
     const css = readFileSync(join(raiz, 'styles/dark.css'), 'utf8')
+    const claro = readFileSync(join(raiz, 'index.css'), 'utf8')
     assert.match(css, /\[data-origen="turismo"\] \.cal-caja-clara/)
     assert.match(css, /\[data-origen="permiso"\] \.cal-badge-origen/)
-    assert.match(css, /background-color: #FFFFFF !important/)
+    assert.match(css, /html\.dark \.cal-banda-recreador\.is-origen/)
+    assert.match(css, /\[data-origen="municipio"\] \.cal-banda-recreador/)
+    assert.match(css, /cal-banda-recreador-nombre/)
+    assert.match(css, /color: #F8FAFC !important/)
+    assert.match(claro, /\.cal-banda-recreador\.is-origen/)
+    assert.match(claro, /color: #0F172A/)
   })
 })

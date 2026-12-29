@@ -176,6 +176,14 @@ describe('fallback seguro por rol', () => {
     assert.equal(resolverEstadoUrl(PROMOTOR, 'vista=inicio').vista, 'inicio')
   })
 
+  it('conserva solicitud= aunque la vista pedida no esté permitida', () => {
+    const estado = resolverEstadoUrl(PROMOTOR, 'vista=lista&solicitud=77')
+    assert.equal(estado.vista, 'home')
+    assert.equal(estado.redirigido, true)
+    assert.equal(estado.solicitud, '77')
+    assert.equal(urlPanel(estado), '/dashboard?solicitud=77')
+  })
+
   it('historial solo es visible para admin de recreación y persiste filtros y modal', () => {
     assert.equal(resolverEstadoUrl(RECREADOR, 'vista=historial').vista, 'home')
     assert.equal(resolverEstadoUrl(PROMOTOR, 'vista=historial').redirigido, true)
