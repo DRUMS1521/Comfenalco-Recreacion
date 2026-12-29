@@ -79,6 +79,9 @@ describe('EmpresaAutocomplete — lista en portal', () => {
     })
     expect(onChange).toHaveBeenCalledWith('Hotel Estelar Altamira')
     expect(screen.queryByTestId('empresa-sugerencias')).toBeNull()
+
+    await user.click(screen.getByPlaceholderText(/Buscar empresa/))
+    expect(await screen.findByTestId('empresa-sugerencias')).toBeInTheDocument()
   })
 
   it('cierra al hacer clic fuera y no se cierra al pulsar una opción', async () => {

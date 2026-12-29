@@ -92,6 +92,7 @@ export default function EmpresaAutocomplete({ value, onChange, onSelect, error, 
           placeholder="Buscar empresa por NIT o nombre..."
           className={`${inputCls || `field-input ${error ? 'border-red-500' : ''}`} ${texto ? 'pr-9' : ''}`}
           onFocus={() => setAbierto(true)}
+          onClick={() => setAbierto(true)}
           onChange={(e) => {
             const v = e.target.value
             setTexto(v)

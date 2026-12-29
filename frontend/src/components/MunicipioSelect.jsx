@@ -63,6 +63,7 @@ export default function MunicipioSelect({
         placeholder={placeholder}
         className={fieldErrorCls(!!error)}
         onFocus={() => setAbierto(true)}
+        onClick={() => setAbierto(true)}
         onChange={(e) => {
           const v = e.target.value
           setTexto(v)
