@@ -2,9 +2,14 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from datetime import timedelta
+
 from app.core.jornada import ahora_bogota
+from app.models.cotizacion import Cotizacion, Proveedor
 from app.models.solicitud import Solicitud
+from app.services.asistente_consulta import extraer
 from app.services.asistente_rate_limit import MAX_CONSULTAS, reset_rate_limit
+from app.services.cotizacion_service import _scope as scope_cotizaciones
 from tests.conftest import _user, login
 
 HOY = ahora_bogota().date().isoformat()
@@ -373,7 +378,16 @@ def test_recreador_solo_lo_suyo(client, mundo, db):
     texto = _texto(r)
     assert "no encuentro" in texto.lower() or "alcance" in texto.lower() or "permiso" in texto.lower()
     r2 = _consultar(client, h, "¿qué actividades tiene Gabriel Vaquiro hoy?")
-    assert "propia" in _texto(r2).lower() or "solo" in _texto(r2).lower() or "secretaría" in _texto(r2).lower() or "secretaria" in _texto(r2).lower()
+    texto2 = _texto(r2)
+    assert "Banco Agrario" not in texto2
+    assert "Gabriel" not in texto2
+    assert (
+        "propia" in texto2.lower()
+        or "solo" in texto2.lower()
+        or "secretaría" in texto2.lower()
+        or "secretaria" in texto2.lower()
+        or "no tienes actividades" in texto2.lower()
+    )
 
 
 def test_tarjeta_con_id_y_consulta_por_numero(client, mundo, db):
@@ -444,3 +458,126 @@ def test_cotizaciones_recreacion_puede_consultar(client, mundo, db):
     assert r.status_code == 200, r.text
     texto = _texto(r).lower()
     assert "cotizacion" in texto or "todavía no hay" in texto or "no hay cotizaciones" in texto
+
+
+def _proveedor(db):
+    p = Proveedor(nombre="Proveedor Tommy", activo=True)
+    db.add(p)
+    db.commit()
+    db.refresh(p)
+    return p
+
+
+def _cotizacion(db, proveedor, creador, numero, cliente, total):
+    cot = Cotizacion(
+        numero=numero,
+        proveedor_id=proveedor.id,
+        cliente=cliente,
+        total=total,
+        subtotal=total,
+        estado="enviada",
+        creado_por_id=creador.id,
+        fecha_evento=HOY,
+    )
+    db.add(cot)
+    db.commit()
+    db.refresh(cot)
+    return cot
+
+
+def test_cotizaciones_jefe_y_gestor_solo_las_propias(client, mundo, db):
+    mundo = _roles_extra(db, mundo)
+    prov = _proveedor(db)
+    propia_jefe = _cotizacion(db, prov, mundo["jefe"], "COT-JEFE-1", "ClienteJefePropio", 1000)
+    ajena_promo = _cotizacion(db, prov, mundo["p1"], "COT-PROMO-1", "ClientePromoAjeno", 9000)
+    propia_gestor = _cotizacion(db, prov, mundo["g1"], "COT-GESTOR-1", "ClienteGestorPropio", 2000)
+
+    assert {c.id for c in scope_cotizaciones(db, mundo["jefe"]).all()} == {propia_jefe.id}
+    assert {c.id for c in scope_cotizaciones(db, mundo["g1"]).all()} == {propia_gestor.id}
+
+    hj = login(client, "jefe")
+    rj = _consultar(client, hj, "¿cuánto llevamos cotizado?")
+    assert rj.status_code == 200, rj.text
+    texto_j = _texto(rj)
+    assert "ClienteJefePropio" in texto_j or "1 cotizacion" in texto_j.lower() or "**1 cotizaciones**" in texto_j
+    assert "ClientePromoAjeno" not in texto_j
+    assert "COT-PROMO-1" not in texto_j
+    assert "9.000" not in texto_j and "9000" not in texto_j
+
+    hg = login(client, "gestor1")
+    rg = _consultar(client, hg, "¿cuánto llevamos cotizado?")
+    assert rg.status_code == 200, rg.text
+    texto_g = _texto(rg)
+    assert "ClienteGestorPropio" in texto_g or "COT-GESTOR-1" in texto_g
+    assert "ClientePromoAjeno" not in texto_g
+    assert "COT-PROMO-1" not in texto_g
+
+
+def test_extraer_no_filtra_recreadores_ajenos(db, mundo):
+    mundo = _roles_extra(db, mundo)
+    _sembrar(db, mundo)
+    f_admin = extraer(db, mundo["admin"], "qué actividades tiene Gabriel Vaquiro hoy")
+    assert f_admin.recreador_id == mundo["rec1"].id
+    assert f_admin.recreador_nombre
+
+    f_promo = extraer(db, mundo["p1"], "qué actividades tiene Gabriel Vaquiro hoy")
+    assert f_promo.recreador_id is None
+    assert f_promo.recreador_nombre is None
+    fichas = " ".join(x["valor"] for x in f_promo.fichas())
+    assert "Gabriel" not in fichas
+
+    f_rec = extraer(db, mundo["rec2"], "qué actividades tiene Gabriel Vaquiro hoy")
+    assert f_rec.recreador_id is None
+    assert "Gabriel" not in " ".join(x["valor"] for x in f_rec.fichas())
+
+
+def test_alertas_sin_fecha_excluyen_pasado_y_administrativas(client, mundo, db):
+    mundo = _roles_extra(db, mundo)
+    ayer = (ahora_bogota().date() - timedelta(days=3)).isoformat()
+    _sol(
+        db, empresa="AlertaPasadaHistorica", user_id=mundo["admin"].id,
+        estado="pendiente", alerta_sin_recreador=True,
+        alerta_sin_recreador_motivo="Histórica", fecha_evento=ayer,
+    )
+    _sol(
+        db, empresa="AdminSinRecreador", user_id=mundo["admin"].id,
+        estado="programado", recreador_id=None, fecha_evento=HOY,
+        categoria_origen="administrativo",
+    )
+    vigente = _sol(
+        db, empresa="AlertaVigenteHoy", user_id=mundo["admin"].id,
+        estado="pendiente", alerta_sin_recreador=True,
+        alerta_sin_recreador_motivo="Incapacidad", fecha_evento=HOY,
+    )
+    h = login(client, "admin")
+    r = _consultar(client, h, "¿qué alertas urgentes hay?")
+    assert r.status_code == 200, r.text
+    texto = _texto(r)
+    assert "AlertaVigenteHoy" in texto
+    assert vigente.id in {i.get("id") for i in r.json().get("items") or []}
+    assert "AlertaPasadaHistorica" not in texto
+    assert "AdminSinRecreador" not in texto
+    assert "Histórica" not in texto
+
+
+def test_totales_antes_del_limite_de_tarjetas(client, mundo, db):
+    mundo = _roles_extra(db, mundo)
+    for i in range(12):
+        sol = _sol(
+            db, empresa=f"TopeTarjetas{i}", user_id=mundo["admin"].id,
+            estado="programado", recreador_id=mundo["rec1"].id,
+            fecha_evento=HOY, hora_inicio=f"{8 + (i % 8):02d}:00",
+            hora_fin=f"{9 + (i % 8):02d}:00",
+        )
+        sol.recreadores.append(mundo["rec1"])
+    db.commit()
+    h = login(client, "admin")
+    r = _consultar(client, h, "¿qué actividades hay hoy?")
+    assert r.status_code == 200, r.text
+    data = r.json()
+    items = data.get("items") or []
+    assert len(items) <= 10
+    texto = (data.get("respuesta") or "") + " " + (data.get("extra") or "")
+    assert "12" in texto or "más próximas" in (data.get("extra") or "")
+    if data.get("extra"):
+        assert "de " in data["extra"]

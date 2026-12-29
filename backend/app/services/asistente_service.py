@@ -25,16 +25,11 @@ from app.core.estados import (
     ESTADOS_HORAS_RECREADOR,
 )
 from app.core.jornada import ahora_bogota
-from app.core.roles import (
-    es_gestor_comercial,
-    es_jefe_mercadeo,
-    puede_cotizar_usuario,
-    puede_operar_cotizaciones_internas,
-)
+from app.core.roles import puede_cotizar_usuario, puede_operar_cotizaciones_internas
 from app.models.cotizacion import Cotizacion
-from app.models.solicitud import Solicitud
+from app.models.solicitud import Solicitud, solicitud_recreadores
 from app.models.user import User
-from app.services.comercial_service import ids_promotores_de_gestor
+from app.services.cotizacion_service import _scope as _scope_cotizaciones_modulo
 from app.services.horas_utils import (
     LIMITE_HORAS_SEMANALES,
     calc_hours,
@@ -70,6 +65,36 @@ def _q(db: Session, user: User):
 
 def _es_admin_recreacion(user: User) -> bool:
     return puede_ver_alerta_sin_recreador(user)
+
+
+def _mostrando(mostrados: int, total: int) -> Optional[str]:
+    if total > mostrados:
+        return f"Mostrando las {mostrados} más próximas de {total}"
+    return None
+
+
+def _candidatos_recreador(db: Session, user: Optional[User] = None) -> List[User]:
+    """Recreadores que el usuario puede mencionar en fichas y contexto.
+
+    Admin de Recreación ve el directorio completo. Un recreador solo se ve a sí
+    mismo. El resto solo ve recreadores asignados a solicitudes de su alcance.
+    """
+    base = db.query(User).filter(User.is_recreador == True)  # noqa: E712
+    if user is None or _es_admin_recreacion(user):
+        return base.all()
+    if user.is_recreador:
+        return [user]
+    visibles = _q(db, user)
+    ids = {r[0] for r in visibles.with_entities(Solicitud.recreador_id).all() if r[0]}
+    sub = visibles.with_entities(Solicitud.id).subquery()
+    ids |= {
+        r[0] for r in db.query(solicitud_recreadores.c.recreador_id)
+        .filter(solicitud_recreadores.c.solicitud_id.in_(db.query(sub.c.id)))
+        .all()
+    }
+    if not ids:
+        return []
+    return base.filter(User.id.in_(ids)).all()
 
 
 def _niega_consulta_global(user: User) -> Optional[Dict[str, Any]]:
@@ -169,7 +194,8 @@ def _id_solicitud_pregunta(pregunta: str) -> Optional[int]:
     return None
 
 
-def _buscar_recreador(db: Session, pregunta: str, excluir_id: Optional[int] = None) -> Optional[User]:
+def _buscar_recreador(db: Session, pregunta: str, excluir_id: Optional[int] = None,
+                      user: Optional[User] = None) -> Optional[User]:
     """Encuentra al recreador mencionado.
 
     Primero exige el nombre completo ('juan daniel', 'camilo peña') y, si no hay
@@ -178,7 +204,7 @@ def _buscar_recreador(db: Session, pregunta: str, excluir_id: Optional[int] = No
     'daniel' entre Daniel Rincón, Daniel Ruiz y Juan Daniel) no adivina.
     """
     t = _norm(pregunta)
-    candidatos = [u for u in db.query(User).filter(User.is_recreador == True).all()  # noqa: E712
+    candidatos = [u for u in _candidatos_recreador(db, user)
                   if not (excluir_id and u.id == excluir_id)]
 
     # (1) nombre completo
@@ -276,7 +302,7 @@ def _detectar_concepto(db: Session, pregunta: str, user: Optional[User] = None) 
     if not palabras:
         return None
     nombres = set()
-    for u in db.query(User).filter(User.is_recreador == True).all():  # noqa: E712
+    for u in _candidatos_recreador(db, user):
         for nombre in {_norm(u.full_name or ""), _norm(u.username.replace(".", " "))}:
             nombres |= {x for x in nombre.split() if len(x) >= 3}
     palabras = [w for w in palabras if w not in nombres]
@@ -290,11 +316,11 @@ def _detectar_concepto(db: Session, pregunta: str, user: Optional[User] = None) 
     return None
 
 
-def _recreadores_ambiguos(db: Session, pregunta: str) -> List[User]:
+def _recreadores_ambiguos(db: Session, pregunta: str, user: Optional[User] = None) -> List[User]:
     """Recreadores cuyo nombre parcial aparece en la frase (para pedir precisión)."""
     t = _norm(pregunta)
     encontrados = []
-    for u in db.query(User).filter(User.is_recreador == True).all():  # noqa: E712
+    for u in _candidatos_recreador(db, user):
         tokens = set()
         for nombre in {_norm(u.full_name or ""), _norm(u.username.replace(".", " "))}:
             tokens |= {x for x in nombre.split() if len(x) >= 4}
@@ -357,7 +383,6 @@ def _solicitudes_de(db: Session, recreador_id: int, desde: date, hasta: date,
             ),
         )
         .order_by(Solicitud.fecha_evento, Solicitud.hora_inicio)
-        .limit(40)
         .all()
     )
 
@@ -397,7 +422,7 @@ def _totales_actividades(db: Session, user: User, desde: date, hasta: date,
                          Solicitud.recreadores.any(User.id == recreador_id)))
     if not incluir_administrativo:
         q = excluir_administrativas(q)
-    solicitudes = q.order_by(Solicitud.fecha_evento, Solicitud.hora_inicio).limit(80).all()
+    solicitudes = q.order_by(Solicitud.fecha_evento, Solicitud.hora_inicio).all()
     personas = set()
     for s in solicitudes:
         personas.update(_ids_asignados(s))
@@ -466,7 +491,7 @@ def _actividades_de_recreador(db: Session, user: User, pregunta: str,
                       f"{_etiqueta_rango(desde, hasta, etiqueta)} · {horas} horas en total."),
         "tipo": "actividades",
         "items": [_tarjeta_actividad(s, con_fecha=desde != hasta) for s in solicitudes[:10]],
-        "extra": f"y {len(solicitudes) - 10} más" if len(solicitudes) > 10 else None,
+        "extra": _mostrando(min(10, len(solicitudes)), len(solicitudes)),
         "sugerencias": [f"¿Cuántas horas lleva {_nombre(recreador)} esta semana?",
                         f"¿Qué tiene {_nombre(recreador)} mañana?"],
     }
@@ -495,7 +520,7 @@ def _actividades_globales(db: Session, user: User, pregunta: str) -> Dict[str, A
         "respuesta": respuesta,
         "tipo": "actividades",
         "items": items,
-        "extra": f"y {datos['total'] - 10} más" if datos["total"] > 10 else None,
+        "extra": _mostrando(min(10, datos["total"]), datos["total"]),
         "sugerencias": ["¿Qué actividades hay mañana?", "¿Qué recreadores están libres hoy?",
                         "¿Cuántas solicitudes hay pendientes?"],
     }
@@ -515,6 +540,7 @@ def _mis_actividades(db: Session, user: User, pregunta: str) -> Dict[str, Any]:
                       f"{_etiqueta_rango(desde, hasta, etiqueta)} · {horas} horas."),
         "tipo": "actividades",
         "items": [_tarjeta_actividad(s, con_fecha=desde != hasta) for s in solicitudes[:10]],
+        "extra": _mostrando(min(10, len(solicitudes)), len(solicitudes)),
         "sugerencias": ["¿Cuántas horas llevo esta semana?", "¿Qué tengo mañana?"],
     }
 
@@ -697,7 +723,8 @@ def _solicitudes_resumen(db: Session, user: User, pregunta: str) -> Dict[str, An
 def _empresa(db: Session, user: User, pregunta: str, empresa: str) -> Dict[str, Any]:
     desde, hasta, _ = _detectar_fecha(pregunta, por_defecto_hoy=False)
     q = _q(db, user).filter(Solicitud.empresa.ilike(f"%{empresa}%"))
-    solicitudes = q.order_by(Solicitud.fecha_evento.desc()).limit(40).all()
+    total = q.with_entities(func.count(Solicitud.id)).scalar() or 0
+    solicitudes = q.order_by(Solicitud.fecha_evento.desc()).all()
     if not solicitudes:
         return {"respuesta": f"No encuentro solicitudes de «{empresa}».",
                 "tipo": "texto",
@@ -707,25 +734,21 @@ def _empresa(db: Session, user: User, pregunta: str, empresa: str) -> Dict[str, 
     horas = round(sum(calc_hours_recreador(s)
                       for s in solicitudes if s.estado == "finalizado"), 1)
     etiqueta_desde = _etiqueta_fecha(desde) if desde else "hoy"
+    mostradas = min(8, len(solicitudes))
     return {
-        "respuesta": (f"**{solicitudes[0].empresa}** tiene {len(solicitudes)} solicitudes "
+        "respuesta": (f"**{solicitudes[0].empresa}** tiene {total} solicitudes "
                       f"({len(proximas)} desde {etiqueta_desde}). "
                       f"Horas finalizadas acumuladas: {horas}."),
         "tipo": "actividades",
         "items": [_tarjeta_actividad(s, con_fecha=True) for s in solicitudes[:8]],
+        "extra": _mostrando(mostradas, total),
         "sugerencias": ["¿Cuántas solicitudes hay pendientes?", "¿Qué actividades hay hoy?"],
     }
 
 
 def _scope_cotizaciones(db: Session, user: User):
-    q = db.query(Cotizacion)
-    if puede_operar_cotizaciones_internas(user) or es_jefe_mercadeo(user):
-        return q
-    if es_gestor_comercial(user):
-        ids = set(ids_promotores_de_gestor(db, user.id))
-        ids.add(user.id)
-        return q.filter(Cotizacion.creado_por_id.in_(ids))
-    return q.filter(Cotizacion.creado_por_id == user.id)
+    """Mismo alcance que el módulo de Cotizaciones: nunca más de lo que ve ahí."""
+    return _scope_cotizaciones_modulo(db, user)
 
 
 def _cotizaciones(db: Session, user: User, pregunta: str,
@@ -747,7 +770,14 @@ def _cotizaciones(db: Session, user: User, pregunta: str,
         q = q.filter(Cotizacion.fecha_evento >= desde.isoformat(),
                      Cotizacion.fecha_evento <= hasta.isoformat())
 
-    cotizaciones = q.order_by(Cotizacion.id.desc()).limit(40).all()
+    total = q.with_entities(func.count(Cotizacion.id)).scalar() or 0
+    valor = round(
+        q.filter(Cotizacion.estado != "anulada")
+        .with_entities(func.coalesce(func.sum(Cotizacion.total), 0))
+        .scalar() or 0,
+        2,
+    )
+    cotizaciones = q.order_by(Cotizacion.id.desc()).all()
     if not cotizaciones:
         hay_alguna = _scope_cotizaciones(db, user).with_entities(func.count(Cotizacion.id)).scalar() or 0
         mensaje = ("Todavía no hay cotizaciones registradas. Puedes crear la primera en la "
@@ -757,20 +787,23 @@ def _cotizaciones(db: Session, user: User, pregunta: str,
                 "tipo": "texto",
                 "sugerencias": ["¿Cuánto llevamos cotizado?", "Muéstrame la última cotización"]}
 
-    valor = round(sum(c.total or 0 for c in cotizaciones if c.estado != "anulada"), 2)
     por_estado: Dict[str, int] = {}
-    for c in cotizaciones:
-        por_estado[c.estado] = por_estado.get(c.estado, 0) + 1
+    for estado_cot, n in (
+        q.with_entities(Cotizacion.estado, func.count(Cotizacion.id))
+        .group_by(Cotizacion.estado)
+        .all()
+    ):
+        por_estado[estado_cot] = n
 
     if empresa_mencionada:
-        respuesta = (f"**{cotizaciones[0].cliente}** tiene {len(cotizaciones)} cotizaciones "
+        respuesta = (f"**{cotizaciones[0].cliente}** tiene {total} cotizaciones "
                      f"por {valor:,.0f} COP (sin contar anuladas).").replace(",", ".")
     elif "ultima" in t or "última" in t:
         c = cotizaciones[0]
         respuesta = (f"La última es **{c.numero}** de {c.cliente}, "
                      f"{(c.total or 0):,.0f} COP, estado {c.estado}.").replace(",", ".")
     else:
-        respuesta = (f"Hay **{len(cotizaciones)} cotizaciones** por un valor de "
+        respuesta = (f"Hay **{total} cotizaciones** por un valor de "
                      f"**{valor:,.0f} COP** (sin anular).").replace(",", ".")
 
     items = [{
@@ -787,6 +820,7 @@ def _cotizaciones(db: Session, user: User, pregunta: str,
         "respuesta": respuesta,
         "tipo": "cotizaciones",
         "items": items,
+        "extra": _mostrando(min(8, total), total),
         "conteos": [{"etiqueta": k.capitalize(), "valor": v} for k, v in sorted(por_estado.items())],
         "sugerencias": ["Muéstrame la última cotización", "¿Cuánto llevamos cotizado?"],
     }
@@ -821,7 +855,8 @@ def _quien_va(db: Session, user: User, pregunta: str,
             Solicitud.ciudad.ilike(patron),
         ))
 
-    solicitudes = q.order_by(Solicitud.fecha_evento, Solicitud.hora_inicio).limit(40).all()
+    total = q.with_entities(func.count(Solicitud.id)).scalar() or 0
+    solicitudes = q.order_by(Solicitud.fecha_evento, Solicitud.hora_inicio).all()
     de_quien = f" de «{concepto}»" if concepto else ""
 
     if not solicitudes:
@@ -862,15 +897,15 @@ def _quien_va(db: Session, user: User, pregunta: str,
             "horas": None,
         })
 
-    plural = "actividad" if len(solicitudes) == 1 else "actividades"
+    plural = "actividad" if total == 1 else "actividades"
     return {
         "respuesta": (f"{_etiqueta_rango(desde, hasta, etiqueta).capitalize()} hay "
-                      f"**{len(solicitudes)} {plural}{de_quien}** con "
+                      f"**{total} {plural}{de_quien}** con "
                       f"{len(personas)} recreador{'es' if len(personas) != 1 else ''} asignado"
                       f"{'s' if len(personas) != 1 else ''}."),
         "tipo": "actividades",
         "items": items[:10],
-        "extra": f"y {len(solicitudes) - 10} más" if len(solicitudes) > 10 else None,
+        "extra": _mostrando(min(10, total), total),
         "sugerencias": ["¿Quién va mañana?", "¿Qué actividades hay el domingo?"],
     }
 
@@ -923,7 +958,7 @@ def _consulta_actividades(db: Session, user: User, pregunta: str, f=None) -> Dic
     return {"respuesta": respuesta, "tipo": "actividades", "filtros": fichas,
             "items": [_tarjeta_actividad(s, con_fecha=bool(rango_largo) or not f.fecha_explicita)
                       for s in solicitudes[:f.limite]],
-            "extra": f"y {r['total'] - f.limite} más" if r["total"] > f.limite else None,
+            "extra": _mostrando(min(f.limite, r["total"]), r["total"]),
             "sugerencias": ["¿Y agrupadas por empresa?", "¿Quién va ese día?"]}
 
 
@@ -970,22 +1005,24 @@ def _sin_asignar(db: Session, user: User, pregunta: str) -> Dict[str, Any]:
     if bloqueo:
         return bloqueo
     desde, hasta, etiqueta = _detectar_fecha(pregunta, por_defecto_hoy=False)
-    q = _q(db, user)
+    q = excluir_administrativas(_q(db, user))
     if desde and hasta:
         q = q.filter(Solicitud.fecha_evento >= desde.isoformat(),
                      Solicitud.fecha_evento <= hasta.isoformat())
+    else:
+        # Sin fecha explícita: solo alertas vigentes, no el histórico pasado.
+        q = q.filter(Solicitud.fecha_evento >= _hoy().isoformat())
+        etiqueta = etiqueta or "desde hoy"
 
     alertas = (
         q.filter(Solicitud.estado == "pendiente",
                  Solicitud.alerta_sin_recreador == True)  # noqa: E712
         .order_by(Solicitud.alerta_sin_recreador_en.desc(), Solicitud.fecha_evento)
-        .limit(20)
         .all()
     )
     programadas = (
         q.filter(Solicitud.estado == "programado")
         .order_by(Solicitud.fecha_evento, Solicitud.hora_inicio)
-        .limit(80)
         .all()
     )
     sin_nadie = [s for s in programadas if not _ids_asignados(s)]
@@ -1024,7 +1061,7 @@ def _sin_asignar(db: Session, user: User, pregunta: str) -> Dict[str, Any]:
         "tipo": "actividades",
         "items": [_tarjeta_actividad(s, con_fecha=True, motivo_alerta=motivo)
                   for s, motivo in ordenadas[:10]],
-        "extra": f"y {len(ordenadas) - 10} más" if len(ordenadas) > 10 else None,
+        "extra": _mostrando(min(10, len(ordenadas)), len(ordenadas)),
         "sugerencias": ["¿Qué recreadores están libres hoy?", "¿Qué actividades hay hoy?"],
     }
 
@@ -1257,7 +1294,13 @@ def responder(db: Session, user: User, pregunta: str,
         desde, hasta = fecha_prev_ini, fecha_prev_fin or fecha_prev_ini
         etiqueta = fecha_prev_etiq or _etiqueta_fecha(desde)
 
-    rec = _buscar_recreador(db, pregunta, excluir_id=user.id if user.is_recreador else None)
+    rec = _buscar_recreador(
+        db, pregunta, excluir_id=user.id if user.is_recreador else None, user=user,
+    )
+    if rec_previo and not _es_admin_recreacion(user):
+        visibles = {u.id for u in _candidatos_recreador(db, user)}
+        if rec_previo.id not in visibles:
+            rec_previo = None
     if not rec and seg and rec_previo:
         rec = rec_previo
 
@@ -1399,7 +1442,7 @@ def responder(db: Session, user: User, pregunta: str,
             return _cerrar(r, contexto, tema="actividades", recreador=rec,
                            fecha_inicio=desde, fecha_fin=hasta, etiqueta_fecha=etiqueta)
         if not seg:
-            candidatos = _recreadores_ambiguos(db, pregunta)
+            candidatos = _recreadores_ambiguos(db, pregunta, user)
             if len(candidatos) > 1 and _alcance_admin(user):
                 return _cerrar({
                     "respuesta": ("Con ese nombre puedo referirme a varios recreadores: "

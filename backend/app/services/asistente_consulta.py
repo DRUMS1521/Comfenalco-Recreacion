@@ -428,11 +428,11 @@ def extraer(db: Session, user: User, pregunta: str,
     # recreador (incluido y excluido)
     excluido = re.search(r"\b(?:sin|excepto|menos|que no sea|salvo)\s+([a-z ]{4,30})", t)
     if excluido:
-        quien = _buscar_persona(db, excluido.group(1))
+        quien = _buscar_persona(db, excluido.group(1), user)
         if quien:
             filtros.excluir_recreador_id = quien.id
             filtros.excluir_recreador_nombre = quien.full_name or quien.username
-    quien = _buscar_persona(db, t)
+    quien = _buscar_persona(db, t, user)
     if quien and quien.id != filtros.excluir_recreador_id:
         filtros.recreador_id = quien.id
         filtros.recreador_nombre = quien.full_name or quien.username
@@ -447,9 +447,9 @@ def extraer(db: Session, user: User, pregunta: str,
     return filtros
 
 
-def _buscar_persona(db: Session, texto: str) -> Optional[User]:
+def _buscar_persona(db: Session, texto: str, user: Optional[User] = None) -> Optional[User]:
     from app.services.asistente_service import _buscar_recreador
-    return _buscar_recreador(db, texto)
+    return _buscar_recreador(db, texto, user=user)
 
 
 def _concepto(db: Session, user: User, t: str) -> Optional[str]:
@@ -540,11 +540,7 @@ def ejecutar(db: Session, user: User, f: Filtros) -> Dict[str, Any]:
         return {"tipo": "grupos", "filas": filas[:f.limite], "total": total,
                 "horas": horas, "grupos": len(grupos)}
 
-    solicitudes = (
-        q.order_by(Solicitud.fecha_evento, Solicitud.hora_inicio)
-        .limit(max(f.limite, 1) * 4)
-        .all()
-    )
+    solicitudes = q.order_by(Solicitud.fecha_evento, Solicitud.hora_inicio).all()
     horas = round(sum(calc_hours(s.hora_inicio, s.hora_fin) for s in solicitudes), 1)
     personas_ids = {r.id for s in solicitudes for r in s.recreadores}
     personas_ids |= {s.recreador_id for s in solicitudes if s.recreador_id}
