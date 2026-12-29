@@ -13,6 +13,29 @@
   background-color: #FFFFFF;
   color: #0F172A;
 }
+.cal-banda-recreador.is-origen {
+  background-color: #FFFFFF;
+  border-color: #FFFFFF;
+  color: #0F172A;
+}
+.cal-banda-recreador.is-completa {
+  background-color: #ECFDF5;
+  border-color: #BBF7D0;
+  color: #14532D;
+}
+.cal-banda-recreador.is-incompleta {
+  background-color: #FEF2F2;
+  border-color: #FECACA;
+  color: #B91C1C;
+}
+.cal-banda-recreador-label,
+.cal-banda-recreador-nombre {
+  color: inherit;
+}
+.cal-banda-recreador.is-origen .cal-banda-recreador-label,
+.cal-banda-recreador.is-origen .cal-banda-recreador-nombre {
+  color: #0F172A;
+}
 
 @layer base {
   html {

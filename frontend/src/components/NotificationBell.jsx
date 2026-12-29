@@ -12,7 +12,13 @@ export default function NotificationBell({ variant = 'desktop' }) {
   useEffect(() => {
     if (!bandejaAbierta || !setBandejaAbierta) return undefined
     const fuera = (ev) => {
-      if (raiz.current && !raiz.current.contains(ev.target)) setBandejaAbierta(false)
+      const destino = ev.target
+      // Hay dos campanas montadas (escritorio y móvil). El mousedown de una no
+      // puede cerrar la bandeja de la otra antes de que dispare el click.
+      if (destino instanceof Element && destino.closest('.notif-bell-wrap, .notif-inbox, .notif-toast-stack')) {
+        return
+      }
+      setBandejaAbierta(false)
     }
     const tecla = (ev) => {
       if (ev.key === 'Escape') setBandejaAbierta(false)

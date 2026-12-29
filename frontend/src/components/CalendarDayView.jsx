@@ -30,19 +30,19 @@ function BandaRecreadores({ evento, puedeAsignar, onAsignar, onVerDetalle, orige
   const incompleta = !cobertura.completa
   const cajaClara = Boolean(origen)
   const tono = cajaClara
-    ? 'cal-caja-clara border-white'
+    ? 'is-origen'
     : incompleta
-      ? 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
-      : 'bg-[#ECFDF5] border-[#BBF7D0] text-[#14532D]'
+      ? 'is-incompleta'
+      : 'is-completa'
   const avatar = cajaClara ? acentoCalendario(origen) : '#1A6B3A'
 
   return (
     <div
       data-testid="banda-recreador"
-      className={`mt-2.5 rounded-lg border px-2.5 py-2 ${tono}`}
+      className={`cal-banda-recreador mt-2.5 rounded-lg border px-2.5 py-2 ${tono}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className={`text-[10px] font-bold uppercase tracking-wider ${cajaClara ? 'text-[#0F172A]' : ''}`}>
+        <p className="cal-banda-recreador-label text-[10px] font-bold uppercase tracking-wider">
           {cobertura.etiqueta}
         </p>
         {incompleta && puedeAsignar && onAsignar && (
@@ -81,7 +81,7 @@ function BandaRecreadores({ evento, puedeAsignar, onAsignar, onVerDetalle, orige
               >
                 {inicialesNombre(rec.nombre)}
               </span>
-              <span className="min-w-0 text-sm font-bold leading-tight text-[#0F172A] break-words">
+              <span className="cal-banda-recreador-nombre min-w-0 text-sm font-bold leading-tight break-words">
                 {rec.nombre}
               </span>
             </li>

@@ -110,6 +110,17 @@ def test_url_destino_incluye_solicitud_por_rol(db, mundo):
     assert "tipo=por_cancelar" in url_destino_para(mundo["admin"], sid, tipo="por_cancelar")
     assert f"solicitud={sid}" in url_destino_para(mundo["admin"], sid, tipo="por_cancelar")
 
+    solicitante = _user(
+        db, username="deportes1", email="dep@t.com", full_name="Deportes",
+        cargo="Coordinador de Deportes", is_solicitante_area=True,
+    )
+    cotizador = _user(
+        db, username="cotiza1", email="cot@t.com", full_name="Cotizador",
+        cargo="Cotizador", is_cotizador=True,
+    )
+    assert url_destino_para(solicitante, sid) == f"/dashboard?vista=lista&solicitud={sid}"
+    assert url_destino_para(cotizador, sid) == "/dashboard?vista=cotizaciones"
+
 
 def test_promotor_recibe_programada_al_asignar_y_al_pasar_a_programado(client, mundo, db):
     hp = login(client, "promo1")

@@ -17,6 +17,7 @@ export function NotificacionesProvider({ children }) {
   const [bandejaAbierta, setBandejaAbierta] = useState(false)
   const [pestana, setPestana] = useState('sin_leer')
   const [toasts, setToasts] = useState([])
+  const [aperturaDestino, setAperturaDestino] = useState(0)
   const latestRef = useRef(null)
   const primedRef = useRef(false)
   const seenToastIds = useRef(new Set())
@@ -123,15 +124,16 @@ export function NotificacionesProvider({ children }) {
 
   const abrirDestino = useCallback(async (notif) => {
     if (!notif) return
+    setBandejaAbierta(false)
+    setToasts((prev) => prev.filter((t) => t.id !== notif.id))
+    setAperturaDestino((n) => n + 1)
+    navigate(destinoDeNotificacion(notif, user))
     try {
       if (!notif.leida) await marcarLeida(notif.id)
     } catch {
       /* la navegación no depende del marcado */
     }
-    setBandejaAbierta(false)
-    setToasts((prev) => prev.filter((t) => t.id !== notif.id))
-    navigate(destinoDeNotificacion(notif))
-  }, [marcarLeida, navigate])
+  }, [marcarLeida, navigate, user])
 
   const cerrarToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id))
@@ -146,13 +148,14 @@ export function NotificacionesProvider({ children }) {
     pestana,
     setPestana,
     toasts,
+    aperturaDestino,
     cargarBandeja,
     marcarLeida,
     marcarTodas,
     abrirDestino,
     cerrarToast,
   }), [
-    items, unreadCount, latestId, bandejaAbierta, pestana, toasts,
+    items, unreadCount, latestId, bandejaAbierta, pestana, toasts, aperturaDestino,
     cargarBandeja, marcarLeida, marcarTodas, abrirDestino, cerrarToast,
   ])
 
