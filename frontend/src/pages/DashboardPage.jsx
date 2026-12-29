@@ -484,7 +484,11 @@ export default function DashboardPage() {
       window.dispatchEvent(new Event('solicitudes:changed'))
       // El cambio puede sacar la fila del filtro actual: se recarga desde el servidor
       await refrescar()
-      notify.success(`Estado actualizado: ${ESTADO_CONFIG[estado]?.label || estado}`)
+      notify.success(
+        estado === 'eliminado'
+          ? 'Solicitud cancelada'
+          : `Estado actualizado: ${ESTADO_CONFIG[estado]?.label || estado}`,
+      )
     } catch (err) {
       notify.apiError(err, 'No se pudo actualizar el estado')
       throw err
