@@ -15,6 +15,7 @@ const PromotorComercialView = lazy(() => import('./PromotorComercialView'))
 const HomeDashboard = lazy(() => import('../components/HomeDashboard'))
 const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
 const EmpresasView = lazy(() => import('../components/EmpresasView'))
+const AsistenteChat = lazy(() => import('../components/AsistenteChat'))
 
 function rolDe(user) {
   if (user?.is_jefe_mercadeo || user?.cargo === 'Jefe de Mercadeo') return 'jefe'
@@ -108,6 +109,9 @@ export default function ComercialApp() {
           <SolicitudModal onClose={() => setShowNueva(false)} onSuccess={() => setShowNueva(false)} />
         </Suspense>
       )}
+      <Suspense fallback={null}>
+        <AsistenteChat onNavegar={setTab} />
+      </Suspense>
     </div>
   )
 }
