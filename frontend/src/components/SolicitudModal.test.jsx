@@ -586,7 +586,7 @@ describe('SolicitudModal — formulario en 3 pasos y autocompletado', () => {
     expect(await screen.findByTestId('datos-empresa-resumen')).toHaveTextContent('Ibagué')
   })
 
-  it('despliega la lista de empresas fuera del cuerpo recortable del modal', async () => {
+  it('despliega la lista de empresas dentro del cuerpo del modal y deja visibles Cancelar y Siguiente', async () => {
     const user = userEvent.setup()
     renderModal()
     const input = screen.getByPlaceholderText(/Buscar empresa/)
@@ -596,10 +596,13 @@ describe('SolicitudModal — formulario en 3 pasos y autocompletado', () => {
     const cuerpo = document.querySelector('.modal-panel-body')
     const panel = document.querySelector('.modal-panel')
     expect(cuerpo).toBeTruthy()
-    expect(cuerpo.contains(lista)).toBe(false)
-    expect(panel.contains(lista)).toBe(false)
-    expect(lista.parentElement).toBe(document.body)
-    expect(lista).toHaveStyle({ position: 'fixed' })
+    expect(cuerpo.contains(lista)).toBe(true)
+    expect(panel.contains(lista)).toBe(true)
+    expect(lista.parentElement).not.toBe(document.body)
+    expect(lista.className).toContain('max-h-56')
+    expect(lista.className).toContain('overflow-y-auto')
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Siguiente →' })).toBeVisible()
 
     const primera = lista.querySelector('[role="option"] button')
     expect(primera).toBeTruthy()

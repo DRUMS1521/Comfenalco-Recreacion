@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MUNICIPIOS_TOLIMA, municipioOficial, normalizarMunicipio } from '../data/municipiosTolima'
 import { fieldErrorCls } from './ui/FieldMessage'
-import DropdownAnclado from './ui/DropdownAnclado'
 
 export default function MunicipioSelect({
   value,
@@ -23,7 +22,6 @@ export default function MunicipioSelect({
   useEffect(() => {
     const cerrar = (e) => {
       if (caja.current?.contains(e.target)) return
-      if (listaRef.current?.contains(e.target)) return
       setAbierto(false)
       const oficial = municipioOficial(texto)
       if (oficial) {
@@ -46,6 +44,11 @@ export default function MunicipioSelect({
       : MUNICIPIOS_TOLIMA.filter((m) => normalizarMunicipio(m).includes(q))
     return lista
   }, [texto])
+
+  useEffect(() => {
+    if (!abierto) return
+    listaRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [abierto, filtrados.length])
 
   const elegir = (municipio) => {
     onChange(municipio)
@@ -92,32 +95,31 @@ export default function MunicipioSelect({
           }
         }}
       />
-      <DropdownAnclado
-        ref={listaRef}
-        anclaRef={caja}
-        abierto={abierto}
-        maxHeight={192}
-        role="listbox"
-        data-testid="municipio-sugerencias"
-        className="bg-white border border-ink-200 rounded-md shadow-sm"
-      >
-        {filtrados.length === 0 ? (
-          <li className="px-3 py-2 text-sm text-ink-400">Ningún municipio del Tolima coincide</li>
-        ) : filtrados.map((m, i) => (
-          <li key={m} role="option" aria-selected={i === activo}>
-            <button
-              type="button"
-              onMouseDown={(ev) => ev.preventDefault()}
-              onClick={() => elegir(m)}
-              className={`w-full text-left px-3 py-2 text-sm ${
-                i === activo ? 'bg-primary-50 text-primary-900' : 'text-ink-800 hover:bg-ink-50'
-              }`}
-            >
-              {m}
-            </button>
-          </li>
-        ))}
-      </DropdownAnclado>
+      {abierto && (
+        <ul
+          ref={listaRef}
+          role="listbox"
+          data-testid="municipio-sugerencias"
+          className="mt-1 w-full max-h-48 overflow-y-auto overscroll-contain bg-white border border-ink-200 rounded-md shadow-sm"
+        >
+          {filtrados.length === 0 ? (
+            <li className="px-3 py-2 text-sm text-ink-400">Ningún municipio del Tolima coincide</li>
+          ) : filtrados.map((m, i) => (
+            <li key={m} role="option" aria-selected={i === activo}>
+              <button
+                type="button"
+                onMouseDown={(ev) => ev.preventDefault()}
+                onClick={() => elegir(m)}
+                className={`w-full text-left px-3 py-2 text-sm ${
+                  i === activo ? 'bg-primary-50 text-primary-900' : 'text-ink-800 hover:bg-ink-50'
+                }`}
+              >
+                {m}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

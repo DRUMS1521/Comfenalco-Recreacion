@@ -3,7 +3,6 @@ import api from '../services/api'
 import useAuth from '../hooks/useAuth'
 import { puedeVerDetalleEmpresas } from '../utils/empresa'
 import { empresaCoincideBusqueda } from '../utils/empresaBusqueda'
-import DropdownAnclado from './ui/DropdownAnclado'
 
 export default function EmpresaAutocomplete({ value, onChange, onSelect, error, inputCls }) {
   const { user } = useAuth()
@@ -46,7 +45,6 @@ export default function EmpresaAutocomplete({ value, onChange, onSelect, error, 
   useEffect(() => {
     const cerrar = (e) => {
       if (caja.current?.contains(e.target)) return
-      if (listaRef.current?.contains(e.target)) return
       setAbierto(false)
     }
     document.addEventListener('mousedown', cerrar)
@@ -57,6 +55,11 @@ export default function EmpresaAutocomplete({ value, onChange, onSelect, error, 
     const lista = empresas.filter((e) => empresaCoincideBusqueda(e, texto))
     return lista.slice(0, 12)
   }, [empresas, texto])
+
+  useEffect(() => {
+    if (!abierto) return
+    listaRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [abierto, filtradas.length])
 
   const elegir = (empresa) => {
     onChange(empresa.nombre)
@@ -135,41 +138,40 @@ export default function EmpresaAutocomplete({ value, onChange, onSelect, error, 
           </button>
         ) : null}
       </div>
-      <DropdownAnclado
-        ref={listaRef}
-        anclaRef={caja}
-        abierto={abierto}
-        maxHeight={224}
-        id="empresa-sugerencias"
-        role="listbox"
-        data-testid="empresa-sugerencias"
-        className="mt-0 w-full bg-white border border-ink-200 rounded-md shadow-sm dark:bg-slate-800 dark:border-slate-500"
-      >
-        {filtradas.length === 0 ? (
-          <li className="px-3 py-2 text-sm text-ink-400 dark:text-slate-300">Sin empresas para “{texto}”</li>
-        ) : filtradas.map((e, i) => (
-          <li key={e.id} role="option" aria-selected={i === activo}>
-            <button
-              type="button"
-              onMouseDown={(ev) => ev.preventDefault()}
-              onClick={() => elegir(e)}
-              className={`w-full text-left px-3 py-2 text-sm ${i === activo ? 'bg-primary-50 text-primary-900 dark:bg-emerald-900/40 dark:text-emerald-100' : 'text-ink-800 hover:bg-ink-50 dark:text-slate-100 dark:hover:bg-slate-700'}`}
-            >
-              <span className="font-semibold block">{e.nombre}</span>
-              <span className="text-xs text-ink-500 dark:text-slate-300">
-                {[e.nit ? `NIT ${e.nit}` : null, ciudadDe(e) || null].filter(Boolean).join(' · ')}
-              </span>
-              {detalle && (
-                <span className="text-xs text-primary-800 font-semibold block dark:text-emerald-300">
-                  {(e.sucursales_activas_count || 0) > 0
-                    ? `${e.sucursales_activas_count} sucursal${e.sucursales_activas_count !== 1 ? 'es' : ''} activa${e.sucursales_activas_count !== 1 ? 's' : ''}`
-                    : 'Sin sucursales activas'}
+      {abierto && (
+        <ul
+          ref={listaRef}
+          id="empresa-sugerencias"
+          role="listbox"
+          data-testid="empresa-sugerencias"
+          className="mt-1 w-full max-h-56 overflow-y-auto overscroll-contain bg-white border border-ink-200 rounded-md shadow-sm dark:bg-slate-800 dark:border-slate-500"
+        >
+          {filtradas.length === 0 ? (
+            <li className="px-3 py-2 text-sm text-ink-400 dark:text-slate-300">Sin empresas para “{texto}”</li>
+          ) : filtradas.map((e, i) => (
+            <li key={e.id} role="option" aria-selected={i === activo}>
+              <button
+                type="button"
+                onMouseDown={(ev) => ev.preventDefault()}
+                onClick={() => elegir(e)}
+                className={`w-full text-left px-3 py-2 text-sm ${i === activo ? 'bg-primary-50 text-primary-900 dark:bg-emerald-900/40 dark:text-emerald-100' : 'text-ink-800 hover:bg-ink-50 dark:text-slate-100 dark:hover:bg-slate-700'}`}
+              >
+                <span className="font-semibold block">{e.nombre}</span>
+                <span className="text-xs text-ink-500 dark:text-slate-300">
+                  {[e.nit ? `NIT ${e.nit}` : null, ciudadDe(e) || null].filter(Boolean).join(' · ')}
                 </span>
-              )}
-            </button>
-          </li>
-        ))}
-      </DropdownAnclado>
+                {detalle && (
+                  <span className="text-xs text-primary-800 font-semibold block dark:text-emerald-300">
+                    {(e.sucursales_activas_count || 0) > 0
+                      ? `${e.sucursales_activas_count} sucursal${e.sucursales_activas_count !== 1 ? 'es' : ''} activa${e.sucursales_activas_count !== 1 ? 's' : ''}`
+                      : 'Sin sucursales activas'}
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
