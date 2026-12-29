@@ -71,7 +71,48 @@ const empresaSinDireccion = {
   ...empresaConContacto,
   id: 13,
   nombre: 'Empresa Sin Direccion',
+  municipio: '',
   direccion: '',
+  sucursales: [],
+}
+
+const sucursalAlkosto = {
+  id: 1,
+  activa: true,
+  municipio: 'Alpujarra',
+  direccion: 'Cra 14 n 75 a 29',
+  persona_contacto: 'prueba',
+  celular: '3001568793',
+  etiqueta: 'Sucursal 1',
+  tiene_contacto: true,
+  tiene_ubicacion: true,
+}
+
+const empresaAlkostoIbague = {
+  id: 25,
+  nombre: 'Alkosto Ibagué',
+  nit: '890.900.943-1',
+  municipio: null,
+  direccion: null,
+  persona_contacto: null,
+  celular: null,
+  sucursales: [sucursalAlkosto],
+  sucursales_activas_count: 1,
+}
+
+function mockEmpresasDetalle(empresas) {
+  api.get.mockImplementation((url) => {
+    const path = String(url)
+    const detalle = path.match(/^\/empresas\/(\d+)$/)
+    if (detalle) {
+      const empresa = empresas.find((item) => item.id === Number(detalle[1]))
+      return Promise.resolve({ data: empresa || {} })
+    }
+    if (path === '/empresas/' || path.startsWith('/empresas')) {
+      return Promise.resolve({ data: empresas })
+    }
+    return Promise.resolve({ data: [] })
+  })
 }
 
 const catalogoPromotor = {
@@ -159,19 +200,28 @@ describe('SolicitudModal — datos automáticos de empresas', () => {
     }
   })
 
+  it('al abrir en Empresarial sin empresa no muestra mapa ni campos vacíos de dirección', () => {
+    api.get.mockResolvedValue({ data: [] })
+    renderModal()
+    expect(screen.getByTestId('selector-tipo-cliente')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/Buscar empresa/)).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Ej: Ibagué')).toBeNull()
+    expect(screen.queryByPlaceholderText('Calle, barrio, instalación...')).toBeNull()
+    expect(screen.queryByPlaceholderText('Nombre completo')).toBeNull()
+    expect(screen.queryByTestId('mapa-mock')).toBeNull()
+    expect(screen.queryByTestId('ubicar-en-el-mapa')).toBeNull()
+    expect(screen.queryByTestId('datos-empresa-resumen')).toBeNull()
+  })
+
   it('oculta ubicación y contacto y muestra la tarjeta resumen unificada', async () => {
     const user = userEvent.setup()
-    api.get.mockImplementation((url) => {
-      if (url === '/empresas/' || url.startsWith('/empresas')) {
-        return Promise.resolve({ data: [empresaConContacto] })
-      }
-      return Promise.resolve({ data: [] })
-    })
+    mockEmpresasDetalle([empresaConContacto])
     renderModal()
     await elegirEmpresa(user, 'Hotel Estelar Altamira')
 
     const resumen = await screen.findByTestId('datos-empresa-resumen')
-    expect(resumen).toHaveTextContent('Datos de la empresa / sucursal')
+    expect(resumen).toHaveTextContent('Hotel Estelar Altamira')
+    expect(resumen).toHaveTextContent('Sede principal')
     expect(resumen).toHaveTextContent('Ibagué')
     expect(resumen).toHaveTextContent('Cra 5 # 12-40')
     expect(resumen).toHaveTextContent('María López')
@@ -180,15 +230,36 @@ describe('SolicitudModal — datos automáticos de empresas', () => {
     expect(screen.queryByPlaceholderText('Ej: Ibagué')).toBeNull()
     expect(screen.queryByPlaceholderText('Calle, barrio, instalación...')).toBeNull()
     expect(screen.queryByTestId('mapa-mock')).toBeNull()
+    expect(screen.queryByTestId('ubicar-en-el-mapa')).toBeNull()
     expect(screen.queryByPlaceholderText('Nombre completo')).toBeNull()
     expect(screen.queryByPlaceholderText('3XX XXX XXXX o correo')).toBeNull()
     expect(screen.queryByPlaceholderText('Opcional')).toBeNull()
     expect(screen.queryByTestId('pregunta-guardar-datos-empresa')).toBeNull()
   })
 
-  it('al pulsar Modificar dirección / datos despliega inputs, mapa y la pregunta de guardar', async () => {
+  it('si la sede principal está vacía autoselecciona la sucursal activa con dirección y contacto', async () => {
     const user = userEvent.setup()
-    api.get.mockResolvedValue({ data: [empresaConContacto] })
+    mockEmpresasDetalle([empresaAlkostoIbague])
+    renderModal()
+    await elegirEmpresa(user, 'Alkosto Ibagué')
+
+    await screen.findByTestId('datos-empresa-resumen')
+    expect(document.querySelector('select[name="sede"]')).toHaveValue('1')
+    const resumen = await screen.findByTestId('datos-empresa-resumen')
+    expect(resumen).toHaveTextContent('Alkosto Ibagué')
+    expect(resumen).toHaveTextContent('Alpujarra')
+    expect(resumen).toHaveTextContent('Cra 14 n 75 a 29')
+    expect(resumen).toHaveTextContent('prueba')
+    expect(resumen).toHaveTextContent('3001568793')
+    expect(screen.queryByPlaceholderText('Ej: Ibagué')).toBeNull()
+    expect(screen.queryByTestId('mapa-mock')).toBeNull()
+    expect(screen.queryByTestId('ubicar-en-el-mapa')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Modificar dirección / datos' })).toBeInTheDocument()
+  })
+
+  it('al pulsar Modificar dirección / datos despliega inputs y la pregunta de guardar sin abrir el mapa', async () => {
+    const user = userEvent.setup()
+    mockEmpresasDetalle([empresaConContacto])
     renderModal()
     await elegirEmpresa(user, 'Hotel Estelar Altamira')
     await user.click(await screen.findByRole('button', { name: 'Modificar dirección / datos' }))
@@ -198,22 +269,27 @@ describe('SolicitudModal — datos automáticos de empresas', () => {
     expect(screen.getByPlaceholderText('Nombre completo')).toHaveValue('María López')
     expect(screen.getByPlaceholderText('3XX XXX XXXX o correo')).toHaveValue('3001234567')
     expect(screen.getByPlaceholderText('Opcional')).toBeInTheDocument()
-    expect(screen.getByTestId('mapa-mock')).toBeInTheDocument()
+    expect(screen.queryByTestId('mapa-mock')).toBeNull()
+    expect(screen.getByTestId('ubicar-en-el-mapa')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Volver a los datos registrados' })).toBeInTheDocument()
     expect(screen.queryByTestId('datos-empresa-resumen')).toBeNull()
     expect(screen.getByText('¿Quieres guardar estos cambios en esta empresa / sucursal?')).toBeInTheDocument()
     expect(screen.getByTestId('guardar-solo-evento')).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByTestId('guardar-actualizar-empresa')).toHaveTextContent('Guardar y actualizar en Hotel Estelar Altamira')
 
+    await user.click(screen.getByTestId('ubicar-en-el-mapa'))
+    expect(screen.getByTestId('mapa-mock')).toBeInTheDocument()
+
     await user.click(screen.getByRole('button', { name: 'Volver a los datos registrados' }))
     expect(await screen.findByTestId('datos-empresa-resumen')).toBeInTheDocument()
     expect(screen.queryByPlaceholderText('Nombre completo')).toBeNull()
     expect(screen.queryByTestId('pregunta-guardar-datos-empresa')).toBeNull()
+    expect(screen.queryByTestId('mapa-mock')).toBeNull()
   })
 
   it('al elegir actualizar la empresa envía actualizar_datos_empresa en el payload', async () => {
     const user = userEvent.setup()
-    api.get.mockResolvedValue({ data: [empresaConContacto] })
+    mockEmpresasDetalle([empresaConContacto])
     renderModal()
     await elegirEmpresa(user, 'Hotel Estelar Altamira')
     await user.click(await screen.findByRole('button', { name: 'Modificar dirección / datos' }))
@@ -232,24 +308,30 @@ describe('SolicitudModal — datos automáticos de empresas', () => {
     expect(payload.empresa_id).toBe(11)
   })
 
-  it('si falta la dirección muestra ciudad, dirección y mapa sin pasar por la tarjeta', async () => {
+  it('si falta la dirección muestra ciudad y dirección sin mapa, y Ubicar en el mapa lo despliega', async () => {
     const user = userEvent.setup()
-    api.get.mockResolvedValue({ data: [empresaSinDireccion] })
+    mockEmpresasDetalle([empresaSinDireccion])
     renderModal()
     await elegirEmpresa(user, 'Empresa Sin Direccion')
 
     expect(screen.queryByTestId('datos-empresa-resumen')).toBeNull()
-    expect(screen.getByPlaceholderText('Ej: Ibagué')).toHaveValue('Ibagué')
+    expect(screen.getByPlaceholderText('Ej: Ibagué')).toBeInTheDocument()
     expect(screen.getByPlaceholderText('Calle, barrio, instalación...')).toBeInTheDocument()
-    expect(screen.getByTestId('mapa-mock')).toBeInTheDocument()
+    expect(screen.queryByTestId('mapa-mock')).toBeNull()
+    expect(screen.getByTestId('ubicar-en-el-mapa')).toBeInTheDocument()
     expect(screen.getByPlaceholderText('Nombre completo')).toHaveValue('María López')
     expect(screen.getByText('¿Quieres guardar estos cambios en esta empresa / sucursal?')).toBeInTheDocument()
     expect(screen.getByTestId('guardar-solo-evento')).toHaveAttribute('aria-checked', 'true')
+
+    await user.click(screen.getByTestId('ubicar-en-el-mapa'))
+    expect(screen.getByTestId('mapa-mock')).toBeInTheDocument()
+    await user.click(screen.getByTestId('ubicar-en-el-mapa'))
+    expect(screen.queryByTestId('mapa-mock')).toBeNull()
   })
 
   it('al cambiar de sucursal resetea el override y actualiza la tarjeta', async () => {
     const user = userEvent.setup()
-    api.get.mockResolvedValue({ data: [empresaConSucursal] })
+    mockEmpresasDetalle([empresaConSucursal])
     renderModal()
     await elegirEmpresa(user, 'Hotel Estelar Altamira')
     await user.click(await screen.findByRole('button', { name: 'Modificar dirección / datos' }))
@@ -266,7 +348,7 @@ describe('SolicitudModal — datos automáticos de empresas', () => {
 
   it('muestra inputs obligatorios si la empresa no tiene contacto o el solicitante es afiliado', async () => {
     const user = userEvent.setup()
-    api.get.mockResolvedValue({ data: [empresaSinContacto] })
+    mockEmpresasDetalle([empresaSinContacto])
     renderModal()
     await elegirEmpresa(user, 'Empresa Sin Contacto')
 
@@ -345,6 +427,8 @@ describe('SolicitudModal — datos automáticos de empresas', () => {
     expect(screen.getByPlaceholderText('Nombre completo')).toBeInTheDocument()
     expect(screen.getByPlaceholderText('3XX XXX XXXX o correo')).toBeInTheDocument()
     expect(screen.queryByTestId('datos-empresa-resumen')).toBeNull()
+    expect(screen.queryByTestId('mapa-mock')).toBeNull()
+    expect(screen.getByTestId('ubicar-en-el-mapa')).toBeInTheDocument()
   })
 
   it('el Promotor con tiene_contacto oculta inputs, no muestra PII y puede enviar', async () => {
@@ -421,7 +505,7 @@ describe('SolicitudModal — formulario en 3 pasos y autocompletado', () => {
       cargo: 'Secretaria de Recreación',
       is_admin: true,
     }
-    api.get.mockResolvedValue({ data: [empresaClinica, empresaConContacto] })
+    mockEmpresasDetalle([empresaClinica, empresaConContacto])
   })
 
   it('avanza Paso 1 → Paso 2 → Paso 3 y crea la solicitud', async () => {

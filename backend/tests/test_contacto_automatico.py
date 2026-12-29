@@ -291,3 +291,46 @@ def test_autocompleta_coordenadas_desde_sucursal(client, mundo, db):
     assert r.status_code == 201, r.text
     assert r.json()["latitud"] == 4.45
     assert r.json()["longitud"] == -75.24
+
+
+def test_detalle_carga_sucursal_si_sede_principal_no_tiene_direccion(client, mundo):
+    admin = login(client, "admin")
+    creada = client.post(
+        "/empresas/",
+        json={"nombre": "Alkosto Ibagué", "nit": "890.900.943-1"},
+        headers=admin,
+    )
+    assert creada.status_code == 201, creada.text
+    empresa_id = creada.json()["id"]
+    sucursal = client.post(
+        f"/empresas/{empresa_id}/sucursales",
+        json={
+            "direccion": "Cra 14 n 75 a 29",
+            "municipio": "Ibagué",
+            "persona_contacto": "prueba",
+            "celular": "3001568793",
+        },
+        headers=admin,
+    )
+    assert sucursal.status_code == 201, sucursal.text
+
+    detalle = client.get(f"/empresas/{empresa_id}", headers=admin)
+    assert detalle.status_code == 200, detalle.text
+    cuerpo = detalle.json()
+    assert cuerpo["direccion"] in (None, "")
+    assert cuerpo["sucursales"][0]["direccion"] == "Cra 14 n 75 a 29"
+    assert cuerpo["sucursales"][0]["municipio"] == "Ibagué"
+    assert cuerpo["sucursales"][0]["persona_contacto"] == "prueba"
+    assert cuerpo["sucursales"][0]["celular"] == "3001568793"
+    assert cuerpo["sucursales"][0]["activa"] is True
+
+    promo = login(client, "promo1")
+    sedes = client.get(f"/empresas/catalogo/{empresa_id}/sedes", headers=promo)
+    assert sedes.status_code == 200, sedes.text
+    catalogo = sedes.json()
+    assert catalogo["tiene_ubicacion"] is False
+    assert catalogo["sucursales"][0]["tiene_ubicacion"] is True
+    assert catalogo["sucursales"][0]["direccion"] == "Cra 14 n 75 a 29"
+    assert catalogo["sucursales"][0]["tiene_contacto"] is True
+    assert "persona_contacto" not in catalogo["sucursales"][0]
+    assert "prueba" not in sedes.text
