@@ -24,6 +24,7 @@ import {
 import { ETIQUETA_CALENDARIO, acentoCalendario, TEXTO_SECUNDARIO_CALENDARIO } from '../comercial/constants'
 import { aparienciaTarjetaCalendario } from './calendar/calendarioSemantico'
 import { PillSinRecreador } from './calendar/CalendarioFranjas'
+import { BadgeFaltanRecreadores, BadgeSinRecreadorUrgente } from './AlertaRecreadorBadges'
 
 function BandaRecreadores({ evento, puedeAsignar, onAsignar, onVerDetalle, origen }) {
   const cobertura = coberturaRecreadores(evento)
@@ -174,7 +175,8 @@ function TarjetaTimeline({
                     {ETIQUETA_CALENDARIO[origen]}
                   </span>
                 )}
-                {apariencia.mostrarPillSinRecreador && <PillSinRecreador />}
+                {evento.alerta_sin_recreador ? <BadgeSinRecreadorUrgente sol={evento} /> : (apariencia.mostrarPillSinRecreador && <PillSinRecreador />)}
+                <BadgeFaltanRecreadores sol={evento} />
               </div>
               <p
                 className={`mt-0.5 text-xs break-words ${apariencia.textoClaro ? '' : 'text-ink-500'}`}

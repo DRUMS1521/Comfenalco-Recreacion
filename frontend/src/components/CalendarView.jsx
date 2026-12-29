@@ -9,6 +9,7 @@ import AlertBanner from './ui/AlertBanner'
 import { TEXTO_SECUNDARIO_CALENDARIO } from '../comercial/constants'
 import { aparienciaTarjetaCalendario, clasesColumnaDia, esFinDeSemana } from './calendar/calendarioSemantico'
 import { PillSinRecreador } from './calendar/CalendarioFranjas'
+import { BadgeFaltanRecreadores, BadgeSinRecreadorUrgente } from './AlertaRecreadorBadges'
 
 const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 const MESES = [
@@ -47,7 +48,8 @@ function EventChip({ evento, isAdmin, isSelected }) {
     >
       <span className="font-semibold truncate block">{empresa}</span>
       <TipoClienteBadge tipo={evento.tipo_cliente} />
-      {!isSelected && apariencia.mostrarPillSinRecreador && <PillSinRecreador />}
+      {!isSelected && (evento.alerta_sin_recreador ? <BadgeSinRecreadorUrgente sol={evento} /> : (apariencia.mostrarPillSinRecreador && <PillSinRecreador />))}
+      {!isSelected && <BadgeFaltanRecreadores sol={evento} />}
       {isAdmin && recreador && (
         <span
           className={`truncate block ${isSelected ? 'text-white/80' : apariencia.textoClaro ? '' : 'text-ink-500'}`}

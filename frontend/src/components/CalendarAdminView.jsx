@@ -14,6 +14,7 @@ import WeekHeatmap from './WeekHeatmap'
 import { TEXTO_SECUNDARIO_CALENDARIO } from '../comercial/constants'
 import { aparienciaTarjetaCalendario, esFinDeSemana } from './calendar/calendarioSemantico'
 import { ListaConFranjas, PillSinRecreador } from './calendar/CalendarioFranjas'
+import { BadgeFaltanRecreadores, BadgeSinRecreadorUrgente } from './AlertaRecreadorBadges'
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const DIAS_FULL   = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
@@ -37,7 +38,8 @@ function EventCard({ sol, onClick }) {
     >
       <div className="flex items-start justify-between gap-1">
         <p className="font-bold leading-tight line-clamp-2 break-words">{empresa}</p>
-        {apariencia.mostrarPillSinRecreador && <PillSinRecreador />}
+        {sol.alerta_sin_recreador ? <BadgeSinRecreadorUrgente sol={sol} /> : (apariencia.mostrarPillSinRecreador && <PillSinRecreador />)}
+        <BadgeFaltanRecreadores sol={sol} />
       </div>
       <TipoClienteBadge tipo={sol.tipo_cliente} />
       <p
@@ -131,7 +133,7 @@ export default function CalendarAdminView({ onVerDetalle, fecha, onFechaChange }
   const weekDayStrings = weekDays.map(toYMD)
   const { solicitudes, cargando, error, recargar } = useSolicitudesRango(weekDayStrings[0], weekDayStrings[6])
   const programadas = solicitudes.filter(
-    (s) => (s.estado === 'programado' || s.estado === 'cancelacion por aprobar') && weekDayStrings.includes(s.fecha_evento)
+    (s) => (s.estado === 'programado' || s.estado === 'cancelacion por aprobar' || s.alerta_sin_recreador) && weekDayStrings.includes(s.fecha_evento)
   )
 
   // Índice: recreador_id → día → [solicitudes]

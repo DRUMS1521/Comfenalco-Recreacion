@@ -89,7 +89,7 @@ export function clasificarTarjetaCalendario(evento) {
   if (origen === 'municipio') return 'municipio'
   if (esActividadInternaCalendario(evento)) return 'interna'
   const estado = String(evento?.estado || '').toLowerCase()
-  if (ESTADOS_SIN_RECREADOR.has(estado) || !tieneRecreadorAsignado(evento)) {
+  if (evento?.alerta_sin_recreador || ESTADOS_SIN_RECREADOR.has(estado) || !tieneRecreadorAsignado(evento)) {
     return 'sin_recreador'
   }
   return 'programada'

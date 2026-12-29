@@ -409,6 +409,30 @@ html.dark .solicitud-card {
   color: #F8FAFC;
 }
 html.dark .solicitud-card--corregir { border-left-color: #E11D48 !important; }
+html.dark .solicitud-card--alerta-urgente {
+  background-color: #3F1212 !important;
+  border-color: #F87171 !important;
+  border-left-color: #F87171 !important;
+}
+html.dark .solicitud-fila--alerta-urgente {
+  background-color: #3F1212 !important;
+  box-shadow: inset 4px 0 0 #F87171;
+}
+html.dark [data-testid="badge-sin-recreador-urgente"] {
+  background-color: #DC2626 !important;
+  border-color: #FECACA !important;
+  color: #FFFFFF !important;
+}
+html.dark [data-testid="badge-faltan-recreadores"] {
+  background-color: #78350F !important;
+  border-color: #FBBF24 !important;
+  color: #FEF3C7 !important;
+}
+html.dark [data-testid="modal-desasignar-recreador"] {
+  background-color: #0F172A !important;
+  border-color: #F8FAFC !important;
+  color: #F8FAFC !important;
+}
 html.dark .solicitud-card--pendiente { border-left-color: #F59E0B !important; }
 html.dark .solicitud-card--programada { border-left-color: #2563EB !important; }
 html.dark .solicitud-card--finalizada { border-left-color: #16A34A !important; }

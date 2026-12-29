@@ -133,6 +133,12 @@ def _enrich(
         RecreadorInfo(id=r.id, username=r.username, full_name=r.full_name)
         for r in sol.recreadores
     ]
+    data.recreadores_asignados_count = len(data.recreadores_asignados)
+    necesarios = int(sol.cantidad_recreadores or 0)
+    data.recreadores_faltantes = max(0, necesarios - data.recreadores_asignados_count)
+    data.alerta_sin_recreador = bool(getattr(sol, "alerta_sin_recreador", False))
+    data.alerta_sin_recreador_motivo = getattr(sol, "alerta_sin_recreador_motivo", None)
+    data.alerta_sin_recreador_en = getattr(sol, "alerta_sin_recreador_en", None)
 
     reprogramaciones = []
     for item in (sol.reprogramaciones or []):
@@ -590,6 +596,7 @@ def _apply_filters(
     incluir_administrativo: bool = False,
     tipo_solicitud: Optional[str] = None,
     current_user: Optional[User] = None,
+    alerta_sin_recreador: Optional[bool] = None,
 ):
     query = excluir_administrativas(query, incluir_administrativo)
     tipo = _normalizar_tipo_solicitud(tipo_solicitud)
@@ -628,13 +635,31 @@ def _apply_filters(
                 Solicitud.contacto.ilike(like),
             )
         )
+    if alerta_sin_recreador:
+        query = query.filter(Solicitud.alerta_sin_recreador == True)  # noqa: E712
     return query
 
 
-def _ordenar(query, sort_dir: str = "asc"):
+def _fijar_alertas(estado: Optional[str], tipo_solicitud: Optional[str]) -> bool:
+    """En Por programar / Todas las alertas urgentes van arriba del listado."""
+    tipo = _normalizar_tipo_solicitud(tipo_solicitud)
+    if tipo == "por_programar":
+        return True
+    estado_norm = _normalizar_estado(estado)
+    if not estado_norm or estado_norm == "pendiente" or _estado_explicito_todas(estado):
+        return True
+    return False
+
+
+def _ordenar(query, sort_dir: str = "asc", fijar_alertas: bool = False):
+    ordenes = []
+    if fijar_alertas:
+        ordenes.append(Solicitud.alerta_sin_recreador.desc())
     if sort_dir == "desc":
-        return query.order_by(Solicitud.fecha_evento.desc(), Solicitud.hora_inicio.desc())
-    return query.order_by(Solicitud.fecha_evento.asc(), Solicitud.hora_inicio.asc())
+        ordenes.extend([Solicitud.fecha_evento.desc(), Solicitud.hora_inicio.desc()])
+    else:
+        ordenes.extend([Solicitud.fecha_evento.asc(), Solicitud.hora_inicio.asc()])
+    return query.order_by(*ordenes)
 
 
 def _cargar_relaciones_pagina(query):
@@ -667,6 +692,7 @@ def get_solicitudes(
     incluir_administrativo: bool = False,
     current_user: Optional[User] = None,
     tipo_solicitud: Optional[str] = None,
+    alerta_sin_recreador: Optional[bool] = None,
     limit: Optional[int] = None,
     offset: int = 0,
 ) -> List[SolicitudResponse]:
@@ -674,8 +700,9 @@ def get_solicitudes(
     query = _apply_filters(
         query, estado, search, fecha_desde, fecha_hasta, incluir_administrativo, tipo_solicitud,
         current_user=current_user,
+        alerta_sin_recreador=alerta_sin_recreador,
     )
-    query = _ordenar(query, sort_dir)
+    query = _ordenar(query, sort_dir, fijar_alertas=_fijar_alertas(estado, tipo_solicitud))
     if offset:
         query = query.offset(max(0, int(offset)))
     if limit is not None:
@@ -698,6 +725,7 @@ def get_solicitudes_paginadas(
     incluir_administrativo: bool = False,
     current_user: Optional[User] = None,
     tipo_solicitud: Optional[str] = None,
+    alerta_sin_recreador: Optional[bool] = None,
     incluir_kpis: bool = True,
 ) -> Dict[str, Any]:
     """Listado paginado en servidor: filtra, ordena y cuenta en SQL y solo
@@ -708,13 +736,16 @@ def get_solicitudes_paginadas(
     query = _apply_filters(
         query, estado, search, fecha_desde, fecha_hasta, incluir_administrativo, tipo_solicitud,
         current_user=current_user,
+        alerta_sin_recreador=alerta_sin_recreador,
     )
 
     total = query.order_by(None).with_entities(sqlfunc.count(Solicitud.id)).scalar() or 0
     total_pages = 0 if total == 0 else -(-total // page_size)
 
     solicitudes = (
-        _cargar_relaciones_pagina(_ordenar(query, sort_dir))
+        _cargar_relaciones_pagina(
+            _ordenar(query, sort_dir, fijar_alertas=_fijar_alertas(estado, tipo_solicitud))
+        )
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all()
@@ -798,6 +829,12 @@ def get_resumen_solicitudes(
         "reprogramaciones_por_aprobar": por_estado.get("reprogramacion por aprobar", 0),
         "cancelaciones_por_aprobar": por_estado.get("cancelacion por aprobar", 0),
         "canceladas": por_estado.get("cancelado", 0),
+        "alertas_sin_recreador": (
+            base.filter(Solicitud.alerta_sin_recreador == True)  # noqa: E712
+            .with_entities(sqlfunc.count(Solicitud.id))
+            .scalar()
+            or 0
+        ),
     }
 
 
@@ -826,6 +863,7 @@ def get_kpis_solicitudes(
         "reprogramaciones_por_aprobar": resumen["reprogramaciones_por_aprobar"],
         "cancelaciones_por_aprobar": resumen["cancelaciones_por_aprobar"],
         "canceladas": resumen["canceladas"],
+        "alertas_sin_recreador": resumen.get("alertas_sin_recreador", 0),
         "semana_desde": resumen["semana_desde"],
         "semana_hasta": resumen["semana_hasta"],
     }
@@ -1291,6 +1329,8 @@ def update_solicitud_estado(
         sol.recreador_id = ids_unicos[0]
         sol.tipo_hora_extra = tipo_hora_extra
         sol.recreadores = [por_id[i] for i in ids_unicos]
+        from app.services.desasignacion_service import limpiar_alerta_sin_recreador
+        limpiar_alerta_sin_recreador(sol)
 
         if horas_extra is not None:
             # Reemplaza la clasificación anterior de esta solicitud.

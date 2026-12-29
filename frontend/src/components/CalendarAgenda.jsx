@@ -42,7 +42,9 @@ function eventosVisiblesAgenda(solicitudes, { vista, isAdmin, isRecreador }) {
       s.estado === 'programado' || s.estado === 'finalizado' || s.estado === 'cancelacion por aprobar'
     ))
   }
-  return (solicitudes || []).filter((s) => s.estado === 'programado' || s.estado === 'cancelacion por aprobar')
+  return (solicitudes || []).filter((s) => (
+    s.estado === 'programado' || s.estado === 'cancelacion por aprobar' || s.alerta_sin_recreador
+  ))
 }
 
 function CalendarDayLoader({

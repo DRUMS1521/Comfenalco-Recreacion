@@ -827,6 +827,15 @@
   border-color: #FECDD3;
   border-left-color: #E11D48;
 }
+.solicitud-card--alerta-urgente {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  border-left-color: #DC2626;
+}
+.solicitud-fila--alerta-urgente {
+  background: #FEF2F2;
+  box-shadow: inset 4px 0 0 #DC2626;
+}
 .solicitud-card--pendiente {
   background: #FFFBEB;
   border-color: #FDE68A;

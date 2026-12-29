@@ -213,6 +213,7 @@ export function proximoDiaConEventos(fechas, desdeYmd) {
 export function eventosVisiblesDia(eventos, { incluirFinalizadas = true } = {}) {
   return (eventos || []).filter((e) => {
     if (e.estado === 'programado' || e.estado === 'cancelacion por aprobar') return true
+    if (e.alerta_sin_recreador) return true
     if (incluirFinalizadas && e.estado === 'finalizado') return true
     return false
   })

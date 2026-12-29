@@ -62,6 +62,7 @@ ETIQUETAS_ACCION = {
     "cancelacion_solicitada": "Cancelación solicitada",
     "cancelacion_aprobada_recreacion": "Cancelación aprobada por Recreación",
     "cancelacion_rechazada_recreacion": "Cancelación rechazada por Recreación",
+    "recreador_desasignado": "Recreador desasignado",
     ACCION_REPROGRAMADA: "Solicitud reprogramada",
     ACCION_FINALIZADA: "Solicitud finalizada",
     ACCION_ESTADO: "Estado actualizado",

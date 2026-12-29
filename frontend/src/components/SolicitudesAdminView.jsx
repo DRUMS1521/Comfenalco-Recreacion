@@ -38,6 +38,8 @@ import {
   manejarTeclaFila,
 } from '../utils/filaClickeable'
 import ChipFiltroSolicitudes from './ChipFiltroSolicitudes'
+import { BadgeFaltanRecreadores, BadgeSinRecreadorUrgente } from './AlertaRecreadorBadges'
+import { esAlertaSinRecreador } from '../utils/alertaRecreador'
 
 const PAGE_SIZES = [20, 50, 100]
 
@@ -199,6 +201,8 @@ function EmpresaServicio({ sol }) {
           <p className="font-semibold text-sm text-[#111827] truncate">{nombre}</p>
           <TipoClienteBadge tipo={sol.tipo_cliente} />
           <EnlaceExternoBadge solicitud={sol} />
+          <BadgeSinRecreadorUrgente sol={sol} />
+          <BadgeFaltanRecreadores sol={sol} />
           {sol.lote_codigo && (
             <span className="inline-flex rounded-full bg-[#E8F5EE] px-1.5 py-0.5 text-[10px] font-semibold text-[#1A6B3A]">
               {sol.lote_codigo}
@@ -216,7 +220,10 @@ function EmpresaServicio({ sol }) {
   )
 }
 
-function claseTarjetaEstado(estado) {
+function claseTarjetaEstado(estado, sol) {
+  if (esAlertaSinRecreador(sol)) {
+    return 'solicitud-card solicitud-card--alerta-urgente'
+  }
   if (estado === 'cancelado') {
     return 'solicitud-card solicitud-card--cancelada'
   }
@@ -342,7 +349,7 @@ function TarjetaMovil({
   }
   return (
     <article
-      className={`${claseTarjetaEstado(sol.estado)} rounded-xl p-3.5 ${CLASE_TARJETA_CLICKEABLE}`}
+      className={`${claseTarjetaEstado(sol.estado, sol)} rounded-xl p-3.5 ${CLASE_TARJETA_CLICKEABLE}`}
       data-testid="solicitud-card"
       tabIndex={0}
       aria-label={`Ver detalle de ${sol.empresa}`}
@@ -430,6 +437,8 @@ export default function SolicitudesAdminView({
   onRechazarCancelacion,
   listaRef,
   modoSolicitante = false,
+  filtroAlertaSinRecreador = false,
+  onToggleAlertaSinRecreador,
 }) {
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(panelFiltrosInicial)
   const [lotes, setLotes] = useState([])
@@ -476,6 +485,7 @@ export default function SolicitudesAdminView({
   const reprogramaciones = resumen.reprogramaciones_por_aprobar ?? resumen.por_estado?.['reprogramacion por aprobar'] ?? 0
   const cancelacionesCount = resumen.cancelaciones_por_aprobar ?? resumen.por_estado?.['cancelacion por aprobar'] ?? cancelaciones.length ?? 0
   const canceladasCount = resumen.canceladas ?? resumen.kpis?.canceladas ?? resumen.por_estado?.cancelado ?? 0
+  const alertasCount = resumen.alertas_sin_recreador ?? resumen.kpis?.alertas_sin_recreador ?? 0
   const totalSolicitudes = resumen.total ?? 0
   const canceladasActivo = tipoSolicitud === 'todas' && filtroEstado === 'cancelado'
 
@@ -754,6 +764,16 @@ export default function SolicitudesAdminView({
                   activo={canceladasActivo}
                   onClick={() => aplicarEstado(canceladasActivo ? 'pendiente' : 'cancelado')}
                 />
+                {!modoSolicitante && alertasCount > 0 && onToggleAlertaSinRecreador && (
+                  <ChipFiltroSolicitudes
+                    testId="chip-alertas-sin-recreador"
+                    tono="urgente"
+                    label="Alertas sin recreador"
+                    count={alertasCount}
+                    activo={filtroAlertaSinRecreador}
+                    onClick={onToggleAlertaSinRecreador}
+                  />
+                )}
               </div>
               <div className="flex items-center gap-2 flex-wrap shrink-0">
                 <button
@@ -974,7 +994,11 @@ export default function SolicitudesAdminView({
                         <tr
                           key={sol.id}
                           data-testid={`solicitud-fila-${sol.id}`}
-                          className={`align-top ${CLASE_FILA_CLICKEABLE}`}
+                          className={`align-top ${CLASE_FILA_CLICKEABLE} ${
+                            esAlertaSinRecreador(sol)
+                              ? 'solicitud-fila--alerta-urgente'
+                              : ''
+                          }`}
                           tabIndex={0}
                           aria-label={`Ver detalle de ${sol.empresa}`}
                           onClick={() => onVerDetalle(sol)}

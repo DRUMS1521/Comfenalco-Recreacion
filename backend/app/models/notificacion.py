@@ -16,6 +16,7 @@ TIPOS_NOTIFICACION = (
     "finalizada",
     "horas_extra",
     "cotizacion",
+    "desasignacion",
 )
 
 

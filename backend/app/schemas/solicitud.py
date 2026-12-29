@@ -195,6 +195,45 @@ class SolicitudCorreccion(SolicitudCampos):
     nota: Optional[str] = None
 
 
+MOTIVOS_DESASIGNACION = (
+    "Incapacidad",
+    "Permiso",
+    "Reasignación a otro evento",
+    "Otro",
+)
+
+
+class DesasignarRecreadorRequest(BaseModel):
+    recreador_id: int
+    motivo: str
+    detalle_motivo: Optional[str] = None
+
+    @validator("motivo")
+    def motivo_obligatorio(cls, v):
+        texto = "" if v is None else str(v).strip()
+        if not texto:
+            raise ValueError("El motivo es obligatorio")
+        if texto not in MOTIVOS_DESASIGNACION:
+            raise ValueError(
+                "Motivo inválido. Opciones: Incapacidad, Permiso, "
+                "Reasignación a otro evento, Otro"
+            )
+        return texto
+
+    @validator("detalle_motivo", pre=True)
+    def detalle_limpio(cls, v):
+        if v is None:
+            return None
+        texto = str(v).strip()
+        return texto or None
+
+    @root_validator(skip_on_failure=True)
+    def detalle_si_otro(cls, values):
+        if values.get("motivo") == "Otro" and not values.get("detalle_motivo"):
+            raise ValueError("El detalle es obligatorio cuando el motivo es Otro")
+        return values
+
+
 class MotivoRequest(BaseModel):
     motivo: str
 
@@ -436,6 +475,11 @@ class SolicitudResponse(BaseModel):
     recreador_full_name: Optional[str] = None
     # Lista completa de recreadores asignados
     recreadores_asignados: List[RecreadorInfo] = []
+    recreadores_asignados_count: int = 0
+    recreadores_faltantes: int = 0
+    alerta_sin_recreador: bool = False
+    alerta_sin_recreador_motivo: Optional[str] = None
+    alerta_sin_recreador_en: Optional[datetime] = None
     # Exceso de horas clasificado por recreador (tipo y cantidad)
     horas_extra_clasificadas: List[HoraExtraClasificadaOut] = []
     created_at: datetime
@@ -455,6 +499,7 @@ class KpisSolicitudes(BaseModel):
     reprogramaciones_por_aprobar: int = 0
     cancelaciones_por_aprobar: int = 0
     canceladas: int = 0
+    alertas_sin_recreador: int = 0
     semana_desde: Optional[str] = None
     semana_hasta: Optional[str] = None
 
@@ -487,6 +532,7 @@ class ResumenSolicitudes(BaseModel):
     reprogramaciones_por_aprobar: int = 0
     cancelaciones_por_aprobar: int = 0
     canceladas: int = 0
+    alertas_sin_recreador: int = 0
 
 
 class ConflictoHorario(BaseModel):

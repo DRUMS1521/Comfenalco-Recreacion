@@ -96,6 +96,11 @@ class Solicitud(Base):
     enlace_publico_id = Column(Integer, ForeignKey("enlaces_publicos.id"), nullable=True, index=True)
     solicitante_externo_nombre = Column(String, nullable=True)
     solicitante_externo_area = Column(String, nullable=True)
+    # Alerta urgente: el último recreador fue desasignado y el evento volvió
+    # a "Por programar". Se limpia sola al reasignar al menos un recreador.
+    alerta_sin_recreador = Column(Boolean, nullable=False, default=False, server_default=false())
+    alerta_sin_recreador_motivo = Column(Text, nullable=True)
+    alerta_sin_recreador_en = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relación many-to-many con todos los recreadores asignados

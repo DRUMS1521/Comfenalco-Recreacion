@@ -281,6 +281,9 @@ def _restaurar_programacion_original(
         recreadores = [por_id[i] for i in ids if i in por_id]
     sol.recreadores = recreadores
     sol.recreador_id = recreadores[0].id if recreadores else None
+    if recreadores:
+        from app.services.desasignacion_service import limpiar_alerta_sin_recreador
+        limpiar_alerta_sin_recreador(sol)
 
     sol.horas_extra_clasificadas = []
     db.flush()

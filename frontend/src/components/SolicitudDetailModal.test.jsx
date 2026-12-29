@@ -8,6 +8,7 @@ import { BTN_CANCEL } from './ui/btnCancel'
 vi.mock('../services/api', () => ({
   default: {
     get: vi.fn(),
+    post: vi.fn(),
   },
 }))
 
@@ -103,6 +104,25 @@ describe('SolicitudDetailModal', () => {
     render(<SolicitudDetailModal solicitud={solicitud} onClose={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'Reprogramar' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Solicitar cancelación' })).toBeNull()
+  })
+
+  it('muestra Desasignar junto a cada recreador y abre el modal de confirmación', async () => {
+    const user = userEvent.setup()
+    render(
+      <SolicitudDetailModal
+        solicitud={{
+          ...solicitud,
+          cantidad_recreadores: 1,
+          recreadores_asignados: [{ id: 4, username: 'recre1', full_name: 'Gabriel Vaquiro' }],
+        }}
+        user={{ is_admin: true, is_super_admin: false }}
+        onDesasignado={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    await user.click(screen.getByTestId('btn-desasignar-4'))
+    expect(screen.getByTestId('modal-desasignar-recreador')).toBeTruthy()
+    expect(screen.getByTestId('aviso-ultimo-recreador')).toHaveTextContent('Por programar')
   })
 
   it('muestra la línea de tiempo completa del flujo', async () => {
