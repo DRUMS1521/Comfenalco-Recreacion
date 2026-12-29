@@ -92,15 +92,22 @@ describe('EstadoModal — Cambiar estado', () => {
     expect(screen.getByText('Postobón · Recreación dirigida')).toBeTruthy()
   })
 
-  it('separa Eliminar solicitud y no elimina con un solo clic', async () => {
+  it('separa Cancelar solicitud y no cancela con un solo clic', async () => {
     const user = userEvent.setup()
     const { onConfirm } = renderModal()
-    expect(screen.getByTestId('btn-eliminar-solicitud').textContent).toMatch(/Eliminar solicitud/)
+    const boton = screen.getByTestId('btn-eliminar-solicitud')
+    expect(boton.textContent).toMatch(/Cancelar solicitud/)
+    expect(boton.textContent).not.toMatch(/Eliminar solicitud/)
+    expect(screen.queryByText('Eliminar solicitud')).toBeNull()
     expect(screen.queryByTestId('destino-eliminado')).toBeNull()
-    await user.click(screen.getByTestId('btn-eliminar-solicitud'))
+    await user.click(boton)
     expect(onConfirm).not.toHaveBeenCalled()
-    expect(screen.getByText('¿Estás seguro?')).toBeTruthy()
-    expect(screen.getByText('Eliminar')).toBeTruthy()
+    expect(screen.getByText('¿Cancelar solicitud?')).toBeTruthy()
+    expect(screen.getByText('Cancelar solicitud')).toBeTruthy()
+    const confirmar = screen.getByTestId('btn-confirmar-cancelacion')
+    expect(confirmar.textContent).toBe('Confirmar cancelación')
+    expect(confirmar.className).toContain('bg-[#DC2626]')
+    expect(confirmar.className).toContain('text-white')
   })
 
   it('cierra con Cancelar', async () => {

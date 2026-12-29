@@ -34,7 +34,7 @@ const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    color: 'bg-[#B45309]', text: 'text-[#B45309]', bg: 'bg-[#FFFBEB] border-[#FDE68A]' },
   programado:      { label: 'Programado',   color: 'bg-[#1A6B3A]',   text: 'text-[#166534]',   bg: 'bg-[#ECFDF5] border-[#BBF7D0]' },
   'por corregir':  { label: 'Por Corregir', color: 'bg-[#B91C1C]', text: 'text-[#B91C1C]', bg: 'bg-[#FEF2F2] border-[#FECACA]' },
-  eliminado:       { label: 'Eliminar',     color: 'bg-[#B91C1C]',    text: 'text-[#B91C1C]',    bg: 'bg-[#FEF2F2] border-[#FECACA]' },
+  eliminado:       { label: 'Cancelar solicitud', color: 'bg-[#B91C1C]',    text: 'text-[#B91C1C]',    bg: 'bg-[#FEF2F2] border-[#FECACA]' },
   'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', color: 'bg-[#1D4ED8]', text: 'text-[#1D4ED8]', bg: 'bg-[#EFF6FF] border-[#BFDBFE]' },
 }
 
@@ -456,7 +456,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                 onClick={handleEliminar}
               >
                 <Trash2 className="estado-eliminar-icon" aria-hidden="true" />
-                <span className="estado-eliminar-text">Eliminar solicitud</span>
+                <span className="estado-eliminar-text">Cancelar solicitud</span>
                 <ChevronRight className="estado-eliminar-chevron" aria-hidden="true" />
               </button>
 
@@ -843,7 +843,9 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                       d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                 </div>
-                <h4 className="text-ink-800 font-bold text-base">¿Estás seguro?</h4>
+                <h4 className="text-ink-800 font-bold text-base">
+                  {selected === 'eliminado' ? '¿Cancelar solicitud?' : '¿Estás seguro?'}
+                </h4>
                 {needsRecreador && selectedRecreadores.length > 0 ? (
                   <p className="text-ink-500 text-sm mt-1 leading-relaxed">
                     Estás asignando una actividad de{' '}
@@ -982,10 +984,15 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
                 >
                   Volver
                 </button>
-                <button onClick={handleConfirm} disabled={loading || hayConflicto} className="btn-primary">
+                <button
+                  onClick={handleConfirm}
+                  disabled={loading || hayConflicto}
+                  className={selected === 'eliminado' ? BTN_CANCEL : 'btn-primary'}
+                  data-testid={selected === 'eliminado' ? 'btn-confirmar-cancelacion' : 'btn-confirmar-estado'}
+                >
                   {loading
                     ? <><ComfenalcoLoader size="sm" tone="onPrimary" />Guardando...</>
-                    : 'Sí, confirmar'}
+                    : (selected === 'eliminado' ? 'Confirmar cancelación' : 'Sí, confirmar')}
                 </button>
               </div>
             </div>

@@ -19,8 +19,8 @@ export const ESTADO_UI = {
     tono: 'corregir',
   },
   eliminado: {
-    label: 'Eliminar',
-    subtitulo: 'Eliminar',
+    label: 'Cancelar solicitud',
+    subtitulo: 'Cancelar',
     tono: 'corregir',
   },
   'reprogramacion por aprobar': {

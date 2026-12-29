@@ -4,6 +4,7 @@ import {
   destinoNuevoLabel,
   destinoSeleccionable,
   etiquetaContinuarDestino,
+  etiquetaEstado,
   hayDestinoNuevo,
   notaContextual,
   subtituloDestino,
@@ -63,5 +64,11 @@ describe('estadoModalUi', () => {
     assert.equal(etiquetaContinuarDestino('programado', 'pendiente'), 'Continuar a Programado')
     assert.equal(etiquetaContinuarDestino('por corregir', 'pendiente'), 'Continuar a Por Corregir')
     assert.equal(etiquetaContinuarDestino('pendiente', 'programado'), 'Continuar a Pendiente')
+  })
+
+  it('nombra la anulación de una solicitud como cancelación, no como eliminación', () => {
+    assert.equal(etiquetaEstado('eliminado'), 'Cancelar solicitud')
+    assert.notEqual(etiquetaEstado('eliminado'), 'Eliminar')
+    assert.notEqual(etiquetaEstado('eliminado'), 'Eliminar solicitud')
   })
 })
