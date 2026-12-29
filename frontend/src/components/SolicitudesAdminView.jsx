@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react'
+import {
+  BotonActualizarSolicitudes,
+  CLASE_BTN_ENLACES_HEADER,
+  CLASE_BTN_NUEVA_SOLICITUD_HEADER,
+  IconoEnlacesTemporales,
+} from './ui/solicitudesHeaderButtons'
 import { formatHora } from '../utils/timeFormat'
 import { textoJornadaOperativa } from '../utils/horarioAjustado'
 import { formatFechaCorta } from '../comercial/fechas'
@@ -547,20 +553,18 @@ export default function SolicitudesAdminView({
         maxWidthClass="max-w-6xl 2xl:max-w-7xl"
         actions={(
           <>
-            <button
-              type="button"
+            <BotonActualizarSolicitudes
               onClick={onRefresh}
-              className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 py-1.5 sm:px-3 text-[11px] sm:text-xs font-semibold uppercase tracking-wide hover:bg-white/15"
-            >
-              Actualizar
-            </button>
+              loading={Boolean(loading || cargandoPagina)}
+            />
             {puedeGestionarEnlaces(user) && (
               <button
                 type="button"
                 onClick={() => setEnlacesAbiertos(true)}
                 data-testid="btn-enlaces-temporales"
-                className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 py-1.5 sm:px-3 text-[11px] sm:text-xs font-semibold uppercase tracking-wide hover:bg-white/15"
+                className={CLASE_BTN_ENLACES_HEADER}
               >
+                <IconoEnlacesTemporales />
                 Enlaces temporales
               </button>
             )}
@@ -569,7 +573,7 @@ export default function SolicitudesAdminView({
                 type="button"
                 onClick={onNuevaSolicitud}
                 data-testid="btn-nueva-solicitud"
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#16A34A] hover:bg-[#1A6B3A] px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white"
+                className={CLASE_BTN_NUEVA_SOLICITUD_HEADER}
               >
                 + Nueva Solicitud
               </button>

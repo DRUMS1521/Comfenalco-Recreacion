@@ -193,6 +193,46 @@ describe('SolicitudesAdminView', () => {
     const badges = await screen.findAllByTestId('badge-enlace-externo')
     expect(badges[0]).toHaveTextContent('Enlace externo · Talento Humano')
     expect(screen.getByTestId('btn-enlaces-temporales')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /actualizar/i })).toBeTruthy()
+  })
+
+  it('el encabezado muestra Actualizar compacto, Enlaces temporales y Nueva Solicitud', async () => {
+    const user = userEvent.setup()
+    const onRefresh = vi.fn()
+    const onNuevaSolicitud = vi.fn()
+    renderSolicitudes({ onRefresh, onNuevaSolicitud })
+
+    const actualizar = screen.getByRole('button', { name: /actualizar/i })
+    expect(actualizar).toHaveAttribute('aria-label', 'Actualizar')
+    expect(actualizar).toHaveAttribute('title', 'Actualizar')
+    expect(actualizar).not.toHaveTextContent('Actualizar')
+    expect(actualizar.className).toMatch(/bg-\[#D97706\]/)
+    expect(actualizar.className).toMatch(/h-9/)
+    expect(actualizar.className).toMatch(/w-9/)
+
+    const enlaces = screen.getByTestId('btn-enlaces-temporales')
+    expect(enlaces).toHaveTextContent('Enlaces temporales')
+    expect(enlaces.className).toMatch(/bg-\[#2563EB\]/)
+    expect(enlaces.className).toMatch(/h-9/)
+    expect(enlaces.className).not.toMatch(/uppercase/)
+
+    const nueva = screen.getByTestId('btn-nueva-solicitud')
+    expect(nueva).toHaveTextContent('+ Nueva Solicitud')
+    expect(nueva.className).toMatch(/bg-\[#16A34A\]/)
+    expect(nueva.className).toMatch(/hover:bg-\[#15803D\]/)
+    expect(nueva.className).toMatch(/h-9/)
+
+    await user.click(actualizar)
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+    await user.click(nueva)
+    expect(onNuevaSolicitud).toHaveBeenCalledTimes(1)
+  })
+
+  it('el botón Actualizar gira mientras se recargan las solicitudes', () => {
+    renderSolicitudes({ loading: true })
+    const actualizar = screen.getByRole('button', { name: /actualizar/i })
+    expect(actualizar).toHaveAttribute('aria-busy', 'true')
+    expect(actualizar.querySelector('.animate-spin')).toBeTruthy()
   })
 
   it('el chip Canceladas activa el filtro cancelado y lo desactiva al segundo clic', async () => {
