@@ -7,7 +7,8 @@ septiembre agrupadas por empresa") sin tener que enseñarle cada frase posible.
 
 El vocabulario (ciudades, tipos de servicio, categorías, empresas y recreadores)
 se lee de la base de datos, no de una lista fija en el código: si mañana aparece
-una ciudad nueva, el asistente la entiende sin tocar nada.
+una ciudad nueva, el asistente la entiende sin tocar nada. Ese vocabulario se
+construye SOLO con las solicitudes visibles para el usuario autenticado.
 
 Nota de diseño: este ejecutor es independiente de cómo se obtienen los filtros.
 Si algún día se conecta un modelo de lenguaje, su única tarea sería devolver este
@@ -15,27 +16,45 @@ mismo diccionario de filtros; la consulta y la redacción no cambian.
 """
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.core.estados import (
+    ESTADO_CANCELADO,
+    ESTADO_DEVUELTA_RECREACION,
+    ESTADO_ELIMINADO,
+    ESTADO_POR_CORREGIR,
+    ESTADO_VALIDACION,
+)
+from app.core.jornada import ahora_bogota
 from app.models.solicitud import Solicitud
 from app.models.user import User
 from app.services.horas_utils import calc_hours, calc_hours_recreador, rango_semana
+from app.services.solicitud_service import _scope_query, excluir_administrativas
 
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
          "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 
 ESTADOS = {
+    "devuelta por recreacion": ESTADO_DEVUELTA_RECREACION,
+    "en validacion comercial": ESTADO_VALIDACION,
+    "validacion comercial": ESTADO_VALIDACION,
+    "en validacion": ESTADO_VALIDACION,
+    "reprogramacion por aprobar": "reprogramacion por aprobar",
+    "cancelacion por aprobar": "cancelacion por aprobar",
     "programad": "programado", "programada": "programado", "programadas": "programado",
     "programados": "programado", "finalizad": "finalizado", "finalizada": "finalizado",
     "finalizadas": "finalizado", "finalizados": "finalizado", "pendiente": "pendiente",
-    "pendientes": "pendiente", "corregir": "por corregir", "anulad": "anulada",
-    "anulada": "anulada", "anuladas": "anulada",
+    "pendientes": "pendiente", "por corregir": ESTADO_POR_CORREGIR, "corregir": ESTADO_POR_CORREGIR,
+    "cancelad": ESTADO_CANCELADO, "cancelada": ESTADO_CANCELADO, "canceladas": ESTADO_CANCELADO,
+    "cancelado": ESTADO_CANCELADO, "eliminad": ESTADO_ELIMINADO, "eliminada": ESTADO_ELIMINADO,
+    "eliminadas": ESTADO_ELIMINADO, "eliminado": ESTADO_ELIMINADO,
+    "anulad": "anulada", "anulada": "anulada", "anuladas": "anulada",
 }
 
 # Palabras que no pueden ser un "tema": son de la propia consulta. Sin esto,
@@ -54,6 +73,7 @@ VACIAS = {
     "cuanto", "cuanta", "cuantos", "hay", "hubo", "habra", "van", "va", "hace",
     "trabajan", "trabaja", "cubre", "cubren", "asignado", "asignados", "encargado",
     "encargados", "resumen", "estadistica", "estadisticas", "reporte",
+    "alerta", "alertas", "urgente", "urgentes", "faltan", "faltante", "faltantes",
 } | set(MESES)
 
 
@@ -66,6 +86,17 @@ AGRUPACIONES = {
     "tipo": "tipo_servicio", "categoria": "categoria_origen", "categoria_origen": "categoria_origen",
 }
 
+# Caché de vocabulario dentro de la misma petición (misma sesión + usuario).
+_VOCAB_CACHE: Dict[Tuple[int, Optional[int]], Dict[str, List[str]]] = {}
+
+
+def limpiar_cache_vocabulario() -> None:
+    _VOCAB_CACHE.clear()
+
+
+def _hoy() -> date:
+    return ahora_bogota().date()
+
 
 def _sin_acentos(texto: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", texto or "")
@@ -77,6 +108,31 @@ def norm(texto: str) -> str:
     return re.sub(r"\s+", " ", t.strip("¿?¡!.,;:\"'()[]{} ")).strip()
 
 
+def _sin_franja_manana(t: str) -> str:
+    """Quita 'en/por/de la mañana' para no confundirla con el día siguiente."""
+    return re.sub(r"\b(?:en|por|de)\s+la\s+manana\b", " ", t)
+
+
+def menciona_fecha(texto: str) -> bool:
+    t = _sin_franja_manana(norm(texto))
+    if any(p in t for p in ("hoy", "ayer", "pasado manana", "esta semana",
+                            "proxima semana", "semana entrante", "semana pasada",
+                            "semana anterior", "este mes", "mes pasado")):
+        return True
+    if re.search(r"\bmanana\b", t):
+        return True
+    if any(re.search(rf"\b{norm(d)}\b", t) for d in DIAS):
+        return True
+    if re.search(r"\b\d{1,2}\s+de\s+[a-z]+", t) or re.search(r"\b\d{1,2}/\d{1,2}\b", t) \
+            or re.search(r"\b\d{4}-\d{2}-\d{2}\b", t):
+        return True
+    if any(re.search(rf"\b{norm(m)}\b", t) for m in MESES):
+        return True
+    if re.search(r"\b(ultimos|proximos|siguientes)\s+\d{1,2}\s+dias", t):
+        return True
+    return False
+
+
 @dataclass
 class Filtros:
     """Filtros entendidos en la pregunta (lo que se muestra como fichas en la UI)."""
@@ -84,6 +140,7 @@ class Filtros:
     hasta: Optional[date] = None
     etiqueta_fecha: Optional[str] = None
     estado: Optional[str] = None
+    estados: Optional[List[str]] = None
     recreador_id: Optional[int] = None
     recreador_nombre: Optional[str] = None
     excluir_recreador_id: Optional[int] = None
@@ -97,10 +154,14 @@ class Filtros:
     orden: Optional[str] = None          # "mas" | "menos"
     limite: int = 12
     rango: bool = False
+    solicitud_id: Optional[int] = None
+    fecha_explicita: bool = False
 
     def fichas(self) -> List[Dict[str, str]]:
         """Filtros en formato de fichas para pintarlos en el chat."""
         f = []
+        if self.solicitud_id:
+            f.append({"campo": "solicitud", "valor": f"#{self.solicitud_id}"})
         if self.etiqueta_fecha:
             f.append({"campo": "fecha", "valor": self.etiqueta_fecha})
         if self.recreador_nombre:
@@ -126,16 +187,29 @@ class Filtros:
         return f
 
 
-# ── vocabulario tomado de la base ────────────────────────────────────────────
-def _vocabulario(db: Session) -> Dict[str, List[str]]:
-    def distintos(columna):
-        return [v[0] for v in db.query(columna).distinct().all() if v[0]]
+def _consulta_visible(db: Session, user: User):
+    return _scope_query(db, current_user=user)
 
-    return {
+
+# ── vocabulario tomado de la base (solo alcance del usuario) ─────────────────
+def _vocabulario(db: Session, user: Optional[User] = None) -> Dict[str, List[str]]:
+    clave = (id(db), user.id if user is not None else None)
+    cached = _VOCAB_CACHE.get(clave)
+    if cached is not None:
+        return cached
+
+    base = _consulta_visible(db, user) if user is not None else db.query(Solicitud)
+
+    def distintos(columna):
+        return [v[0] for v in base.with_entities(columna).distinct().all() if v[0]]
+
+    vocab = {
         "ciudades": distintos(Solicitud.ciudad),
         "servicios": distintos(Solicitud.tipo_servicio),
         "empresas": distintos(Solicitud.empresa),
     }
+    _VOCAB_CACHE[clave] = vocab
+    return vocab
 
 
 def _contiene(t: str, frase: str) -> bool:
@@ -153,18 +227,30 @@ def _mejor_coincidencia(t: str, opciones: List[str], minimo: int = 4) -> Optiona
 
 
 # ── fechas ───────────────────────────────────────────────────────────────────
+def _parse_iso(texto: str) -> Optional[date]:
+    try:
+        return date.fromisoformat(texto)
+    except (TypeError, ValueError):
+        return None
+
+
 def _fecha_de(t: str, dia: int, mes: str, anio: Optional[str]) -> Optional[date]:
     if mes not in MESES:
         return None
     try:
-        return date(int(anio) if anio else date.today().year, MESES.index(mes) + 1, dia)
+        return date(int(anio) if anio else _hoy().year, MESES.index(mes) + 1, dia)
     except ValueError:
         return None
 
 
 def _fechas(t: str) -> Tuple[Optional[date], Optional[date], Optional[str], bool]:
-    """(desde, hasta, etiqueta, es_rango) a partir del texto."""
-    hoy = date.today()
+    """(desde, hasta, etiqueta, es_rango) a partir del texto.
+
+    Si la pregunta no menciona fecha, devuelve (None, None, None, False) para no
+    forzar 'hoy' en consultas generales por estado o alertas.
+    """
+    hoy = _hoy()
+    t = _sin_franja_manana(t)
 
     # rangos explícitos: "del 20 al 25 de septiembre", "entre el 1 y el 15"
     m = re.search(r"\b(?:del|desde el|entre el|entre)\s+(\d{1,2})(?:\s+de\s+([a-z]+))?"
@@ -209,9 +295,11 @@ def _fechas(t: str) -> Tuple[Optional[date], Optional[date], Optional[str], bool
     if "pasado manana" in t:
         f = hoy + timedelta(days=2)
         return f, f, f"pasado mañana ({_larga(f)})", False
-    if "manana" in t:
+    if re.search(r"\bmanana\b", t):
         f = hoy + timedelta(days=1)
         return f, f, f"mañana ({_larga(f)})", False
+    if re.search(r"\bhoy\b", t):
+        return hoy, hoy, f"hoy ({_larga(hoy)})", False
     if "ayer" in t:
         f = hoy - timedelta(days=1)
         return f, f, f"ayer ({_larga(f)})", False
@@ -227,10 +315,12 @@ def _fechas(t: str) -> Tuple[Optional[date], Optional[date], Optional[str], bool
         if f:
             return f, f, _larga(f), False
 
-    m = re.search(r"\b(\d{4})-(\d{2})-(\d{2})\b", t)
+    m = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", t)
     if m:
-        f = date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
-        return f, f, _larga(f), False
+        f = _parse_iso(m.group(1))
+        if f:
+            return f, f, _larga(f), False
+        # Fecha ISO inválida (p. ej. 2026-02-31): se ignora, sin lanzar.
     m = re.search(r"\b(\d{1,2})/(\d{1,2})\b", t)
     if m:
         try:
@@ -242,36 +332,58 @@ def _fechas(t: str) -> Tuple[Optional[date], Optional[date], Optional[str], bool
     # un mes suelto ("en septiembre", "de octubre"): todo ese mes
     for i, mes in enumerate(MESES):
         if re.search(rf"\b{norm(mes)}\b", t):
-            if i + 1 < hoy.month:      # ya pasó este año -> se asume el año siguiente solo si es futuro cercano
-                anio = hoy.year
-            else:
-                anio = hoy.year
+            anio = hoy.year
             primero = date(anio, i + 1, 1)
             ultimo = (primero + timedelta(days=32)).replace(day=1) - timedelta(days=1)
             return primero, ultimo, f"{mes} de {anio}", True
 
-    return hoy, hoy, f"hoy ({_larga(hoy)})", False
+    return None, None, None, False
 
 
 def _larga(f: date) -> str:
     return f"{DIAS[f.weekday()]} {f.day} de {MESES[f.month - 1]} de {f.year}"
 
 
+def _id_solicitud(t: str) -> Optional[int]:
+    m = re.search(r"(?:solicitud\s*)?#\s*(\d{1,8})\b", t)
+    if m:
+        return int(m.group(1))
+    m = re.search(r"\bsolicitud\s+(\d{1,8})\b", t)
+    if m:
+        return int(m.group(1))
+    return None
+
+
 # ── extracción de filtros ────────────────────────────────────────────────────
-def extraer(db: Session, user: User, pregunta: str) -> Filtros:
+def extraer(db: Session, user: User, pregunta: str,
+            fecha_inicio: Optional[date] = None,
+            fecha_fin: Optional[date] = None,
+            etiqueta_fecha: Optional[str] = None) -> Filtros:
     t = norm(pregunta)
-    vocab = _vocabulario(db)
+    vocab = _vocabulario(db, user)
     filtros = Filtros()
 
-    # fecha
-    t_sin_fechas = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", t)
-    d, h, etiqueta, es_rango = _fechas(t_sin_fechas)
-    filtros.desde, filtros.hasta, filtros.etiqueta_fecha, filtros.rango = d, h, etiqueta, es_rango
+    filtros.solicitud_id = _id_solicitud(t)
 
-    # estado
-    for clave, valor in ESTADOS.items():
-        if re.search(rf"\b{clave}", t):
+    # fecha: se conservan las ISO (antes se borraban y extraer perdía el
+    # seguimiento "¿y quién va ese día?"). El concepto sí las ignora.
+    d, h, etiqueta, es_rango = _fechas(t)
+    if d and h:
+        filtros.desde, filtros.hasta, filtros.etiqueta_fecha, filtros.rango = d, h, etiqueta, es_rango
+        filtros.fecha_explicita = True
+    elif fecha_inicio:
+        filtros.desde = fecha_inicio
+        filtros.hasta = fecha_fin or fecha_inicio
+        filtros.etiqueta_fecha = etiqueta_fecha
+        filtros.rango = bool(filtros.hasta and filtros.desde and filtros.hasta != filtros.desde)
+        filtros.fecha_explicita = True
+
+    # estado (las claves más largas primero)
+    for clave, valor in sorted(ESTADOS.items(), key=lambda kv: -len(kv[0])):
+        if re.search(rf"\b{re.escape(clave)}", t):
             filtros.estado = valor
+            if valor == ESTADO_POR_CORREGIR:
+                filtros.estados = [ESTADO_POR_CORREGIR, ESTADO_DEVUELTA_RECREACION]
             break
 
     # agrupación y orden
@@ -281,6 +393,8 @@ def extraer(db: Session, user: User, pregunta: str) -> Filtros:
             if palabra in AGRUPACIONES:
                 filtros.agrupar_por = AGRUPACIONES[palabra]
                 break
+    if any(p in t for p in ("cada recreador", "por recreador", "todos los recreadores")):
+        filtros.agrupar_por = "recreador"
     if any(p in t for p in ("los que mas", "el que mas", "mayor", "top", "ranking", "mas actividades")):
         filtros.orden = "mas"
     elif any(p in t for p in ("los que menos", "el que menos", "menor", "menos actividades")):
@@ -297,9 +411,10 @@ def extraer(db: Session, user: User, pregunta: str) -> Filtros:
     if m and 1 <= int(m.group(1)) <= 50:
         filtros.limite = int(m.group(1))
 
+    t_sin_iso = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", t)
     # ciudad, tipo de servicio, categoría
-    filtros.ciudad = _mejor_coincidencia(t, vocab["ciudades"])
-    filtros.tipo_servicio = _mejor_coincidencia(t, vocab["servicios"], minimo=6)
+    filtros.ciudad = _mejor_coincidencia(t_sin_iso, vocab["ciudades"])
+    filtros.tipo_servicio = _mejor_coincidencia(t_sin_iso, vocab["servicios"], minimo=6)
     if "administrativ" in t:
         filtros.categoria = "administrativo"
     elif "dudos" in t:
@@ -308,7 +423,7 @@ def extraer(db: Session, user: User, pregunta: str) -> Filtros:
         filtros.categoria = "real"
 
     # empresa
-    filtros.empresa = _mejor_coincidencia(t, vocab["empresas"], minimo=5)
+    filtros.empresa = _mejor_coincidencia(t_sin_iso, vocab["empresas"], minimo=5)
 
     # recreador (incluido y excluido)
     excluido = re.search(r"\b(?:sin|excepto|menos|que no sea|salvo)\s+([a-z ]{4,30})", t)
@@ -322,8 +437,8 @@ def extraer(db: Session, user: User, pregunta: str) -> Filtros:
         filtros.recreador_id = quien.id
         filtros.recreador_nombre = quien.full_name or quien.username
 
-    # concepto libre (solo si existe de verdad en los datos y no repite otro filtro)
-    candidato = _concepto(db, t)
+    # concepto libre (solo si existe de verdad en los datos visibles)
+    candidato = _concepto(db, user, t_sin_iso)
     if candidato:
         ya_usado = [filtros.empresa, filtros.tipo_servicio, filtros.ciudad, filtros.categoria]
         if not any(x and norm(x) == norm(candidato) for x in ya_usado):
@@ -337,21 +452,26 @@ def _buscar_persona(db: Session, texto: str) -> Optional[User]:
     return _buscar_recreador(db, texto)
 
 
-def _concepto(db: Session, t: str) -> Optional[str]:
+def _concepto(db: Session, user: User, t: str) -> Optional[str]:
     from app.services.asistente_service import _detectar_concepto
-    return _detectar_concepto(db, t)
+    return _detectar_concepto(db, t, user)
 
 
 # ── ejecución ────────────────────────────────────────────────────────────────
 def _consulta(db: Session, user: User, f: Filtros):
-    q = db.query(Solicitud)
+    q = _consulta_visible(db, user)
+    if f.solicitud_id:
+        q = q.filter(Solicitud.id == f.solicitud_id)
     if f.desde and f.hasta:
         q = q.filter(Solicitud.fecha_evento >= f.desde.isoformat(),
                      Solicitud.fecha_evento <= f.hasta.isoformat())
-    if f.estado:
+    if f.estados:
+        q = q.filter(Solicitud.estado.in_(f.estados))
+    elif f.estado:
         q = q.filter(Solicitud.estado == f.estado)
     else:
         q = q.filter(Solicitud.estado.in_(["programado", "finalizado"]))
+        q = q.filter(Solicitud.estado.notin_([ESTADO_CANCELADO, ESTADO_ELIMINADO]))
     if f.empresa:
         q = q.filter(Solicitud.empresa.ilike(f"%{f.empresa}%"))
     if f.ciudad:
@@ -361,9 +481,7 @@ def _consulta(db: Session, user: User, f: Filtros):
     if f.categoria:
         q = q.filter(Solicitud.categoria_origen == f.categoria)
     elif not f.concepto:
-        # por defecto no se mezclan las tareas administrativas del cronograma
-        q = q.filter(or_(Solicitud.categoria_origen.is_(None),
-                         Solicitud.categoria_origen != "administrativo"))
+        q = excluir_administrativas(q)
     if f.concepto:
         patron = f"%{f.concepto}%"
         q = q.filter(or_(Solicitud.empresa.ilike(patron),
@@ -374,25 +492,21 @@ def _consulta(db: Session, user: User, f: Filtros):
         q = q.filter(or_(Solicitud.recreador_id == f.recreador_id,
                          Solicitud.recreadores.any(User.id == f.recreador_id)))
     if f.excluir_recreador_id:
-        q = q.filter(~Solicitud.recreadores.any(User.id == f.excluir_recreador_id))
-
-    # alcance por rol
-    if user.is_recreador:
-        q = q.filter(or_(Solicitud.recreador_id == user.id,
-                         Solicitud.recreadores.any(User.id == user.id)))
-    elif not (user.is_admin or user.is_cotizador):
-        q = q.filter(Solicitud.user_id == user.id)
+        q = q.filter(~or_(Solicitud.recreador_id == f.excluir_recreador_id,
+                          Solicitud.recreadores.any(User.id == f.excluir_recreador_id)))
     return q
 
 
 def ejecutar(db: Session, user: User, f: Filtros) -> Dict[str, Any]:
     """Devuelve el resultado de aplicar los filtros (listado o agrupación)."""
-    solicitudes = _consulta(db, user, f).order_by(Solicitud.fecha_evento,
-                                                 Solicitud.hora_inicio).all()
-    horas = round(sum(calc_hours(s.hora_inicio, s.hora_fin) for s in solicitudes), 1)
+    q = _consulta(db, user, f)
+    total = q.with_entities(func.count(Solicitud.id)).scalar() or 0
 
     # ── agrupado ──
     if f.agrupar_por:
+        solicitudes = q.order_by(Solicitud.fecha_evento, Solicitud.hora_inicio).all()
+        horas = round(sum(calc_hours_recreador(s) if f.agrupar_por == "recreador"
+                          else calc_hours(s.hora_inicio, s.hora_fin) for s in solicitudes), 1)
         grupos: Dict[str, Dict[str, Any]] = {}
         for s in solicitudes:
             if f.agrupar_por == "empresa":
@@ -406,7 +520,11 @@ def ejecutar(db: Session, user: User, f: Filtros) -> Dict[str, Any]:
             elif f.agrupar_por == "categoria_origen":
                 claves = [s.categoria_origen or "(sin categoría)"]
             else:  # recreador
-                claves = [(r.full_name or r.username) for r in s.recreadores] or ["(sin asignar)"]
+                nombres = [(r.full_name or r.username) for r in s.recreadores]
+                if not nombres and s.recreador_id:
+                    u = db.query(User).filter(User.id == s.recreador_id).first()
+                    nombres = [u.full_name or u.username] if u else []
+                claves = nombres or ["(sin asignar)"]
             horas_grupo = (
                 calc_hours_recreador(s) if f.agrupar_por == "recreador"
                 else calc_hours(s.hora_inicio, s.hora_fin)
@@ -417,15 +535,21 @@ def ejecutar(db: Session, user: User, f: Filtros) -> Dict[str, Any]:
                 g["horas"] += horas_grupo
                 g["personas"] |= {(r.full_name or r.username) for r in s.recreadores}
         filas = sorted(grupos.items(),
-                       key=lambda kv: kv[1]["horas"] if f.agrupar_por == "dia" else kv[1]["n"],
+                       key=lambda kv: kv[1]["horas"] if f.agrupar_por in ("dia", "recreador") else kv[1]["n"],
                        reverse=(f.orden != "menos"))
-        return {"tipo": "grupos", "filas": filas[:f.limite], "total": len(solicitudes),
+        return {"tipo": "grupos", "filas": filas[:f.limite], "total": total,
                 "horas": horas, "grupos": len(grupos)}
 
-    return {"tipo": "listado", "solicitudes": solicitudes, "total": len(solicitudes),
-            "horas": horas,
-            "personas": len({r.id for s in solicitudes for r in s.recreadores} |
-                            {s.recreador_id for s in solicitudes if s.recreador_id})}
+    solicitudes = (
+        q.order_by(Solicitud.fecha_evento, Solicitud.hora_inicio)
+        .limit(max(f.limite, 1) * 4)
+        .all()
+    )
+    horas = round(sum(calc_hours(s.hora_inicio, s.hora_fin) for s in solicitudes), 1)
+    personas_ids = {r.id for s in solicitudes for r in s.recreadores}
+    personas_ids |= {s.recreador_id for s in solicitudes if s.recreador_id}
+    return {"tipo": "listado", "solicitudes": solicitudes, "total": total,
+            "horas": horas, "personas": len(personas_ids)}
 
 
 def describir(f: Filtros) -> str:

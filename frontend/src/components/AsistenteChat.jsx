@@ -2,9 +2,11 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import api from '../services/api'
 import useAuth from '../hooks/useAuth'
+import { useVistaPanelOpcional } from '../contexts/VistaPanelContext'
 import TommyIcon from './TommyIcon'
 import ConfirmModal from './ui/ConfirmModal'
 import { getErrorMessage } from '../utils/apiError'
+import { clavesChat } from '../utils/asistenteStorage'
 
 /**
  * Tommy · asistente flotante conversacional.
@@ -16,12 +18,6 @@ import { getErrorMessage } from '../utils/apiError'
  *   pierde; solo desaparece al cerrar sesión o con "Nueva conversación".
  * - Se monta en <body> con un portal (inmune a capas y recortes del contenedor).
  */
-
-const CLAVE_CHAT = 'asistente_chat'
-const CLAVE_CTX = 'asistente_ctx'
-const CLAVE_VISTO = 'asistente_visto'
-const CLAVE_MODO = 'asistente_modo'
-const CLAVE_FEEDBACK = 'asistente_feedback'
 
 const hora = (f = new Date()) => f.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })
 const dia = (f = new Date()) => f.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -68,11 +64,10 @@ const ESTADOS = {
   libre:      'border-emerald-600 text-emerald-700',
 }
 
-function Tarjeta({ item, indice }) {
-  return (
-    <div className="msg-entra bg-white border border-ink-200 border-l-2 border-l-primary-700 rounded-sm px-3 py-2 shadow-sm
-      hover:shadow-md hover:border-l-[#1A6B3A] transition-all duration-150"
-      style={{ animationDelay: `${Math.min(indice * 40, 200)}ms` }}>
+function Tarjeta({ item, indice, onAbrirSolicitud }) {
+  const clicable = item?.tipo === 'solicitud' && item?.id
+  const contenido = (
+    <>
       <div className="flex items-start justify-between gap-2">
         <p className="text-[13px] font-semibold text-ink-800 leading-tight">{item.titulo}</p>
         {item.estado && (
@@ -87,7 +82,32 @@ function Tarjeta({ item, indice }) {
         {item.horas ? (
           <p className="text-[11px] font-semibold text-primary-700">{item.horas} h</p>
         ) : null}
+        {clicable && (
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-primary-700 ml-auto">
+            Abrir #{item.id}
+          </p>
+        )}
       </div>
+    </>
+  )
+  const clases = `msg-entra bg-white border border-ink-200 border-l-2 border-l-primary-700 rounded-sm px-3 py-2 shadow-sm
+      hover:shadow-md hover:border-l-[#1A6B3A] transition-all duration-150 text-left w-full`
+  if (clicable) {
+    return (
+      <button
+        type="button"
+        onClick={() => onAbrirSolicitud?.(item.id)}
+        aria-label={`Abrir solicitud #${item.id}`}
+        className={`${clases} cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]`}
+        style={{ animationDelay: `${Math.min(indice * 40, 200)}ms` }}
+      >
+        {contenido}
+      </button>
+    )
+  }
+  return (
+    <div className={clases} style={{ animationDelay: `${Math.min(indice * 40, 200)}ms` }}>
+      {contenido}
     </div>
   )
 }
@@ -106,7 +126,7 @@ function Conteos({ conteos }) {
   )
 }
 
-function BurbujaAsistente({ m, onPreguntar, onNavegar, onCopiar, onFeedback, animar, feedback }) {
+function BurbujaAsistente({ m, onPreguntar, onNavegar, onAbrirSolicitud, onCopiar, onFeedback, animar, feedback }) {
   const visible = useMaquinaDeEscribir(m.texto, animar)
   const completo = visible === m.texto
   const marca = feedback?.[m.hora + m.texto]
@@ -168,7 +188,9 @@ function BurbujaAsistente({ m, onPreguntar, onNavegar, onCopiar, onFeedback, ani
         {completo && m.conteos?.length > 0 && <Conteos conteos={m.conteos} />}
         {completo && m.items?.length > 0 && (
           <div className="space-y-1.5">
-            {m.items.map((it, k) => <Tarjeta key={k} item={it} indice={k} />)}
+            {m.items.map((it, k) => (
+              <Tarjeta key={k} item={it} indice={k} onAbrirSolicitud={onAbrirSolicitud} />
+            ))}
             {m.extra && <p className="text-[11px] text-ink-400 pl-1">{m.extra}</p>}
           </div>
         )}
@@ -203,44 +225,66 @@ function BurbujaAsistente({ m, onPreguntar, onNavegar, onCopiar, onFeedback, ani
   )
 }
 
+function leerJson(clave, fallback) {
+  try { return JSON.parse(sessionStorage.getItem(clave) || JSON.stringify(fallback)) } catch { return fallback }
+}
+
 export default function AsistenteChat({ onNavegar }) {
   const { user } = useAuth()
-  const [modo, setModo] = useState(() => sessionStorage.getItem(CLAVE_MODO) || 'oculto')
+  const panel = useVistaPanelOpcional()
+  const claves = useMemo(() => clavesChat(user), [user])
+  const [modo, setModo] = useState(() => sessionStorage.getItem(clavesChat(user).modo) || 'oculto')
   // Se leen de forma perezosa en el primer render. Con un useEffect de carga, el
   // efecto que guarda se ejecutaba antes con el estado vacío y borraba el
   // historial al recargar la página.
-  const [mensajes, setMensajes] = useState(() => {
-    try { return JSON.parse(sessionStorage.getItem(CLAVE_CHAT) || '[]') } catch { return [] }
-  })
-  const [contexto, setContexto] = useState(() => {
-    try { return JSON.parse(sessionStorage.getItem(CLAVE_CTX) || 'null') } catch { return null }
-  })
+  const [mensajes, setMensajes] = useState(() => leerJson(clavesChat(user).chat, []))
+  const [contexto, setContexto] = useState(() => leerJson(clavesChat(user).ctx, null))
   const [texto, setTexto] = useState('')
   const [pensando, setPensando] = useState(false)
   const [confirmarNueva, setConfirmarNueva] = useState(false)
-  const [feedback, setFeedback] = useState(() => {
-    try { return JSON.parse(sessionStorage.getItem(CLAVE_FEEDBACK) || '{}') } catch { return {} }
-  })
+  const [feedback, setFeedback] = useState(() => leerJson(clavesChat(user).feedback, {}))
   const [hayNuevos, setHayNuevos] = useState(false)
-  const [sinVer, setSinVer] = useState(() => sessionStorage.getItem(CLAVE_VISTO) !== '1')
+  const [sinVer, setSinVer] = useState(() => sessionStorage.getItem(clavesChat(user).visto) !== '1')
   const [cercaDelFinal, setCercaDelFinal] = useState(true)
   const [modalAbierto, setModalAbierto] = useState(false)
   const finRef = useRef(null)
   const inputRef = useRef(null)
+  const usuarioClave = `${user?.id ?? 'anon'}:${user?.cargo ?? ''}`
+  const usuarioPrevio = useRef(usuarioClave)
 
   const abierto = modo === 'abierto' || modo === 'pantalla'
   const nombre = (user?.full_name || user?.username || '').split(' ')[0] || 'compañero'
 
+  // Si cambia el usuario (equipo compartido), se carga SU historial, no el anterior.
+  useEffect(() => {
+    if (usuarioPrevio.current === usuarioClave) return
+    usuarioPrevio.current = usuarioClave
+    setMensajes(leerJson(claves.chat, []))
+    setContexto(leerJson(claves.ctx, null))
+    setFeedback(leerJson(claves.feedback, {}))
+    setModo(sessionStorage.getItem(claves.modo) || 'oculto')
+    setSinVer(sessionStorage.getItem(claves.visto) !== '1')
+  }, [usuarioClave, claves])
+
   // ── persistencia del historial (se conserva al cerrar, minimizar o recargar) ──
+  const persistirPara = useRef(usuarioClave)
   useEffect(() => {
-    try { sessionStorage.setItem(CLAVE_CHAT, JSON.stringify(mensajes.slice(-60))) } catch { /* sin espacio */ }
-  }, [mensajes])
+    if (persistirPara.current !== usuarioClave) {
+      persistirPara.current = usuarioClave
+      return
+    }
+    try { sessionStorage.setItem(claves.chat, JSON.stringify(mensajes.slice(-60))) } catch { /* sin espacio */ }
+  }, [mensajes, claves.chat, usuarioClave])
 
   useEffect(() => {
-    try { if (contexto) sessionStorage.setItem(CLAVE_CTX, JSON.stringify(contexto)) } catch { /* sin espacio */ }
-  }, [contexto])
+    if (persistirPara.current !== usuarioClave) return
+    try { if (contexto) sessionStorage.setItem(claves.ctx, JSON.stringify(contexto)) } catch { /* sin espacio */ }
+  }, [contexto, claves.ctx, usuarioClave])
 
-  useEffect(() => { sessionStorage.setItem(CLAVE_MODO, modo) }, [modo])
+  useEffect(() => {
+    if (persistirPara.current !== usuarioClave) return
+    sessionStorage.setItem(claves.modo, modo)
+  }, [modo, claves.modo, usuarioClave])
 
   // En móvil el botón flotante tapaba historial y acciones de los modales.
   useEffect(() => {
@@ -251,8 +295,8 @@ export default function AsistenteChat({ onNavegar }) {
     return () => obs.disconnect()
   }, [])
   useEffect(() => {
-    try { sessionStorage.setItem(CLAVE_FEEDBACK, JSON.stringify(feedback)) } catch { /* sin espacio */ }
-  }, [feedback])
+    try { sessionStorage.setItem(claves.feedback, JSON.stringify(feedback)) } catch { /* sin espacio */ }
+  }, [feedback, claves.feedback])
 
   // ── saludo personalizado la primera vez ──
   const saludar = useCallback(async () => {
@@ -270,9 +314,22 @@ export default function AsistenteChat({ onNavegar }) {
   useEffect(() => { if (abierto && mensajes.length === 0) saludar() }, [abierto, mensajes.length, saludar])
 
   // ── abrir, cerrar, minimizar ──
-  const abrir = useCallback(() => { setModo('abierto'); setSinVer(false); sessionStorage.setItem(CLAVE_VISTO, '1') }, [])
+  const abrir = useCallback(() => { setModo('abierto'); setSinVer(false); sessionStorage.setItem(claves.visto, '1') }, [claves.visto])
   const cerrar = useCallback(() => { setModo('oculto'); setHayNuevos(false) }, [])
   const minimizar = useCallback(() => setModo('minimizado'), [])
+
+  const abrirSolicitud = useCallback((id) => {
+    if (!id) return
+    if (panel?.navegar) panel.navegar({ solicitud: String(id) })
+    else {
+      const url = new URL(window.location.href)
+      url.searchParams.set('solicitud', String(id))
+      window.history.pushState({}, '', url)
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    }
+    const movil = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches
+    if (movil) setModo('minimizado')
+  }, [panel])
 
   useEffect(() => { if (abierto) setTimeout(() => inputRef.current?.focus(), 260) }, [abierto, modo])
 
@@ -339,7 +396,7 @@ export default function AsistenteChat({ onNavegar }) {
 
   const confirmarLimpiar = () => {
     setMensajes([]); setContexto(null); setFeedback({})
-    sessionStorage.removeItem(CLAVE_CHAT); sessionStorage.removeItem(CLAVE_CTX)
+    sessionStorage.removeItem(claves.chat); sessionStorage.removeItem(claves.ctx)
     setConfirmarNueva(false)
     saludar()
   }
@@ -450,6 +507,9 @@ export default function AsistenteChat({ onNavegar }) {
           <div className="chat-atajos shrink-0 flex gap-1.5 overflow-x-auto scroll-area px-3 py-2 bg-white/70 border-b border-ink-200
             [-webkit-overflow-scrolling:touch]">
             {[
+              ...(user?.is_admin || user?.is_super_admin
+                ? [{ t: '¿Qué alertas urgentes hay?', icono: 'M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z' }]
+                : []),
               { t: '¿Qué actividades hay hoy?', icono: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
               { t: '¿Quién va mañana?', icono: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z' },
               { t: '¿Cuántas horas lleva cada recreador esta semana?', icono: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' },
@@ -494,6 +554,7 @@ export default function AsistenteChat({ onNavegar }) {
                 <BurbujaAsistente key={item.indice} m={item}
                   animar={item.indice === ultimoIndice && item.animar === true}
                   onPreguntar={preguntar} onNavegar={onNavegar}
+                  onAbrirSolicitud={abrirSolicitud}
                   onCopiar={copiar} onFeedback={marcar} feedback={feedback} />
               )
             })}
