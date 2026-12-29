@@ -9,11 +9,11 @@ from tests.conftest import SOLICITUD, _user, login
 
 
 SENSIBLES = (
-    "nit", "persona_contacto", "celular",
+    "persona_contacto", "celular",
     "observacion", "sucursales",
 )
 CAMPOS_CATALOGO = {
-    "id", "nombre", "tiene_contacto",
+    "id", "nombre", "nit", "tiene_contacto",
     "municipio", "direccion", "latitud", "longitud", "tiene_ubicacion",
 }
 CAMPOS_SEDE_CATALOGO = {

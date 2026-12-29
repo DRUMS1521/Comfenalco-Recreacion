@@ -261,6 +261,7 @@ class EmpresaUpdate(BaseModel):
 class EmpresaCatalogoItem(BaseModel):
     id: int
     nombre: str
+    nit: Optional[str] = None
     tiene_contacto: bool = False
     municipio: Optional[str] = None
     direccion: Optional[str] = None
@@ -284,6 +285,7 @@ class SedeCatalogoItem(BaseModel):
 class EmpresaSedesCatalogo(BaseModel):
     id: int
     nombre: str
+    nit: Optional[str] = None
     tiene_contacto: bool = False
     municipio: Optional[str] = None
     direccion: Optional[str] = None

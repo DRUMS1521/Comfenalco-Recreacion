@@ -341,9 +341,10 @@ def test_busqueda_empresa_por_nit_sin_puntos_ni_guiones(client, mundo):
         hallada = next((e for e in r.json() if e["nombre"] == "Hotel Estelar Altamira"), None)
         assert hallada is not None, consulta
         assert set(hallada.keys()) <= {
-            "id", "nombre", "tiene_contacto",
+            "id", "nombre", "nit", "tiene_contacto",
             "municipio", "direccion", "latitud", "longitud", "tiene_ubicacion",
         }
+        assert hallada.get("nit")
         assert "persona_contacto" not in hallada
         assert "celular" not in hallada
         assert hallada.get("municipio")
@@ -352,3 +353,26 @@ def test_busqueda_empresa_por_nit_sin_puntos_ni_guiones(client, mundo):
     hotel = next(e for e in admin_lista.json() if e["nombre"] == "Hotel Estelar Altamira")
     assert hotel["nit"] == "830.045.678-9"
     assert hotel["sucursales_activas_count"] == 2
+
+
+def test_busqueda_empresa_por_nombre_sin_tildes(client, mundo):
+    admin = login(client, "admin")
+    client.post(
+        "/empresas/",
+        json={
+            "nombre": "Clínica Tolima",
+            "nit": "890.700.123-4",
+            "direccion": "Cra 4 # 10-20",
+            "municipio": "Ibagué",
+            "persona_contacto": "Ana Pérez",
+            "celular": "3001112233",
+        },
+        headers=admin,
+    )
+    headers = login(client, "promo1")
+    r = client.get("/empresas/catalogo", params={"q": "clinica"}, headers=headers)
+    assert r.status_code == 200, r.text
+    hallada = next((e for e in r.json() if e["nombre"] == "Clínica Tolima"), None)
+    assert hallada is not None
+    assert hallada["nit"] == "890.700.123-4"
+    assert hallada["municipio"] == "Ibagué"
