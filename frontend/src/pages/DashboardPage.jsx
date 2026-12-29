@@ -48,7 +48,6 @@ const ReprogramacionReviewModal = lazy(() => import('../comercial/Reprogramacion
 const CancelacionReviewModal = lazy(() => import('../comercial/CancelacionReviewModal'))
 const CancelarModal = lazy(() => import('../comercial/CancelarModal'))
 const HomeDashboard = lazy(() => import('../components/HomeDashboard'))
-const InicioAdmin = lazy(() => import('../components/InicioAdmin'))
 const HistorialSolicitudesView = lazy(() => import('../components/HistorialSolicitudesView'))
 
 const ESTADO_CONFIG = {
@@ -593,9 +592,7 @@ export default function DashboardPage() {
           {vistaHome ? (
             <div className="view-enter">
               <Suspense fallback={<LazyFallback label="Cargando inicio…" />}>
-                {isAdmin
-                  ? <InicioAdmin onNavigate={irDesdeInicio} />
-                  : <HomeDashboard onNavigate={irDesdeInicio} />}
+                <HomeDashboard onNavigate={irDesdeInicio} />
               </Suspense>
             </div>
           ) : tab === 'empresas' && isAdmin ? (
