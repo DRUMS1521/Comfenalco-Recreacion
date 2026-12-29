@@ -13,6 +13,7 @@ export default function EmpresaAutocomplete({ value, onChange, onSelect, error, 
   const [abierto, setAbierto] = useState(false)
   const [activo, setActivo] = useState(0)
   const caja = useRef(null)
+  const listaRef = useRef(null)
   const inputRef = useRef(null)
 
   useEffect(() => {
@@ -43,7 +44,8 @@ export default function EmpresaAutocomplete({ value, onChange, onSelect, error, 
 
   useEffect(() => {
     const cerrar = (e) => {
-      if (caja.current && !caja.current.contains(e.target)) setAbierto(false)
+      if (caja.current?.contains(e.target)) return
+      setAbierto(false)
     }
     document.addEventListener('mousedown', cerrar)
     return () => document.removeEventListener('mousedown', cerrar)
@@ -53,6 +55,11 @@ export default function EmpresaAutocomplete({ value, onChange, onSelect, error, 
     const lista = empresas.filter((e) => empresaCoincideBusqueda(e, texto))
     return lista.slice(0, 12)
   }, [empresas, texto])
+
+  useEffect(() => {
+    if (!abierto) return
+    listaRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [abierto, filtradas.length])
 
   const elegir = (empresa) => {
     onChange(empresa.nombre)
@@ -88,6 +95,7 @@ export default function EmpresaAutocomplete({ value, onChange, onSelect, error, 
           placeholder="Buscar empresa por NIT o nombre..."
           className={`${inputCls || `field-input ${error ? 'border-red-500' : ''}`} ${texto ? 'pr-9' : ''}`}
           onFocus={() => setAbierto(true)}
+          onClick={() => setAbierto(true)}
           onChange={(e) => {
             const v = e.target.value
             setTexto(v)
@@ -132,10 +140,11 @@ export default function EmpresaAutocomplete({ value, onChange, onSelect, error, 
       </div>
       {abierto && (
         <ul
+          ref={listaRef}
           id="empresa-sugerencias"
           role="listbox"
           data-testid="empresa-sugerencias"
-          className="absolute z-20 mt-1 w-full max-h-56 overflow-y-auto bg-white border border-ink-200 rounded-md shadow-sm dark:bg-slate-800 dark:border-slate-500"
+          className="mt-1 w-full max-h-56 overflow-y-auto overscroll-contain bg-white border border-ink-200 rounded-md shadow-sm dark:bg-slate-800 dark:border-slate-500"
         >
           {filtradas.length === 0 ? (
             <li className="px-3 py-2 text-sm text-ink-400 dark:text-slate-300">Sin empresas para “{texto}”</li>

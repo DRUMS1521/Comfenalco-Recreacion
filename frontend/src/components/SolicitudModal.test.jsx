@@ -586,6 +586,32 @@ describe('SolicitudModal — formulario en 3 pasos y autocompletado', () => {
     expect(await screen.findByTestId('datos-empresa-resumen')).toHaveTextContent('Ibagué')
   })
 
+  it('despliega la lista de empresas dentro del cuerpo del modal y deja visibles Cancelar y Siguiente', async () => {
+    const user = userEvent.setup()
+    renderModal()
+    const input = screen.getByPlaceholderText(/Buscar empresa/)
+    await user.click(input)
+
+    const lista = await screen.findByTestId('empresa-sugerencias')
+    const cuerpo = document.querySelector('.modal-panel-body')
+    const panel = document.querySelector('.modal-panel')
+    expect(cuerpo).toBeTruthy()
+    expect(cuerpo.contains(lista)).toBe(true)
+    expect(panel.contains(lista)).toBe(true)
+    expect(lista.parentElement).not.toBe(document.body)
+    expect(lista.className).toContain('max-h-56')
+    expect(lista.className).toContain('overflow-y-auto')
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Siguiente →' })).toBeVisible()
+
+    const primera = lista.querySelector('[role="option"] button')
+    expect(primera).toBeTruthy()
+    expect(primera).toBeVisible()
+    await user.click(primera)
+    expect(await screen.findByTestId('datos-empresa-resumen')).toBeInTheDocument()
+    expect(screen.queryByTestId('mapa-mock')).toBeNull()
+  })
+
   it('en edición los 3 pasos se pueden abrir directo desde el stepper', async () => {
     const user = userEvent.setup()
     render(

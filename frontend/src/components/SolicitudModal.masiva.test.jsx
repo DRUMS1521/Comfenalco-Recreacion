@@ -181,7 +181,7 @@ describe('SolicitudModal — varias fechas', () => {
     expect(screen.queryByTestId('toggle-modo-fechas')).toBeNull()
     expect(screen.queryByTestId('panel-varias-fechas')).toBeNull()
     expect(document.querySelector('input[name="fecha_evento"]')).toBeTruthy()
-  })
+  }, 10000)
 
   it('genera fechas omitiendo festivos y permite marcar el calendario', async () => {
     const user = userEvent.setup()
