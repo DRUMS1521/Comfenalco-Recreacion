@@ -105,15 +105,31 @@ async function elegirEmpresa(user, nombre) {
   await user.click(await screen.findByRole('button', { name: new RegExp(nombre) }))
 }
 
-async function completarCamposBase(user, { ubicacionManual = true } = {}) {
-  if (ubicacionManual) {
+async function completarPaso1Manual(user) {
+  if (screen.queryByPlaceholderText('Ej: Ibagué')) {
     await user.type(screen.getByPlaceholderText('Ej: Ibagué'), 'Ibagué')
+  }
+  if (screen.queryByPlaceholderText('Calle, barrio, instalación...')) {
     await user.type(screen.getByPlaceholderText('Calle, barrio, instalación...'), 'Cra 5 #10-20')
   }
+  if (screen.queryByPlaceholderText('Nombre completo')) {
+    await user.type(screen.getByPlaceholderText('Nombre completo'), 'Ana Pérez')
+  }
+  if (screen.queryByPlaceholderText('3XX XXX XXXX o correo')) {
+    await user.type(screen.getByPlaceholderText('3XX XXX XXXX o correo'), '3001112233')
+  }
+}
+
+async function completarPaso2(user) {
+  await user.click(screen.getByRole('button', { name: 'Siguiente →' }))
   await user.type(screen.getByPlaceholderText('Ej: 2'), '2')
   await user.type(screen.getByPlaceholderText('Ej: 50'), '40')
   await user.selectOptions(document.querySelector('select[name="tipo_publico"]'), 'Adultos')
   await user.selectOptions(document.querySelector('select[name="tipo_servicio"]'), 'Dance Ball Fit')
+}
+
+async function completarPaso3(user) {
+  await user.click(screen.getByRole('button', { name: 'Siguiente →' }))
   const fecha = document.querySelector('input[name="fecha_evento"]')
   await user.clear(fecha)
   await user.type(fecha, '2027-01-20')
@@ -122,6 +138,12 @@ async function completarCamposBase(user, { ubicacionManual = true } = {}) {
   await user.click(screen.getAllByRole('button', { name: 'PM' })[0])
   await user.selectOptions(horas[1], '7')
   await user.click(screen.getAllByRole('button', { name: 'PM' })[1])
+}
+
+async function completarCamposBase(user, { ubicacionManual = true } = {}) {
+  if (ubicacionManual) await completarPaso1Manual(user)
+  await completarPaso2(user)
+  await completarPaso3(user)
 }
 
 describe('SolicitudModal — datos automáticos de empresas', () => {
@@ -199,7 +221,7 @@ describe('SolicitudModal — datos automáticos de empresas', () => {
     await user.type(screen.getByPlaceholderText('Calle, barrio, instalación...'), 'Cra 8 # 20-10')
     await user.click(screen.getByTestId('guardar-actualizar-empresa'))
     await completarCamposBase(user, { ubicacionManual: false })
-    await user.click(screen.getByRole('button', { name: 'Enviar Solicitud' }))
+    await user.click(screen.getByRole('button', { name: 'Crear solicitud' }))
 
     await waitFor(() => {
       expect(api.post).toHaveBeenCalled()
@@ -364,7 +386,7 @@ describe('SolicitudModal — datos automáticos de empresas', () => {
     expect(screen.queryByPlaceholderText('Ej: Ibagué')).toBeNull()
 
     await completarCamposBase(user, { ubicacionManual: false })
-    await user.click(screen.getByRole('button', { name: 'Enviar Solicitud' }))
+    await user.click(screen.getByRole('button', { name: 'Crear solicitud' }))
 
     await waitFor(() => {
       expect(api.post).toHaveBeenCalled()
@@ -377,5 +399,143 @@ describe('SolicitudModal — datos automáticos de empresas', () => {
     expect(payload.telefono_email).toBe('')
     expect(screen.queryByText('Indica la persona de contacto')).toBeNull()
     expect(screen.queryByText('Indica un teléfono o email')).toBeNull()
+  })
+})
+
+describe('SolicitudModal — formulario en 3 pasos y autocompletado', () => {
+  const empresaClinica = {
+    ...empresaConContacto,
+    id: 31,
+    nombre: 'Clínica Tolima',
+    nit: '890.700.123-4',
+    municipio: 'Ibagué',
+  }
+
+  beforeEach(() => {
+    mockMatchMedia()
+    api.get.mockReset()
+    api.post.mockReset()
+    api.post.mockResolvedValue({ data: { id: 1 } })
+    authState.user = {
+      username: 'jennifer',
+      cargo: 'Secretaria de Recreación',
+      is_admin: true,
+    }
+    api.get.mockResolvedValue({ data: [empresaClinica, empresaConContacto] })
+  })
+
+  it('avanza Paso 1 → Paso 2 → Paso 3 y crea la solicitud', async () => {
+    const user = userEvent.setup()
+    renderModal()
+    expect(screen.getByTestId('paso-1')).toHaveAttribute('aria-current', 'step')
+    await elegirEmpresa(user, 'Hotel Estelar Altamira')
+    await user.click(screen.getByRole('button', { name: 'Siguiente →' }))
+    expect(screen.getByTestId('tipo-actividad').tagName).toBe('SELECT')
+    expect(screen.getByText('Tipo de actividad')).toBeInTheDocument()
+    await user.type(screen.getByPlaceholderText('Ej: 2'), '2')
+    await user.type(screen.getByPlaceholderText('Ej: 50'), '40')
+    await user.selectOptions(document.querySelector('select[name="tipo_publico"]'), 'Adultos')
+    await user.selectOptions(screen.getByTestId('tipo-actividad'), 'Dance Ball Fit')
+    await user.click(screen.getByRole('button', { name: 'Siguiente →' }))
+    expect(screen.getByTestId('resumen-solicitud')).toHaveTextContent('Hotel Estelar Altamira')
+    expect(screen.getByTestId('resumen-solicitud')).toHaveTextContent('Dance Ball Fit')
+    const fecha = document.querySelector('input[name="fecha_evento"]')
+    await user.clear(fecha)
+    await user.type(fecha, '2027-01-20')
+    const horas = screen.getAllByRole('combobox').filter((el) => el.querySelector('option[value="6"]'))
+    await user.selectOptions(horas[0], '6')
+    await user.click(screen.getAllByRole('button', { name: 'PM' })[0])
+    await user.selectOptions(horas[1], '7')
+    await user.click(screen.getAllByRole('button', { name: 'PM' })[1])
+    await user.click(screen.getByRole('button', { name: 'Crear solicitud' }))
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalled()
+    })
+    expect(api.post.mock.calls[0][1].empresa_id).toBe(11)
+  })
+
+  it('no deja avanzar si faltan obligatorios del paso actual', async () => {
+    const user = userEvent.setup()
+    renderModal()
+    await user.click(screen.getByRole('button', { name: 'Siguiente →' }))
+    expect(screen.getByText('Selecciona la empresa solicitante')).toBeInTheDocument()
+    expect(screen.getByTestId('paso-1')).toHaveAttribute('aria-current', 'step')
+    expect(screen.queryByTestId('tipo-actividad')).toBeNull()
+
+    await elegirEmpresa(user, 'Hotel Estelar Altamira')
+    await user.click(screen.getByRole('button', { name: 'Siguiente →' }))
+    await user.click(screen.getByRole('button', { name: 'Siguiente →' }))
+    expect(screen.getByText('La cantidad de recreadores debe ser mayor a 0')).toBeInTheDocument()
+    expect(screen.getByTestId('tipo-actividad')).toBeInTheDocument()
+  })
+
+  it('filtra empresas por nombre con tildes, por NIT y permite teclado y limpiar', async () => {
+    const user = userEvent.setup()
+    renderModal()
+    const input = screen.getByPlaceholderText(/Buscar empresa/)
+
+    await user.click(input)
+    await user.type(input, 'clinica')
+    expect(await screen.findByRole('button', { name: /Clínica Tolima/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Hotel Estelar Altamira/ })).toBeNull()
+    expect(screen.getByText(/NIT 890.700.123-4/)).toBeInTheDocument()
+    expect(screen.getByText(/Ibagué/)).toBeInTheDocument()
+
+    await user.clear(input)
+    await user.type(input, '890700')
+    expect(await screen.findByRole('button', { name: /Clínica Tolima/ })).toBeInTheDocument()
+
+    await user.clear(input)
+    await user.type(input, '890.700-1')
+    expect(await screen.findByRole('button', { name: /Clínica Tolima/ })).toBeInTheDocument()
+
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(await screen.findByTestId('datos-empresa-resumen')).toBeInTheDocument()
+    expect(input).toHaveValue('Clínica Tolima')
+
+    await user.click(screen.getByTestId('empresa-autocomplete-limpiar'))
+    expect(input).toHaveValue('')
+    expect(screen.queryByTestId('datos-empresa-resumen')).toBeNull()
+
+    await user.click(input)
+    await user.click(await screen.findByRole('button', { name: /Hotel Estelar Altamira/ }))
+    expect(await screen.findByTestId('datos-empresa-resumen')).toHaveTextContent('Ibagué')
+  })
+
+  it('en edición los 3 pasos se pueden abrir directo desde el stepper', async () => {
+    const user = userEvent.setup()
+    render(
+      <SolicitudModal
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+        modo="corregir"
+        solicitud={{
+          id: 9,
+          tipo_cliente: 'empresarial',
+          empresa: 'Hotel Estelar Altamira',
+          empresa_id: 11,
+          fecha_evento: '2027-02-10',
+          hora_inicio: '18:00',
+          hora_fin: '19:00',
+          ciudad: 'Ibagué',
+          direccion: 'Cra 5 # 12-40',
+          cantidad_recreadores: 2,
+          cantidad_personas: 40,
+          tipo_publico: 'Adultos',
+          tipo_servicio: 'Dance Ball Fit',
+          contacto: 'María López',
+          telefono_email: '3001234567',
+        }}
+      />,
+    )
+    expect(screen.getByTestId('paso-2')).not.toBeDisabled()
+    expect(screen.getByTestId('paso-3')).not.toBeDisabled()
+    await user.click(screen.getByTestId('paso-2'))
+    expect(screen.getByTestId('tipo-actividad')).toHaveValue('Dance Ball Fit')
+    await user.click(screen.getByTestId('paso-3'))
+    expect(document.querySelector('input[name="fecha_evento"]')).toHaveValue('2027-02-10')
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeInTheDocument()
+    await user.click(screen.getByTestId('paso-1'))
+    expect(screen.getByPlaceholderText(/Buscar empresa/)).toBeInTheDocument()
   })
 })

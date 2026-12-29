@@ -22,6 +22,19 @@ const TIPOS_CLIENTE = [
   { id: 'afiliado', label: 'Afiliado' },
   { id: 'particular', label: 'Particular' },
 ]
+const PASOS = [
+  { id: 1, label: 'Cliente y sede' },
+  { id: 2, label: 'Actividad' },
+  { id: 3, label: 'Fecha y horario' },
+]
+const CAMPOS_PASO_1 = [
+  'cedula_cliente', 'nombre_cliente', 'empresa', 'ciudad', 'direccion',
+  'contacto', 'telefono_email', 'telefono_email_2', 'sede',
+]
+const CAMPOS_PASO_2 = [
+  'cantidad_recreadores', 'cantidad_personas', 'tipo_publico', 'tipo_servicio', 'observaciones',
+]
+const CAMPOS_PASO_3 = ['fechas', 'fecha_evento', 'hora_inicio', 'hora_fin']
 
 const initialForm = {
   tipo_cliente: 'empresarial',
@@ -143,6 +156,7 @@ function fusionarCatalogoSedes(empresa, data) {
   return {
     ...empresa,
     nombre: empresa?.nombre || data?.nombre,
+    nit: empresa?.nit || data?.nit,
     sucursales: data?.sucursales || empresa?.sucursales || [],
     tiene_contacto: Boolean(data?.tiene_contacto ?? empresa?.tiene_contacto),
     tiene_ubicacion: Boolean(data?.tiene_ubicacion ?? empresa?.tiene_ubicacion),
@@ -153,11 +167,87 @@ function fusionarCatalogoSedes(empresa, data) {
   }
 }
 
+function primerPasoConError(errs) {
+  if (CAMPOS_PASO_1.some((campo) => errs[campo])) return 1
+  if (CAMPOS_PASO_2.some((campo) => errs[campo])) return 2
+  if (CAMPOS_PASO_3.some((campo) => errs[campo])) return 3
+  return 1
+}
+
+function StepperSolicitud({ paso, pasoMax, esEdicion, onIr }) {
+  return (
+    <nav
+      className="mt-3 w-full min-w-0"
+      aria-label="Pasos de la solicitud"
+      data-testid="stepper-solicitud"
+    >
+      <ol className="flex w-full min-w-0 items-start justify-between gap-0">
+        {PASOS.map((item, index) => {
+          const completado = item.id < paso
+          const activo = item.id === paso
+          const clicable = esEdicion || item.id <= pasoMax
+          const lineaActiva = item.id <= paso
+          return (
+            <li key={item.id} className="flex min-w-0 flex-1 items-start">
+              <button
+                type="button"
+                data-testid={`paso-${item.id}`}
+                disabled={!clicable}
+                aria-current={activo ? 'step' : undefined}
+                onClick={() => clicable && onIr(item.id)}
+                className={`flex w-full min-w-0 flex-col items-center gap-1 px-0.5 ${
+                  clicable ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
+                }`}
+              >
+                <span className="flex w-full items-center">
+                  {index > 0 && (
+                    <span
+                      className={`h-0.5 flex-1 ${lineaActiva || item.id <= paso ? 'bg-[#16A34A]' : 'bg-white/25'}`}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold sm:h-8 sm:w-8 ${
+                      completado && !activo
+                        ? 'bg-[#16A34A] text-white'
+                        : activo
+                          ? 'bg-transparent text-white ring-2 ring-[#16A34A] ring-offset-2 ring-offset-ink-900'
+                          : 'bg-white/10 text-ink-200 ring-1 ring-white/30'
+                    }`}
+                  >
+                    {completado && !activo ? '✓' : item.id}
+                  </span>
+                  {index < PASOS.length - 1 && (
+                    <span
+                      className={`h-0.5 flex-1 ${item.id < paso || esEdicion ? 'bg-[#16A34A]' : 'bg-white/25'}`}
+                      aria-hidden="true"
+                    />
+                  )}
+                </span>
+                <span
+                  className={`w-full px-0.5 text-center text-[10px] font-semibold leading-tight sm:text-xs ${
+                    activo ? 'text-white' : 'text-ink-300'
+                  }`}
+                >
+                  {item.label}
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    </nav>
+  )
+}
+
 export default function SolicitudModal({ onClose, onSuccess, solicitud = null, modo = 'crear' }) {
   const { user } = useAuth()
   const detalleEmpresas = puedeVerDetalleEmpresas(user)
   const puedeElegirTipoCliente = modo === 'crear' && usuarioPuedeElegirTipoCliente(user)
   const solicitanteArea = esSolicitanteArea(user)
+  const esEdicion = modo !== 'crear'
+  const [paso, setPaso] = useState(1)
+  const [pasoMax, setPasoMax] = useState(esEdicion ? 3 : 1)
   const [eventoInterno, setEventoInterno] = useState(false)
   const [form, setForm] = useState(() => solicitud ? {
     tipo_cliente: solicitud.tipo_cliente || 'empresarial',
@@ -436,12 +526,18 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     if (!form.cantidad_personas || Number(form.cantidad_personas) <= 0)
       e.cantidad_personas = 'La cantidad de personas debe ser mayor a 0'
     if (!form.tipo_publico) e.tipo_publico = 'Selecciona el tipo de público'
-    if (!form.tipo_servicio) e.tipo_servicio = 'Selecciona el tipo de servicio'
+    if (!form.tipo_servicio) e.tipo_servicio = 'Selecciona el tipo de actividad'
     if (!ocultarInputsContacto) {
       if (!form.contacto.trim()) e.contacto = 'Indica la persona de contacto'
       if (!form.telefono_email.trim()) e.telefono_email = 'Indica un teléfono o email'
     }
     return e
+  }
+
+  const validatePaso = (numero) => {
+    const todos = validate()
+    const campos = numero === 1 ? CAMPOS_PASO_1 : numero === 2 ? CAMPOS_PASO_2 : CAMPOS_PASO_3
+    return Object.fromEntries(Object.entries(todos).filter(([campo]) => campos.includes(campo)))
   }
 
   const handleChange = (e) => {
@@ -450,11 +546,42 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }))
   }
 
+  const irAPaso = (destino) => {
+    if (destino === paso) return
+    if (!esEdicion && destino > pasoMax) return
+    if (!esEdicion && destino > paso) {
+      const errs = validatePaso(paso)
+      if (Object.keys(errs).length > 0) {
+        setErrors((prev) => ({ ...prev, ...errs }))
+        notify.error('Revisa los campos marcados antes de continuar')
+        return
+      }
+    }
+    setPaso(destino)
+  }
+
+  const avanzar = () => {
+    const errs = validatePaso(paso)
+    if (Object.keys(errs).length > 0) {
+      setErrors((prev) => ({ ...prev, ...errs }))
+      notify.error('Revisa los campos marcados antes de continuar')
+      return
+    }
+    const siguiente = Math.min(3, paso + 1)
+    setPasoMax((max) => Math.max(max, siguiente))
+    setPaso(siguiente)
+  }
+
   const handleSubmit = async (e) => {
-    e.preventDefault()
+    e?.preventDefault?.()
+    if (paso < 3) {
+      avanzar()
+      return
+    }
     const errs = validate()
     if (Object.keys(errs).length > 0) {
       setErrors(errs)
+      setPaso(primerPasoConError(errs))
       notify.error('Revisa los campos marcados antes de enviar')
       return
     }
@@ -515,6 +642,25 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     ? new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
     : undefined
 
+  const clienteResumen = esPersona
+    ? (form.nombre_cliente || 'Cliente')
+    : [form.empresa, form.sucursal_id ? (datosSedeActual?.etiqueta || 'Sucursal') : (empresaSel?.nombre ? 'Sede principal' : '')]
+      .filter(Boolean)
+      .join(' · ')
+  const fechasResumen = modoFechas === 'varias' && !esPersona
+    ? `${fechasMasivas.length} fechas`
+    : (form.fecha_evento || 'Sin fecha')
+  const horarioResumen = form.hora_inicio && form.hora_fin
+    ? `${form.hora_inicio}–${form.hora_fin}`
+    : ''
+  const etiquetaEnvio = loading
+    ? null
+    : esEdicion
+      ? 'Guardar cambios'
+      : modoFechas === 'varias' && !esPersona
+        ? `Crear ${fechasMasivas.length} solicitudes`
+        : 'Crear solicitud'
+
   return (
     <ModalOverlay
       onClose={onClose}
@@ -524,31 +670,35 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     >
       {({ requestClose }) => (
       <div className={`modal-panel bg-white rounded-md border border-ink-200 w-full ${modo === 'crear' && modoFechas === 'varias' && !esPersona ? 'max-w-4xl' : 'max-w-3xl'} max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden`}>
-        {/* Header */}
-        <div className="bg-ink-900 border-b-2 border-[#16A34A] rounded-t-md px-5 py-4 flex items-center justify-between shrink-0">
-          <div>
-            <h2 className="text-white font-bold text-base sm:text-lg">
-              {modo === 'corregir' ? 'Corregir y reenviar' : modo === 'solucionar' ? 'Solucionar y reenviar' : 'Solicitar Servicio de Recreación'}
-            </h2>
-            <p className="text-ink-300 text-xs sm:text-sm">
-              {modo === 'corregir'
-                ? `Motivo: ${solicitud?.motivo_devolucion || solicitud?.motivo_congelacion || 'Ajusta los datos y reenvía'}`
-                : modo === 'solucionar'
-                  ? `Motivo de Recreación: ${solicitud?.motivo_devolucion || 'Ajusta y reenvía a Recreación'}`
-                  : 'Complete todos los campos requeridos'}
-            </p>
+        <div className="bg-ink-900 border-b-2 border-[#16A34A] rounded-t-md px-4 py-3 sm:px-5 sm:py-4 shrink-0">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-white font-bold text-base sm:text-lg">
+                {modo === 'corregir' ? 'Corregir y reenviar' : modo === 'solucionar' ? 'Solucionar y reenviar' : 'Solicitar Servicio de Recreación'}
+              </h2>
+              <p className="text-ink-300 text-xs sm:text-sm">
+                {modo === 'corregir'
+                  ? `Motivo: ${solicitud?.motivo_devolucion || solicitud?.motivo_congelacion || 'Ajusta los datos y reenvía'}`
+                  : modo === 'solucionar'
+                    ? `Motivo de Recreación: ${solicitud?.motivo_devolucion || 'Ajusta y reenvía a Recreación'}`
+                    : `Paso ${paso} de 3 · ${PASOS[paso - 1].label}`}
+              </p>
+            </div>
+            <button onClick={requestClose} className="text-ink-300 hover:text-white p-2 sm:p-1 -m-1 rounded-md hover:bg-white/10 transition-colors shrink-0">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
           </div>
-          <button onClick={requestClose} className="text-ink-300 hover:text-white p-2 sm:p-1 -m-1 rounded-md hover:bg-white/10 transition-colors">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
+          <StepperSolicitud paso={paso} pasoMax={pasoMax} esEdicion={esEdicion} onIr={irAPaso} />
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="modal-panel-body overflow-y-auto overflow-x-hidden overscroll-contain flex-1 min-h-0 min-w-0 max-w-full p-5" noValidate>
+        <form onSubmit={handleSubmit} className="flex min-h-0 min-w-0 max-w-full flex-1 flex-col overflow-hidden" noValidate>
+          <div className="modal-panel-body overflow-y-auto overflow-x-hidden overscroll-contain flex-1 min-h-0 min-w-0 max-w-full p-4 sm:p-5">
           <div className="grid min-w-0 max-w-full grid-cols-1 sm:grid-cols-2 gap-4">
 
+            {paso === 1 && (
+              <>
             {puedeElegirTipoCliente && (
               <div className="sm:col-span-2">
                 <p className="field-label">Tipo de solicitante</p>
@@ -714,81 +864,6 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               </div>
             )}
 
-            {modo === 'crear' && !solicitanteArea && !esPersona && (
-              <div className="sm:col-span-2">
-                <p className="field-label">Fechas del evento</p>
-                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Cantidad de fechas" data-testid="toggle-modo-fechas">
-                  {[
-                    { id: 'una', label: 'Una fecha' },
-                    { id: 'varias', label: 'Varias fechas' },
-                  ].map((opcion) => {
-                    const activo = modoFechas === opcion.id
-                    return (
-                      <button
-                        key={opcion.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={activo}
-                        data-testid={`modo-fechas-${opcion.id}`}
-                        onClick={() => setModoFechas(opcion.id)}
-                        className={`rounded-full px-3 py-1.5 text-xs sm:text-sm font-semibold border ${
-                          activo
-                            ? 'bg-[#1A6B3A] text-white border-[#1A6B3A]'
-                            : 'bg-white text-ink-700 border-ink-200 hover:border-[#1A6B3A] hover:text-[#1A6B3A]'
-                        }`}
-                      >
-                        {opcion.label}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-
-            {modo === 'crear' && modoFechas === 'varias' && !esPersona ? (
-              <>
-                <SolicitudMasivaPanel
-                  horaInicio={form.hora_inicio}
-                  horaFin={form.hora_fin}
-                  fechas={fechasMasivas}
-                  onChangeFechas={setFechasMasivas}
-                  patron={patronRecurrencia}
-                  onChangePatron={setPatronRecurrencia}
-                />
-                {errors.fechas && <p className="sm:col-span-2 text-red-700 text-xs">{errors.fechas}</p>}
-              </>
-            ) : (
-            <Field label="Fecha del evento" required error={errors.fecha_evento}>
-              <input type="date" name="fecha_evento" value={form.fecha_evento} onChange={handleChange}
-                min={today}
-                className={inputCls('fecha_evento')} />
-            </Field>
-            )}
-
-            {/* Hora inicio */}
-            <Field label="Hora de inicio" required error={errors.hora_inicio}>
-              <TimePicker
-                value={form.hora_inicio}
-                hasError={!!errors.hora_inicio}
-                onChange={v => {
-                  setForm(prev => ({ ...prev, hora_inicio: v }))
-                  if (errors.hora_inicio) setErrors(prev => ({ ...prev, hora_inicio: undefined }))
-                }}
-              />
-            </Field>
-
-            {/* Hora fin */}
-            <Field label="Hora de finalización" required error={errors.hora_fin}>
-              <TimePicker
-                value={form.hora_fin}
-                hasError={!!errors.hora_fin}
-                onChange={v => {
-                  setForm(prev => ({ ...prev, hora_fin: v }))
-                  if (errors.hora_fin) setErrors(prev => ({ ...prev, hora_fin: undefined }))
-                }}
-              />
-            </Field>
-
             {mostrarTarjetaResumen && (
               <div
                 className="sm:col-span-2 rounded-md border border-[#D1D5DB] bg-[#F8FAFC] px-4 py-3 dark:border-slate-500 dark:bg-slate-800"
@@ -916,34 +991,6 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               </div>
             )}
 
-            {/* Cantidad recreadores */}
-            <Field label="Cantidad de recreadores" required error={errors.cantidad_recreadores}>
-              <input type="number" name="cantidad_recreadores" value={form.cantidad_recreadores}
-                onChange={handleChange} min="1" placeholder="Ej: 2" className={inputCls('cantidad_recreadores')} />
-            </Field>
-
-            {/* Cantidad personas */}
-            <Field label="Cantidad de personas" required error={errors.cantidad_personas}>
-              <input type="number" name="cantidad_personas" value={form.cantidad_personas}
-                onChange={handleChange} min="1" placeholder="Ej: 50" className={inputCls('cantidad_personas')} />
-            </Field>
-
-            {/* Tipo público */}
-            <Field label="Tipo de público" required error={errors.tipo_publico}>
-              <select name="tipo_publico" value={form.tipo_publico} onChange={handleChange} className={inputCls('tipo_publico')}>
-                <option value="">Seleccionar...</option>
-                {TIPOS_PUBLICO.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </Field>
-
-            {/* Tipo servicio */}
-            <Field label="Tipo de servicio" required error={errors.tipo_servicio}>
-              <select name="tipo_servicio" value={form.tipo_servicio} onChange={handleChange} className={inputCls('tipo_servicio')}>
-                <option value="">Seleccionar...</option>
-                {opcionesTipoServicio(form.tipo_servicio).map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </Field>
-
             {!ocultarInputsContacto && (
               <>
                 <Field label="Persona de contacto" required error={errors.contacto}>
@@ -960,8 +1007,41 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                 </Field>
               </>
             )}
+              </>
+            )}
 
-            {/* Observaciones */}
+            {paso === 2 && (
+              <>
+            <Field label="Cantidad de recreadores" required error={errors.cantidad_recreadores}>
+              <input type="number" name="cantidad_recreadores" value={form.cantidad_recreadores}
+                onChange={handleChange} min="1" placeholder="Ej: 2" className={inputCls('cantidad_recreadores')} />
+            </Field>
+
+            <Field label="Cantidad de personas" required error={errors.cantidad_personas}>
+              <input type="number" name="cantidad_personas" value={form.cantidad_personas}
+                onChange={handleChange} min="1" placeholder="Ej: 50" className={inputCls('cantidad_personas')} />
+            </Field>
+
+            <Field label="Tipo de público" required error={errors.tipo_publico}>
+              <select name="tipo_publico" value={form.tipo_publico} onChange={handleChange} className={inputCls('tipo_publico')}>
+                <option value="">Seleccionar...</option>
+                {TIPOS_PUBLICO.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </Field>
+
+            <Field label="Tipo de actividad" required error={errors.tipo_servicio}>
+              <select
+                name="tipo_servicio"
+                data-testid="tipo-actividad"
+                value={form.tipo_servicio}
+                onChange={handleChange}
+                className={inputCls('tipo_servicio')}
+              >
+                <option value="">Seleccionar...</option>
+                {opcionesTipoServicio(form.tipo_servicio).map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </Field>
+
             <div className="sm:col-span-2">
               <Field label="Observaciones" error={errors.observaciones}>
                 <textarea name="observaciones" value={form.observaciones} onChange={handleChange}
@@ -969,27 +1049,150 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                   className="field-input resize-none" />
               </Field>
             </div>
+
+            {modo === 'solucionar' && (
+              <div className="sm:col-span-2">
+                <Field label="Nota para Recreación">
+                  <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2}
+                    placeholder="Qué se ajustó" className="field-input resize-none" />
+                </Field>
+              </div>
+            )}
+              </>
+            )}
+
+            {paso === 3 && (
+              <>
+            {modo === 'crear' && !solicitanteArea && !esPersona && (
+              <div className="sm:col-span-2">
+                <p className="field-label">Fechas del evento</p>
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Cantidad de fechas" data-testid="toggle-modo-fechas">
+                  {[
+                    { id: 'una', label: 'Una fecha' },
+                    { id: 'varias', label: 'Varias fechas' },
+                  ].map((opcion) => {
+                    const activo = modoFechas === opcion.id
+                    return (
+                      <button
+                        key={opcion.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={activo}
+                        data-testid={`modo-fechas-${opcion.id}`}
+                        onClick={() => setModoFechas(opcion.id)}
+                        className={`rounded-full px-3 py-1.5 text-xs sm:text-sm font-semibold border ${
+                          activo
+                            ? 'bg-[#1A6B3A] text-white border-[#1A6B3A]'
+                            : 'bg-white text-ink-700 border-ink-200 hover:border-[#1A6B3A] hover:text-[#1A6B3A]'
+                        }`}
+                      >
+                        {opcion.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {modo === 'crear' && modoFechas === 'varias' && !esPersona ? (
+              <>
+                <SolicitudMasivaPanel
+                  horaInicio={form.hora_inicio}
+                  horaFin={form.hora_fin}
+                  fechas={fechasMasivas}
+                  onChangeFechas={setFechasMasivas}
+                  patron={patronRecurrencia}
+                  onChangePatron={setPatronRecurrencia}
+                />
+                {errors.fechas && <p className="sm:col-span-2 text-red-700 text-xs">{errors.fechas}</p>}
+              </>
+            ) : (
+            <Field label="Fecha del evento" required error={errors.fecha_evento}>
+              <input type="date" name="fecha_evento" value={form.fecha_evento} onChange={handleChange}
+                min={today}
+                className={inputCls('fecha_evento')} />
+            </Field>
+            )}
+
+            <Field label="Hora de inicio" required error={errors.hora_inicio}>
+              <TimePicker
+                value={form.hora_inicio}
+                hasError={!!errors.hora_inicio}
+                onChange={v => {
+                  setForm(prev => ({ ...prev, hora_inicio: v }))
+                  if (errors.hora_inicio) setErrors(prev => ({ ...prev, hora_inicio: undefined }))
+                }}
+              />
+            </Field>
+
+            <Field label="Hora de finalización" required error={errors.hora_fin}>
+              <TimePicker
+                value={form.hora_fin}
+                hasError={!!errors.hora_fin}
+                onChange={v => {
+                  setForm(prev => ({ ...prev, hora_fin: v }))
+                  if (errors.hora_fin) setErrors(prev => ({ ...prev, hora_fin: undefined }))
+                }}
+              />
+            </Field>
+              </>
+            )}
+          </div>
           </div>
 
-          {modo === 'solucionar' && (
-            <div className="pt-4">
-              <Field label="Nota para Recreación">
-                <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2}
-                  placeholder="Qué se ajustó" className="field-input resize-none" />
-              </Field>
+          {paso === 3 && (
+            <div
+              className="mx-4 mb-0 mt-0 shrink-0 rounded-md border border-[#D1D5DB] border-l-4 border-l-[#16A34A] bg-[#F8FAFC] px-3 py-2 text-xs sm:mx-5 sm:text-sm dark:border-slate-500 dark:border-l-[#22C55E] dark:bg-slate-800"
+              data-testid="resumen-solicitud"
+            >
+              <p className="font-semibold text-[#111827] dark:text-slate-50">
+                {clienteResumen || 'Cliente pendiente'}
+                {' · '}
+                {form.tipo_servicio || 'Actividad pendiente'}
+                {' · '}
+                {fechasResumen}
+                {horarioResumen ? ` · ${horarioResumen}` : ''}
+              </p>
+              {actualizarDatosEmpresa && mostrarPreguntaGuardarEmpresa && (
+                <p className="mt-0.5 text-[11px] text-[#166534] dark:text-emerald-300">
+                  También se actualizará la sede de {nombreSedeActualizar}.
+                </p>
+              )}
             </div>
           )}
 
-          {/* Actions */}
-          <div className="flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex shrink-0 flex-row items-center justify-between gap-2 border-t border-ink-200 bg-white px-4 py-3 sm:px-5 dark:border-slate-600 dark:bg-slate-900">
             <button type="button" onClick={requestClose} disabled={loading} className={BTN_CANCEL}>
               Cancelar
             </button>
-            <button type="submit" disabled={loading} className="btn-primary">
-              {loading ? (
-                <><ComfenalcoLoader size="sm" tone="onPrimary" />Enviando...</>
-              ) : modo === 'corregir' ? 'Reenviar al Gestor' : modo === 'solucionar' ? 'Reenviar a Recreación' : modoFechas === 'varias' && !esPersona ? `Enviar solicitud masiva (${fechasMasivas.length} fechas)` : 'Enviar Solicitud'}
-            </button>
+            <div className="flex items-center gap-2">
+              {paso > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setPaso((actual) => Math.max(1, actual - 1))}
+                  disabled={loading}
+                  className="btn-secondary"
+                >
+                  ← Atrás
+                </button>
+              )}
+              {paso < 3 ? (
+                <button type="button" onClick={avanzar} disabled={loading} className="btn-primary">
+                  Siguiente →
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handleSubmit({ preventDefault() {} })}
+                  className="inline-flex items-center justify-center gap-2 rounded-md border border-[#16A34A] bg-[#16A34A] px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-white hover:border-[#15803D] hover:bg-[#15803D] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {loading ? (
+                    <><ComfenalcoLoader size="sm" tone="onPrimary" />Enviando...</>
+                  ) : etiquetaEnvio}
+                </button>
+              )}
+            </div>
           </div>
         </form>
       </div>

@@ -39,15 +39,15 @@ describe('SolicitudModal — Cancelar', () => {
     expect(cancelar.className).not.toContain('bg-white')
     expect(cancelar.className).toBe(BTN_CANCEL)
 
-    const enviar = screen.getByRole('button', { name: 'Enviar Solicitud' })
-    expect(enviar.className).toContain('btn-primary')
+    const siguiente = screen.getByRole('button', { name: 'Siguiente →' })
+    expect(siguiente.className).toContain('btn-primary')
   })
 
   it('abre el diálogo de descarte con Sí, cancelar en rojo y Seguir editando en verde', async () => {
     const user = userEvent.setup()
     render(<SolicitudModal onClose={vi.fn()} onSuccess={vi.fn()} />)
 
-    await user.type(screen.getByPlaceholderText('Información adicional relevante para el evento...'), 'Cambio sin guardar')
+    await user.type(screen.getByPlaceholderText('Ej: Ibagué'), 'Ibagué')
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
 
     expect(screen.getByText('Tienes cambios sin guardar. Si sales ahora se perderán.')).toBeTruthy()

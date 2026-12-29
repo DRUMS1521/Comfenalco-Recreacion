@@ -1,5 +1,6 @@
+import unicodedata
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, selectinload
 from typing import List, Optional
 from app.core.database import get_db
@@ -46,6 +47,24 @@ router = APIRouter(prefix="/empresas", tags=["empresas"])
 
 def _nit_digitos(valor: str) -> str:
     return "".join(ch for ch in (valor or "") if ch.isdigit())
+
+
+def _sin_tildes(valor: str) -> str:
+    nfkd = unicodedata.normalize("NFD", valor or "")
+    return "".join(ch for ch in nfkd if unicodedata.category(ch) != "Mn").lower()
+
+
+def _empresa_coincide_busqueda(empresa: Empresa, termino: str) -> bool:
+    q = _sin_tildes((termino or "").strip())
+    if not q:
+        return True
+    if q in _sin_tildes(empresa.nombre or ""):
+        return True
+    nit = empresa.nit or ""
+    if q in _sin_tildes(nit):
+        return True
+    digitos = _nit_digitos(termino)
+    return bool(digitos and digitos in _nit_digitos(nit))
 
 
 def _puede_gestionar(user: User) -> bool:
@@ -110,15 +129,12 @@ def require_gestion_empresas(current_user: User = Depends(get_current_user)) -> 
 def _filtrar_empresas(db: Session, q: Optional[str]):
     query = db.query(Empresa)
     termino = (q or "").strip()
-    if termino:
-        like = f"%{termino}%"
-        filtros = [Empresa.nombre.ilike(like), Empresa.nit.ilike(like)]
-        digitos = _nit_digitos(termino)
-        if digitos:
-            nit_plano = func.replace(func.replace(func.replace(Empresa.nit, ".", ""), "-", ""), " ", "")
-            filtros.append(nit_plano.contains(digitos))
-        query = query.filter(or_(*filtros))
-    return query.order_by(Empresa.nombre.asc())
+    if not termino:
+        return query.order_by(Empresa.nombre.asc())
+    ids = [emp.id for emp in query.all() if _empresa_coincide_busqueda(emp, termino)]
+    if not ids:
+        return db.query(Empresa).filter(Empresa.id == -1).order_by(Empresa.nombre.asc())
+    return db.query(Empresa).filter(Empresa.id.in_(ids)).order_by(Empresa.nombre.asc())
 
 
 def _empresa_or_404(db: Session, empresa_id: int) -> Empresa:
@@ -160,6 +176,7 @@ def catalogo_empresas(
         EmpresaCatalogoItem(
             id=emp.id,
             nombre=emp.nombre,
+            nit=emp.nit,
             tiene_contacto=tiene_contacto_registrado(emp.persona_contacto, emp.celular),
             municipio=emp.municipio,
             direccion=emp.direccion,
@@ -196,6 +213,7 @@ def catalogo_sedes_empresa(
     return EmpresaSedesCatalogo(
         id=empresa.id,
         nombre=empresa.nombre,
+        nit=empresa.nit,
         tiene_contacto=tiene_contacto_registrado(empresa.persona_contacto, empresa.celular),
         municipio=empresa.municipio,
         direccion=empresa.direccion,
