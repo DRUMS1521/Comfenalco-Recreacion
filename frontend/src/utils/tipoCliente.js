@@ -1,10 +1,23 @@
 import { nombreEmpresaSinNit } from './empresa.js'
 
 export const CARGO_SECRETARIA = 'Secretaria de Recreación'
+export const CARGO_SECRETARIO = 'Secretario de Recreación'
+
+function cargoNormalizado(user) {
+  return String(user?.cargo || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+}
 
 export function esSecretariaRecreacion(user) {
-  const cargo = String(user?.cargo || '').trim()
-  return cargo === CARGO_SECRETARIA || cargo === 'Secretaría de Recreación'
+  const cargo = cargoNormalizado(user)
+  return cargo === 'secretaria de recreacion' || cargo === 'secretario de recreacion'
+}
+
+export function puedeElegirTipoCliente(user) {
+  return Boolean(user?.is_admin || user?.is_super_admin)
 }
 
 export function esSolicitantePersona(solOrTipo) {

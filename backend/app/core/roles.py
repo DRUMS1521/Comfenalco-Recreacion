@@ -4,12 +4,14 @@ Los cargos existentes se conservan. Gestor Comercial históricamente compartía
 `is_promotor=True` con Promotor Comercial; ahora se distingue con `is_gestor`
 y el cargo, sin romper cotizaciones ni el resto de Recreación.
 """
+import unicodedata
 from typing import Optional
 
 from app.models.user import User
 
 CARGO_JEFE_RECREACION = "Jefe de Recreación"
 CARGO_SECRETARIA = "Secretaria de Recreación"
+CARGO_SECRETARIO = "Secretario de Recreación"
 CARGO_RECREADOR = "Recreador"
 CARGO_PROMOTOR = "Promotor Comercial"
 CARGO_GESTOR = "Gestor Comercial"
@@ -140,12 +142,32 @@ def puede_gestionar_enlaces_publicos(user: Optional[User]) -> bool:
     return puede_ver_historial_solicitudes(user)
 
 
+def _cargo_normalizado(user: Optional[User]) -> str:
+    """Cargo en minúsculas y sin tildes, para comparar variantes de escritura."""
+    texto = _cargo_limpio(user).lower()
+    descompuesto = unicodedata.normalize("NFD", texto)
+    return "".join(ch for ch in descompuesto if unicodedata.category(ch) != "Mn")
+
+
 def es_secretaria_recreacion(user: Optional[User]) -> bool:
-    """Solo el cargo exacto Secretaria de Recreación (alias con tilde incluido)."""
+    """Secretaria o Secretario de Recreación, con o sin tilde."""
     if not user:
         return False
-    cargo = (user.cargo or "").strip()
-    return cargo in {CARGO_SECRETARIA, "Secretaría de Recreación"}
+    return _cargo_normalizado(user) in {
+        "secretaria de recreacion",
+        "secretario de recreacion",
+    }
+
+
+def puede_elegir_tipo_cliente(user: Optional[User]) -> bool:
+    """Equipo administrador de Recreación puede radicar empresarial, afiliado o particular.
+
+    Cubre Secretaria/Secretario de Recreación, Jefe de Recreación y Super Admin,
+    que en este sistema operan con `is_admin` o `is_super_admin`.
+    """
+    if not user:
+        return False
+    return bool(user.is_admin or user.is_super_admin)
 
 
 def es_recreador(user: Optional[User]) -> bool:

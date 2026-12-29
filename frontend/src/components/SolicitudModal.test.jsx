@@ -232,6 +232,57 @@ describe('SolicitudModal — datos automáticos de empresas', () => {
     expect(screen.queryByRole('button', { name: 'Cambiar para este evento' })).toBeNull()
   })
 
+  it('Jefe de Recreación y Super Admin ven el selector de tipo de solicitante', async () => {
+    api.get.mockResolvedValue({ data: [] })
+    authState.user = {
+      username: 'adriana.barbosa',
+      cargo: 'Jefe de Recreación',
+      is_admin: true,
+      is_super_admin: true,
+    }
+    const { unmount } = renderModal()
+    expect(screen.getByTestId('selector-tipo-cliente')).toBeInTheDocument()
+    expect(screen.getByTestId('tipo-cliente-empresarial')).toBeInTheDocument()
+    expect(screen.getByTestId('tipo-cliente-afiliado')).toBeInTheDocument()
+    expect(screen.getByTestId('tipo-cliente-particular')).toBeInTheDocument()
+    unmount()
+
+    authState.user = {
+      username: 'drums',
+      cargo: 'Super Admin',
+      is_admin: true,
+      is_super_admin: true,
+    }
+    renderModal()
+    expect(screen.getByTestId('selector-tipo-cliente')).toBeInTheDocument()
+  })
+
+  it('Secretario de Recreación ve el selector y puede elegir Afiliado', async () => {
+    const user = userEvent.setup()
+    api.get.mockResolvedValue({ data: [] })
+    authState.user = {
+      username: 'secretario',
+      cargo: 'Secretario de Recreación',
+      is_admin: true,
+    }
+    renderModal()
+    expect(screen.getByTestId('selector-tipo-cliente')).toBeInTheDocument()
+    await user.click(screen.getByTestId('tipo-cliente-afiliado'))
+    expect(screen.getByPlaceholderText('Número de cédula')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Nombre y apellidos')).toBeInTheDocument()
+  })
+
+  it('el Promotor no ve el selector de tipo de solicitante', () => {
+    api.get.mockResolvedValue({ data: [] })
+    authState.user = {
+      username: 'promotor1',
+      cargo: 'Promotor Comercial',
+      is_promotor: true,
+    }
+    renderModal()
+    expect(screen.queryByTestId('selector-tipo-cliente')).toBeNull()
+  })
+
   it('Particular muestra siempre cédula, ciudad, dirección, contacto y teléfono', async () => {
     const user = userEvent.setup()
     api.get.mockResolvedValue({ data: [] })

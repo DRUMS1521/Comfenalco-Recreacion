@@ -320,12 +320,12 @@ def create_solicitud(
 
     creador = db.query(User).filter(User.id == user_id).first()
 
-    from app.core.roles import es_secretaria_recreacion
+    from app.core.roles import puede_elegir_tipo_cliente
     from app.schemas.solicitud import TIPOS_CLIENTE_PERSONA
     tipo_cliente = (data.tipo_cliente or "empresarial").strip().lower()
-    if tipo_cliente in TIPOS_CLIENTE_PERSONA and not es_secretaria_recreacion(creador):
+    if tipo_cliente in TIPOS_CLIENTE_PERSONA and not puede_elegir_tipo_cliente(creador):
         raise PermissionError(
-            "Solo la Secretaria de Recreación puede radicar solicitudes de afiliado o particular"
+            "Solo el equipo administrador de Recreación puede radicar solicitudes de afiliado o particular"
         )
 
     clave_header = (idempotency_key or "").strip() or None

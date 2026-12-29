@@ -38,6 +38,18 @@ CARGO_ROLES = {
         **ROLES_VACIOS,
         "is_admin": True,
     },
+    "Secretaría de Recreación": {
+        **ROLES_VACIOS,
+        "is_admin": True,
+    },
+    "Secretario de Recreación": {
+        **ROLES_VACIOS,
+        "is_admin": True,
+    },
+    "Secretário de Recreación": {
+        **ROLES_VACIOS,
+        "is_admin": True,
+    },
     "Recreador": {
         **ROLES_VACIOS,
         "is_recreador": True,

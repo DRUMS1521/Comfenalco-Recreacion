@@ -10,7 +10,7 @@ import { BTN_CANCEL } from './ui/btnCancel'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
 import useAuth from '../hooks/useAuth'
 import { puedeVerDetalleEmpresas } from '../utils/empresa'
-import { esSecretariaRecreacion } from '../utils/tipoCliente'
+import { puedeElegirTipoCliente as usuarioPuedeElegirTipoCliente } from '../utils/tipoCliente'
 import { esSolicitanteArea } from '../utils/roles'
 import { opcionesTipoServicio } from '../comercial/constants'
 import SolicitudMasivaPanel from './SolicitudMasivaPanel'
@@ -156,7 +156,7 @@ function fusionarCatalogoSedes(empresa, data) {
 export default function SolicitudModal({ onClose, onSuccess, solicitud = null, modo = 'crear' }) {
   const { user } = useAuth()
   const detalleEmpresas = puedeVerDetalleEmpresas(user)
-  const puedeElegirTipoCliente = modo === 'crear' && esSecretariaRecreacion(user)
+  const puedeElegirTipoCliente = modo === 'crear' && usuarioPuedeElegirTipoCliente(user)
   const solicitanteArea = esSolicitanteArea(user)
   const [eventoInterno, setEventoInterno] = useState(false)
   const [form, setForm] = useState(() => solicitud ? {
@@ -398,8 +398,11 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     if (tipo !== 'empresarial') {
       setEmpresaSel(null)
       setEditarDatosManual(false)
+      setModoFechas('una')
+      setFechasMasivas([])
+      setPatronRecurrencia('')
     }
-    setErrors((prev) => ({ ...prev, empresa: undefined, cedula_cliente: undefined, nombre_cliente: undefined }))
+    setErrors((prev) => ({ ...prev, empresa: undefined, cedula_cliente: undefined, nombre_cliente: undefined, fechas: undefined }))
   }
 
   const validate = () => {
@@ -412,7 +415,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
         ? 'Indica la empresa o el nombre del evento interno'
         : 'Selecciona la empresa solicitante'
     }
-    if (modo === 'crear' && modoFechas === 'varias') {
+    if (modo === 'crear' && modoFechas === 'varias' && !esPersona) {
       if (fechasMasivas.length < MIN_FECHAS_LOTE) e.fechas = 'Selecciona al menos 2 fechas'
     } else if (!form.fecha_evento) e.fecha_evento = 'Indica la fecha del evento'
     else if (modo === 'crear') {
@@ -473,7 +476,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
       } else if (modo === 'solucionar' && solicitud) {
         await api.post(`/comercial/solicitudes/${solicitud.id}/solucionar`, { ...payload, nota })
         notify.success('Solicitud solucionada y reenviada a Recreación')
-      } else if (modoFechas === 'varias') {
+      } else if (modoFechas === 'varias' && !esPersona) {
         await api.post('/solicitudes/masiva', {
           ...payload,
           fecha_evento: fechasMasivas[0]?.fecha,
@@ -510,7 +513,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
       className="items-center p-4 sm:p-6"
     >
       {({ requestClose }) => (
-      <div className={`modal-panel bg-white rounded-md border border-ink-200 w-full ${modo === 'crear' && modoFechas === 'varias' ? 'max-w-4xl' : 'max-w-3xl'} max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden`}>
+      <div className={`modal-panel bg-white rounded-md border border-ink-200 w-full ${modo === 'crear' && modoFechas === 'varias' && !esPersona ? 'max-w-4xl' : 'max-w-3xl'} max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden`}>
         {/* Header */}
         <div className="bg-ink-900 border-b-2 border-[#16A34A] rounded-t-md px-5 py-4 flex items-center justify-between shrink-0">
           <div>
@@ -558,7 +561,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                         className={`rounded-full px-2 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold border transition-colors ${
                           activo
                             ? 'bg-[#1A6B3A] text-white border-[#1A6B3A]'
-                            : 'bg-white text-ink-700 border-ink-200 hover:border-[#1A6B3A] hover:text-[#1A6B3A]'
+                            : 'bg-white text-ink-700 border-ink-200 hover:border-[#1A6B3A] hover:text-[#1A6B3A] dark:bg-slate-800 dark:text-slate-100 dark:border-slate-500 dark:hover:border-emerald-400 dark:hover:text-emerald-300'
                         }`}
                       >
                         {opcion.label}
@@ -700,7 +703,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               </div>
             )}
 
-            {modo === 'crear' && !solicitanteArea && (
+            {modo === 'crear' && !solicitanteArea && !esPersona && (
               <div className="sm:col-span-2">
                 <p className="field-label">Fechas del evento</p>
                 <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Cantidad de fechas" data-testid="toggle-modo-fechas">
@@ -731,7 +734,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               </div>
             )}
 
-            {modo === 'crear' && modoFechas === 'varias' ? (
+            {modo === 'crear' && modoFechas === 'varias' && !esPersona ? (
               <>
                 <SolicitudMasivaPanel
                   horaInicio={form.hora_inicio}
@@ -926,7 +929,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
             <button type="submit" disabled={loading} className="btn-primary">
               {loading ? (
                 <><ComfenalcoLoader size="sm" tone="onPrimary" />Enviando...</>
-              ) : modo === 'corregir' ? 'Reenviar al Gestor' : modo === 'solucionar' ? 'Reenviar a Recreación' : modoFechas === 'varias' ? `Enviar solicitud masiva (${fechasMasivas.length} fechas)` : 'Enviar Solicitud'}
+              ) : modo === 'corregir' ? 'Reenviar al Gestor' : modo === 'solucionar' ? 'Reenviar a Recreación' : modoFechas === 'varias' && !esPersona ? `Enviar solicitud masiva (${fechasMasivas.length} fechas)` : 'Enviar Solicitud'}
             </button>
           </div>
         </form>
