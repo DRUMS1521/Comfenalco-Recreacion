@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { CalendarCheck, Check, ChevronRight, Clock3, Trash2, Undo2 } from 'lucide-react'
+import { CalendarCheck, Check, ChevronRight, Trash2, Undo2 } from 'lucide-react'
 import api from '../services/api'
 import { calcHours, LIMITE_HORAS } from '../utils/hours'
 import { formatHora } from '../utils/timeFormat'
@@ -19,6 +19,7 @@ import { getErrorMessage } from '../utils/apiError'
 import {
   ESTADOS_DESTINO,
   destinoNuevoLabel,
+  destinoPorDefecto,
   destinoSeleccionable,
   esEstadoActual,
   etiquetaContinuarDestino,
@@ -33,16 +34,18 @@ import {
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    color: 'bg-[#B45309]', text: 'text-[#B45309]', bg: 'bg-[#FFFBEB] border-[#FDE68A]' },
   programado:      { label: 'Programado',   color: 'bg-[#1A6B3A]',   text: 'text-[#166534]',   bg: 'bg-[#ECFDF5] border-[#BBF7D0]' },
-  'por corregir':  { label: 'Por Corregir', color: 'bg-[#B91C1C]', text: 'text-[#B91C1C]', bg: 'bg-[#FEF2F2] border-[#FECACA]' },
+  'por corregir':  { label: 'Por Corregir', color: 'bg-[#D97706]', text: 'text-[#B45309]', bg: 'bg-[#FFFBEB] border-[#FDE68A]' },
   eliminado:       { label: 'Cancelar solicitud', color: 'bg-[#B91C1C]',    text: 'text-[#B91C1C]',    bg: 'bg-[#FEF2F2] border-[#FECACA]' },
   'reprogramacion por aprobar': { label: 'Reprogramación por aprobar', color: 'bg-[#1D4ED8]', text: 'text-[#1D4ED8]', bg: 'bg-[#EFF6FF] border-[#BFDBFE]' },
 }
 
 const ICONO_DESTINO = {
-  pendiente: Clock3,
   programado: CalendarCheck,
   'por corregir': Undo2,
 }
+
+const BTN_CERRAR =
+  'estado-cerrar inline-flex w-full items-center justify-center rounded-md border border-[#CBD5E1] bg-[#F1F5F9] px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#E2E8F0]'
 
 function primerValor(...valores) {
   for (const v of valores) {
@@ -82,7 +85,7 @@ const TIPOS_HORA_EXTRA = [
 
 
 export default function EstadoModal({ solicitud, onClose, onConfirm }) {
-  const [selected, setSelected]         = useState(null)
+  const [selected, setSelected]         = useState(() => destinoPorDefecto(solicitud.estado))
   const [paso, setPaso]                 = useState('destino')
   // IDs seleccionados (multi-select)
   const [selectedIds, setSelectedIds]   = useState(
@@ -118,7 +121,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
   const [motivoHorario, setMotivoHorario] = useState('')
   const [horarioAbierto, setHorarioAbierto] = useState(false)
   const [initialSnapshot] = useState(() => ({
-    selected: null,
+    selected: destinoPorDefecto(solicitud.estado),
     selectedIds: solicitud.recreadores_asignados?.map((r) => r.id) ||
       (solicitud.recreador_id ? [solicitud.recreador_id] : []),
     motivo: '',
@@ -406,7 +409,7 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
 
               <div>
                 <p className="estado-destino-label">Selecciona destino</p>
-                <div className="estado-destino-grid">
+                <div className="estado-destino-grid grid-cols-2">
                   {ESTADOS_DESTINO.map((e) => {
                     const Icono = ICONO_DESTINO[e]
                     const actual = esEstadoActual(e, solicitud.estado)
@@ -469,8 +472,8 @@ export default function EstadoModal({ solicitud, onClose, onConfirm }) {
               >
                 {etiquetaContinuarDestino(selected, solicitud.estado)}
               </button>
-              <button type="button" data-testid="btn-cancelar-destino" onClick={requestClose} className={`${BTN_CANCEL} estado-cancelar`}>
-                Cancelar
+              <button type="button" data-testid="btn-cerrar-destino" onClick={requestClose} className={BTN_CERRAR}>
+                Cerrar
               </button>
             </>
           ) : !confirming ? (

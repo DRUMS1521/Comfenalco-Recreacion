@@ -1,3 +1,6 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -8,6 +11,9 @@ vi.mock('../services/api', () => ({
     get: vi.fn(() => Promise.resolve({ data: [] })),
   },
 }))
+
+const raiz = path.dirname(fileURLToPath(import.meta.url))
+const cssEjecutivo = fs.readFileSync(path.join(raiz, '../styles/executive.css'), 'utf8')
 
 const solicitudPendiente = {
   id: 32,
@@ -27,19 +33,35 @@ function renderModal(solicitud = solicitudPendiente) {
   return { onClose, onConfirm }
 }
 
+function destinosVisibles() {
+  return screen.getAllByRole('button').filter((boton) => boton.dataset.testid?.startsWith('destino-') && !boton.dataset.testid.endsWith('-actual'))
+}
+
 describe('EstadoModal — Cambiar estado', () => {
-  it('muestra el estado actual y pide un destino', () => {
+  it('muestra el estado actual Pendiente y preselecciona Programado', () => {
     renderModal()
     expect(screen.getByRole('heading', { name: 'Cambiar estado' })).toBeTruthy()
     expect(screen.getByTestId('estado-modal-badge').textContent).toBe('SOLICITUD #32')
     expect(screen.getByText('Postobón · Solicitud #32')).toBeTruthy()
     expect(screen.getByTestId('estado-actual-pill').textContent).toBe('Pendiente')
-    expect(screen.getByTestId('estado-nuevo-pill').textContent).toBe('Elige un destino')
-    expect(screen.getByTestId('nota-contextual').textContent).toMatch(/destino distinto/)
-    expect(screen.getByTestId('nota-contextual').className).toMatch(/tono-neutro/)
-    expect(screen.getByTestId('btn-continuar-destino')).toHaveProperty('disabled', true)
-    expect(screen.getByTestId('btn-continuar-destino').textContent).toBe('Continuar')
-    expect(screen.getByTestId('btn-continuar-destino').className).not.toMatch(/tono-/)
+    expect(screen.getByTestId('estado-nuevo-pill').textContent).toBe('Programado')
+    expect(screen.getByTestId('destino-programado').className).toMatch(/is-selected/)
+    expect(screen.getByTestId('nota-contextual').textContent).toMatch(/horario y recreadores/)
+    expect(screen.getByTestId('btn-continuar-destino')).toHaveProperty('disabled', false)
+    expect(screen.getByTestId('btn-continuar-destino').textContent).toBe('Continuar a Programado')
+    expect(screen.getByTestId('btn-continuar-destino').className).toMatch(/tono-programado/)
+  })
+
+  it('no ofrece Pendiente como tarjeta de destino y solo muestra Programado y Por Corregir', () => {
+    renderModal()
+    expect(screen.queryByTestId('destino-pendiente')).toBeNull()
+    expect(screen.queryByText('Pendiente', { selector: '.estado-destino-nombre' })).toBeNull()
+    const destinos = destinosVisibles()
+    expect(destinos).toHaveLength(2)
+    expect(destinos.map((boton) => boton.dataset.testid)).toEqual(['destino-programado', 'destino-por-corregir'])
+    expect(screen.getByTestId('destino-programado').textContent).toMatch(/Programado/)
+    expect(screen.getByTestId('destino-por-corregir').textContent).toMatch(/Por Corregir/)
+    expect(document.querySelector('.estado-destino-grid').className).toMatch(/grid-cols-2/)
   })
 
   it('actualiza la transición Actual → Nuevo al elegir Programado', async () => {
@@ -59,32 +81,64 @@ describe('EstadoModal — Cambiar estado', () => {
     expect(screen.getByTestId('btn-continuar-destino').className).toMatch(/tono-programado/)
   })
 
-  it('muestra la nota de Por Corregir y habilita Continuar', async () => {
+  it('al elegir Por Corregir usa ámbar en Continuar y Cerrar neutro', async () => {
     const user = userEvent.setup()
     renderModal()
     await user.click(screen.getByTestId('destino-por-corregir'))
     expect(screen.getByTestId('estado-nuevo-pill').textContent).toBe('Por Corregir')
     expect(screen.getByTestId('destino-por-corregir').className).toMatch(/is-selected/)
+    expect(screen.getByTestId('destino-por-corregir').className).toMatch(/tono-corregir/)
     expect(screen.getByTestId('nota-contextual').textContent).toBe(
       'Al continuar podrás indicar el motivo para devolver la solicitud.',
     )
     expect(screen.getByTestId('nota-contextual').className).toMatch(/tono-corregir/)
-    expect(screen.getByTestId('btn-continuar-destino').textContent).toBe('Continuar a Por Corregir')
-    expect(screen.getByTestId('btn-continuar-destino').className).toMatch(/tono-corregir/)
+    const continuar = screen.getByTestId('btn-continuar-destino')
+    expect(continuar.textContent).toBe('Continuar a Por Corregir')
+    expect(continuar.className).toMatch(/tono-corregir/)
+    expect(continuar.className).not.toMatch(/#DC2626|#B91C1C|#E11D48/)
+    const cerrar = screen.getByTestId('btn-cerrar-destino')
+    expect(cerrar.textContent).toBe('Cerrar')
+    expect(cerrar.className).toContain('bg-[#F1F5F9]')
+    expect(cerrar.className).toContain('border-[#CBD5E1]')
+    expect(cerrar.className).toContain('text-[#334155]')
+    expect(cerrar.className).not.toContain('bg-[#DC2626]')
+    expect(screen.queryByTestId('btn-cancelar-destino')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Cancelar$/ })).toBeNull()
   })
 
-  it('deja el estado actual atenuado y no lo ofrece como destino engañoso', () => {
-    renderModal()
-    const actual = screen.getByTestId('destino-pendiente')
-    expect(actual).toHaveProperty('disabled', true)
-    expect(actual.className).toMatch(/is-actual/)
-    expect(actual.className).toMatch(/tono-pendiente/)
-    expect(screen.getByTestId('destino-pendiente-actual').textContent).toBe('ACTUAL')
-    expect(screen.getByTestId('destino-programado').className).toMatch(/tono-programado/)
-    expect(screen.getByTestId('destino-por-corregir').className).toMatch(/tono-corregir/)
-    expect(screen.getByTestId('destino-pendiente').textContent).toMatch(/Pendiente/)
-    expect(screen.getByTestId('destino-programado').textContent).toMatch(/Programado/)
-    expect(screen.getByTestId('destino-por-corregir').textContent).toMatch(/Por Corregir/)
+  it('pinta Por Corregir con la paleta naranja/ámbar de la web, no con rojo', () => {
+    expect(cssEjecutivo).toMatch(/\.estado-destino-card\.tono-corregir \{\s*background: linear-gradient\(135deg, #F59E0B 0%, #EA580C 100%\);/)
+    expect(cssEjecutivo).toMatch(/\.estado-continuar\.tono-corregir \{\s*background: linear-gradient\(135deg, #F59E0B 0%, #EA580C 100%\);/)
+    expect(cssEjecutivo).toMatch(/\.estado-pill--corregir \{ background: #FFFBEB; border-color: #FDE68A; color: #B45309; \}/)
+    expect(cssEjecutivo).toMatch(/\.estado-nota\.tono-corregir \{\s*background: #FFFBEB;\s*border-color: #FDE68A;\s*color: #92400E;/)
+    expect(cssEjecutivo).not.toMatch(/\.estado-destino-card\.tono-corregir \{\s*background: linear-gradient\(135deg, #E11D48/)
+    expect(cssEjecutivo).not.toMatch(/\.estado-continuar\.tono-corregir \{\s*background: linear-gradient\(135deg, #E11D48/)
+    expect(cssEjecutivo).toMatch(/\.estado-destino-grid \{\s*display: grid;\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/)
+  })
+
+  it('si está programada, permite actualizar Programado o devolver a Por Corregir', async () => {
+    const user = userEvent.setup()
+    renderModal({ ...solicitudPendiente, estado: 'programado', recreadores_asignados: [{ id: 7 }] })
+    expect(screen.getByTestId('estado-actual-pill').textContent).toBe('Programado')
+    expect(screen.getByTestId('estado-nuevo-pill').textContent).toBe('Elige un destino')
+    expect(screen.getByTestId('destino-programado')).toHaveProperty('disabled', false)
+    expect(screen.getByTestId('destino-programado-actual').textContent).toBe('ACTUAL')
+    expect(screen.getByTestId('destino-por-corregir')).toHaveProperty('disabled', false)
+    expect(screen.queryByTestId('destino-pendiente')).toBeNull()
+    await user.click(screen.getByTestId('destino-programado'))
+    expect(screen.getByTestId('btn-continuar-destino').textContent).toBe('Continuar a Programado')
+    await user.click(screen.getByTestId('destino-por-corregir'))
+    expect(screen.getByTestId('btn-continuar-destino').textContent).toBe('Continuar a Por Corregir')
+  })
+
+  it('si está por corregir, muestra ACTUAL y preselecciona Programado', () => {
+    renderModal({ ...solicitudPendiente, estado: 'por corregir' })
+    expect(screen.getByTestId('estado-actual-pill').textContent).toBe('Por Corregir')
+    expect(screen.getByTestId('estado-nuevo-pill').textContent).toBe('Programado')
+    expect(screen.getByTestId('destino-por-corregir')).toHaveProperty('disabled', true)
+    expect(screen.getByTestId('destino-por-corregir-actual').textContent).toBe('ACTUAL')
+    expect(screen.getByTestId('destino-programado').className).toMatch(/is-selected/)
+    expect(screen.queryByTestId('destino-pendiente')).toBeNull()
   })
 
   it('muestra empresa y actividad en el subtítulo cuando existen', () => {
@@ -108,25 +162,30 @@ describe('EstadoModal — Cambiar estado', () => {
     expect(confirmar.textContent).toBe('Confirmar cancelación')
     expect(confirmar.className).toContain('bg-[#DC2626]')
     expect(confirmar.className).toContain('text-white')
+    expect(confirmar.className).toContain('hover:bg-[#B91C1C]')
   })
 
-  it('cierra con Cancelar', async () => {
+  it('cierra con Cerrar', async () => {
     const user = userEvent.setup()
     const { onClose } = renderModal()
-    const cancelar = screen.getByTestId('btn-cancelar-destino')
-    expect(cancelar.className).toContain('bg-[#DC2626]')
-    expect(cancelar.className).toContain('text-white')
-    expect(cancelar.className).not.toContain('bg-white')
-    await user.click(cancelar)
+    const cerrar = screen.getByTestId('btn-cerrar-destino')
+    expect(cerrar.textContent).toBe('Cerrar')
+    expect(cerrar.className).toContain('bg-[#F1F5F9]')
+    expect(cerrar.className).toContain('text-[#334155]')
+    expect(cerrar.className).not.toContain('bg-[#DC2626]')
+    await user.click(cerrar)
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('pide el motivo al continuar hacia Por Corregir', async () => {
+  it('pide el motivo al continuar hacia Por Corregir y el Volver no es rojo', async () => {
     const user = userEvent.setup()
     renderModal()
     await user.click(screen.getByTestId('destino-por-corregir'))
     await user.click(screen.getByTestId('btn-continuar-destino'))
     expect(screen.getByText('Motivo de la devolución *')).toBeTruthy()
     expect(screen.getByText(/Continuar está deshabilitado hasta que escribas el motivo/)).toBeTruthy()
+    const volver = screen.getByRole('button', { name: 'Volver' })
+    expect(volver.className).toMatch(/btn-secondary/)
+    expect(volver.className).not.toContain('bg-[#DC2626]')
   })
 })
