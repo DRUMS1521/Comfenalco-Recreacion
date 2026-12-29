@@ -19,6 +19,7 @@ import { useVistaPanel } from '../contexts/VistaPanelContext'
 import { ymdLocal } from '../components/calendar/calendarioDia'
 import { hayFiltrosActivos as hayFiltrosSolicitudesActivos } from '../components/solicitudesFiltros'
 import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
+import { BotonActualizarSolicitudes } from '../components/ui/solicitudesHeaderButtons'
 import TipoClienteBadge from '../components/TipoClienteBadge'
 import EnlaceExternoBadge from '../components/EnlaceExternoBadge'
 import { nombreVisibleSolicitud } from '../utils/tipoCliente'
@@ -669,13 +670,7 @@ export default function DashboardPage() {
                   subtitle={isRecreador ? 'Revisa tus actividades asignadas y márcalas como finalizadas.' : 'Consulta y da seguimiento a tus solicitudes de recreación.'}
                   maxWidthClass="max-w-6xl 2xl:max-w-7xl"
                   actions={(
-                    <button
-                      type="button"
-                      onClick={refrescar}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 py-1.5 sm:px-3 text-[11px] sm:text-xs font-semibold uppercase tracking-wide hover:bg-white/15"
-                    >
-                      Actualizar
-                    </button>
+                    <BotonActualizarSolicitudes onClick={refrescar} loading={loading} />
                   )}
                 />
                 <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl space-y-4 px-3 sm:px-6 -mt-8 sm:-mt-10 pb-8">
