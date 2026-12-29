@@ -227,7 +227,7 @@ export function createIslandScene(canvas, opciones = {}) {
   // Avenidas hacia el núcleo y rotonda central
   crearAvenida(mundo, -2.15, -0.15, 4.1, 0.62, 0)
   crearAvenida(mundo, -1.85, 1.45, 3.6, 0.58, 0.72)
-  crearAvenida(mundo, 1.9, -1.45, 3.5, 0.56, -0.55)
+  crearAvenida(mundo, 2.35, -2.55, 2.8, 0.56, 0.86)
   crearAvenida(mundo, 1.7, 1.85, 3.7, 0.6, 0.62)
   addMesh(mundo, new THREE.CylinderGeometry(2.05, 2.15, 0.08, 32), mat('#E2E8F0', { roughness: 0.6 }), [0, 0.34, 0])
   addMesh(mundo, new THREE.TorusGeometry(1.9, 0.14, 10, 36), mat(COLORES.verde, { roughness: 0.7 }), [0, 0.38, 0], { rotation: [Math.PI / 2, 0, 0] })
@@ -345,26 +345,12 @@ export function createIslandScene(canvas, opciones = {}) {
   nodos.ruta = ruta
   anclas.ruta = new THREE.Vector3(7.2, 1.5, 0.6)
 
-  const totemCal = crearTotem()
-  totemCal.position.set(2.85, 0.36, -3.95)
-  marcarNodo(totemCal, 'totem-calendario')
-  mundo.add(totemCal)
-  nodos['totem-calendario'] = totemCal
-  anclas['totem-calendario'] = new THREE.Vector3(2.85, 2.75, -3.95)
-
-  const totemStats = crearTotem()
-  totemStats.position.set(4.15, 0.36, -3.55)
-  marcarNodo(totemStats, 'totem-estadisticas')
-  mundo.add(totemStats)
-  nodos['totem-estadisticas'] = totemStats
-  anclas['totem-estadisticas'] = new THREE.Vector3(4.15, 2.75, -3.55)
-
   const totemCot = crearTotem()
-  totemCot.position.set(5.25, 0.36, -2.95)
+  totemCot.position.set(3.55, 0.36, -4.15)
   marcarNodo(totemCot, 'totem-cotizaciones')
   mundo.add(totemCot)
   nodos['totem-cotizaciones'] = totemCot
-  anclas['totem-cotizaciones'] = new THREE.Vector3(5.25, 2.75, -2.95)
+  anclas['totem-cotizaciones'] = new THREE.Vector3(3.55, 2.75, -4.15)
 
   const curvaSobres = new THREE.QuadraticBezierCurve3(
     new THREE.Vector3(-3.5, 1.4, -0.15),

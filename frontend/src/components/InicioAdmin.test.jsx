@@ -175,6 +175,8 @@ describe('InicioAdmin Dashboard 3D', () => {
     await waitFor(() => {
       expect(screen.getByTestId('dashboard-3d')).toBeTruthy()
     })
+    expect(screen.getByRole('button', { name: '6. Cotizaciones' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Tótem Calendario|Tótem Estadísticas|7\.|8\./ })).toBeNull()
     await user.click(screen.getByRole('button', { name: /2\. Torre de Control Comfenalco/ }))
     expect(screen.getByTestId('dashboard-3d-panel')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: /Alpina S\.A\./ }))

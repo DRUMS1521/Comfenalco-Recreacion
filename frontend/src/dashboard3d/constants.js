@@ -62,41 +62,21 @@ export const NODOS = [
     id: 'ruta',
     tecla: '5',
     titulo: 'Ruta Paisaje Tolima',
-    subtitulo: 'Calendario · Municipios y Turismo',
+    subtitulo: 'Municipios y Turismo',
     modulo: 'Calendario',
     destino: { tab: 'calendario' },
     panel: 'calendario',
-  },
-  {
-    id: 'totem-calendario',
-    tecla: '6',
-    titulo: 'Tótem Calendario',
-    subtitulo: 'Calendario',
-    modulo: 'Calendario',
-    destino: { tab: 'calendario' },
-    panel: 'calendario',
-  },
-  {
-    id: 'totem-estadisticas',
-    tecla: '7',
-    titulo: 'Tótem Estadísticas',
-    subtitulo: 'Estadísticas',
-    modulo: 'Estadísticas',
-    destino: { tab: 'estadisticas' },
-    panel: 'estadisticas',
   },
   {
     id: 'totem-cotizaciones',
-    tecla: '8',
-    titulo: 'Tótem Cotizaciones',
+    tecla: '6',
+    titulo: 'Cotizaciones',
     subtitulo: 'Cotizaciones',
     modulo: 'Cotizaciones',
     destino: { tab: 'cotizaciones' },
     panel: 'cotizaciones',
   },
 ]
-
-export const NODOS_TECLADO_PRINCIPALES = NODOS.filter((n) => Number(n.tecla) <= 6)
 
 export function nodoPorId(id) {
   return NODOS.find((n) => n.id === id) || null

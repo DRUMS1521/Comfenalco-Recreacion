@@ -248,7 +248,7 @@ export default function Dashboard3DView({
       </div>
 
       <div className="sr-only" aria-live="polite">
-        Nodos del mundo 3D. Usa las teclas 1 a 8 o los botones para seleccionar.
+        Nodos del mundo 3D. Usa las teclas 1 a 6 o los botones para seleccionar.
       </div>
       <div className="mx-3 mt-1.5 flex gap-1.5 overflow-x-auto pb-1 sm:mx-5 sm:mt-2 sm:flex-wrap" data-testid="dashboard-3d-nodos-teclado">
         {NODOS.map((n) => (

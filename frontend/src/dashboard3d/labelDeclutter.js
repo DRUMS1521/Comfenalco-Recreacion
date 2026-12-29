@@ -30,8 +30,6 @@ export function textoEtiqueta(label, extras = {}) {
   if (label.id === 'estacion') return extras.estacion || 'HOY'
   if (label.id === 'carpa') return extras.esMovil ? 'Mercadeo' : 'Mercadeo Corporativo'
   if (label.id === 'torre') return extras.esMovil ? 'Solicitudes' : 'Torre de Control'
-  if (label.id === 'totem-calendario') return 'Calendario'
-  if (label.id === 'totem-estadisticas') return 'Estadísticas'
   if (label.id === 'totem-cotizaciones') return 'Cotizaciones'
   return label.id || ''
 }
