@@ -340,11 +340,15 @@ def create_solicitud(
     if previa_huella:
         return _enrich(previa_huella, db=db)
 
-    from app.services.empresa_service import validar_sede_solicitud
+    from app.services.empresa_service import (
+        actualizar_sede_desde_solicitud,
+        datos_orm_solicitud,
+        validar_sede_solicitud,
+    )
     validar_sede_solicitud(db, data.empresa_id, data.sucursal_id, exigir_activa=True)
     data = completar_datos_solicitud(db, data)
 
-    solicitud = Solicitud(**data.model_dump(), user_id=user_id)
+    solicitud = Solicitud(**datos_orm_solicitud(data), user_id=user_id)
     db.add(solicitud)
     db.flush()
     from app.services.historial_service import ACCION_CREADA, registrar_historial
@@ -377,6 +381,7 @@ def create_solicitud(
         solicitud.estado = "pendiente"
         solicitud.gestor_id = None
         db.flush()
+    actualizar_sede_desde_solicitud(db, data)
     try:
         if clave_header:
             db.add(SolicitudIdempotencia(user_id=user_id, clave=clave_header, solicitud_id=solicitud.id))

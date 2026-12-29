@@ -178,6 +178,10 @@ class SolicitudCampos(BaseModel):
 
 
 class SolicitudCreate(SolicitudCampos):
+    # Si es True, al crear la solicitud se actualizan ubicación y contacto
+    # de la empresa o sucursal seleccionada. No se persiste en la solicitud.
+    actualizar_datos_empresa: bool = False
+
     @validator("fecha_evento")
     def fecha_no_pasada(cls, v):
         hoy = datetime.now(ZoneInfo("America/Bogota")).date()
