@@ -338,6 +338,28 @@ html.dark .kpi-alerta-count {
 html.dark .kpi-card .bg-white\/20 {
   background-color: rgba(255, 255, 255, 0.2) !important;
 }
+html.dark .kpi-card .border-white\/25 {
+  border-color: rgba(255, 255, 255, 0.25) !important;
+}
+html.dark .kpi-card .text-white,
+html.dark .kpi-card .text-white\/95,
+html.dark .kpi-card .text-white\/90 {
+  color: #fff !important;
+}
+html.dark .kpi-card .text-white\/95 { color: rgba(255, 255, 255, 0.95) !important; }
+html.dark .kpi-card .text-white\/90 { color: rgba(255, 255, 255, 0.9) !important; }
+html.dark [data-testid="users-kpis"] .kpi-card:nth-child(1) {
+  background: linear-gradient(135deg, #16A34A 0%, #15803D 100%) !important;
+}
+html.dark [data-testid="users-kpis"] .kpi-card:nth-child(2) {
+  background: linear-gradient(135deg, #F59E0B 0%, #EA580C 100%) !important;
+}
+html.dark [data-testid="users-kpis"] .kpi-card:nth-child(3) {
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;
+}
+html.dark [data-testid="users-kpis"] .kpi-card:nth-child(4) {
+  background: linear-gradient(135deg, #DC2626 0%, #B91C1C 100%) !important;
+}
 
 /* Modal Cambiar estado: el header ejecutivo y las tarjetas KPI conservan su color. */
 html.dark .estado-modal-header {
