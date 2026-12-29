@@ -99,14 +99,14 @@ function sucursalDe(empresa, sucursalId) {
   return (empresa.sucursales || []).find((s) => s.id === Number(sucursalId)) || null
 }
 
-function sedeTieneUbicacionAutomatica({ esPersona, empresaSel, empresaId, sucursalId, detalleEmpresas }) {
+function sedeTieneDireccionRegistrada({ esPersona, empresaSel, empresaId, sucursalId, detalleEmpresas }) {
   if (esPersona || !empresaSel || !empresaId) return false
   const datos = datosDeSede(empresaSel, sucursalId)
-  if (textoContacto(datos?.ciudad) && textoContacto(datos?.direccion)) return true
+  if (textoContacto(datos?.direccion)) return true
   if (detalleEmpresas) return false
   const sucursal = sucursalDe(empresaSel, sucursalId)
-  if (sucursal?.tiene_ubicacion) return true
-  return Boolean(empresaSel.tiene_ubicacion)
+  if (sucursal) return Boolean(textoContacto(sucursal.direccion) || sucursal.tiene_ubicacion)
+  return Boolean(textoContacto(empresaSel.direccion) || empresaSel.tiene_ubicacion)
 }
 
 function sedeTieneContactoAutomatico({ esPersona, empresaSel, empresaId, sucursalId, detalleEmpresas }) {
@@ -187,6 +187,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
   const [loading, setLoading] = useState(false)
   const [nota, setNota] = useState('')
   const [editarDatosManual, setEditarDatosManual] = useState(false)
+  const [actualizarDatosEmpresa, setActualizarDatosEmpresa] = useState(false)
   const [modoFechas, setModoFechas] = useState('una')
   const [fechasMasivas, setFechasMasivas] = useState([])
   const [patronRecurrencia, setPatronRecurrencia] = useState('')
@@ -288,6 +289,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
       detalleEmpresas,
     })
     setEditarDatosManual(false)
+    setActualizarDatosEmpresa(false)
     setForm((prev) => ({
       ...prev,
       sucursal_id: sucursalId || null,
@@ -307,7 +309,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
 
   const tipoCliente = puedeElegirTipoCliente ? (form.tipo_cliente || 'empresarial') : 'empresarial'
   const esPersona = tipoCliente === 'afiliado' || tipoCliente === 'particular'
-  const tieneUbicacionAutomatica = sedeTieneUbicacionAutomatica({
+  const tieneDireccionRegistrada = sedeTieneDireccionRegistrada({
     esPersona,
     empresaSel,
     empresaId: form.empresa_id,
@@ -323,18 +325,17 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
   })
   const datosSedeActual = datosDeSede(empresaSel, form.sucursal_id)
   const usaDatosRegistrados = !esPersona && Boolean(form.empresa_id) && Boolean(empresaSel)
-  const ciudadRegistrada = textoContacto(form.ciudad) || textoContacto(datosSedeActual?.ciudad)
-  const direccionRegistrada = textoContacto(form.direccion) || textoContacto(datosSedeActual?.direccion)
-  const ocultarCiudad = usaDatosRegistrados && !editarDatosManual && Boolean(ciudadRegistrada)
-  const ocultarDireccion = usaDatosRegistrados && !editarDatosManual && Boolean(direccionRegistrada)
-  const ocultarMapa = ocultarCiudad && ocultarDireccion
-  const ocultarInputsContacto = tieneContactoAutomatico && !editarDatosManual
-  const mostrarTarjetaResumen = usaDatosRegistrados && !editarDatosManual && (
-    tieneUbicacionAutomatica
-    || tieneContactoAutomatico
-    || Boolean(textoContacto(datosSedeActual?.ciudad) || textoContacto(datosSedeActual?.direccion))
-    || (detalleEmpresas && Boolean(textoContacto(datosSedeActual?.contacto) || textoContacto(datosSedeActual?.telefono_email)))
+  const mostrarTarjetaResumen = usaDatosRegistrados && !editarDatosManual && tieneDireccionRegistrada
+  const ocultarCiudad = mostrarTarjetaResumen
+  const ocultarDireccion = mostrarTarjetaResumen
+  const ocultarMapa = mostrarTarjetaResumen
+  const ocultarInputsContacto = mostrarTarjetaResumen && tieneContactoAutomatico
+  const mostrarPreguntaGuardarEmpresa = modo === 'crear' && usaDatosRegistrados && (
+    editarDatosManual || !tieneDireccionRegistrada
   )
+  const nombreSedeActualizar = form.sucursal_id
+    ? (datosSedeActual?.etiqueta || empresaSel?.nombre || 'esta sucursal')
+    : (empresaSel?.nombre || form.empresa || 'esta empresa')
   const tituloTarjeta = form.sucursal_id
     ? (datosSedeActual?.etiqueta || 'Datos de la empresa / sucursal')
     : 'Datos de la empresa / sucursal'
@@ -351,6 +352,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
 
   const restaurarDatosEmpresa = () => {
     setEditarDatosManual(false)
+    setActualizarDatosEmpresa(false)
     const datos = datosDeSede(empresaSel, form.sucursal_id)
     if (detalleEmpresas) {
       setForm((prev) => ({
@@ -398,6 +400,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     if (tipo !== 'empresarial') {
       setEmpresaSel(null)
       setEditarDatosManual(false)
+      setActualizarDatosEmpresa(false)
       setModoFechas('una')
       setFechasMasivas([])
       setPatronRecurrencia('')
@@ -469,6 +472,13 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
         nombre_cliente: esPersona ? form.nombre_cliente.trim() : null,
         latitud: form.latitud,
         longitud: form.longitud,
+        actualizar_datos_empresa: Boolean(
+          modo === 'crear'
+          && !esPersona
+          && form.empresa_id
+          && mostrarPreguntaGuardarEmpresa
+          && actualizarDatosEmpresa
+        ),
       }
       if (modo === 'corregir' && solicitud) {
         await api.post(`/comercial/solicitudes/${solicitud.id}/corregir`, payload)
@@ -646,6 +656,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                     if (!empresa) {
                       setEmpresaSel(null)
                       setEditarDatosManual(false)
+                      setActualizarDatosEmpresa(false)
                       setForm((prev) => ({ ...prev, empresa_id: null, sucursal_id: null }))
                       return
                     }
@@ -697,7 +708,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                         ? `Esta empresa tiene ${empresaSel.sucursales_activas_count} sucursal${empresaSel.sucursales_activas_count !== 1 ? 'es' : ''} activa${empresaSel.sucursales_activas_count !== 1 ? 's' : ''}. Elige la sede de la solicitud.`
                         : 'Elige la sede principal o una sucursal para autocompletar ubicación, contacto y el pin del mapa.')
                       : 'Elige la sede de la solicitud. Ciudad, dirección y contacto se toman de la sede registrada.'}
-                    {' '}Puedes cambiarlos solo para este evento si hace falta.
+                    {' '}Si hace falta, usa Modificar dirección / datos.
                   </p>
                 </Field>
               </div>
@@ -780,21 +791,21 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
 
             {mostrarTarjetaResumen && (
               <div
-                className="sm:col-span-2 rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3"
+                className="sm:col-span-2 rounded-md border border-[#D1D5DB] bg-[#F8FAFC] px-4 py-3 dark:border-slate-500 dark:bg-slate-800"
                 data-testid="datos-empresa-resumen"
               >
-                <p className="text-sm font-semibold text-[#111827] border-l-2 border-[#1A6B3A] pl-2">
+                <p className="text-sm font-semibold text-[#111827] border-l-2 border-[#1A6B3A] pl-2 dark:border-emerald-400 dark:text-slate-50">
                   {tituloTarjeta}
                 </p>
                 {(textoContacto(form.ciudad) || textoContacto(form.direccion) || textoContacto(datosSedeActual?.ciudad) || textoContacto(datosSedeActual?.direccion)) && (
-                  <p className="mt-2 text-sm text-[#111827]" data-testid="datos-empresa-ubicacion">
+                  <p className="mt-2 text-sm text-[#111827] dark:text-slate-100" data-testid="datos-empresa-ubicacion">
                     📍 {(form.ciudad || datosSedeActual?.ciudad || '—')}
                     {' · '}
                     {(form.direccion || datosSedeActual?.direccion || '—')}
                   </p>
                 )}
                 {(tieneContactoAutomatico || (detalleEmpresas && (textoContacto(form.contacto) || textoContacto(form.telefono_email)))) && (
-                  <p className="mt-1 text-sm text-[#111827]" data-testid="datos-empresa-contacto">
+                  <p className="mt-1 text-sm text-[#111827] dark:text-slate-100" data-testid="datos-empresa-contacto">
                     {detalleEmpresas ? (
                       <>
                         👤 {form.contacto || datosSedeActual?.contacto}
@@ -808,22 +819,26 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                 )}
                 <button
                   type="button"
-                  className="mt-2 text-sm font-semibold text-[#1A6B3A] hover:underline"
-                  onClick={() => setEditarDatosManual(true)}
+                  className="mt-3 inline-flex items-center rounded-md border border-[#1A6B3A] bg-white px-3 py-1.5 text-sm font-semibold text-[#1A6B3A] hover:bg-[#F0FDF4] dark:border-emerald-400 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-slate-700"
+                  data-testid="modificar-direccion-datos"
+                  onClick={() => {
+                    setEditarDatosManual(true)
+                    setActualizarDatosEmpresa(false)
+                  }}
                 >
-                  Cambiar para este evento
+                  Modificar dirección / datos
                 </button>
               </div>
             )}
 
-            {usaDatosRegistrados && editarDatosManual && (
+            {usaDatosRegistrados && editarDatosManual && tieneDireccionRegistrada && (
               <div className="sm:col-span-2">
                 <button
                   type="button"
-                  className="text-xs font-semibold text-[#1A6B3A] hover:underline"
+                  className="text-sm font-semibold text-[#1A6B3A] hover:underline dark:text-emerald-300"
                   onClick={restaurarDatosEmpresa}
                 >
-                  Volver a los datos de la empresa
+                  Volver a los datos registrados
                 </button>
               </div>
             )}
@@ -854,6 +869,50 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                     onCoordsChange={(latitud, longitud) => setForm((prev) => ({ ...prev, latitud, longitud }))}
                   />
                 </Field>
+              </div>
+            )}
+
+            {mostrarPreguntaGuardarEmpresa && (
+              <div
+                className="sm:col-span-2 rounded-md border border-[#D1D5DB] bg-[#F8FAFC] px-4 py-3 dark:border-slate-500 dark:bg-slate-800"
+                data-testid="pregunta-guardar-datos-empresa"
+              >
+                <p className="text-sm font-semibold text-[#111827] dark:text-slate-50">
+                  ¿Quieres guardar estos cambios en esta empresa / sucursal?
+                </p>
+                <div
+                  className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2"
+                  role="radiogroup"
+                  aria-label="¿Quieres guardar estos cambios en esta empresa / sucursal?"
+                >
+                  {[
+                    { id: false, label: 'Solo para este evento', testid: 'guardar-solo-evento' },
+                    {
+                      id: true,
+                      label: `Guardar y actualizar en ${nombreSedeActualizar}`,
+                      testid: 'guardar-actualizar-empresa',
+                    },
+                  ].map((opcion) => {
+                    const activo = actualizarDatosEmpresa === opcion.id
+                    return (
+                      <button
+                        key={String(opcion.id)}
+                        type="button"
+                        role="radio"
+                        aria-checked={activo}
+                        data-testid={opcion.testid}
+                        onClick={() => setActualizarDatosEmpresa(opcion.id)}
+                        className={`rounded-md px-3 py-2 text-left text-xs sm:text-sm font-semibold border transition-colors ${
+                          activo
+                            ? 'bg-[#1A6B3A] text-white border-[#1A6B3A] dark:bg-emerald-600 dark:border-emerald-500'
+                            : 'bg-white text-ink-700 border-ink-200 hover:border-[#1A6B3A] hover:text-[#1A6B3A] dark:bg-slate-900 dark:text-slate-100 dark:border-slate-500 dark:hover:border-emerald-400 dark:hover:text-emerald-300'
+                        }`}
+                      >
+                        {opcion.label}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
             )}
 

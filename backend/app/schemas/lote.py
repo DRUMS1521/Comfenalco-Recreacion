@@ -34,6 +34,7 @@ class SolicitudMasivaCreate(SolicitudCampos):
     fecha_evento: Optional[str] = None
     fechas: List[FechaLoteIn]
     patron_recurrencia: Optional[str] = None
+    actualizar_datos_empresa: bool = False
 
     @root_validator(pre=True)
     def fecha_desde_lista(cls, values):

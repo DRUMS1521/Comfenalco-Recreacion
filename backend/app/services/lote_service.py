@@ -222,7 +222,10 @@ def crear_lote(db: Session, data: SolicitudMasivaCreate, user: User) -> LoteResp
             "Las solicitudes de varias fechas solo están permitidas para clientes empresariales."
         )
 
-    from app.services.empresa_service import validar_sede_solicitud
+    from app.services.empresa_service import (
+        actualizar_sede_desde_solicitud,
+        validar_sede_solicitud,
+    )
 
     validar_sede_solicitud(db, data.empresa_id, data.sucursal_id, exigir_activa=True)
     data = completar_datos_solicitud(db, data)
@@ -252,9 +255,9 @@ def crear_lote(db: Session, data: SolicitudMasivaCreate, user: User) -> LoteResp
 
     from app.services.historial_service import ACCION_CREADA, registrar_historial
 
-    payload_base = data.model_dump()
-    payload_base.pop("fechas", None)
-    payload_base.pop("patron_recurrencia", None)
+    from app.services.empresa_service import datos_orm_solicitud
+
+    payload_base = datos_orm_solicitud(data)
 
     primera_hija = None
     for item in fechas_ordenadas:
@@ -262,7 +265,7 @@ def crear_lote(db: Session, data: SolicitudMasivaCreate, user: User) -> LoteResp
         campos["fecha_evento"] = item.fecha
         campos["hora_inicio"] = item.hora_inicio or data.hora_inicio
         campos["hora_fin"] = item.hora_fin or data.hora_fin
-        solicitud = Solicitud(**SolicitudCreate(**campos).model_dump(), user_id=user.id)
+        solicitud = Solicitud(**datos_orm_solicitud(SolicitudCreate(**campos)), user_id=user.id)
         solicitud.lote_id = lote.id
         db.add(solicitud)
         db.flush()
@@ -288,6 +291,7 @@ def crear_lote(db: Session, data: SolicitudMasivaCreate, user: User) -> LoteResp
             primera_hija = solicitud
 
     sincronizar_estado_lote(db, lote)
+    actualizar_sede_desde_solicitud(db, data)
     db.commit()
     db.refresh(lote)
 
