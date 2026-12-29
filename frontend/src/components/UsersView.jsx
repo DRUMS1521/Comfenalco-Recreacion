@@ -267,42 +267,57 @@ export default function UsersView() {
 
       <div className="relative z-10 max-w-6xl 2xl:max-w-7xl mx-auto px-3 sm:px-6 -mt-10 sm:-mt-12 pb-16 space-y-3 sm:space-y-4">
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3" data-testid="users-kpis">
-          <article className="bg-white border border-[#E5E7EB] rounded-xl p-3 sm:p-4 shadow-[0_8px_24px_rgba(15,23,42,0.08)]">
-            <p className="text-[11px] sm:text-xs font-medium text-[#6B7280]">Usuarios activos</p>
-            <p className="text-2xl sm:text-3xl font-bold text-[#111827] mt-1" data-testid="kpi-activos">{kpis.activos}</p>
-            <span className="inline-flex mt-1.5 rounded-full bg-[#ECFDF5] text-[#166534] border border-[#BBF7D0] px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-medium">
+          <article
+            className="kpi-card relative text-left border border-white/20 rounded-xl p-3 sm:p-4 text-white shadow-lg shadow-green-600/20"
+            style={{ background: 'linear-gradient(135deg, #16A34A 0%, #15803D 100%)' }}
+          >
+            <p className="text-[11px] sm:text-xs font-semibold text-white/95">Usuarios activos</p>
+            <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mt-1 leading-none" data-testid="kpi-activos">{kpis.activos}</p>
+            <span className="inline-flex mt-1.5 rounded-full bg-white/20 text-white border border-white/25 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-medium">
               {kpis.pctActivos}% del total
             </span>
           </article>
 
-          <article className="bg-white border border-[#E5E7EB] rounded-xl p-3 sm:p-4 shadow-[0_8px_24px_rgba(15,23,42,0.08)]">
-            <p className="text-[11px] sm:text-xs font-medium text-[#6B7280]">Promotores</p>
-            <p className="text-2xl sm:text-3xl font-bold text-[#111827] mt-1" data-testid="kpi-promotores">{kpis.promotores}</p>
-            <p className="text-[10px] sm:text-[11px] text-[#6B7280] mt-1 leading-tight">
+          <article
+            className="kpi-card relative text-left border border-white/20 rounded-xl p-3 sm:p-4 text-white shadow-lg shadow-orange-500/20"
+            style={{ background: 'linear-gradient(135deg, #F59E0B 0%, #EA580C 100%)' }}
+          >
+            <p className="text-[11px] sm:text-xs font-semibold text-white/95">Promotores</p>
+            <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mt-1 leading-none" data-testid="kpi-promotores">{kpis.promotores}</p>
+            <p className="text-[10px] sm:text-[11px] text-white/90 mt-1 leading-tight">
               {kpis.sedesPromotor} sede{kpis.sedesPromotor !== 1 ? 's' : ''} / regional{kpis.sedesPromotor !== 1 ? 'es' : ''}
             </p>
             {kpis.sedePrincipal && (
-              <span className="inline-flex mt-1.5 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A] px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-medium">
+              <span className="inline-flex mt-1.5 rounded-full bg-white/20 text-white border border-white/25 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-medium">
                 {kpis.sedePrincipal} {kpis.sedePrincipalCount}
               </span>
             )}
           </article>
 
-          <article className="bg-white border border-[#E5E7EB] rounded-xl p-3 sm:p-4 shadow-[0_8px_24px_rgba(15,23,42,0.08)]">
-            <p className="text-[11px] sm:text-xs font-medium text-[#6B7280]">Recreadores</p>
-            <p className="text-2xl sm:text-3xl font-bold text-[#111827] mt-1" data-testid="kpi-recreadores">{kpis.recreadores}</p>
-            <p className="text-[10px] sm:text-[11px] text-[#6B7280] mt-1">Activos en operación</p>
+          <article
+            className="kpi-card relative text-left border border-white/20 rounded-xl p-3 sm:p-4 text-white shadow-lg shadow-blue-600/20"
+            style={{ background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)' }}
+          >
+            <p className="text-[11px] sm:text-xs font-semibold text-white/95">Recreadores</p>
+            <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mt-1 leading-none" data-testid="kpi-recreadores">{kpis.recreadores}</p>
+            <p className="text-[10px] sm:text-[11px] text-white/90 mt-1">Activos en operación</p>
           </article>
 
           <button
             type="button"
             onClick={verInactivos}
             data-testid="kpi-inactivos"
-            className="text-left bg-white border border-[#E5E7EB] rounded-xl p-3 sm:p-4 shadow-[0_8px_24px_rgba(15,23,42,0.08)] hover:border-[#FECACA] transition-colors"
+            aria-pressed={filterEstado === 'inactivos'}
+            className={`kpi-card relative text-left border rounded-xl p-3 sm:p-4 text-white shadow-lg shadow-red-600/20 transition-transform duration-150 hover:-translate-y-0.5 hover:ring-2 hover:ring-white/40 ${
+              filterEstado === 'inactivos'
+                ? 'ring-2 ring-white/90 ring-offset-2 ring-offset-slate-900/10 border-white/70'
+                : 'border-white/20'
+            }`}
+            style={{ background: 'linear-gradient(135deg, #DC2626 0%, #B91C1C 100%)' }}
           >
-            <p className="text-[11px] sm:text-xs font-medium text-[#6B7280]">Inactivos</p>
-            <p className="text-2xl sm:text-3xl font-bold text-[#111827] mt-1">{kpis.inactivos}</p>
-            <span className="inline-flex mt-1.5 rounded-full bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0] px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-medium">
+            <p className="text-[11px] sm:text-xs font-semibold text-white/95">Inactivos</p>
+            <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mt-1 leading-none">{kpis.inactivos}</p>
+            <span className="inline-flex mt-1.5 rounded-full bg-white/20 text-white border border-white/25 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-medium">
               Sin acceso
             </span>
           </button>
