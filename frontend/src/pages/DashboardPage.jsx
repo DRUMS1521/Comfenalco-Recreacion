@@ -48,6 +48,7 @@ const ReprogramacionReviewModal = lazy(() => import('../comercial/Reprogramacion
 const CancelacionReviewModal = lazy(() => import('../comercial/CancelacionReviewModal'))
 const CancelarModal = lazy(() => import('../comercial/CancelarModal'))
 const HomeDashboard = lazy(() => import('../components/HomeDashboard'))
+const InicioAdmin = lazy(() => import('../components/InicioAdmin'))
 const HistorialSolicitudesView = lazy(() => import('../components/HistorialSolicitudesView'))
 
 const ESTADO_CONFIG = {
@@ -380,11 +381,12 @@ export default function DashboardPage() {
   useEffect(() => {
     // El resumen de hoy no debe tapar ni redirigir una ventana restaurada desde la URL.
     if (tab !== 'home') return
+    if (isAdmin) return
     if (!sessionStorage.getItem('welcomeShown')) {
       sessionStorage.setItem('welcomeShown', '1')
       setShowWelcome(true)
     }
-  }, [tab])
+  }, [tab, isAdmin])
 
   useEffect(() => {
     if (user?.is_admin) {
@@ -536,6 +538,10 @@ export default function DashboardPage() {
       siguiente.estado = destino.estado
       siguiente.tipo = 'todas'
     }
+    if (destino.solicitud) {
+      siguiente.vista = siguiente.vista || 'lista'
+      siguiente.solicitud = String(destino.solicitud)
+    }
     if (Object.keys(siguiente).length) navegar(siguiente)
   }
 
@@ -587,7 +593,9 @@ export default function DashboardPage() {
           {vistaHome ? (
             <div className="view-enter">
               <Suspense fallback={<LazyFallback label="Cargando inicio…" />}>
-                <HomeDashboard onNavigate={irDesdeInicio} />
+                {isAdmin
+                  ? <InicioAdmin onNavigate={irDesdeInicio} />
+                  : <HomeDashboard onNavigate={irDesdeInicio} />}
               </Suspense>
             </div>
           ) : tab === 'empresas' && isAdmin ? (
