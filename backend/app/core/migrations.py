@@ -70,6 +70,9 @@ _COLUMNAS = [
     ("solicitudes", "enlace_publico_id", "INTEGER", "INTEGER"),
     ("solicitudes", "solicitante_externo_nombre", "VARCHAR", "VARCHAR"),
     ("solicitudes", "solicitante_externo_area", "VARCHAR", "VARCHAR"),
+    ("solicitudes", "alerta_sin_recreador", "BOOLEAN NOT NULL DEFAULT 0", "BOOLEAN NOT NULL DEFAULT FALSE"),
+    ("solicitudes", "alerta_sin_recreador_motivo", "TEXT", "TEXT"),
+    ("solicitudes", "alerta_sin_recreador_en", "DATETIME", "TIMESTAMPTZ"),
 ]
 
 _INDICES = [
@@ -86,6 +89,7 @@ _INDICES = [
     ("ix_solicitudes_lote_id", "solicitudes", "lote_id"),
     ("ix_solicitudes_enlace_publico_id", "solicitudes", "enlace_publico_id"),
     ("ix_solicitudes_origen_publico", "solicitudes", "origen_publico"),
+    ("ix_solicitudes_alerta_sin_recreador", "solicitudes", "alerta_sin_recreador"),
 ]
 
 # Índices compuestos: (nombre, tabla, columnas SQL)

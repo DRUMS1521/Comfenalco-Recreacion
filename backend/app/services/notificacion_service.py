@@ -715,6 +715,50 @@ def notificar_asignacion(
             actor_id=actor_id,
         )
 
+def notificar_desasignacion(
+    db: Session,
+    sol: Solicitud,
+    actor: Optional[User],
+    recreador: Optional[User],
+    motivo: str,
+    alerta_urgente: bool = False,
+) -> None:
+    """Avisa al recreador desasignado y a jefatura. Nunca al promotor."""
+    from app.services.desasignacion_service import destinatarios_jefes_desasignacion
+
+    actor_id = _actor_id(actor)
+    resumen = resumen_solicitud(sol)
+    motivo_txt = (motivo or "").strip() or "—"
+    if recreador:
+        notificar_usuarios(
+            db, [recreador],
+            tipo="desasignacion",
+            titulo=f"Te desasignaron de la actividad #{sol.id}",
+            mensaje=f"{resumen}. Fuiste desasignado de este evento. Motivo: {motivo_txt}.",
+            solicitud_id=sol.id,
+            actor_id=actor_id,
+        )
+    if alerta_urgente:
+        titulo = f"Alerta urgente: #{sol.id} quedó sin recreador"
+        mensaje = (
+            f"{resumen}. El evento volvió a Por programar sin recreador. "
+            f"Motivo: {motivo_txt}."
+        )
+    else:
+        titulo = f"Recreador desasignado en #{sol.id}"
+        mensaje = f"{resumen}. Se desasignó un recreador. Motivo: {motivo_txt}."
+    destinos = destinatarios_jefes_desasignacion(db, actor) if actor else []
+    if destinos:
+        notificar_usuarios(
+            db, destinos,
+            tipo="desasignacion",
+            titulo=titulo,
+            mensaje=mensaje,
+            solicitud_id=sol.id,
+            actor_id=actor_id,
+        )
+
+
 @con_copia_jefes
 def notificar_finalizacion(
     db: Session, sol: Solicitud, actor: Optional[User], observacion: str,

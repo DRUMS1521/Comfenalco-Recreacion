@@ -26,6 +26,7 @@ import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
 import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 import SolicitudDetailModal from '../components/SolicitudDetailModal'
+import useAuth from '../hooks/useAuth'
 import ReprogramarModal from './ReprogramarModal'
 import CancelarModal from './CancelarModal'
 import RevisarSolicitudModal from './RevisarSolicitudModal'
@@ -236,6 +237,7 @@ function FilaSolicitud({ solicitud, acciones, variant = 'tabla' }) {
 }
 
 export default function GestorComercialView({ tab }) {
+  const { user } = useAuth()
   const [filtros, setFiltros] = useState(filtrosVacios)
   const [catalogos, setCatalogos] = useState(null)
   const [dash, setDash] = useState(null)
@@ -667,6 +669,7 @@ export default function GestorComercialView({ tab }) {
       {detalle && (
         <SolicitudDetailModal
           solicitud={detalle}
+          user={user}
           onClose={() => setDetalle(null)}
           onReprogramar={puedeReprogramarSolicitud(detalle) ? (sol) => { setDetalle(null); setReprogramar(sol) } : undefined}
           onSolicitarCancelacion={puedeCancelarSolicitud(detalle) ? (sol) => { setDetalle(null); setCancelar(sol) } : undefined}

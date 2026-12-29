@@ -16,6 +16,7 @@ export default function SolicitudDesdeUrlModal() {
   return (
     <SolicitudDetailModal
       solicitud={solicitud}
+      user={user}
       mostrarJornadaRecreador={Boolean(user?.is_admin || user?.is_recreador)}
       onClose={cerrar}
     />

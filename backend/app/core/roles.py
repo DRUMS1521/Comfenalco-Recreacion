@@ -125,6 +125,17 @@ def etiqueta_rol_usuario(user: Optional[User]) -> Optional[str]:
     return "Usuario"
 
 
+def puede_desasignar_recreador(user: Optional[User]) -> bool:
+    """Desasignar recreadores de un evento programado.
+
+    Secretaria/Secretario de Recreación, Jefe de Recreación y Super Admin
+    operan con `is_admin` o `is_super_admin`. El resto de roles queda fuera.
+    """
+    if not user:
+        return False
+    return bool(user.is_admin or user.is_super_admin)
+
+
 def puede_ver_historial_solicitudes(user: Optional[User]) -> bool:
     """Historial de auditoría: Super Admin, Jefe y Secretaria de Recreación.
 

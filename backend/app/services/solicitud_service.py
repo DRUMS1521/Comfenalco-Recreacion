@@ -49,6 +49,11 @@ class ConflictoHorarioError(Exception):
     """Un recreador quedaría con dos actividades activas solapadas."""
 
 
+def puede_ver_alerta_sin_recreador(user: Optional[User]) -> bool:
+    from app.core.roles import puede_desasignar_recreador
+    return puede_desasignar_recreador(user)
+
+
 # Tamaño de página por defecto y valores aceptados en el listado paginado.
 PAGE_SIZE_DEFAULT = 20
 PAGE_SIZE_MAX = 100
@@ -91,6 +96,7 @@ def _enrich(
     sol: Solicitud,
     users: Optional[Dict[int, User]] = None,
     db: Optional[Session] = None,
+    viewer: Optional[User] = None,
 ) -> SolicitudResponse:
     """Convierte Solicitud ORM a SolicitudResponse con info de usuarios.
 
@@ -133,6 +139,18 @@ def _enrich(
         RecreadorInfo(id=r.id, username=r.username, full_name=r.full_name)
         for r in sol.recreadores
     ]
+    data.recreadores_asignados_count = len(data.recreadores_asignados)
+    necesarios = int(sol.cantidad_recreadores or 0)
+    data.recreadores_faltantes = max(0, necesarios - data.recreadores_asignados_count)
+    if puede_ver_alerta_sin_recreador(viewer):
+        data.alerta_sin_recreador = bool(getattr(sol, "alerta_sin_recreador", False))
+        data.alerta_sin_recreador_motivo = getattr(sol, "alerta_sin_recreador_motivo", None)
+        data.alerta_sin_recreador_en = getattr(sol, "alerta_sin_recreador_en", None)
+    else:
+        # El motivo interno (p. ej. Incapacidad) no sale de Recreación.
+        data.alerta_sin_recreador = False
+        data.alerta_sin_recreador_motivo = None
+        data.alerta_sin_recreador_en = None
 
     reprogramaciones = []
     for item in (sol.reprogramaciones or []):
@@ -159,13 +177,17 @@ def _enrich(
     return data
 
 
-def _enrich_many(solicitudes: List[Solicitud], db: Session) -> List[SolicitudResponse]:
+def _enrich_many(
+    solicitudes: List[Solicitud],
+    db: Session,
+    viewer: Optional[User] = None,
+) -> List[SolicitudResponse]:
     users = _users_map(db, solicitudes)
     from app.services.lote_service import mapa_codigos_lote
     codigos = mapa_codigos_lote(db, [getattr(s, "lote_id", None) for s in solicitudes])
     out = []
     for sol in solicitudes:
-        data = _enrich(sol, users, db=None)
+        data = _enrich(sol, users, db=None, viewer=viewer)
         lote_id = getattr(sol, "lote_id", None)
         data.lote_id = lote_id
         data.lote_codigo = codigos.get(lote_id) if lote_id else None
@@ -333,12 +355,12 @@ def create_solicitud(
     if clave_header:
         previa = _solicitud_por_clave(db, user_id, clave_header, IDEMPOTENCIA_CLAVE_HORAS)
         if previa:
-            return _enrich(previa, db=db)
+            return _enrich(previa, db=db, viewer=creador)
     previa_huella = _solicitud_por_clave(
         db, user_id, clave_huella, IDEMPOTENCIA_VENTANA_SEGUNDOS / 3600
     )
     if previa_huella:
-        return _enrich(previa_huella, db=db)
+        return _enrich(previa_huella, db=db, viewer=creador)
 
     from app.services.empresa_service import (
         actualizar_sede_desde_solicitud,
@@ -397,7 +419,7 @@ def create_solicitud(
                 db, user_id, clave_huella, IDEMPOTENCIA_VENTANA_SEGUNDOS / 3600
             )
         if previa:
-            return _enrich(previa, db=db)
+            return _enrich(previa, db=db, viewer=creador)
         raise
     db.refresh(solicitud)
     try:
@@ -411,7 +433,7 @@ def create_solicitud(
         send_solicitud_email(solicitud)
     except Exception as e:
         print(f"[EMAIL ERROR] No se pudo enviar el correo: {e}")
-    return _enrich(solicitud, db=db)
+    return _enrich(solicitud, db=db, viewer=creador)
 
 
 def _scope_query(
@@ -590,6 +612,7 @@ def _apply_filters(
     incluir_administrativo: bool = False,
     tipo_solicitud: Optional[str] = None,
     current_user: Optional[User] = None,
+    alerta_sin_recreador: Optional[bool] = None,
 ):
     query = excluir_administrativas(query, incluir_administrativo)
     tipo = _normalizar_tipo_solicitud(tipo_solicitud)
@@ -628,13 +651,37 @@ def _apply_filters(
                 Solicitud.contacto.ilike(like),
             )
         )
+    if alerta_sin_recreador and puede_ver_alerta_sin_recreador(current_user):
+        query = query.filter(Solicitud.alerta_sin_recreador == True)  # noqa: E712
     return query
 
 
-def _ordenar(query, sort_dir: str = "asc"):
+def _fijar_alertas(
+    estado: Optional[str],
+    tipo_solicitud: Optional[str],
+    current_user: Optional[User] = None,
+) -> bool:
+    """En Por programar / Todas las alertas urgentes van arriba del listado."""
+    if not puede_ver_alerta_sin_recreador(current_user):
+        return False
+    tipo = _normalizar_tipo_solicitud(tipo_solicitud)
+    if tipo == "por_programar":
+        return True
+    estado_norm = _normalizar_estado(estado)
+    if not estado_norm or estado_norm == "pendiente" or _estado_explicito_todas(estado):
+        return True
+    return False
+
+
+def _ordenar(query, sort_dir: str = "asc", fijar_alertas: bool = False):
+    ordenes = []
+    if fijar_alertas:
+        ordenes.append(Solicitud.alerta_sin_recreador.desc())
     if sort_dir == "desc":
-        return query.order_by(Solicitud.fecha_evento.desc(), Solicitud.hora_inicio.desc())
-    return query.order_by(Solicitud.fecha_evento.asc(), Solicitud.hora_inicio.asc())
+        ordenes.extend([Solicitud.fecha_evento.desc(), Solicitud.hora_inicio.desc()])
+    else:
+        ordenes.extend([Solicitud.fecha_evento.asc(), Solicitud.hora_inicio.asc()])
+    return query.order_by(*ordenes)
 
 
 def _cargar_relaciones_pagina(query):
@@ -667,6 +714,7 @@ def get_solicitudes(
     incluir_administrativo: bool = False,
     current_user: Optional[User] = None,
     tipo_solicitud: Optional[str] = None,
+    alerta_sin_recreador: Optional[bool] = None,
     limit: Optional[int] = None,
     offset: int = 0,
 ) -> List[SolicitudResponse]:
@@ -674,14 +722,17 @@ def get_solicitudes(
     query = _apply_filters(
         query, estado, search, fecha_desde, fecha_hasta, incluir_administrativo, tipo_solicitud,
         current_user=current_user,
+        alerta_sin_recreador=alerta_sin_recreador,
     )
-    query = _ordenar(query, sort_dir)
+    query = _ordenar(
+        query, sort_dir, fijar_alertas=_fijar_alertas(estado, tipo_solicitud, current_user),
+    )
     if offset:
         query = query.offset(max(0, int(offset)))
     if limit is not None:
         query = query.limit(max(1, int(limit)))
     solicitudes = query.all()
-    return _enrich_many(solicitudes, db)
+    return _enrich_many(solicitudes, db, viewer=current_user)
 
 
 def get_solicitudes_paginadas(
@@ -698,6 +749,7 @@ def get_solicitudes_paginadas(
     incluir_administrativo: bool = False,
     current_user: Optional[User] = None,
     tipo_solicitud: Optional[str] = None,
+    alerta_sin_recreador: Optional[bool] = None,
     incluir_kpis: bool = True,
 ) -> Dict[str, Any]:
     """Listado paginado en servidor: filtra, ordena y cuenta en SQL y solo
@@ -708,20 +760,25 @@ def get_solicitudes_paginadas(
     query = _apply_filters(
         query, estado, search, fecha_desde, fecha_hasta, incluir_administrativo, tipo_solicitud,
         current_user=current_user,
+        alerta_sin_recreador=alerta_sin_recreador,
     )
 
     total = query.order_by(None).with_entities(sqlfunc.count(Solicitud.id)).scalar() or 0
     total_pages = 0 if total == 0 else -(-total // page_size)
 
     solicitudes = (
-        _cargar_relaciones_pagina(_ordenar(query, sort_dir))
+        _cargar_relaciones_pagina(
+            _ordenar(
+                query, sort_dir, fijar_alertas=_fijar_alertas(estado, tipo_solicitud, current_user),
+            )
+        )
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all()
     )
 
     payload = {
-        "items": _enrich_many(solicitudes, db),
+        "items": _enrich_many(solicitudes, db, viewer=current_user),
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -798,6 +855,16 @@ def get_resumen_solicitudes(
         "reprogramaciones_por_aprobar": por_estado.get("reprogramacion por aprobar", 0),
         "cancelaciones_por_aprobar": por_estado.get("cancelacion por aprobar", 0),
         "canceladas": por_estado.get("cancelado", 0),
+        "alertas_sin_recreador": (
+            (
+                base.filter(Solicitud.alerta_sin_recreador == True)  # noqa: E712
+                .with_entities(sqlfunc.count(Solicitud.id))
+                .scalar()
+                or 0
+            )
+            if puede_ver_alerta_sin_recreador(current_user)
+            else 0
+        ),
     }
 
 
@@ -826,6 +893,7 @@ def get_kpis_solicitudes(
         "reprogramaciones_por_aprobar": resumen["reprogramaciones_por_aprobar"],
         "cancelaciones_por_aprobar": resumen["cancelaciones_por_aprobar"],
         "canceladas": resumen["canceladas"],
+        "alertas_sin_recreador": resumen.get("alertas_sin_recreador", 0),
         "semana_desde": resumen["semana_desde"],
         "semana_hasta": resumen["semana_hasta"],
     }
@@ -847,16 +915,24 @@ def get_solicitud_orm(db: Session, solicitud_id: int) -> Optional[Solicitud]:
     return db.query(Solicitud).filter(Solicitud.id == solicitud_id).first()
 
 
-def solicitud_to_response(sol: Solicitud, db: Session) -> SolicitudResponse:
+def solicitud_to_response(
+    sol: Solicitud,
+    db: Session,
+    viewer: Optional[User] = None,
+) -> SolicitudResponse:
     """Serializa una entidad ORM ya cargada."""
-    return _enrich(sol, db=db)
+    return _enrich(sol, db=db, viewer=viewer)
 
 
-def get_solicitud_by_id(db: Session, solicitud_id: int) -> Optional[SolicitudResponse]:
+def get_solicitud_by_id(
+    db: Session,
+    solicitud_id: int,
+    viewer: Optional[User] = None,
+) -> Optional[SolicitudResponse]:
     sol = get_solicitud_orm(db, solicitud_id)
     if not sol:
         return None
-    return _enrich(sol, db=db)
+    return _enrich(sol, db=db, viewer=viewer)
 
 
 def usuario_puede_ver_solicitud(sol: Solicitud, user: User, db: Optional[Session] = None) -> bool:
@@ -911,7 +987,7 @@ def finalizar_solicitud(
     notificar_finalizacion(db, sol, actor, observacion or "")
     db.commit()
     db.refresh(sol)
-    return _enrich(sol, db=db)
+    return _enrich(sol, db=db, viewer=actor)
 
 
 def normalizar_hora(valor: str) -> str:
@@ -1291,6 +1367,8 @@ def update_solicitud_estado(
         sol.recreador_id = ids_unicos[0]
         sol.tipo_hora_extra = tipo_hora_extra
         sol.recreadores = [por_id[i] for i in ids_unicos]
+        from app.services.desasignacion_service import limpiar_alerta_sin_recreador
+        limpiar_alerta_sin_recreador(sol)
 
         if horas_extra is not None:
             # Reemplaza la clasificación anterior de esta solicitud.
@@ -1399,4 +1477,4 @@ def update_solicitud_estado(
 
     db.commit()
     db.refresh(sol)
-    return _enrich(sol, db=db)
+    return _enrich(sol, db=db, viewer=actor)

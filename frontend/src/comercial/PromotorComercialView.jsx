@@ -21,6 +21,7 @@ import { EstadoBadge } from './ui'
 import ReprogramarModal from './ReprogramarModal'
 import CancelarModal from './CancelarModal'
 import SolicitudDetailModal from '../components/SolicitudDetailModal'
+import useAuth from '../hooks/useAuth'
 import AlertBanner from '../components/ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
 import { SkeletonWeekGrid } from '../components/ui/Skeleton'
@@ -260,6 +261,7 @@ function FilaSolicitud({ solicitud, acciones, variant = 'tabla' }) {
 }
 
 export default function PromotorComercialView({ tab }) {
+  const { user } = useAuth()
   const [filtros, setFiltros] = useState(filtrosVacios)
   const [catalogos, setCatalogos] = useState(null)
   const [lista, setLista] = useState([])
@@ -620,6 +622,7 @@ export default function PromotorComercialView({ tab }) {
       {detalle && (
         <SolicitudDetailModal
           solicitud={detalle}
+          user={user}
           onClose={() => setDetalle(null)}
           onReprogramar={puedeReprogramarSolicitud(detalle) ? (sol) => { setDetalle(null); setReprogramar(sol) } : undefined}
           onSolicitarCancelacion={puedeCancelarSolicitud(detalle) ? (sol) => { setDetalle(null); setCancelar(sol) } : undefined}

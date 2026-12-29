@@ -5,6 +5,7 @@ import { formatHora } from '../utils/timeFormat'
 import LazyFallback from './ui/LazyFallback'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
 import ExecutivePageHeader from './ui/ExecutivePageHeader'
+import useAuth from '../hooks/useAuth'
 
 const SolicitudModal = lazy(() => import('./SolicitudModal'))
 
@@ -25,6 +26,7 @@ const FILTER_BTNS = [
 const PAGE_SIZE = 10
 
 export default function PromotorDashboard() {
+  const { user } = useAuth()
   const [solicitudes, setSolicitudes] = useState([])
   const [loading, setLoading] = useState(true)
   const [filtro, setFiltro] = useState('pendiente')
@@ -259,6 +261,7 @@ export default function PromotorDashboard() {
       {modalSol && (
         <SolicitudDetailModal
           solicitud={modalSol}
+          user={user}
           onClose={() => setModalSol(null)}
         />
       )}

@@ -252,6 +252,65 @@ describe('SolicitudesAdminView', () => {
     expect(aplicarEstado).toHaveBeenCalledWith('pendiente')
   })
 
+  it('fija la alerta urgente y muestra el badge ámbar de faltantes 2/3', async () => {
+    renderSolicitudes({
+      resumen: {
+        pendientes: 1,
+        programadas: 1,
+        por_corregir: 0,
+        finalizadas_semana: 0,
+        finalizadas_total: 0,
+        reprogramaciones_por_aprobar: 0,
+        canceladas: 0,
+        total: 2,
+        administrativas: 0,
+        alertas_sin_recreador: 1,
+      },
+      onToggleAlertaSinRecreador: noop,
+      pagina: {
+        items: [
+          {
+            id: 71,
+            empresa: 'Evento urgente',
+            tipo_servicio: 'Rumba Dorada',
+            fecha_evento: '2027-01-21',
+            hora_inicio: '09:00',
+            hora_fin: '11:00',
+            ciudad: 'Ibagué',
+            estado: 'pendiente',
+            cantidad_recreadores: 1,
+            recreadores_asignados: [],
+            alerta_sin_recreador: true,
+            alerta_sin_recreador_motivo: 'Incapacidad',
+          },
+          {
+            id: 72,
+            empresa: 'Evento incompleto',
+            tipo_servicio: 'Dance Ball Fit',
+            fecha_evento: '2027-01-22',
+            hora_inicio: '14:00',
+            hora_fin: '16:00',
+            ciudad: 'Ibagué',
+            estado: 'programado',
+            cantidad_recreadores: 3,
+            recreadores_asignados: [{ id: 1 }, { id: 2 }],
+            alerta_sin_recreador: false,
+          },
+        ],
+        total: 2,
+        page: 1,
+        page_size: 20,
+        total_pages: 1,
+      },
+    })
+    expect(await screen.findByTestId('chip-alertas-sin-recreador')).toHaveTextContent('Alertas sin recreador (1)')
+    const urgente = await screen.findByTestId('solicitud-fila-71')
+    expect(urgente.className).toContain('solicitud-fila--alerta-urgente')
+    expect(urgente).toHaveTextContent('Sin recreador · Urgente')
+    const incompleto = screen.getByTestId('solicitud-fila-72')
+    expect(incompleto).toHaveTextContent('Falta 1 recreador (2/3)')
+  })
+
   it('el solicitante de área ve Solicitudes, 4 KPI y filtro Canceladas', async () => {
     const user = userEvent.setup()
     const aplicarEstado = vi.fn()

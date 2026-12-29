@@ -62,6 +62,7 @@ ETIQUETAS_ACCION = {
     "cancelacion_solicitada": "Cancelación solicitada",
     "cancelacion_aprobada_recreacion": "Cancelación aprobada por Recreación",
     "cancelacion_rechazada_recreacion": "Cancelación rechazada por Recreación",
+    "recreador_desasignado": "Recreador desasignado",
     ACCION_REPROGRAMADA: "Solicitud reprogramada",
     ACCION_FINALIZADA: "Solicitud finalizada",
     ACCION_ESTADO: "Estado actualizado",
@@ -289,7 +290,40 @@ def _registro_base(db: Session, sol: Solicitud) -> Dict[str, Any]:
     }
 
 
-def listar_historial_solicitud(db: Session, sol: Solicitud) -> List[Dict[str, Any]]:
+ACCIONES_DESASIGNACION_INTERNAS = {
+    "recreador_desasignado",
+    "desasignacion_recreador",
+    "desasignacion",
+}
+
+
+def _puede_ver_desasignacion_en_historial(viewer) -> bool:
+    from app.core.roles import puede_desasignar_recreador
+    return puede_desasignar_recreador(viewer)
+
+
+def _filtrar_historial_por_rol(
+    historial: List[Dict[str, Any]],
+    viewer=None,
+) -> List[Dict[str, Any]]:
+    """El motivo interno y la alerta urgente no salen de Recreación.
+
+    El registro permanece íntegro en BD. Promotores y otros roles externos
+    no reciben los eventos de desasignación.
+    """
+    if _puede_ver_desasignacion_en_historial(viewer):
+        return historial
+    return [
+        item for item in historial
+        if str(item.get("accion") or "") not in ACCIONES_DESASIGNACION_INTERNAS
+    ]
+
+
+def listar_historial_solicitud(
+    db: Session,
+    sol: Solicitud,
+    viewer=None,
+) -> List[Dict[str, Any]]:
     filas = (
         db.query(SolicitudHistorial)
         .filter(SolicitudHistorial.solicitud_id == sol.id)
@@ -297,7 +331,7 @@ def listar_historial_solicitud(db: Session, sol: Solicitud) -> List[Dict[str, An
         .all()
     )
     if filas:
-        return [historial_a_dict(f) for f in filas]
+        return _filtrar_historial_por_rol([historial_a_dict(f) for f in filas], viewer)
 
     eventos = (
         db.query(SolicitudEvento)
@@ -307,14 +341,18 @@ def listar_historial_solicitud(db: Session, sol: Solicitud) -> List[Dict[str, An
     )
     historial = [_registro_base(db, sol)]
     historial.extend(_evento_a_historial(db, ev) for ev in eventos)
-    return historial
+    return _filtrar_historial_por_rol(historial, viewer)
 
 
-def detalle_solicitud_con_historial(db: Session, solicitud_id: int) -> Optional[Dict[str, Any]]:
+def detalle_solicitud_con_historial(
+    db: Session,
+    solicitud_id: int,
+    viewer=None,
+) -> Optional[Dict[str, Any]]:
     sol = get_solicitud_orm(db, solicitud_id)
     if not sol:
         return None
-    data = solicitud_to_response(sol, db).model_dump()
+    data = solicitud_to_response(sol, db, viewer=viewer).model_dump()
     empresa_nit = None
     sucursal_nombre = None
     empresa = None
@@ -337,7 +375,7 @@ def detalle_solicitud_con_historial(db: Session, solicitud_id: int) -> Optional[
             sucursal_nombre = sucursal.direccion
     data["empresa_nit"] = empresa_nit
     data["sucursal_nombre"] = sucursal_nombre
-    data["historial"] = listar_historial_solicitud(db, sol)
+    data["historial"] = listar_historial_solicitud(db, sol, viewer=viewer)
     data["eventos_count"] = len(data["historial"])
     return data
 

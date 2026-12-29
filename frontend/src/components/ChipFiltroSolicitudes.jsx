@@ -15,6 +15,14 @@ const TONOS = {
     conteoInactivo: 'bg-white text-[#B45309] border border-[#FDE68A]',
     conteoActivo: 'bg-white text-[#D97706]',
   },
+  urgente: {
+    inactivo: 'bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA] hover:bg-[#FEE2E2]',
+    activo: 'bg-[#DC2626] text-white border border-[#DC2626] shadow-sm',
+    punto: 'bg-[#DC2626]',
+    puntoActivo: 'bg-white',
+    conteoInactivo: 'bg-white text-[#B91C1C] border border-[#FECACA]',
+    conteoActivo: 'bg-white text-[#DC2626]',
+  },
   neutro: {
     inactivo: 'bg-[#F1F5F9] text-[#334155] border border-[#CBD5E1] hover:bg-[#E2E8F0]',
     activo: 'bg-[#0F172A] text-white border border-[#0F172A] shadow-sm',

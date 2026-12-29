@@ -38,6 +38,8 @@ import {
   manejarTeclaFila,
 } from '../utils/filaClickeable'
 import ChipFiltroSolicitudes from './ChipFiltroSolicitudes'
+import { BadgeFaltanRecreadores, BadgeSinRecreadorUrgente } from './AlertaRecreadorBadges'
+import { esAlertaSinRecreador, puedeVerAlertaSinRecreador } from '../utils/alertaRecreador'
 
 const PAGE_SIZES = [20, 50, 100]
 
@@ -187,7 +189,7 @@ function FechaHorario({ sol }) {
   )
 }
 
-function EmpresaServicio({ sol }) {
+function EmpresaServicio({ sol, user }) {
   const nombre = nombreVisibleSolicitud(sol)
   return (
     <div className="flex items-center gap-3 min-w-0">
@@ -199,6 +201,8 @@ function EmpresaServicio({ sol }) {
           <p className="font-semibold text-sm text-[#111827] truncate">{nombre}</p>
           <TipoClienteBadge tipo={sol.tipo_cliente} />
           <EnlaceExternoBadge solicitud={sol} />
+          <BadgeSinRecreadorUrgente sol={sol} user={user} />
+          <BadgeFaltanRecreadores sol={sol} />
           {sol.lote_codigo && (
             <span className="inline-flex rounded-full bg-[#E8F5EE] px-1.5 py-0.5 text-[10px] font-semibold text-[#1A6B3A]">
               {sol.lote_codigo}
@@ -216,7 +220,10 @@ function EmpresaServicio({ sol }) {
   )
 }
 
-function claseTarjetaEstado(estado) {
+function claseTarjetaEstado(estado, sol, user) {
+  if (esAlertaSinRecreador(sol, user)) {
+    return 'solicitud-card solicitud-card--alerta-urgente'
+  }
   if (estado === 'cancelado') {
     return 'solicitud-card solicitud-card--cancelada'
   }
@@ -321,6 +328,7 @@ function TarjetaMovil({
   onRevisarCancelacion,
   onRechazarCancelacion,
   modoSolicitante = false,
+  user = null,
 }) {
   if (tipoSolicitud === 'por_reprogramar' && sol.estado === 'reprogramacion por aprobar') {
     return (
@@ -342,7 +350,7 @@ function TarjetaMovil({
   }
   return (
     <article
-      className={`${claseTarjetaEstado(sol.estado)} rounded-xl p-3.5 ${CLASE_TARJETA_CLICKEABLE}`}
+      className={`${claseTarjetaEstado(sol.estado, sol, user)} rounded-xl p-3.5 ${CLASE_TARJETA_CLICKEABLE}`}
       data-testid="solicitud-card"
       tabIndex={0}
       aria-label={`Ver detalle de ${sol.empresa}`}
@@ -350,7 +358,7 @@ function TarjetaMovil({
       onKeyDown={manejarTeclaFila(() => onVerDetalle(sol))}
     >
       <div className="flex items-start justify-between gap-2">
-        <EmpresaServicio sol={sol} />
+        <EmpresaServicio sol={sol} user={user} />
         <EstadoPill estado={sol.estado} />
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
@@ -430,6 +438,8 @@ export default function SolicitudesAdminView({
   onRechazarCancelacion,
   listaRef,
   modoSolicitante = false,
+  filtroAlertaSinRecreador = false,
+  onToggleAlertaSinRecreador,
 }) {
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(panelFiltrosInicial)
   const [lotes, setLotes] = useState([])
@@ -476,6 +486,7 @@ export default function SolicitudesAdminView({
   const reprogramaciones = resumen.reprogramaciones_por_aprobar ?? resumen.por_estado?.['reprogramacion por aprobar'] ?? 0
   const cancelacionesCount = resumen.cancelaciones_por_aprobar ?? resumen.por_estado?.['cancelacion por aprobar'] ?? cancelaciones.length ?? 0
   const canceladasCount = resumen.canceladas ?? resumen.kpis?.canceladas ?? resumen.por_estado?.cancelado ?? 0
+  const alertasCount = resumen.alertas_sin_recreador ?? resumen.kpis?.alertas_sin_recreador ?? 0
   const totalSolicitudes = resumen.total ?? 0
   const canceladasActivo = tipoSolicitud === 'todas' && filtroEstado === 'cancelado'
 
@@ -754,6 +765,16 @@ export default function SolicitudesAdminView({
                   activo={canceladasActivo}
                   onClick={() => aplicarEstado(canceladasActivo ? 'pendiente' : 'cancelado')}
                 />
+                {!modoSolicitante && puedeVerAlertaSinRecreador(user) && alertasCount > 0 && onToggleAlertaSinRecreador && (
+                  <ChipFiltroSolicitudes
+                    testId="chip-alertas-sin-recreador"
+                    tono="urgente"
+                    label="Alertas sin recreador"
+                    count={alertasCount}
+                    activo={filtroAlertaSinRecreador}
+                    onClick={onToggleAlertaSinRecreador}
+                  />
+                )}
               </div>
               <div className="flex items-center gap-2 flex-wrap shrink-0">
                 <button
@@ -974,7 +995,11 @@ export default function SolicitudesAdminView({
                         <tr
                           key={sol.id}
                           data-testid={`solicitud-fila-${sol.id}`}
-                          className={`align-top ${CLASE_FILA_CLICKEABLE}`}
+                          className={`align-top ${CLASE_FILA_CLICKEABLE} ${
+                            esAlertaSinRecreador(sol, user)
+                              ? 'solicitud-fila--alerta-urgente'
+                              : ''
+                          }`}
                           tabIndex={0}
                           aria-label={`Ver detalle de ${sol.empresa}`}
                           onClick={() => onVerDetalle(sol)}
@@ -982,7 +1007,7 @@ export default function SolicitudesAdminView({
                         >
                           <td className="px-4 py-3">
                             <button type="button" className="text-left w-full" onClick={detenerPropagacion(() => onVerDetalle(sol))}>
-                              <EmpresaServicio sol={sol} />
+                              <EmpresaServicio sol={sol} user={user} />
                             </button>
                           </td>
                           <td className="px-4 py-3"><FechaHorario sol={sol} /></td>
@@ -1030,6 +1055,7 @@ export default function SolicitudesAdminView({
                     onRevisarCancelacion={onRevisarCancelacion}
                     onRechazarCancelacion={onRechazarCancelacion}
                     modoSolicitante={modoSolicitante}
+                    user={user}
                   />
                 ))}
               </div>

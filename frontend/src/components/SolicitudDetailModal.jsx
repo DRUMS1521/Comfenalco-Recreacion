@@ -10,6 +10,9 @@ import { esSolicitantePersona, nombreVisibleSolicitud } from '../utils/tipoClien
 import api from '../services/api'
 import { getErrorMessage } from '../utils/apiError'
 import { BTN_CANCEL, BTN_REPROGRAMAR } from './ui/btnCancel'
+import DesasignarRecreadorModal from './DesasignarRecreadorModal'
+import { AvisoAlertaDetalle, BadgeFaltanRecreadores, BadgeSinRecreadorUrgente } from './AlertaRecreadorBadges'
+import { puedeDesasignarRecreador, puedeVerAlertaSinRecreador } from '../utils/alertaRecreador'
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    cls: 'border-yellow-400 text-yellow-100' },
@@ -90,11 +93,27 @@ function formatColombia(iso) {
   })
 }
 
-export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambiarEstado, onReprogramar, onSolicitarCancelacion, mostrarJornadaRecreador = false }) {
+export default function SolicitudDetailModal({
+  solicitud: sol,
+  onClose,
+  onCambiarEstado,
+  onReprogramar,
+  onSolicitarCancelacion,
+  mostrarJornadaRecreador = false,
+  user = null,
+  onDesasignado = null,
+}) {
   const estado = ESTADO_CONFIG[sol.estado] || { label: sol.estado, cls: 'bg-ink-100 text-ink-600 border-ink-200' }
   const [historial, setHistorial] = useState([])
   const [errorHistorial, setErrorHistorial] = useState(null)
   const [cargandoHistorial, setCargandoHistorial] = useState(true)
+  const [desasignarTarget, setDesasignarTarget] = useState(null)
+  const puedeDesasignar = Boolean(
+    onDesasignado
+    && puedeDesasignarRecreador(user)
+    && sol.estado === 'programado'
+    && (sol.recreadores_asignados?.length || 0) > 0,
+  )
 
   useEffect(() => {
     let vivo = true
@@ -102,7 +121,13 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
     setErrorHistorial(null)
     api.get(`/solicitudes/${sol.id}/historial`)
       .then(({ data }) => {
-        if (vivo) setHistorial(data?.historial || [])
+        if (!vivo) return
+        const eventos = data?.historial || []
+        setHistorial(
+          puedeVerAlertaSinRecreador(user)
+            ? eventos
+            : eventos.filter((evento) => evento.accion !== 'recreador_desasignado'),
+        )
       })
       .catch((err) => {
         if (vivo) {
@@ -112,7 +137,7 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
       })
       .finally(() => { if (vivo) setCargandoHistorial(false) })
     return () => { vivo = false }
-  }, [sol.id])
+  }, [sol.id, user])
 
   const formatDate = (dt) => {
     if (!dt) return '—'
@@ -123,6 +148,7 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
   }
 
   return (
+    <>
     <ModalOverlay onClose={onClose}>
       {({ requestClose }) => (
       <div className="bg-white rounded-md border border-[#E5E7EB] w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden" data-testid="solicitud-detail-modal">
@@ -136,6 +162,8 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
               <span className={`text-[10px] uppercase tracking-wide px-2 py-0.5 font-semibold border-l-2 ${estado.cls}`}>
                 {estado.label}
               </span>
+              <BadgeSinRecreadorUrgente sol={sol} user={user} />
+              <BadgeFaltanRecreadores sol={sol} />
             </div>
             <p className="text-ink-300 text-xs mt-0.5">Solicitud #{sol.id}</p>
           </div>
@@ -149,6 +177,8 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
 
         {/* Body */}
         <div className="overflow-y-auto overflow-x-hidden overscroll-contain flex-1 min-h-0 p-5 space-y-5">
+
+          <AvisoAlertaDetalle sol={sol} user={user} />
 
           {sol.origen_publico && (
             <Section title="Origen del enlace">
@@ -215,14 +245,26 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
                 </button>
               )}
             >
-              <div className="sm:col-span-2 flex flex-wrap gap-1.5">
+              <div className="sm:col-span-2 flex flex-col gap-2">
                 {sol.recreadores_asignados.map((r) => (
-                  <span
+                  <div
                     key={r.id}
-                    className="inline-flex items-center rounded-full border border-[#BBF7D0] bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-semibold text-[#166534]"
+                    className="flex items-center justify-between gap-2 rounded-md border border-[#BBF7D0] bg-[#ECFDF5] px-2.5 py-1.5"
                   >
-                    {r.full_name || r.username}
-                  </span>
+                    <span className="text-[12px] font-semibold text-[#166534]">
+                      {r.full_name || r.username}
+                    </span>
+                    {puedeDesasignar && (
+                      <button
+                        type="button"
+                        data-testid={`btn-desasignar-${r.id}`}
+                        onClick={() => setDesasignarTarget(r)}
+                        className="shrink-0 rounded-md border border-[#DC2626] bg-white px-2 py-1 text-[10px] font-extrabold uppercase tracking-wide text-[#B91C1C] hover:bg-[#FEF2F2]"
+                      >
+                        Desasignar
+                      </button>
+                    )}
+                  </div>
                 ))}
               </div>
             </Section>
@@ -349,5 +391,17 @@ export default function SolicitudDetailModal({ solicitud: sol, onClose, onCambia
       </div>
       )}
     </ModalOverlay>
+    {desasignarTarget && (
+      <DesasignarRecreadorModal
+        solicitud={sol}
+        recreador={desasignarTarget}
+        onClose={() => setDesasignarTarget(null)}
+        onSuccess={(actualizada) => {
+          setDesasignarTarget(null)
+          onDesasignado?.(actualizada)
+        }}
+      />
+    )}
+    </>
   )
 }

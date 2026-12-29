@@ -62,7 +62,7 @@ def historial_de_solicitud(
         _prohibido()
     except LookupError:
         raise HTTPException(status_code=404, detail="Solicitud no encontrada")
-    data = detalle_solicitud_con_historial(db, solicitud_id)
+    data = detalle_solicitud_con_historial(db, solicitud_id, viewer=current_user)
     if not data:
         raise HTTPException(status_code=404, detail="Solicitud no encontrada")
     return data

@@ -198,6 +198,7 @@ export default function DashboardPage() {
   // El backend oculta por defecto las solicitudes administrativas (ruido de la
   // migración del cronograma). Este interruptor las vuelve a mostrar.
   const [incluirAdmin, setIncluirAdmin] = useState(false)
+  const [filtroAlertaSinRecreador, setFiltroAlertaSinRecreador] = useState(false)
   const [reprogramaciones, setReprogramaciones] = useState([])
   const [rechazoReprog, setRechazoReprog] = useState(null)
   const [reprogramarTarget, setReprogramarTarget] = useState(null)
@@ -250,6 +251,7 @@ export default function DashboardPage() {
       if (searchDebounced) params.q = searchDebounced
       if (fechaDesde) params.fecha_desde = fechaDesde
       if (fechaHasta) params.fecha_hasta = fechaHasta
+      if (filtroAlertaSinRecreador) params.alerta_sin_recreador = true
       const { data } = await api.get('/solicitudes/paginadas', { params })
       setPagina(data)
       if (data.kpis) {
@@ -264,6 +266,7 @@ export default function DashboardPage() {
           reprogramaciones_por_aprobar: data.kpis.reprogramaciones_por_aprobar,
           cancelaciones_por_aprobar: data.kpis.cancelaciones_por_aprobar,
           canceladas: data.kpis.canceladas,
+          alertas_sin_recreador: data.kpis.alertas_sin_recreador,
           por_estado: {
             ...(prev.por_estado || {}),
             pendiente: data.kpis.pendientes,
@@ -284,7 +287,7 @@ export default function DashboardPage() {
       setLoading(false)
       setCargandoPagina(false)
     }
-  }, [page, pageSize, filtroEstado, searchDebounced, sortDir, incluirAdmin, tipoSolicitud, fechaDesde, fechaHasta])
+  }, [page, pageSize, filtroEstado, searchDebounced, sortDir, incluirAdmin, tipoSolicitud, fechaDesde, fechaHasta, filtroAlertaSinRecreador])
 
   /** Lista completa bajo demanda (calendarios, vistas por día, recreador/promotor). */
   const fetchListaCompleta = useCallback(async (force = false) => {
@@ -390,7 +393,7 @@ export default function DashboardPage() {
   }, [user?.is_admin])
 
   // Reset page cuando cambia filtro, búsqueda, tipo, fechas, tamaño u orden
-  useEffect(() => { setPage(1) }, [filtroEstado, searchDebounced, sortDir, tipoSolicitud, fechaDesde, fechaHasta, pageSize, incluirAdmin])
+  useEffect(() => { setPage(1) }, [filtroEstado, searchDebounced, sortDir, tipoSolicitud, fechaDesde, fechaHasta, pageSize, incluirAdmin, filtroAlertaSinRecreador])
 
   const irAPagina = (siguiente) => {
     setPage(siguiente)
@@ -421,6 +424,7 @@ export default function DashboardPage() {
     setFiltroEstado('pendiente')
     setSortDir('asc')
     setIncluirAdmin(false)
+    setFiltroAlertaSinRecreador(false)
     setPage(1)
     navegar({ vista: 'lista', estado: 'pendiente', tipo: 'todas' }, { replace: true })
   }
@@ -655,6 +659,8 @@ export default function DashboardPage() {
               onRevisarCancelacion={setRevisionCancel}
               onRechazarCancelacion={setRechazoCancel}
               listaRef={listaRef}
+              filtroAlertaSinRecreador={filtroAlertaSinRecreador}
+              onToggleAlertaSinRecreador={() => setFiltroAlertaSinRecreador((v) => !v)}
             />
             </Suspense>
           ) : (
@@ -963,6 +969,7 @@ export default function DashboardPage() {
                     }, { replace: true })}
                     isAdmin={isAdmin}
                     isRecreador={isRecreador}
+                    user={user}
                     userId={user?.id}
                     onVerDetalle={setDetailTarget}
                     onAsignar={isAdmin ? setEstadoTarget : undefined}
@@ -996,8 +1003,13 @@ export default function DashboardPage() {
       {detailTarget && (
         <SolicitudDetailModal
           solicitud={detailTarget}
+          user={user}
           mostrarJornadaRecreador={isAdmin || isRecreador}
           onClose={() => setDetailTarget(null)}
+          onDesasignado={(isAdmin || isSuperAdmin) ? (actualizada) => {
+            setDetailTarget(actualizada)
+            refrescar()
+          } : null}
           onCambiarEstado={isAdmin && !rechazoReprogramacionPendiente(detailTarget)
             && detailTarget.estado !== 'cancelacion por aprobar'
             && detailTarget.estado !== 'cancelado'

@@ -215,7 +215,7 @@ def confirmar_validacion(db: Session, solicitud_id: int, gestor: User) -> Solici
     notificar_validacion_comercial(db, sol, gestor)
     db.commit()
     db.refresh(sol)
-    return _enrich(sol, db=db)
+    return _enrich(sol, db=db, viewer=gestor)
 
 
 def devolver_al_promotor(
@@ -258,7 +258,7 @@ def devolver_al_promotor(
     notificar_devolucion_promotor(db, sol, gestor, motivo)
     db.commit()
     db.refresh(sol)
-    return _enrich(sol, db=db)
+    return _enrich(sol, db=db, viewer=gestor)
 
 
 def solucionar_y_reenviar(
@@ -295,7 +295,7 @@ def solucionar_y_reenviar(
     notificar_solucion_gestor(db, sol, gestor)
     db.commit()
     db.refresh(sol)
-    return _enrich(sol, db=db)
+    return _enrich(sol, db=db, viewer=gestor)
 
 
 def corregir_y_reenviar(
@@ -333,7 +333,7 @@ def corregir_y_reenviar(
     notificar_correccion_promotor(db, sol, promotor)
     db.commit()
     db.refresh(sol)
-    return _enrich(sol, db=db)
+    return _enrich(sol, db=db, viewer=promotor)
 
 
 def recreacion_devuelve(
@@ -895,7 +895,7 @@ def cola_gestor(db: Session, gestor: User, **filtros) -> Dict[str, Any]:
     sols_alcance = _filtrar_solicitudes(db, gestor, **filtros_conteo)
     ids_serial = list({s.id: s for s in (sols + sols_alcance)}.values())
     users = _users_by_id(db, [s.user_id for s in ids_serial])
-    enriquecidas = {item.id: item.model_dump() for item in _enrich_many(ids_serial, db)}
+    enriquecidas = {item.id: item.model_dump() for item in _enrich_many(ids_serial, db, viewer=gestor)}
 
     def serial(s: Solicitud) -> Dict[str, Any]:
         data = enriquecidas[s.id]
@@ -926,7 +926,7 @@ def cola_gestor(db: Session, gestor: User, **filtros) -> Dict[str, Any]:
 def listar_comercial(db: Session, user: User, **filtros) -> List[Dict[str, Any]]:
     sols = _filtrar_solicitudes(db, user, **filtros)
     users = _users_by_id(db, [s.user_id for s in sols])
-    enriquecidas = {item.id: item.model_dump() for item in _enrich_many(sols, db)}
+    enriquecidas = {item.id: item.model_dump() for item in _enrich_many(sols, db, viewer=user)}
     out = []
     for s in sorted(sols, key=lambda x: (x.fecha_evento or "", x.hora_inicio or ""), reverse=True):
         data = enriquecidas[s.id]

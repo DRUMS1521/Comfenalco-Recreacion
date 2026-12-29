@@ -18,6 +18,7 @@ const ACENTOS = {
   finalizada: 'azul',
   horas_extra: 'ambar',
   cotizacion: 'azul',
+  desasignacion: 'coral',
 }
 
 export function acentoDeTipo(tipo) {

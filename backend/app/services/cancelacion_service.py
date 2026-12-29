@@ -139,7 +139,7 @@ def solicitar_cancelacion(
     notificar_cancelacion_solicitada(db, sol, actor)
     db.commit()
     db.refresh(sol)
-    return _enrich(sol, db=db)
+    return _enrich(sol, db=db, viewer=actor)
 
 
 def aprobar_cancelacion(
@@ -173,7 +173,7 @@ def aprobar_cancelacion(
     notificar_cancelacion_decidida(db, sol, admin, True, ids_recreadores)
     db.commit()
     db.refresh(sol)
-    return _enrich(sol, db=db)
+    return _enrich(sol, db=db, viewer=admin)
 
 
 def rechazar_cancelacion(
@@ -217,7 +217,7 @@ def rechazar_cancelacion(
     )
     db.commit()
     db.refresh(sol)
-    return _enrich(sol, db=db)
+    return _enrich(sol, db=db, viewer=admin)
 
 
 def cancelar_directo(
@@ -269,10 +269,10 @@ def cancelar_directo(
     notificar_cancelacion_directa(db, sol, actor, ids_recreadores, motivo)
     db.commit()
     db.refresh(sol)
-    return _enrich(sol, db=db)
+    return _enrich(sol, db=db, viewer=actor)
 
 
-def listar_cancelaciones_recreacion(db: Session) -> List[Dict[str, Any]]:
+def listar_cancelaciones_recreacion(db: Session, viewer=None) -> List[Dict[str, Any]]:
     sols = (
         db.query(Solicitud)
         .filter(Solicitud.estado == ESTADO_CANCELACION_POR_APROBAR)
@@ -284,7 +284,7 @@ def listar_cancelaciones_recreacion(db: Session) -> List[Dict[str, Any]]:
         for u in db.query(User).filter(User.id.in_({s.user_id for s in sols} or {-1})).all()
     } if sols else {}
     out = []
-    for s, item in zip(sols, _enrich_many(sols, db)):
+    for s, item in zip(sols, _enrich_many(sols, db, viewer=viewer)):
         data = item.model_dump()
         creador = users.get(s.user_id)
         data["promotor_nombre"] = (creador.full_name or creador.username) if creador else None

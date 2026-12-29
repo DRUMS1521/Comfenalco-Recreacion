@@ -8,6 +8,7 @@ import { BTN_CANCEL } from './ui/btnCancel'
 vi.mock('../services/api', () => ({
   default: {
     get: vi.fn(),
+    post: vi.fn(),
   },
 }))
 
@@ -103,6 +104,87 @@ describe('SolicitudDetailModal', () => {
     render(<SolicitudDetailModal solicitud={solicitud} onClose={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'Reprogramar' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Solicitar cancelación' })).toBeNull()
+  })
+
+  it('muestra Desasignar junto a cada recreador y abre el modal de confirmación', async () => {
+    const user = userEvent.setup()
+    render(
+      <SolicitudDetailModal
+        solicitud={{
+          ...solicitud,
+          cantidad_recreadores: 1,
+          recreadores_asignados: [{ id: 4, username: 'recre1', full_name: 'Gabriel Vaquiro' }],
+        }}
+        user={{ is_admin: true, is_super_admin: false }}
+        onDesasignado={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    await user.click(screen.getByTestId('btn-desasignar-4'))
+    expect(screen.getByTestId('modal-desasignar-recreador')).toBeTruthy()
+    expect(screen.getByTestId('aviso-ultimo-recreador')).toHaveTextContent('Por programar')
+  })
+
+  it('no muestra en la línea de tiempo la desasignación ni el motivo interno al promotor', async () => {
+    api.get.mockResolvedValue({
+      data: {
+        historial: [
+          {
+            id: 1,
+            accion: 'creada',
+            accion_etiqueta: 'Solicitud creada',
+            created_at: '2026-12-01T10:00:00-05:00',
+            resumen: 'Solicitud creada',
+          },
+          {
+            id: 3,
+            accion: 'recreador_desasignado',
+            accion_etiqueta: 'Recreador desasignado',
+            created_at: '2026-12-03T09:00:00-05:00',
+            motivo: 'Incapacidad',
+            resumen: 'Desasignó a Gabriel. Motivo: Incapacidad. volvió a Por programar con alerta urgente.',
+          },
+        ],
+      },
+    })
+    render(
+      <SolicitudDetailModal
+        solicitud={{
+          ...solicitud,
+          estado: 'pendiente',
+          alerta_sin_recreador: true,
+          alerta_sin_recreador_motivo: 'Incapacidad',
+          recreadores_asignados: [],
+        }}
+        user={{ is_promotor: true, is_admin: false }}
+        onClose={vi.fn()}
+      />,
+    )
+    await waitFor(() => {
+      expect(screen.getByTestId('solicitud-timeline')).toHaveTextContent('Solicitud creada')
+    })
+    expect(screen.getByTestId('solicitud-timeline')).not.toHaveTextContent('Incapacidad')
+    expect(screen.getByTestId('solicitud-timeline')).not.toHaveTextContent('alerta urgente')
+    expect(screen.queryByText('Recreador desasignado')).toBeNull()
+  })
+
+  it('oculta la alerta urgente y el motivo interno al promotor', async () => {
+    render(
+      <SolicitudDetailModal
+        solicitud={{
+          ...solicitud,
+          estado: 'pendiente',
+          alerta_sin_recreador: true,
+          alerta_sin_recreador_motivo: 'Incapacidad',
+          recreadores_asignados: [],
+        }}
+        user={{ is_promotor: true, is_admin: false }}
+        onClose={vi.fn()}
+      />,
+    )
+    expect(screen.queryByTestId('badge-sin-recreador-urgente')).toBeNull()
+    expect(screen.queryByTestId('aviso-alerta-sin-recreador')).toBeNull()
+    expect(screen.queryByText(/Incapacidad/)).toBeNull()
   })
 
   it('muestra la línea de tiempo completa del flujo', async () => {

@@ -14,6 +14,7 @@ from app.schemas.solicitud import (
     ValidacionAsignacion,
     MotivoRequest,
     ReprogramacionAprobarRecreacion,
+    DesasignarRecreadorRequest,
 )
 from app.services.auth_service import get_current_user
 from app.services.solicitud_service import (
@@ -152,6 +153,7 @@ def listar_solicitudes_paginadas(
     orden: Optional[str] = None,
     incluir_administrativo: Optional[bool] = Query(None),
     incluir_administrativas: Optional[bool] = Query(None),
+    alerta_sin_recreador: Optional[bool] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -170,6 +172,7 @@ def listar_solicitudes_paginadas(
             sort_dir=_sort_dir(sort_dir, orden),
             incluir_administrativo=_incluir_admin(incluir_administrativo, incluir_administrativas),
             current_user=current_user,
+            alerta_sin_recreador=alerta_sin_recreador,
             **_alcance(current_user),
         )
     except ValueError as e:
@@ -199,7 +202,7 @@ def bandeja_reprogramaciones(
 ):
     if not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Solo Recreación ve esta bandeja")
-    return listar_reprogramaciones_recreacion(db)
+    return listar_reprogramaciones_recreacion(db, viewer=current_user)
 
 
 @router.get("/cancelaciones")
@@ -209,7 +212,7 @@ def bandeja_cancelaciones(
 ):
     if not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Solo Recreación ve esta bandeja")
-    return listar_cancelaciones_recreacion(db)
+    return listar_cancelaciones_recreacion(db, viewer=current_user)
 
 
 @router.get("/resumen", response_model=ResumenSolicitudes)
@@ -239,6 +242,7 @@ def listar_solicitudes(
     incluir_administrativas: Optional[bool] = Query(None),
     limit: int = Query(500, ge=1, le=2000),
     offset: int = Query(0, ge=0),
+    alerta_sin_recreador: Optional[bool] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -254,6 +258,7 @@ def listar_solicitudes(
             sort_dir=sort_dir,
             incluir_administrativo=_incluir_admin(incluir_administrativo, incluir_administrativas),
             current_user=current_user,
+            alerta_sin_recreador=alerta_sin_recreador,
             limit=limit,
             offset=offset,
             **_alcance(current_user),
@@ -274,7 +279,7 @@ def obtener_solicitud(
     # Comprueba también la asignación many-to-many (no solo el recreador primario).
     if not usuario_puede_ver_solicitud(sol, current_user, db):
         raise HTTPException(status_code=403, detail="No autorizado")
-    return solicitud_to_response(sol, db)
+    return solicitud_to_response(sol, db, viewer=current_user)
 
 
 @router.get("/{solicitud_id}/validacion", response_model=ValidacionAsignacion)
@@ -407,7 +412,7 @@ def cambiar_estado(
             db.refresh(actual)
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
-        return solicitud_to_response(actual, db)
+        return solicitud_to_response(actual, db, viewer=current_user)
     try:
         sol = update_solicitud_estado(
             db,
@@ -431,6 +436,32 @@ def cambiar_estado(
     if not sol:
         raise HTTPException(status_code=404, detail="Solicitud no encontrada")
     return sol
+
+
+@router.post("/{solicitud_id}/desasignar-recreador", response_model=SolicitudResponse)
+def desasignar_recreador_solicitud(
+    solicitud_id: int,
+    data: DesasignarRecreadorRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    from app.services.desasignacion_service import desasignar_recreador
+
+    try:
+        return desasignar_recreador(
+            db,
+            solicitud_id,
+            current_user,
+            data.recreador_id,
+            data.motivo,
+            data.detalle_motivo,
+        )
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.post("/{solicitud_id}/cancelacion/directa", response_model=SolicitudResponse)

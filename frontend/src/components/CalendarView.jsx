@@ -9,6 +9,7 @@ import AlertBanner from './ui/AlertBanner'
 import { TEXTO_SECUNDARIO_CALENDARIO } from '../comercial/constants'
 import { aparienciaTarjetaCalendario, clasesColumnaDia, esFinDeSemana } from './calendar/calendarioSemantico'
 import { PillSinRecreador } from './calendar/CalendarioFranjas'
+import { BadgeFaltanRecreadores, BadgeSinRecreadorUrgente } from './AlertaRecreadorBadges'
 
 const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 const MESES = [
@@ -22,7 +23,7 @@ function parseLocalDate(dateStr) {
 }
 
 /** Chip compacto por evento dentro de la celda del día */
-function EventChip({ evento, isAdmin, isSelected }) {
+function EventChip({ evento, isAdmin, isSelected, user = null }) {
   const nombre = nombreVisibleSolicitud(evento)
   const empresa = nombre.length > 12
     ? nombre.slice(0, 11) + '…'
@@ -47,7 +48,8 @@ function EventChip({ evento, isAdmin, isSelected }) {
     >
       <span className="font-semibold truncate block">{empresa}</span>
       <TipoClienteBadge tipo={evento.tipo_cliente} />
-      {!isSelected && apariencia.mostrarPillSinRecreador && <PillSinRecreador />}
+      {!isSelected && (evento.alerta_sin_recreador && user ? <BadgeSinRecreadorUrgente sol={evento} user={user} /> : (apariencia.mostrarPillSinRecreador && <PillSinRecreador />))}
+      {!isSelected && <BadgeFaltanRecreadores sol={evento} />}
       {isAdmin && recreador && (
         <span
           className={`truncate block ${isSelected ? 'text-white/80' : apariencia.textoClaro ? '' : 'text-ink-500'}`}
@@ -67,7 +69,7 @@ function fechaADate(fecha) {
   return new Date(y, (m || 1) - 1, d || 1)
 }
 
-export default function CalendarView({ isAdmin = false, onVerDetalle, fecha, onFechaChange }) {
+export default function CalendarView({ isAdmin = false, onVerDetalle, fecha, onFechaChange, user = null }) {
   const today = new Date()
   const [currentInterno, setCurrentInterno] = useState({ year: today.getFullYear(), month: today.getMonth() })
   const fechaDate = fechaADate(fecha)
@@ -236,7 +238,7 @@ export default function CalendarView({ isAdmin = false, onVerDetalle, fecha, onF
                 </span>
 
                 {visibleEvents.map((ev) => (
-                  <EventChip key={ev.id} evento={ev} isAdmin={isAdmin} isSelected={isSelected} />
+                  <EventChip key={ev.id} evento={ev} isAdmin={isAdmin} isSelected={isSelected} user={user} />
                 ))}
 
                 {extra > 0 && (
