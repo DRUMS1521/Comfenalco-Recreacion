@@ -62,7 +62,7 @@ def es_secretaria_recreacion(user: Optional[User]) -> bool:
     if not user or not user.is_active:
         return False
     cargo = _cargo(user)
-    if "secretaria" in cargo and "recrea" in cargo:
+    if ("secretaria" in cargo or "secretario" in cargo) and "recrea" in cargo:
         return True
     # Admin operativo que no es Jefe ni Super Admin (p. ej. coordinación).
     if user.is_admin and not user.is_super_admin and CARGO_JEFE_RECREACION.lower() not in cargo:

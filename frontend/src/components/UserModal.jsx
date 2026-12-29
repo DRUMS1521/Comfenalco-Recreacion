@@ -8,6 +8,7 @@ import ComfenalcoLoader from './ui/ComfenalcoLoader'
 const CARGOS = [
   'Jefe de Recreación',
   'Secretaria de Recreación',
+  'Secretario de Recreación',
   'Recreador',
   'Promotor Comercial',
   'Gestor Comercial',
@@ -22,6 +23,7 @@ const CARGOS = [
 const CARGO_DESCRIPCION = {
   'Jefe de Recreación': 'Super Admin — acceso total, gestión de usuarios',
   'Secretaria de Recreación': 'Admin — gestión de solicitudes y calendario',
+  'Secretario de Recreación': 'Admin — gestión de solicitudes y calendario',
   'Recreador': 'Puede ver y finalizar sus actividades asignadas',
   'Promotor Comercial': 'Radica solicitudes para validación de su Gestor Comercial',
   'Gestor Comercial': 'Valida las solicitudes de sus promotores asignados',
@@ -38,6 +40,7 @@ function cargoParaFormulario(cargo) {
   if (!cargo) return 'Recreador'
   if (CARGOS.includes(rolBase)) return rolBase
   if (rolBase === 'Secretaría de Recreación') return 'Secretaria de Recreación'
+  if (rolBase === 'Secretário de Recreación') return 'Secretario de Recreación'
   return CARGOS.includes(cargo) ? cargo : 'Recreador'
 }
 

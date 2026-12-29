@@ -93,6 +93,31 @@ describe('SolicitudModal — varias fechas', () => {
     expect(screen.getByTestId('panel-varias-fechas')).toBeInTheDocument()
   })
 
+  it('Afiliado y Particular ocultan varias fechas y vuelven a una sola fecha', async () => {
+    const user = userEvent.setup()
+    render(<SolicitudModal onClose={vi.fn()} onSuccess={vi.fn()} />)
+    await user.click(screen.getByTestId('modo-fechas-varias'))
+    expect(screen.getByTestId('panel-varias-fechas')).toBeInTheDocument()
+
+    await user.click(screen.getByTestId('tipo-cliente-afiliado'))
+    expect(screen.queryByTestId('toggle-modo-fechas')).toBeNull()
+    expect(screen.queryByTestId('modo-fechas-varias')).toBeNull()
+    expect(screen.queryByTestId('panel-varias-fechas')).toBeNull()
+    expect(document.querySelector('input[name="fecha_evento"]')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Enviar Solicitud' })).toBeInTheDocument()
+
+    await user.click(screen.getByTestId('tipo-cliente-empresarial'))
+    expect(screen.getByTestId('toggle-modo-fechas')).toBeInTheDocument()
+    expect(screen.getByTestId('modo-fechas-una')).toHaveAttribute('aria-checked', 'true')
+
+    await user.click(screen.getByTestId('modo-fechas-varias'))
+    expect(screen.getByTestId('panel-varias-fechas')).toBeInTheDocument()
+    await user.click(screen.getByTestId('tipo-cliente-particular'))
+    expect(screen.queryByTestId('toggle-modo-fechas')).toBeNull()
+    expect(screen.queryByTestId('panel-varias-fechas')).toBeNull()
+    expect(document.querySelector('input[name="fecha_evento"]')).toBeTruthy()
+  })
+
   it('genera fechas omitiendo festivos y permite marcar el calendario', async () => {
     const user = userEvent.setup()
     render(<SolicitudModal onClose={vi.fn()} onSuccess={vi.fn()} />)

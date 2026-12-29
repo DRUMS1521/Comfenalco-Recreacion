@@ -19,7 +19,6 @@ from app.core.roles import (
     es_gestor_comercial,
     es_jefe_mercadeo,
     es_promotor_comercial,
-    es_secretaria_recreacion,
 )
 from app.models.lote import LoteSolicitud
 from app.models.solicitud import Solicitud
@@ -218,9 +217,9 @@ def crear_lote(db: Session, data: SolicitudMasivaCreate, user: User) -> LoteResp
         raise PermissionError("No autorizado para crear solicitudes masivas")
 
     tipo_cliente = (data.tipo_cliente or "empresarial").strip().lower()
-    if tipo_cliente in TIPOS_CLIENTE_PERSONA and not es_secretaria_recreacion(user):
-        raise PermissionError(
-            "Solo la Secretaria de Recreación puede radicar solicitudes de afiliado o particular"
+    if tipo_cliente in TIPOS_CLIENTE_PERSONA:
+        raise ValueError(
+            "Las solicitudes de varias fechas solo están permitidas para clientes empresariales."
         )
 
     from app.services.empresa_service import validar_sede_solicitud

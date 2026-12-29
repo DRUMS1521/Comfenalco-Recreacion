@@ -82,7 +82,7 @@ class Solicitud(Base):
     empresa_id = Column(Integer, ForeignKey("empresas.id"), nullable=True, index=True)
     sucursal_id = Column(Integer, ForeignKey("empresa_sucursales.id"), nullable=True, index=True)
     # Tipo de solicitante: empresarial (flujo actual) | afiliado | particular.
-    # Afiliado y particular los radica solo Secretaria de Recreación, sin empresa.
+    # Afiliado y particular los radica el equipo administrador de Recreación, sin empresa.
     tipo_cliente = Column(String, nullable=False, default="empresarial", server_default="empresarial")
     cedula_cliente = Column(String, nullable=True)
     nombre_cliente = Column(String, nullable=True)
