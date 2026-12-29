@@ -19,6 +19,8 @@ jobs:
           python-version: "3.12"
       - name: Instalar dependencias
         run: pip install -r requirements.txt
+      - name: Compilar módulos (lint básico)
+        run: python -m compileall -q app tests
       - name: Ejecutar pytest
         run: python -m pytest -v
 
@@ -41,3 +43,102 @@ jobs:
         run: npm test
       - name: Build de producción
         run: npm run build
+
+  secretos:
+    name: Secretos y bases no versionados
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rechazar .env, .db y backups en git
+        run: |
+          filtrados="$(git ls-files | grep -E '(^|/)\.env$|(^|/)\.env\.(local|production)$|\.db$|\.db-wal$|\.db-shm$|\.sqlite3?$' || true)"
+          if [ -n "$filtrados" ]; then
+            echo "Archivos prohibidos versionados:"
+            echo "$filtrados"
+            exit 1
+          fi
+          echo "Sin .env, bases SQLite ni backups en el índice."
+
+  deploy:
+    name: Deploy VPS Hostinger
+    needs: [backend, frontend, secretos]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Comprobar secrets de deploy
+        id: secrets
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_PROJECT_PATH: ${{ secrets.VPS_PROJECT_PATH }}
+          VPS_BACKEND_SERVICE: ${{ secrets.VPS_BACKEND_SERVICE }}
+          VPS_HEALTH_URL: ${{ secrets.VPS_HEALTH_URL }}
+        run: |
+          faltan=()
+          [ -z "$VPS_HOST" ] && faltan+=(VPS_HOST)
+          [ -z "$VPS_USER" ] && faltan+=(VPS_USER)
+          [ -z "$VPS_SSH_KEY" ] && faltan+=(VPS_SSH_KEY)
+          [ -z "$VPS_PROJECT_PATH" ] && faltan+=(VPS_PROJECT_PATH)
+          [ -z "$VPS_BACKEND_SERVICE" ] && faltan+=(VPS_BACKEND_SERVICE)
+          [ -z "$VPS_HEALTH_URL" ] && faltan+=(VPS_HEALTH_URL)
+          if [ "${#faltan[@]}" -eq 6 ]; then
+            echo "Deploy omitido: no hay secrets de VPS configurados."
+            echo "Carga en GitHub: VPS_HOST, VPS_USER, VPS_SSH_KEY, VPS_PORT, VPS_PROJECT_PATH, VPS_BACKEND_SERVICE, VPS_HEALTH_URL."
+            echo "Opcionales: VPS_FRONTEND_SERVICE, VPS_SQLITE_PATH."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${#faltan[@]}" -gt 0 ]; then
+            echo "Faltan secrets de deploy: ${faltan[*]}"
+            echo "Configúralos en Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          if [ -z "$VPS_PORT" ]; then
+            echo "VPS_PORT vacío: se usará 22."
+          fi
+
+      - name: Configurar SSH
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/vps_deploy
+          chmod 600 ~/.ssh/vps_deploy
+          puerto="${VPS_PORT:-22}"
+          ssh-keyscan -p "$puerto" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      - name: Backup, deploy, restart y health
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_PROJECT_PATH: ${{ secrets.VPS_PROJECT_PATH }}
+          VPS_BACKEND_SERVICE: ${{ secrets.VPS_BACKEND_SERVICE }}
+          VPS_FRONTEND_SERVICE: ${{ secrets.VPS_FRONTEND_SERVICE }}
+          VPS_HEALTH_URL: ${{ secrets.VPS_HEALTH_URL }}
+          VPS_SQLITE_PATH: ${{ secrets.VPS_SQLITE_PATH }}
+        run: |
+          puerto="${VPS_PORT:-22}"
+          ssh_opts=(-i ~/.ssh/vps_deploy -p "$puerto" -o StrictHostKeyChecking=yes)
+          scp -i ~/.ssh/vps_deploy -P "$puerto" -o StrictHostKeyChecking=yes \
+            scripts/backup_sqlite.py scripts/deploy_vps.sh \
+            "${VPS_USER}@${VPS_HOST}:/tmp/"
+          ssh "${ssh_opts[@]}" "${VPS_USER}@${VPS_HOST}" \
+            "mkdir -p '${VPS_PROJECT_PATH}/scripts' && mv /tmp/backup_sqlite.py /tmp/deploy_vps.sh '${VPS_PROJECT_PATH}/scripts/' && chmod +x '${VPS_PROJECT_PATH}/scripts/deploy_vps.sh' '${VPS_PROJECT_PATH}/scripts/backup_sqlite.py'"
+          ssh "${ssh_opts[@]}" "${VPS_USER}@${VPS_HOST}" \
+            "VPS_PROJECT_PATH='${VPS_PROJECT_PATH}' \
+             VPS_BACKEND_SERVICE='${VPS_BACKEND_SERVICE}' \
+             VPS_FRONTEND_SERVICE='${VPS_FRONTEND_SERVICE}' \
+             VPS_HEALTH_URL='${VPS_HEALTH_URL}' \
+             VPS_SQLITE_PATH='${VPS_SQLITE_PATH}' \
+             DEPLOY_SHA='${GITHUB_SHA}' \
+             bash '${VPS_PROJECT_PATH}/scripts/deploy_vps.sh'"

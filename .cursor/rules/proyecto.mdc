@@ -1,0 +1,42 @@
+---
+description: Stack, estructura, comandos y reglas de trabajo de Comfenalco Recreación
+alwaysApply: true
+---
+
+# Comfenalco Recreación
+
+Plataforma de solicitudes, calendario, cotizaciones y empresas de Recreación (Comfenalco Tolima). UI, commits, PRs y comentarios en **español**.
+
+## Stack
+- Backend: FastAPI + SQLAlchemy 2 + SQLite (`backend/`, Python 3.12 en CI; `runtime.txt` 3.11). Arranque: `uvicorn app.main:app`. Prod: gunicorn + UvicornWorker.
+- Frontend: React 18 + Vite 5 + Tailwind (`frontend/`). Proxy `/api` → `:8000`.
+- Auth: JWT HS256 (`backend/app/core/security.py`). MCP embebido en `/mcp` (`backend/app/mcp/`, doc `backend/MCP_SUPERADMIN.md`).
+- Esquema: `create_all` + migraciones ligeras en `backend/app/core/migrations.py` (Alembic está en requirements, sin usar).
+- Otros: `docker-compose.yml`, `render.yaml`, Railway. CI: `.github/workflows/ci.yml`.
+
+## Carpetas
+- `backend/app/{core,models,routes,schemas,services,mcp}` · `backend/tests/`
+- `frontend/src/{components,pages,services,utils,comercial,navigation}`
+- `documentacion/` PDFs. No versionar `*.db`, `.env`, backups ni `backend/data/*.xlsx`.
+
+## Comandos
+```
+# Backend
+cd backend && pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+python -m pytest -v
+
+# Frontend
+cd frontend && npm ci && npm run dev
+npm test && npm run build
+
+# Compose
+docker compose up --build
+```
+Health: `GET /health` → `{"status":"ok"}`.
+
+## Trabajo
+- Verificar el cambio: pytest del backend y `npm test` + `npm run build` si toca frontend.
+- No commitear `.env`, secretos, tokens, `*.db` / `*.db-wal` / `*.db-shm`, dumps ni backups.
+- Permisos: usar `backend/app/core/roles.py` y `frontend/src/utils/roles.js`; no inventar flags.
+- Secretos solo por entorno (`backend/.env.example`, `frontend/.env.example`).

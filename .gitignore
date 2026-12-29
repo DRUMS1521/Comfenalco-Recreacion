@@ -34,6 +34,8 @@ wheels/
 *.db-journal
 *.dump
 *.sql.gz
+backend/backups/
+backend/comfenalco_startup.lock
 
 # Node
 node_modules/

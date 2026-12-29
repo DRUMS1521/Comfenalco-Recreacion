@@ -1,0 +1,34 @@
+---
+description: Roles reales, secretos, bitácora y backup SQLite antes de migrar
+alwaysApply: true
+---
+
+# Seguridad, roles y SQLite
+
+Fuente de verdad: `backend/app/core/roles.py`, `backend/app/models/user.py`, `backend/app/mcp/roles.py`. No ampliar alcance de un rol sin tests.
+
+## Roles (flags + cargo)
+| Rol | Identificación | Alcance |
+|---|---|---|
+| super_admin | `is_super_admin` (Jefe de Recreación) | Todo: usuarios, MCP, backups, auditoría |
+| admin | `is_admin` (Secretaría/Secretario o Jefe) | Operación Recreación, historial, dashboard 3D, enlaces |
+| recreador | `is_recreador` | Solo actividades asignadas; sin `/empresas` |
+| promotor | `is_promotor` y cargo Promotor | Solo sus solicitudes |
+| gestor | `is_gestor` (Gestor Comercial) | Equipo comercial; alta/edición empresas |
+| jefe_mercadeo | `is_jefe_mercadeo` | Vista comercial; alta/edición empresas |
+| cotizador | `is_cotizador` | Cotizaciones y proveedores |
+| solicitante_area | `is_solicitante_area` + cargo | Solo lo propio. Cargos: Coordinador de Deportes, Turismo, Cotizaciones Recreación, Escuelas Deportivas |
+
+MCP (`ROLES_MCP`): `super_admin`, `admin`, `recreador`, `promotor`, `gestor`, `jefe_mercadeo`, `cotizador`. Escrituras sensibles (`create_user`, `set_user_active`, `update_user_roles`, `create_db_backup`) solo super_admin. Tokens MCP: hash SHA-256; el claro se muestra una vez.
+
+## Contraseñas y bitácora
+- Hash bcrypt (`get_password_hash`). Nunca loguear, serializar ni devolver `password` / `hashed_password`. Mínimo 6 caracteres.
+- `SEED_PASSWORD_DEFAULT` vacío = no crear usuarios demo. En prod: `SECRET_KEY` ≥ 32 y distinta de defaults; `/docs` apagado.
+- Bitácora de solicitudes: `solicitud_historial` (inmutable). Historial solo admin/super_admin.
+- Bitácora MCP: `mcp_audit_logs`; redactar `password`, tokens y `authorization` (`backend/app/mcp/audit.py`).
+
+## SQLite
+- Default: `sqlite:///./comfenalco.db`. WAL + `busy_timeout=15000`. `foreign_keys` apagado salvo `SQLITE_FOREIGN_KEYS=true`.
+- **Backup consistente obligatorio** antes de migraciones, `ALTER`, imports o cambios de esquema: `sqlite3.Connection.backup()` (nunca copiar el `.db` en caliente con WAL). Destino: `backend/backups/`.
+- Tests usan SQLite temporal (`backend/tests/conftest.py`); no tocar `backend/comfenalco.db`.
+- No commitear `.db`, WAL/SHM, dumps ni backups.
