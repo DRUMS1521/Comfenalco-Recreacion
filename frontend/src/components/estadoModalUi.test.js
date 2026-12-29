@@ -1,7 +1,9 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  ESTADOS_DESTINO,
   destinoNuevoLabel,
+  destinoPorDefecto,
   destinoSeleccionable,
   etiquetaContinuarDestino,
   etiquetaEstado,
@@ -27,21 +29,36 @@ describe('estadoModalUi', () => {
     )
   })
 
-  it('marca el estado actual y deja Programado reelegible para actualizar', () => {
+  it('ofrece solo Programado y Por Corregir como destinos', () => {
+    assert.deepEqual(ESTADOS_DESTINO, ['programado', 'por corregir'])
     assert.equal(destinoSeleccionable('pendiente', 'pendiente'), false)
+    assert.equal(destinoSeleccionable('pendiente', 'programado'), false)
     assert.equal(destinoSeleccionable('programado', 'pendiente'), true)
     assert.equal(destinoSeleccionable('programado', 'programado'), true)
-    assert.equal(subtituloDestino('pendiente', 'pendiente'), 'Actual')
+    assert.equal(destinoSeleccionable('por corregir', 'pendiente'), true)
+    assert.equal(destinoSeleccionable('por corregir', 'por corregir'), false)
+    assert.equal(destinoSeleccionable('por corregir', 'devuelto'), false)
     assert.equal(subtituloDestino('programado', 'pendiente'), 'Agendar')
     assert.equal(subtituloDestino('por corregir', 'pendiente'), 'Devolver')
-    assert.equal(subtituloDestino('pendiente', 'programado'), 'En espera')
+    assert.equal(subtituloDestino('programado', 'programado'), 'Actualizar')
+    assert.equal(subtituloDestino('por corregir', 'por corregir'), 'Actual')
+  })
+
+  it('preselecciona un destino coherente según el estado actual', () => {
+    assert.equal(destinoPorDefecto('pendiente'), 'programado')
+    assert.equal(destinoPorDefecto('por corregir'), 'programado')
+    assert.equal(destinoPorDefecto('devuelto'), 'programado')
+    assert.equal(destinoPorDefecto('devuelta por recreacion'), 'programado')
+    assert.equal(destinoPorDefecto('programado'), null)
   })
 
   it('no habilita un destino igual al actual, salvo actualizar Programado', () => {
     assert.equal(hayDestinoNuevo(null, 'pendiente'), false)
     assert.equal(hayDestinoNuevo('pendiente', 'pendiente'), false)
+    assert.equal(hayDestinoNuevo('pendiente', 'programado'), false)
     assert.equal(hayDestinoNuevo('programado', 'pendiente'), true)
     assert.equal(hayDestinoNuevo('programado', 'programado'), true)
+    assert.equal(hayDestinoNuevo('por corregir', 'por corregir'), false)
     assert.equal(destinoNuevoLabel(null, 'pendiente'), 'Elige un destino')
     assert.equal(destinoNuevoLabel('programado', 'pendiente'), 'Programado')
   })
@@ -56,14 +73,10 @@ describe('estadoModalUi', () => {
       notaContextual('por corregir', 'pendiente'),
       'Al continuar podrás indicar el motivo para devolver la solicitud.',
     )
-    assert.equal(
-      notaContextual('pendiente', 'programado'),
-      'La solicitud volverá a espera de revisión de coordinación.',
-    )
     assert.equal(etiquetaContinuarDestino(null, 'pendiente'), 'Continuar')
     assert.equal(etiquetaContinuarDestino('programado', 'pendiente'), 'Continuar a Programado')
     assert.equal(etiquetaContinuarDestino('por corregir', 'pendiente'), 'Continuar a Por Corregir')
-    assert.equal(etiquetaContinuarDestino('pendiente', 'programado'), 'Continuar a Pendiente')
+    assert.equal(etiquetaContinuarDestino('programado', 'programado'), 'Continuar a Programado')
   })
 
   it('nombra la anulación de una solicitud como cancelación, no como eliminación', () => {

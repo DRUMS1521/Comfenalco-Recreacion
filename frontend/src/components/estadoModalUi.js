@@ -1,6 +1,6 @@
 import { nombreEmpresaSinNit } from '../utils/empresa.js'
 
-export const ESTADOS_DESTINO = ['pendiente', 'programado', 'por corregir']
+export const ESTADOS_DESTINO = ['programado', 'por corregir']
 
 export const ESTADO_UI = {
   pendiente: {
@@ -33,12 +33,16 @@ export const ESTADO_UI = {
     subtitulo: 'Devolver',
     tono: 'corregir',
   },
+  devuelto: {
+    label: 'Por Corregir',
+    subtitulo: 'Devolver',
+    tono: 'corregir',
+  },
 }
 
 const NOTAS = {
   programado: 'Al continuar podrás confirmar o ajustar horario y recreadores.',
   'por corregir': 'Al continuar podrás indicar el motivo para devolver la solicitud.',
-  pendiente: 'La solicitud volverá a espera de revisión de coordinación.',
 }
 
 export function etiquetaEstado(estado) {
@@ -46,7 +50,7 @@ export function etiquetaEstado(estado) {
 }
 
 export function estadoComparable(estado) {
-  if (estado === 'devuelta por recreacion') return 'por corregir'
+  if (estado === 'devuelta por recreacion' || estado === 'devuelto') return 'por corregir'
   return estado
 }
 
@@ -59,6 +63,13 @@ export function destinoSeleccionable(destino, estadoSolicitud) {
   if (!esEstadoActual(destino, estadoSolicitud)) return true
   // Una solicitud ya programada se puede reabrir para ajustar horario y recreadores.
   return destino === 'programado'
+}
+
+export function destinoPorDefecto(estadoSolicitud) {
+  const actual = estadoComparable(estadoSolicitud)
+  // Si ya está programada, el usuario elige actualizar asignación o devolver.
+  if (actual === 'programado') return null
+  return 'programado'
 }
 
 export function subtituloDestino(destino, estadoSolicitud) {
@@ -82,6 +93,7 @@ export function subtituloModal(solicitud) {
 
 export function hayDestinoNuevo(selected, estadoSolicitud) {
   if (!selected || selected === 'eliminado') return false
+  if (!ESTADOS_DESTINO.includes(selected)) return false
   if (!esEstadoActual(selected, estadoSolicitud)) return true
   return selected === 'programado' && estadoComparable(estadoSolicitud) === 'programado'
 }

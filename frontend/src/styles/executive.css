@@ -1037,7 +1037,7 @@ html.dark .modal-overlay .estado-modal h3.estado-modal-title {
 }
 .estado-pill--pendiente { background: #FFFBEB; border-color: #FDE68A; color: #B45309; }
 .estado-pill--programado { background: #ECFDF5; border-color: #BBF7D0; color: #166534; }
-.estado-pill--corregir { background: #FEF2F2; border-color: #FECACA; color: #B91C1C; }
+.estado-pill--corregir { background: #FFFBEB; border-color: #FDE68A; color: #B45309; }
 .estado-pill--reprog { background: #EFF6FF; border-color: #BFDBFE; color: #1D4ED8; }
 .estado-pill--neutro {
   background: #FFFFFF;
@@ -1056,7 +1056,7 @@ html.dark .modal-overlay .estado-modal h3.estado-modal-title {
 }
 .estado-destino-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
 }
 .estado-destino-card {
@@ -1082,7 +1082,7 @@ html.dark .modal-overlay .estado-modal h3.estado-modal-title {
   background: linear-gradient(135deg, #16A34A 0%, #15803D 100%);
 }
 .estado-destino-card.tono-corregir {
-  background: linear-gradient(135deg, #E11D48 0%, #B91C1C 100%);
+  background: linear-gradient(135deg, #F59E0B 0%, #EA580C 100%);
 }
 .estado-destino-card:hover:not(:disabled) {
   transform: translateY(-1px);
@@ -1159,7 +1159,7 @@ html.dark .modal-overlay .estado-modal h3.estado-modal-title {
 }
 .estado-destino-card.tono-pendiente .estado-destino-check { color: #EA580C; }
 .estado-destino-card.tono-programado .estado-destino-check { color: #15803D; }
-.estado-destino-card.tono-corregir .estado-destino-check { color: #B91C1C; }
+.estado-destino-card.tono-corregir .estado-destino-check { color: #EA580C; }
 .estado-nota {
   margin: 0.7rem 0 0;
   padding: 0.62rem 0.72rem;
@@ -1181,9 +1181,9 @@ html.dark .modal-overlay .estado-modal h3.estado-modal-title {
   color: #166534;
 }
 .estado-nota.tono-corregir {
-  background: #FFF1F2;
-  border-color: #FECDD3;
-  color: #BE123C;
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  color: #92400E;
 }
 .estado-eliminar {
   width: 100%;
@@ -1227,7 +1227,7 @@ html.dark .modal-overlay .estado-modal h3.estado-modal-title {
   filter: brightness(1.05);
 }
 .estado-continuar.tono-corregir {
-  background: linear-gradient(135deg, #E11D48 0%, #B91C1C 100%);
+  background: linear-gradient(135deg, #F59E0B 0%, #EA580C 100%);
   color: #FFFFFF;
 }
 .estado-continuar.tono-corregir:hover:not(:disabled) {
@@ -1240,22 +1240,22 @@ html.dark .modal-overlay .estado-modal h3.estado-modal-title {
 .estado-continuar.tono-pendiente:hover:not(:disabled) {
   filter: brightness(1.05);
 }
-.estado-cancelar {
+.estado-cerrar {
   display: flex;
   width: 100%;
   margin-top: 0.45rem;
   padding: 0.55rem 0.5rem;
-  border: 1px solid #DC2626;
+  border: 1px solid #CBD5E1;
   border-radius: 0.375rem;
-  background: #DC2626;
-  color: #FFFFFF;
+  background: #F1F5F9;
+  color: #334155;
   font-size: 0.84rem;
   font-weight: 650;
   text-align: center;
   justify-content: center;
 }
-.estado-cancelar:hover { background: #B91C1C; border-color: #B91C1C; color: #FFFFFF; }
-.estado-cancelar:active { background: #991B1B; border-color: #991B1B; }
+.estado-cerrar:hover { background: #E2E8F0; border-color: #CBD5E1; color: #334155; }
+.estado-cerrar:active { background: #E2E8F0; border-color: #CBD5E1; }
 
 html.dark .estado-transicion {
   background: #1E293B;
@@ -1265,7 +1265,7 @@ html.dark .estado-transicion-kicker,
 html.dark .estado-transicion-flecha { color: #94A3B8; }
 html.dark .estado-pill--pendiente { background: rgba(251,191,36,0.14); border-color: rgba(251,191,36,0.35); color: #FCD34D; }
 html.dark .estado-pill--programado { background: rgba(34,197,94,0.14); border-color: rgba(52,211,153,0.35); color: #86EFAC; }
-html.dark .estado-pill--corregir { background: rgba(248,113,113,0.14); border-color: rgba(248,113,113,0.35); color: #FCA5A5; }
+html.dark .estado-pill--corregir { background: rgba(251,191,36,0.14); border-color: rgba(251,191,36,0.35); color: #FCD34D; }
 html.dark .estado-pill--reprog { background: rgba(96,165,250,0.14); border-color: rgba(96,165,250,0.35); color: #93C5FD; }
 html.dark .estado-pill--neutro {
   background: #0F172A;
@@ -1298,9 +1298,9 @@ html.dark .estado-nota.tono-programado {
   color: #86EFAC;
 }
 html.dark .estado-nota.tono-corregir {
-  background: rgba(225, 29, 72, 0.16);
-  border-color: rgba(251, 113, 133, 0.35);
-  color: #FDA4AF;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.35);
+  color: #FCD34D;
 }
 html.dark .estado-eliminar {
   background: rgba(225, 29, 72, 0.12);
