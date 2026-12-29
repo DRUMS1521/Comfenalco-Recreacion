@@ -91,11 +91,14 @@ def db(engine):
 def _reset_login_rate_limit():
     from app.services.login_rate_limit import reset_rate_limit
     from app.services.enlace_publico_rate_limit import reset_rate_limit as reset_enlace_rate_limit
+    from app.services.asistente_rate_limit import reset_rate_limit as reset_asistente_rate_limit
     reset_rate_limit()
     reset_enlace_rate_limit()
+    reset_asistente_rate_limit()
     yield
     reset_rate_limit()
     reset_enlace_rate_limit()
+    reset_asistente_rate_limit()
 
 
 @pytest.fixture()

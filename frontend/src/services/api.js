@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { clearAuthStorage, readAccessToken } from './authStorage'
+import { limpiarChatTommy } from '../utils/asistenteStorage'
 
 // En desarrollo se usa el proxy de Vite ('/api' -> http://localhost:8000): así la
 // aplicación funciona igual desde localhost o desde la IP de la red (celular,
@@ -25,6 +26,7 @@ api.interceptors.response.use(
   (err) => {
     if (err.response?.status === 401) {
       clearAuthStorage()
+      limpiarChatTommy()
       window.dispatchEvent(new Event('auth:logout'))
     }
     // Timeout (ECONNABORTED) y errores de red se rechazan tal cual:
