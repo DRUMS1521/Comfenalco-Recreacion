@@ -12,7 +12,7 @@ import { getErrorMessage } from '../utils/apiError'
 import { BTN_CANCEL, BTN_REPROGRAMAR } from './ui/btnCancel'
 import DesasignarRecreadorModal from './DesasignarRecreadorModal'
 import { AvisoAlertaDetalle, BadgeFaltanRecreadores, BadgeSinRecreadorUrgente } from './AlertaRecreadorBadges'
-import { puedeDesasignarRecreador } from '../utils/alertaRecreador'
+import { puedeDesasignarRecreador, puedeVerAlertaSinRecreador } from '../utils/alertaRecreador'
 
 const ESTADO_CONFIG = {
   pendiente:       { label: 'Pendiente',    cls: 'border-yellow-400 text-yellow-100' },
@@ -121,7 +121,13 @@ export default function SolicitudDetailModal({
     setErrorHistorial(null)
     api.get(`/solicitudes/${sol.id}/historial`)
       .then(({ data }) => {
-        if (vivo) setHistorial(data?.historial || [])
+        if (!vivo) return
+        const eventos = data?.historial || []
+        setHistorial(
+          puedeVerAlertaSinRecreador(user)
+            ? eventos
+            : eventos.filter((evento) => evento.accion !== 'recreador_desasignado'),
+        )
       })
       .catch((err) => {
         if (vivo) {
@@ -131,7 +137,7 @@ export default function SolicitudDetailModal({
       })
       .finally(() => { if (vivo) setCargandoHistorial(false) })
     return () => { vivo = false }
-  }, [sol.id])
+  }, [sol.id, user])
 
   const formatDate = (dt) => {
     if (!dt) return '—'

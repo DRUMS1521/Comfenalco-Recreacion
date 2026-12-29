@@ -125,6 +125,49 @@ describe('SolicitudDetailModal', () => {
     expect(screen.getByTestId('aviso-ultimo-recreador')).toHaveTextContent('Por programar')
   })
 
+  it('no muestra en la línea de tiempo la desasignación ni el motivo interno al promotor', async () => {
+    api.get.mockResolvedValue({
+      data: {
+        historial: [
+          {
+            id: 1,
+            accion: 'creada',
+            accion_etiqueta: 'Solicitud creada',
+            created_at: '2026-12-01T10:00:00-05:00',
+            resumen: 'Solicitud creada',
+          },
+          {
+            id: 3,
+            accion: 'recreador_desasignado',
+            accion_etiqueta: 'Recreador desasignado',
+            created_at: '2026-12-03T09:00:00-05:00',
+            motivo: 'Incapacidad',
+            resumen: 'Desasignó a Gabriel. Motivo: Incapacidad. volvió a Por programar con alerta urgente.',
+          },
+        ],
+      },
+    })
+    render(
+      <SolicitudDetailModal
+        solicitud={{
+          ...solicitud,
+          estado: 'pendiente',
+          alerta_sin_recreador: true,
+          alerta_sin_recreador_motivo: 'Incapacidad',
+          recreadores_asignados: [],
+        }}
+        user={{ is_promotor: true, is_admin: false }}
+        onClose={vi.fn()}
+      />,
+    )
+    await waitFor(() => {
+      expect(screen.getByTestId('solicitud-timeline')).toHaveTextContent('Solicitud creada')
+    })
+    expect(screen.getByTestId('solicitud-timeline')).not.toHaveTextContent('Incapacidad')
+    expect(screen.getByTestId('solicitud-timeline')).not.toHaveTextContent('alerta urgente')
+    expect(screen.queryByText('Recreador desasignado')).toBeNull()
+  })
+
   it('oculta la alerta urgente y el motivo interno al promotor', async () => {
     render(
       <SolicitudDetailModal

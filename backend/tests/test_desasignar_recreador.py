@@ -276,6 +276,90 @@ def test_promotor_no_ve_alerta_ni_motivo_interno(client, mundo):
         assert fila["alerta_sin_recreador_motivo"] == "Incapacidad"
 
 
+def _texto_historial(payload) -> str:
+    partes = []
+    for item in payload.get("historial") or []:
+        partes.extend([
+            str(item.get("accion") or ""),
+            str(item.get("accion_etiqueta") or ""),
+            str(item.get("motivo") or ""),
+            str(item.get("resumen") or ""),
+            str(item.get("cambios") or ""),
+        ])
+    return " | ".join(partes).lower()
+
+
+def test_promotor_no_ve_desasignacion_en_historial(client, mundo, db):
+    from tests.conftest import _user
+
+    hp = login(client, "promo1")
+    hg = login(client, "gestor1")
+    ha = login(client, "admin")
+    hs = login(client, "superadmin")
+    _user(
+        db,
+        username="jefe.recreacion",
+        email="jefe.recreacion@t.com",
+        full_name="Adriana Recreación",
+        cargo="Jefe de Recreación",
+        is_admin=True,
+        is_super_admin=False,
+    )
+    hj = login(client, "jefe.recreacion")
+
+    creada = client.post("/solicitudes/", json=dict(SOLICITUD, cantidad_recreadores=1), headers=hp)
+    assert creada.status_code == 201, creada.text
+    sid = creada.json()["id"]
+    conf = client.post(f"/comercial/solicitudes/{sid}/confirmar", headers=hg)
+    assert conf.status_code == 200, conf.text
+    _programar(client, ha, sid, [mundo["rec1"].id])
+    baja = _desasignar(client, ha, sid, mundo["rec1"].id, motivo="Incapacidad")
+    assert baja.status_code == 200, baja.text
+
+    detalle = client.get(f"/solicitudes/{sid}", headers=hp)
+    assert detalle.status_code == 200, detalle.text
+    cuerpo = detalle.json()
+    assert cuerpo["alerta_sin_recreador"] is False
+    assert cuerpo["alerta_sin_recreador_motivo"] is None
+    assert cuerpo["alerta_sin_recreador_en"] is None
+    detalle_txt = str(cuerpo).lower()
+    assert "incapacidad" not in detalle_txt
+    assert "alerta urgente" not in detalle_txt
+
+    hist_promo = client.get(f"/solicitudes/{sid}/historial", headers=hp)
+    assert hist_promo.status_code == 200, hist_promo.text
+    data_promo = hist_promo.json()
+    acciones = [item.get("accion") for item in data_promo.get("historial") or []]
+    assert "recreador_desasignado" not in acciones
+    texto_promo = _texto_historial(data_promo)
+    assert "incapacidad" not in texto_promo
+    assert "alerta urgente" not in texto_promo
+    assert "recreador_desasignado" not in texto_promo
+
+    inbox = client.get("/notificaciones", headers=hp).json()
+    inbox_txt = str(inbox).lower()
+    assert "incapacidad" not in inbox_txt
+    assert "alerta urgente" not in inbox_txt
+    assert not any(
+        i.get("solicitud_id") == sid and i.get("tipo") == "desasignacion"
+        for i in inbox.get("items", [])
+    )
+
+    for headers in (ha, hj, hs):
+        hist = client.get(f"/solicitudes/{sid}/historial", headers=headers)
+        assert hist.status_code == 200, hist.text
+        data = hist.json()
+        evento = next(
+            item for item in data["historial"]
+            if item.get("accion") == "recreador_desasignado"
+        )
+        assert "Incapacidad" in (evento.get("motivo") or "")
+        assert "alerta urgente" in (evento.get("resumen") or "").lower()
+        visto = client.get(f"/solicitudes/{sid}", headers=headers).json()
+        assert visto["alerta_sin_recreador"] is True
+        assert visto["alerta_sin_recreador_motivo"] == "Incapacidad"
+
+
 def test_alertas_quedan_arriba_en_por_programar(client, mundo):
     ha = login(client, "admin")
     normal = _crear(client, ha, empresa="Pendiente normal", cantidad_recreadores=1)
