@@ -8,9 +8,11 @@ export const COLORES = {
   teal: '#0D9488',
   coral: '#E11D48',
   alerta: '#DC2626',
-  piedra: '#E8D7C3',
-  piedraBorde: '#D4C0A8',
-  cesped: '#3F8F4A',
+  plaza: '#E9ECF2',
+  plazaClara: '#F1F5F9',
+  bisel: '#CBD5E1',
+  cesped: '#2E7D32',
+  cespedClaro: '#4ADE80',
 }
 
 export const VENTANAS = [
@@ -23,7 +25,7 @@ export const NODOS = [
   {
     id: 'carpa',
     tecla: '1',
-    titulo: 'Carpa Comercial',
+    titulo: 'Mercadeo Corporativo',
     subtitulo: 'Mercadeo y Promotores',
     modulo: 'Solicitudes',
     destino: { tab: 'lista', estado: 'todas' },

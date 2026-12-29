@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, noload
 
 from app.core.estados import (
     ESTADO_DEVUELTA_RECREACION,
+    ESTADO_CANCELADO,
     ESTADO_ELIMINADO,
     ESTADO_FINALIZADO,
     ESTADO_PENDIENTE,
@@ -198,6 +199,38 @@ def _rango_ventana(ventana: str, hoy, ahora_min: int) -> Tuple[str, str]:
     return hoy_s, hoy_s
 
 
+def _por_salir(sol: Solicitud, asignados: int, hoy_s: str, ahora_min: int) -> bool:
+    """Programada con recreador y todavía no llega la hora de inicio."""
+    if sol.estado != ESTADO_PROGRAMADO or asignados <= 0:
+        return False
+    fecha = sol.fecha_evento or ""
+    if fecha > hoy_s:
+        return True
+    if fecha < hoy_s:
+        return False
+    inicio = _minutos(sol.hora_inicio)
+    return inicio is not None and ahora_min < inicio
+
+
+def _en_distrito(sol: Solicitud, ventana: str, hoy_s: str, ahora_min: int) -> bool:
+    """El distrito exterior solo abre sedes activas o ya iniciadas en la ventana."""
+    if _alerta_urgente(sol, hoy_s) and ventana != "ahora":
+        return True
+    if ventana == "ahora":
+        return _en_curso(sol, hoy_s, ahora_min)
+    if sol.estado not in (ESTADO_PROGRAMADO, ESTADO_FINALIZADO) and not _alerta_urgente(sol, hoy_s):
+        return False
+    fecha = sol.fecha_evento or ""
+    if fecha > hoy_s:
+        return False
+    if fecha < hoy_s:
+        return False
+    inicio = _minutos(sol.hora_inicio)
+    if inicio is None:
+        return _en_curso(sol, hoy_s, ahora_min)
+    return ahora_min >= inicio
+
+
 def _en_ventana(sol: Solicitud, ventana: str, hoy_s: str, hasta_s: str, ahora_min: int) -> bool:
     fecha = sol.fecha_evento or ""
     if ventana == "ahora":
@@ -234,6 +267,17 @@ def get_dashboard_3d(
     ids = [s.id for s in todas]
     asignados_map = _asignados_por_ids(db, ids)
     recreadores_map = _ids_recreadores_asignados(db, ids)
+
+    actividades_hoy = sum(
+        1 for s in todas
+        if (s.fecha_evento or "") == hoy_s
+        and s.estado not in (ESTADO_ELIMINADO, ESTADO_CANCELADO)
+    )
+    asignaciones_activas = sum(
+        1 for s in todas
+        if s.estado == ESTADO_PROGRAMADO and asignados_map.get(s.id, 0) > 0
+        and (s.fecha_evento or "") >= hoy_s
+    )
 
     por_programar = sum(1 for s in todas if s.estado == ESTADO_PENDIENTE)
     por_corregir = sum(1 for s in todas if s.estado == ESTADO_POR_CORREGIR)
@@ -303,13 +347,37 @@ def get_dashboard_3d(
         or 0
     )
 
-    candidatas_sede = [
-        s for s in en_ventana
-        if s.estado in (ESTADO_PROGRAMADO, ESTADO_PENDIENTE, ESTADO_POR_CORREGIR)
-        or _alerta_urgente(s, hoy_s)
+    tareas_salida = [
+        s for s in todas
+        if _por_salir(s, asignados_map.get(s.id, 0), hoy_s, ahora_min)
+        and (
+            ventana == "ahora"
+            or (s.fecha_evento or "") == hoy_s
+            or (ventana == "7dias" and hoy_s <= (s.fecha_evento or "") <= hasta_s)
+        )
     ]
     if ventana == "ahora":
-        candidatas_sede = [s for s in en_ventana if s.estado == ESTADO_PROGRAMADO or _alerta_urgente(s, hoy_s)]
+        tareas_salida = [
+            s for s in tareas_salida
+            if (s.fecha_evento or "") == hoy_s
+        ]
+    tareas_salida.sort(key=lambda s: (s.fecha_evento or "", s.hora_inicio or "", s.id))
+    programadas_por_salir = len(tareas_salida)
+
+    candidatas_sede = [
+        s for s in todas
+        if _en_distrito(s, ventana, hoy_s, ahora_min)
+        and (
+            ventana != "7dias"
+            or hoy_s <= (s.fecha_evento or "") <= hasta_s
+            or _alerta_urgente(s, hoy_s)
+        )
+        and (
+            ventana == "7dias"
+            or (s.fecha_evento or "") == hoy_s
+            or _alerta_urgente(s, hoy_s)
+        )
+    ]
     serial_sedes = [
         _serial_sede(s, asignados_map.get(s.id, 0), hoy_s, ahora_min)
         for s in candidatas_sede
@@ -416,6 +484,10 @@ def get_dashboard_3d(
         "cotizaciones_pendientes": cotizaciones_pendientes,
         "sedes_destacadas": sedes_destacadas,
         "sedes_restantes_count": sedes_restantes_count,
+        "programadas_por_salir": programadas_por_salir,
+        "actividades_hoy": actividades_hoy,
+        "asignaciones_activas": asignaciones_activas,
+        "tareas_estacion": [_serial_sede(s, asignados_map.get(s.id, 0), hoy_s, ahora_min) for s in tareas_salida[:5]],
         "rutas_activas": rutas[:12],
         "pendientes_por_modulo": pendientes_por_modulo,
         "flujo_retorno": bool(por_corregir or reprogramaciones_pendientes or devueltas_recreacion),

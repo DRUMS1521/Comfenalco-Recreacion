@@ -220,7 +220,9 @@ def test_estructura_y_contadores_operativos(client, db, mundo):
         "recreadores_activos_total", "recreadores_en_campo", "recreadores_disponibles",
         "total_en_ventana", "total_municipios_ventana", "total_turismo_ventana",
         "tasa_cierre_pct", "cotizaciones_pendientes", "sedes_destacadas",
-        "sedes_restantes_count", "rutas_activas", "pendientes_por_modulo",
+        "sedes_restantes_count", "programadas_por_salir", "actividades_hoy",
+        "asignaciones_activas", "tareas_estacion",
+        "rutas_activas", "pendientes_por_modulo",
     ):
         assert clave in data
     assert data["por_programar"] >= 2
@@ -257,6 +259,7 @@ def test_ventana_ahora_hoy_y_7dias(client, db, mundo):
 
     empresas_ahora = {s["empresa"] for s in ahora["sedes_destacadas"]}
     assert "Alpina S.A." in empresas_ahora or ahora["recreadores_en_campo"] >= 1
+    assert all(s["en_curso"] for s in ahora["sedes_destacadas"])
 
     empresas_hoy = {s["empresa"] for s in hoy["sedes_destacadas"]}
     assert "Fuera de 7 dias" not in empresas_hoy
@@ -320,6 +323,41 @@ def test_pendientes_por_modulo_incluye_solicitud_id(client, db, mundo):
     assert sembrado["pendiente"].id in ids or sembrado["alerta"].id in ids
     assert mods["solicitudes"]["destino"]["tab"] == "lista"
     assert data["flujo_retorno"] is True
+
+
+def test_flujo_dos_tiempos_estacion_y_distrito(client, db, mundo):
+    sembrado = _sembrar(db, mundo)
+    ahora = _get(client, "admin", "ahora").json()
+    hoy = _get(client, "admin", "hoy").json()
+    ids_ahora = {s["solicitud_id"] for s in ahora["sedes_destacadas"]}
+    ids_tareas = {s["solicitud_id"] for s in ahora["tareas_estacion"]}
+    assert sembrado["en_curso"].id in ids_ahora
+    if AHORA.hour < 19:
+        assert sembrado["faltante"].id not in ids_ahora
+        assert sembrado["faltante"].id in ids_tareas or hoy["programadas_por_salir"] >= 1
+    assert hoy["programadas_por_salir"] == len(hoy["tareas_estacion"]) or hoy["programadas_por_salir"] >= len(hoy["tareas_estacion"])
+    assert all(not s["en_curso"] for s in hoy["tareas_estacion"])
+
+
+def test_actividades_hoy_no_suma_fechas_futuras(client, db, mundo):
+    _sembrar(db, mundo)
+    antes = _get(client, "admin", "hoy").json()
+    hoy_n = antes["actividades_hoy"]
+    futura = _crear(
+        db, mundo["admin"].id, empresa="Asignada Futura",
+        estado=ESTADO_PROGRAMADO, fecha_evento=EN_5_S,
+        hora_inicio="09:00", hora_fin="11:00", cantidad_recreadores=1,
+    )
+    _asignar(db, futura, mundo["rec1"])
+    db.commit()
+    despues = _get(client, "admin", "7dias").json()
+    assert despues["actividades_hoy"] == hoy_n
+    assert despues["asignaciones_activas"] >= antes["asignaciones_activas"] + 1
+    de_hoy = [
+        s for s in db.query(Solicitud).all()
+        if s.fecha_evento == HOY_S and s.estado not in ("eliminado", "cancelado")
+    ]
+    assert despues["actividades_hoy"] == len(de_hoy)
 
 
 def test_window_invalida_rechazada(client, db, mundo):

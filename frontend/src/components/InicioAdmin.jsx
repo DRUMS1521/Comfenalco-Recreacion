@@ -48,7 +48,7 @@ export default function InicioAdmin({ onNavigate }) {
 
   return (
     <div data-testid="inicio-admin">
-      <div className="flex items-center justify-end gap-2 bg-[#F4F6FA] px-3 pt-3 sm:px-5">
+      <div className="flex items-center justify-end gap-2 bg-[#F4F6FA] px-3 pt-2 sm:px-5 sm:pt-3">
         <div className="inline-flex rounded-full border border-[#D1D5DB] bg-white p-0.5" data-testid="switch-vista-dashboard">
           <button
             type="button"
