@@ -112,6 +112,21 @@ function sucursalDe(empresa, sucursalId) {
   return (empresa.sucursales || []).find((s) => s.id === Number(sucursalId)) || null
 }
 
+function sedeTieneUbicacionRegistrada(sede) {
+  if (!sede) return false
+  if (sede.tiene_ubicacion) return true
+  return Boolean(textoContacto(sede.direccion))
+}
+
+function sucursalIdPreferida(empresa) {
+  if (!empresa) return null
+  if (sedeTieneUbicacionRegistrada(empresa)) return null
+  const sucursal = (empresa.sucursales || []).find((item) => (
+    item.activa !== false && sedeTieneUbicacionRegistrada(item)
+  ))
+  return sucursal ? sucursal.id : null
+}
+
 function sedeTieneDireccionRegistrada({ esPersona, empresaSel, empresaId, sucursalId, detalleEmpresas }) {
   if (esPersona || !empresaSel || !empresaId) return false
   const datos = datosDeSede(empresaSel, sucursalId)
@@ -278,6 +293,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
   const [nota, setNota] = useState('')
   const [editarDatosManual, setEditarDatosManual] = useState(false)
   const [actualizarDatosEmpresa, setActualizarDatosEmpresa] = useState(false)
+  const [mapaAbierto, setMapaAbierto] = useState(false)
   const [modoFechas, setModoFechas] = useState('una')
   const [fechasMasivas, setFechasMasivas] = useState([])
   const [patronRecurrencia, setPatronRecurrencia] = useState('')
@@ -380,6 +396,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     })
     setEditarDatosManual(false)
     setActualizarDatosEmpresa(false)
+    setMapaAbierto(false)
     setForm((prev) => ({
       ...prev,
       sucursal_id: sucursalId || null,
@@ -416,19 +433,23 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
   const datosSedeActual = datosDeSede(empresaSel, form.sucursal_id)
   const usaDatosRegistrados = !esPersona && Boolean(form.empresa_id) && Boolean(empresaSel)
   const mostrarTarjetaResumen = usaDatosRegistrados && !editarDatosManual && tieneDireccionRegistrada
-  const ocultarCiudad = mostrarTarjetaResumen
-  const ocultarDireccion = mostrarTarjetaResumen
-  const ocultarMapa = mostrarTarjetaResumen
-  const ocultarInputsContacto = mostrarTarjetaResumen && tieneContactoAutomatico
+  const mostrarCamposUbicacion = esPersona
+    || eventoInterno
+    || (usaDatosRegistrados && (!tieneDireccionRegistrada || editarDatosManual))
+  const mostrarInputsContacto = (
+    esPersona
+    || eventoInterno
+    || usaDatosRegistrados
+  ) && !(mostrarTarjetaResumen && tieneContactoAutomatico)
   const mostrarPreguntaGuardarEmpresa = modo === 'crear' && usaDatosRegistrados && (
     editarDatosManual || !tieneDireccionRegistrada
   )
   const nombreSedeActualizar = form.sucursal_id
     ? (datosSedeActual?.etiqueta || empresaSel?.nombre || 'esta sucursal')
     : (empresaSel?.nombre || form.empresa || 'esta empresa')
-  const tituloTarjeta = form.sucursal_id
-    ? (datosSedeActual?.etiqueta || 'Datos de la empresa / sucursal')
-    : 'Datos de la empresa / sucursal'
+  const nombreSedeTarjeta = form.sucursal_id
+    ? (datosSedeActual?.etiqueta || `Sucursal ${form.sucursal_id}`)
+    : 'Sede principal'
 
   useEffect(() => {
     if (datosEdicionInicializada.current) return
@@ -443,6 +464,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
   const restaurarDatosEmpresa = () => {
     setEditarDatosManual(false)
     setActualizarDatosEmpresa(false)
+    setMapaAbierto(false)
     const datos = datosDeSede(empresaSel, form.sucursal_id)
     if (detalleEmpresas) {
       setForm((prev) => ({
@@ -487,6 +509,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
       cedula_cliente: tipo === 'empresarial' ? '' : prev.cedula_cliente,
       nombre_cliente: tipo === 'empresarial' ? '' : prev.nombre_cliente,
     }))
+    setMapaAbierto(false)
     if (tipo !== 'empresarial') {
       setEmpresaSel(null)
       setEditarDatosManual(false)
@@ -519,15 +542,15 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     if (!form.hora_fin) e.hora_fin = 'Indica la hora de finalización'
     if (form.hora_inicio && form.hora_fin && form.hora_fin <= form.hora_inicio)
       e.hora_fin = 'La hora de fin debe ser mayor a la de inicio'
-    if (!ocultarCiudad && !form.ciudad.trim()) e.ciudad = 'Indica la ciudad'
-    if (!ocultarDireccion && !form.direccion.trim()) e.direccion = 'Indica la dirección del evento'
+    if (mostrarCamposUbicacion && !form.ciudad.trim()) e.ciudad = 'Indica la ciudad'
+    if (mostrarCamposUbicacion && !form.direccion.trim()) e.direccion = 'Indica la dirección del evento'
     if (!form.cantidad_recreadores || Number(form.cantidad_recreadores) <= 0)
       e.cantidad_recreadores = 'La cantidad de recreadores debe ser mayor a 0'
     if (!form.cantidad_personas || Number(form.cantidad_personas) <= 0)
       e.cantidad_personas = 'La cantidad de personas debe ser mayor a 0'
     if (!form.tipo_publico) e.tipo_publico = 'Selecciona el tipo de público'
     if (!form.tipo_servicio) e.tipo_servicio = 'Selecciona el tipo de actividad'
-    if (!ocultarInputsContacto) {
+    if (mostrarInputsContacto) {
       if (!form.contacto.trim()) e.contacto = 'Indica la persona de contacto'
       if (!form.telefono_email.trim()) e.telefono_email = 'Indica un teléfono o email'
     }
@@ -768,6 +791,9 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                       const interno = e.target.checked
                       setEventoInterno(interno)
                       setEmpresaSel(null)
+                      setEditarDatosManual(false)
+                      setActualizarDatosEmpresa(false)
+                      setMapaAbierto(false)
                       setForm((prev) => ({
                         ...prev,
                         empresa: interno ? (user?.cargo || 'Evento interno') : '',
@@ -807,27 +833,38 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                       setEmpresaSel(null)
                       setEditarDatosManual(false)
                       setActualizarDatosEmpresa(false)
+                      setMapaAbierto(false)
                       setForm((prev) => ({ ...prev, empresa_id: null, sucursal_id: null }))
                       return
                     }
                     let detalle = empresa
-                    if (!detalleEmpresas && empresa.id) {
-                      try {
-                        const { data } = await api.get(`/empresas/catalogo/${empresa.id}/sedes`)
-                        detalle = fusionarCatalogoSedes(empresa, data)
-                      } catch {
-                        detalle = { ...empresa, sucursales: [] }
+                    if (empresa.id) {
+                      if (detalleEmpresas) {
+                        try {
+                          const { data } = await api.get(`/empresas/${empresa.id}`)
+                          if (data?.id) detalle = data
+                        } catch {
+                          detalle = empresa
+                        }
+                      } else {
+                        try {
+                          const { data } = await api.get(`/empresas/catalogo/${empresa.id}/sedes`)
+                          detalle = fusionarCatalogoSedes(empresa, data)
+                        } catch {
+                          detalle = { ...empresa, sucursales: [] }
+                        }
                       }
                     }
+                    const sucursalId = sucursalIdPreferida(detalle)
                     setEmpresaSel(detalle)
                     setEditarDatosManual(false)
                     setForm((prev) => ({
                       ...prev,
                       empresa: empresa.nombre,
                       empresa_id: empresa.id,
-                      sucursal_id: null,
+                      sucursal_id: sucursalId,
                     }))
-                    aplicarSede(detalle, null)
+                    aplicarSede(detalle, sucursalId)
                     if (errors.empresa) setErrors((prev) => ({ ...prev, empresa: undefined }))
                   }}
                 />
@@ -856,7 +893,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                     {detalleEmpresas
                       ? ((empresaSel.sucursales_activas_count || 0) > 0
                         ? `Esta empresa tiene ${empresaSel.sucursales_activas_count} sucursal${empresaSel.sucursales_activas_count !== 1 ? 'es' : ''} activa${empresaSel.sucursales_activas_count !== 1 ? 's' : ''}. Elige la sede de la solicitud.`
-                        : 'Elige la sede principal o una sucursal para autocompletar ubicación, contacto y el pin del mapa.')
+                        : 'Elige la sede principal o una sucursal para autocompletar ubicación y contacto.')
                       : 'Elige la sede de la solicitud. Ciudad, dirección y contacto se toman de la sede registrada.'}
                     {' '}Si hace falta, usa Modificar dirección / datos.
                   </p>
@@ -870,27 +907,40 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                 data-testid="datos-empresa-resumen"
               >
                 <p className="text-sm font-semibold text-[#111827] border-l-2 border-[#1A6B3A] pl-2 dark:border-emerald-400 dark:text-slate-50">
-                  {tituloTarjeta}
+                  {empresaSel?.nombre || form.empresa}
+                </p>
+                <p className="mt-1 pl-2 text-xs font-semibold uppercase tracking-wide text-[#1A6B3A] dark:text-emerald-300">
+                  {nombreSedeTarjeta}
                 </p>
                 {(textoContacto(form.ciudad) || textoContacto(form.direccion) || textoContacto(datosSedeActual?.ciudad) || textoContacto(datosSedeActual?.direccion)) && (
-                  <p className="mt-2 text-sm text-[#111827] dark:text-slate-100" data-testid="datos-empresa-ubicacion">
-                    📍 {(form.ciudad || datosSedeActual?.ciudad || '—')}
-                    {' · '}
-                    {(form.direccion || datosSedeActual?.direccion || '—')}
-                  </p>
+                  <div className="mt-2 space-y-1 text-sm text-[#111827] dark:text-slate-100" data-testid="datos-empresa-ubicacion">
+                    <p>
+                      <span className="font-semibold">Ciudad / Municipio: </span>
+                      {form.ciudad || datosSedeActual?.ciudad || '—'}
+                    </p>
+                    <p>
+                      <span className="font-semibold">Dirección: </span>
+                      {form.direccion || datosSedeActual?.direccion || '—'}
+                    </p>
+                  </div>
                 )}
                 {(tieneContactoAutomatico || (detalleEmpresas && (textoContacto(form.contacto) || textoContacto(form.telefono_email)))) && (
-                  <p className="mt-1 text-sm text-[#111827] dark:text-slate-100" data-testid="datos-empresa-contacto">
+                  <div className="mt-1 space-y-1 text-sm text-[#111827] dark:text-slate-100" data-testid="datos-empresa-contacto">
                     {detalleEmpresas ? (
                       <>
-                        👤 {form.contacto || datosSedeActual?.contacto}
-                        {' · '}
-                        {form.telefono_email || datosSedeActual?.telefono_email}
+                        <p>
+                          <span className="font-semibold">Persona de contacto: </span>
+                          {form.contacto || datosSedeActual?.contacto}
+                        </p>
+                        <p>
+                          <span className="font-semibold">Teléfono / Celular: </span>
+                          {form.telefono_email || datosSedeActual?.telefono_email}
+                        </p>
                       </>
                     ) : (
-                      'Contacto registrado en la empresa (se adjunta automáticamente)'
+                      <p>Contacto registrado en la empresa (se adjunta automáticamente)</p>
                     )}
-                  </p>
+                  </div>
                 )}
                 <button
                   type="button"
@@ -899,6 +949,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                   onClick={() => {
                     setEditarDatosManual(true)
                     setActualizarDatosEmpresa(false)
+                    setMapaAbierto(false)
                   }}
                 >
                   Modificar dirección / datos
@@ -918,32 +969,44 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               </div>
             )}
 
-            {!ocultarCiudad && (
+            {mostrarCamposUbicacion && (
               <Field label="Ciudad" required error={errors.ciudad}>
                 <input type="text" name="ciudad" value={form.ciudad} onChange={handleChange}
                   placeholder="Ej: Ibagué" className={inputCls('ciudad')} />
               </Field>
             )}
 
-            {!ocultarDireccion && (
+            {mostrarCamposUbicacion && (
               <Field label="Dirección del evento" required error={errors.direccion}>
                 <input type="text" name="direccion" value={form.direccion} onChange={handleChange}
                   placeholder="Calle, barrio, instalación..." className={inputCls('direccion')} />
               </Field>
             )}
 
-            {!ocultarMapa && (
+            {mostrarCamposUbicacion && (
               <div className="sm:col-span-2">
-                <Field label="Ubicación en el mapa">
-                  <MapPicker
-                    municipio={form.ciudad}
-                    direccion={form.direccion}
-                    latitud={form.latitud}
-                    longitud={form.longitud}
-                    onDireccionChange={(direccion) => setForm((prev) => ({ ...prev, direccion }))}
-                    onCoordsChange={(latitud, longitud) => setForm((prev) => ({ ...prev, latitud, longitud }))}
-                  />
-                </Field>
+                <button
+                  type="button"
+                  className="inline-flex items-center rounded-md border border-ink-200 bg-white px-3 py-1.5 text-sm font-semibold text-ink-700 hover:border-[#1A6B3A] hover:text-[#1A6B3A] dark:border-slate-500 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-emerald-400 dark:hover:text-emerald-300"
+                  data-testid="ubicar-en-el-mapa"
+                  onClick={() => setMapaAbierto((abierto) => !abierto)}
+                >
+                  {mapaAbierto ? 'Ocultar mapa' : 'Ubicar en el mapa'}
+                </button>
+                {mapaAbierto && (
+                  <div className="mt-3">
+                    <Field label="Ubicación en el mapa">
+                      <MapPicker
+                        municipio={form.ciudad}
+                        direccion={form.direccion}
+                        latitud={form.latitud}
+                        longitud={form.longitud}
+                        onDireccionChange={(direccion) => setForm((prev) => ({ ...prev, direccion }))}
+                        onCoordsChange={(latitud, longitud) => setForm((prev) => ({ ...prev, latitud, longitud }))}
+                      />
+                    </Field>
+                  </div>
+                )}
               </div>
             )}
 
@@ -991,7 +1054,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               </div>
             )}
 
-            {!ocultarInputsContacto && (
+            {mostrarInputsContacto && (
               <>
                 <Field label="Persona de contacto" required error={errors.contacto}>
                   <input type="text" name="contacto" value={form.contacto} onChange={handleChange}

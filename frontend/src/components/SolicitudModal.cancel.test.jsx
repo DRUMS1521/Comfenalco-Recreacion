@@ -47,7 +47,8 @@ describe('SolicitudModal — Cancelar', () => {
     const user = userEvent.setup()
     render(<SolicitudModal onClose={vi.fn()} onSuccess={vi.fn()} />)
 
-    await user.type(screen.getByPlaceholderText('Ej: Ibagué'), 'Ibagué')
+    await user.click(screen.getByTestId('tipo-cliente-afiliado'))
+    await user.type(screen.getByPlaceholderText('Número de cédula'), '123456')
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
 
     expect(screen.getByText('Tienes cambios sin guardar. Si sales ahora se perderán.')).toBeTruthy()
