@@ -136,6 +136,13 @@ def puede_desasignar_recreador(user: Optional[User]) -> bool:
     return bool(user.is_admin or user.is_super_admin)
 
 
+def puede_ver_dashboard_3d(user: Optional[User]) -> bool:
+    """Mundo 3D de Inicio: solo Secretaría (`admin`) y Jefes (`super_admin`)."""
+    if not user:
+        return False
+    return bool(user.is_admin or user.is_super_admin)
+
+
 def puede_ver_historial_solicitudes(user: Optional[User]) -> bool:
     """Historial de auditoría: Super Admin, Jefe y Secretaria de Recreación.
 
