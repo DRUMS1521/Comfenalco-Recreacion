@@ -30,7 +30,13 @@ const MAPA = {
     mercadeo: { radicadas: 4, en_validacion: 1, deportes: 1, entre_areas: 1, destino: { tab: 'lista' } },
     torre: { por_programar: 3, sin_recreador: 1, en_agenda: 5, requiere_atencion: true, destino: { tab: 'lista', estado: 'pendiente' } },
     salida: { en_servicio: 8, disponibles: 6, permiso: 2, destino: { tab: 'calendario' } },
+    grupo_recreadores: { en_servicio: 8, disponibles: 6, permiso: 2, destino: { tab: 'calendario' } },
     sedes: {
+      vacio: false,
+      destino: { tab: 'calendario' },
+      items: [{ solicitud_id: 11, empresa: 'Alpina S.A.', hora_inicio: '09:00', hora_fin: '12:00', badge: 'en_curso' }],
+    },
+    empresas: {
       vacio: false,
       destino: { tab: 'calendario' },
       items: [{ solicitud_id: 11, empresa: 'Alpina S.A.', hora_inicio: '09:00', hora_fin: '12:00', badge: 'en_curso' }],
@@ -39,6 +45,11 @@ const MAPA = {
       vacio: false,
       destino: { tab: 'calendario' },
       items: [{ ciudad: 'Espinal', tipo: 'municipio', count: 2 }],
+    },
+    destinos_turisticos: {
+      vacio: false,
+      destino: { tab: 'calendario' },
+      items: [{ ciudad: 'Prado', tipo: 'turismo', count: 1 }],
     },
     cotizaciones: { pendientes: 3, aprobadas_recientes: 6, destino: { tab: 'cotizaciones' } },
   },
@@ -92,7 +103,12 @@ describe('InicioHome · Mapa 2D', () => {
     expect(screen.getByRole('button', { name: 'Mapa 2D' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Vista Clásica' })).toBeInTheDocument()
     expect(await screen.findByTestId('mapa-operativo-2d')).toBeInTheDocument()
-    expect(screen.getByText('Mapa operativo 2D — Comfenalco')).toBeInTheDocument()
+    expect(screen.getByText('Mapa Operativo 2D — Comfenalco')).toBeInTheDocument()
+    expect(screen.getByTestId('mapa-2d-estacion-grupo-recreadores')).toHaveTextContent('Grupo Recreadores')
+    expect(screen.getByTestId('mapa-2d-estacion-empresas')).toHaveTextContent('Empresas')
+    expect(screen.getByTestId('mapa-2d-estacion-municipios')).toHaveTextContent('Municipios')
+    expect(screen.getByTestId('mapa-2d-estacion-turismo')).toHaveTextContent('Destinos Turísticos')
+    expect(screen.getByTestId('mapa-2d-estacion-torre')).toHaveTextContent('Torre de Control · Secretaría')
   })
 
   it('navega al hacer clic en una estación', async () => {
@@ -104,6 +120,10 @@ describe('InicioHome · Mapa 2D', () => {
     expect(onNavigate).toHaveBeenCalledWith({ tab: 'lista', estado: 'pendiente' })
     await user.click(screen.getByTestId('mapa-2d-estacion-cotizaciones'))
     expect(onNavigate).toHaveBeenCalledWith({ tab: 'cotizaciones' })
+    await user.click(screen.getByTestId('mapa-2d-estacion-grupo-recreadores'))
+    expect(onNavigate).toHaveBeenCalledWith({ tab: 'calendario' })
+    await user.click(screen.getByTestId('mapa-2d-estacion-turismo'))
+    expect(onNavigate).toHaveBeenCalledWith({ tab: 'calendario' })
   })
 
   it('cambia a Vista Clásica y guarda la preferencia', async () => {

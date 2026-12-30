@@ -20,67 +20,88 @@ const BADGE_SEDE = {
 }
 
 const TONO_COLOR = {
-  emerald: '#16A34A',
+  emerald: '#059669',
   amber: '#D97706',
   rose: '#E11D48',
   teal: '#0D9488',
   danger: '#DC2626',
+  indigo: '#4F46E5',
+  blue: '#2563EB',
 }
 
 const NOMBRE_ESTACION = {
   mercadeo: 'Mercadeo',
   torre: 'Secretaría',
-  salida: 'Salida',
-  sedes: 'Sedes',
-  ruta: 'Ruta',
+  salida: 'Grupo Recreadores',
+  grupo_recreadores: 'Grupo Recreadores',
+  sedes: 'Empresas',
+  empresas: 'Empresas',
+  ruta: 'Municipios',
+  municipios: 'Municipios',
+  turismo: 'Destinos Turísticos',
   cotizaciones: 'Cotizaciones',
 }
 
 const RUTAS = {
   mercadeo: {
-    haciaTorre: 'M 325 130 C 400 130, 415 210, 465 230',
-    desdeTorre: 'M 465 230 C 415 210, 400 130, 325 130',
-    base: 'M 325 130 C 400 130, 415 210, 465 230',
-    stroke: '#16A34A',
-    width: 2.5,
+    haciaTorre: 'M 348 108 L 448 108',
+    desdeTorre: 'M 448 108 L 348 108',
+    base: 'M 348 108 L 448 108',
+    stroke: '#2563EB',
+    width: 2.8,
     dash: '6 5',
-    opacity: 0.65,
-  },
-  salida: {
-    haciaTorre: 'M 325 395 C 400 395, 420 315, 465 295',
-    desdeTorre: 'M 465 295 C 420 315, 400 395, 325 395',
-    base: 'M 325 395 C 400 395, 420 315, 465 295',
-    stroke: '#0F172A',
-    width: 2.2,
-    dash: '5 5',
-    opacity: 0.35,
+    opacity: 0.85,
+    marker: 'url(#mapa2d-arr-blue)',
   },
   cotizaciones: {
-    haciaTorre: 'M 975 135 C 935 135, 915 190, 855 215',
-    desdeTorre: 'M 855 215 C 915 190, 935 135, 975 135',
-    base: 'M 855 215 C 915 190, 935 135, 975 135',
+    haciaTorre: 'M 968 108 L 868 108',
+    desdeTorre: 'M 868 108 L 968 108',
+    base: 'M 868 108 L 968 108',
     stroke: '#D97706',
-    width: 2.2,
+    width: 2.8,
     dash: '6 5',
-    opacity: 0.6,
+    opacity: 0.85,
+    marker: 'url(#mapa2d-arr-amber)',
   },
-  sedes: {
-    haciaTorre: 'M 660 445 C 660 420, 660 410, 660 365',
-    desdeTorre: 'M 660 365 C 660 410, 660 420, 660 445',
-    base: 'M 660 365 C 660 410, 660 420, 660 445',
-    stroke: '#16A34A',
+  grupo: {
+    haciaTorre: 'M 660 268 L 660 206',
+    desdeTorre: 'M 660 206 L 660 268',
+    base: 'M 660 206 L 660 268',
+    stroke: '#4F46E5',
+    width: 3.2,
+    dash: undefined,
+    opacity: 0.9,
+    marker: 'url(#mapa2d-arr-indigo)',
+  },
+  empresas: {
+    haciaTorre: 'M 228 478 C 260 428, 420 424, 518 404',
+    desdeTorre: 'M 518 404 C 420 424, 260 428, 228 478',
+    base: 'M 518 404 C 420 424, 260 428, 228 478',
+    stroke: '#059669',
     width: 3,
     dash: undefined,
-    opacity: 0.7,
+    opacity: 0.9,
+    marker: 'url(#mapa2d-arr-emeral)',
   },
-  ruta: {
-    haciaTorre: 'M 975 400 C 935 390, 920 320, 855 295',
-    desdeTorre: 'M 855 295 C 920 320, 935 390, 975 400',
-    base: 'M 855 295 C 920 320, 935 390, 975 400',
+  municipios: {
+    haciaTorre: 'M 660 478 L 660 420',
+    desdeTorre: 'M 660 420 L 660 478',
+    base: 'M 660 420 L 660 478',
     stroke: '#0D9488',
-    width: 2.8,
+    width: 3,
     dash: undefined,
-    opacity: 0.75,
+    opacity: 0.9,
+    marker: 'url(#mapa2d-arr-teal)',
+  },
+  turismo: {
+    haciaTorre: 'M 1092 478 C 1060 428, 900 424, 802 404',
+    desdeTorre: 'M 802 404 C 900 424, 1060 428, 1092 478',
+    base: 'M 802 404 C 900 424, 1060 428, 1092 478',
+    stroke: '#E11D48',
+    width: 3,
+    dash: undefined,
+    opacity: 0.9,
+    marker: 'url(#mapa2d-arr-rose)',
   },
 }
 
@@ -91,22 +112,33 @@ function horarioSede(item) {
   return inicio || item.fecha || ''
 }
 
-function etiquetaMunicipio(item) {
-  if (item.tipo === 'turismo') return `Turismo · ${item.ciudad}`
-  if (item.count > 1) return `${item.ciudad} · ${item.count}`
+function etiquetaChip(item, ventana) {
+  const sufijo = ventana === 'hoy' ? ' hoy' : ventana === 'ahora' ? ' ahora' : ''
+  if ((item.count || 1) > 1) return `${item.ciudad} · ${item.count}${sufijo}`
+  if (ventana === 'hoy') return `${item.ciudad} · 1 hoy`
   return item.ciudad
 }
 
-function estacionExtremo(flujo) {
-  if (flujo?.desde === 'torre') return flujo.hacia
-  if (flujo?.hacia === 'torre') return flujo.desde
-  return flujo?.direccion === 'entrante' ? flujo.desde : flujo?.hacia
+function claveRuta(flujo) {
+  const a = flujo?.desde
+  const b = flujo?.hacia
+  const pair = new Set([a, b])
+  if (pair.has('mercadeo') && pair.has('torre')) return 'mercadeo'
+  if (pair.has('cotizaciones') && pair.has('torre')) return 'cotizaciones'
+  if (pair.has('torre') && (pair.has('grupo_recreadores') || pair.has('salida'))) return 'grupo'
+  if ((pair.has('grupo_recreadores') || pair.has('salida')) && (pair.has('empresas') || pair.has('sedes'))) return 'empresas'
+  if ((pair.has('grupo_recreadores') || pair.has('salida')) && pair.has('municipios')) return 'municipios'
+  if ((pair.has('grupo_recreadores') || pair.has('salida')) && pair.has('turismo')) return 'turismo'
+  if (pair.has('ruta') && pair.has('torre')) return 'municipios'
+  return null
 }
 
 function pathDeFlujo(flujo) {
-  const ruta = RUTAS[estacionExtremo(flujo)]
+  const ruta = RUTAS[claveRuta(flujo)]
   if (!ruta) return null
-  return flujo.direccion === 'entrante' ? ruta.haciaTorre : ruta.desdeTorre
+  const haciaOrigen = flujo.hacia === 'torre' || flujo.hacia === 'grupo_recreadores' || flujo.hacia === 'salida'
+  if (flujo.direccion === 'entrante' || haciaOrigen) return ruta.haciaTorre
+  return ruta.desdeTorre
 }
 
 function textoFlujo(flujo) {
@@ -120,9 +152,8 @@ function pulsosActivos(flujos) {
   const vistos = new Set()
   const out = []
   for (const flujo of flujos || []) {
-    const estacion = estacionExtremo(flujo)
-    const clave = `${estacion}:${flujo.direccion}`
-    if (!estacion || vistos.has(clave) || !pathDeFlujo(flujo)) continue
+    const clave = `${claveRuta(flujo)}:${flujo.direccion}:${flujo.desde}:${flujo.hacia}`
+    if (!claveRuta(flujo) || vistos.has(clave) || !pathDeFlujo(flujo)) continue
     vistos.add(clave)
     out.push(flujo)
   }
@@ -145,6 +176,15 @@ function Nodo({ className = '', testid, onClick, children }) {
       className={`mapa2d-node ${className}`}
     >
       {children}
+    </div>
+  )
+}
+
+function Cabecera({ titulo, badge }) {
+  return (
+    <div className="mapa2d-node-head">
+      <span className="mapa2d-node-title">{titulo}</span>
+      <span className="mapa2d-step">{badge}</span>
     </div>
   )
 }
@@ -198,9 +238,10 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
   const est = data?.estaciones || {}
   const mercadeo = est.mercadeo || {}
   const torre = est.torre || {}
-  const salida = est.salida || {}
-  const sedes = est.sedes || { items: [], vacio: true }
+  const grupo = est.grupo_recreadores || est.salida || {}
+  const empresas = est.empresas || est.sedes || { items: [], vacio: true }
   const municipios = est.municipios || { items: [], vacio: true }
+  const turismo = est.destinos_turisticos || { items: [], vacio: true }
   const cotizaciones = est.cotizaciones || {}
   const flujos = data?.flujos_recientes || []
 
@@ -224,7 +265,7 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
   if (loading && !data) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center" data-testid="mapa-operativo-2d">
-        <ComfenalcoLoader size="lg" label="Cargando mapa operativo…" sublabel="Armando las seis estaciones con datos reales" />
+        <ComfenalcoLoader size="lg" label="Cargando mapa operativo…" sublabel="Armando las siete estaciones con datos reales" />
       </div>
     )
   }
@@ -244,7 +285,7 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
       <div className="mapa2d-head">
         <div>
           <p className="mapa2d-eyebrow">INICIO · SECRETARÍA Y JEFES</p>
-          <h1>Mapa operativo 2D — Comfenalco</h1>
+          <h1>Mapa Operativo 2D — Comfenalco</h1>
         </div>
         <div className="mapa2d-switches">
           {switchVista}
@@ -285,7 +326,27 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
       </div>
 
       <div className="mapa2d-stage">
-        <svg className="mapa2d-routes" viewBox="0 0 1320 650" preserveAspectRatio="none" aria-hidden="true">
+        <svg className="mapa2d-routes" viewBox="0 0 1320 760" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <marker id="mapa2d-arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+            </marker>
+            <marker id="mapa2d-arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706" />
+            </marker>
+            <marker id="mapa2d-arr-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#4F46E5" />
+            </marker>
+            <marker id="mapa2d-arr-emeral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+            </marker>
+            <marker id="mapa2d-arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0D9488" />
+            </marker>
+            <marker id="mapa2d-arr-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#E11D48" />
+            </marker>
+          </defs>
           {Object.entries(RUTAS).map(([clave, ruta]) => (
             <path
               key={clave}
@@ -296,6 +357,7 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
               strokeWidth={ruta.width}
               strokeDasharray={ruta.dash}
               opacity={ruta.opacity}
+              markerEnd={ruta.marker}
             />
           ))}
           {animar && pulsos.map((flujo, i) => {
@@ -322,196 +384,200 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
           })}
         </svg>
 
-        <Nodo className="mapa2d-mercadeo" testid="mapa-2d-estacion-mercadeo" onClick={() => ir(mercadeo.destino || { tab: 'lista' })}>
-          <div className="mapa2d-node-head">
-            <span className="mapa2d-node-title">Mercadeo Corporativo</span>
-            <span className="mapa2d-step">1 · Entrada</span>
-          </div>
-          <p className="mapa2d-sub">Promotores y validación comercial</p>
-          <div className="mapa2d-mini">
-            <div className="mapa2d-row">
-              <span>Solicitudes radicadas</span>
-              <span className="mapa2d-tag amber">{mercadeo.radicadas || 0}</span>
-            </div>
-            <div className="mapa2d-row">
-              <span>En validación comercial</span>
-              <span className="mapa2d-tag amber">{mercadeo.en_validacion || 0}</span>
-            </div>
-            <div className="mapa2d-row">
-              <span>Deportes (entre áreas)</span>
-              <span className="mapa2d-tag live">{mercadeo.deportes ? 'Directo' : `${mercadeo.entre_areas || 0}`}</span>
-            </div>
-          </div>
-        </Nodo>
-
-        <Nodo className="mapa2d-torre hub" testid="mapa-2d-estacion-torre" onClick={() => ir(torre.destino || { tab: 'lista', estado: 'pendiente' })}>
-          <div className="mapa2d-node-head">
-            <span className="mapa2d-node-title">Torre de Control Comfenalco</span>
-            <span className="mapa2d-step">2 · Secretaría</span>
-          </div>
-          <p className="mapa2d-sub">Programación, recreadores y alertas en tiempo real</p>
-          <div className="mapa2d-hub-grid">
-            <div className="mapa2d-hub-stat a"><strong>{torre.por_programar || 0}</strong><span>Por programar</span></div>
-            <div className="mapa2d-hub-stat r"><strong>{torre.sin_recreador || 0}</strong><span>Sin recreador</span></div>
-            <div className="mapa2d-hub-stat g"><strong>{torre.en_agenda || 0}</strong><span>En agenda</span></div>
-          </div>
-          <div className="mapa2d-torre-foot">
-            <span>Clic para abrir cola de Secretaría →</span>
-            {torre.requiere_atencion ? <span className="mapa2d-tag warn">Requiere atención</span> : <span className="mapa2d-tag live">Al día</span>}
-          </div>
-        </Nodo>
-
-        <Nodo className="mapa2d-salida" testid="mapa-2d-estacion-salida" onClick={() => ir(salida.destino || { tab: 'calendario' })}>
-          <div className="mapa2d-node-head">
-            <span className="mapa2d-node-title">Estación de Salida</span>
-            <span className="mapa2d-step">3 · Equipo</span>
-          </div>
-          <p className="mapa2d-sub">Recreadores despachados</p>
-          <div className="mapa2d-mini">
-            <div className="mapa2d-row">
-              <span>En servicio activo</span>
-              <span className="mapa2d-tag live">{salida.en_servicio || 0} recreadores</span>
-            </div>
-            <div className="mapa2d-row">
-              <span>Disponibles</span>
-              <span className="mapa2d-tag muted">{salida.disponibles || 0} libres</span>
-            </div>
-            <div className="mapa2d-row">
-              <span>Con permiso / novedad</span>
-              <span className="mapa2d-tag amber">{salida.permiso || 0}</span>
-            </div>
-          </div>
-        </Nodo>
-
-        <Nodo className="mapa2d-sedes" testid="mapa-2d-estacion-sedes" onClick={() => ir(sedes.destino || { tab: 'calendario' })}>
-          <div className="mapa2d-node-head">
-            <span className="mapa2d-node-title">Sedes Corporativas · Ibagué</span>
-            <span className="mapa2d-step">4 · En campo</span>
-          </div>
-          {sedes.vacio || !sedes.items?.length ? (
-            <p className="mapa2d-empty">Sin actividades en esta ventana</p>
-          ) : (
+        <Nodo className="mapa2d-mercadeo t-blue" testid="mapa-2d-estacion-mercadeo" onClick={() => ir(mercadeo.destino || { tab: 'lista' })}>
+          <Cabecera titulo="Mercadeo Corporativo" badge="1 · Entrada" />
+          <div className="mapa2d-node-body">
+            <p className="mapa2d-sub">Promotores, gestores y áreas internas</p>
             <div className="mapa2d-mini">
-              {sedes.items.map((item) => {
-                const badge = BADGE_SEDE[item.badge] || BADGE_SEDE.programado
-                return (
-                  <div
-                    key={item.solicitud_id}
-                    className="mapa2d-row"
+              <div className="mapa2d-row">
+                <span>Solicitudes radicadas hoy</span>
+                <span className="mapa2d-tag blue">{mercadeo.radicadas || 0} nuevas</span>
+              </div>
+              <div className="mapa2d-row">
+                <span>Deportes (Entre áreas)</span>
+                <span className="mapa2d-tag live">{mercadeo.deportes ? 'Directo' : `${mercadeo.entre_areas || 0}`}</span>
+              </div>
+            </div>
+          </div>
+        </Nodo>
+
+        <Nodo className="mapa2d-torre t-green" testid="mapa-2d-estacion-torre" onClick={() => ir(torre.destino || { tab: 'lista', estado: 'pendiente' })}>
+          <Cabecera titulo="Torre de Control · Secretaría" badge="2 · Decisión" />
+          <div className="mapa2d-node-body">
+            <p className="mapa2d-sub">Aprueba, programa y despacha al Grupo de Recreadores</p>
+            <div className="mapa2d-hub-grid">
+              <div className="mapa2d-hub-stat a"><strong>{torre.por_programar || 0}</strong><span>Por programar</span></div>
+              <div className="mapa2d-hub-stat r"><strong>{torre.sin_recreador || 0}</strong><span>Sin recreador</span></div>
+              <div className="mapa2d-hub-stat g"><strong>{torre.en_agenda || 0}</strong><span>En agenda hoy</span></div>
+            </div>
+          </div>
+        </Nodo>
+
+        <Nodo className="mapa2d-cotizaciones t-amber" testid="mapa-2d-estacion-cotizaciones" onClick={() => ir(cotizaciones.destino || { tab: 'cotizaciones' })}>
+          <Cabecera titulo="Cotizaciones" badge="Comercial" />
+          <div className="mapa2d-node-body">
+            <p className="mapa2d-sub">Propuestas y servicios cotizados</p>
+            <div className="mapa2d-mini">
+              <div className="mapa2d-row">
+                <span>Pendientes de envío</span>
+                <span className="mapa2d-tag amber">{cotizaciones.pendientes || 0}</span>
+              </div>
+              <div className="mapa2d-row">
+                <span>Aprobadas esta semana</span>
+                <span className="mapa2d-tag live">{cotizaciones.aprobadas_recientes || 0}</span>
+              </div>
+            </div>
+          </div>
+        </Nodo>
+
+        <Nodo className="mapa2d-grupo t-indigo" testid="mapa-2d-estacion-grupo-recreadores" onClick={() => ir(grupo.destino || { tab: 'calendario' })}>
+          <Cabecera titulo="Grupo Recreadores" badge="3 · Equipo operativo" />
+          <div className="mapa2d-node-body">
+            <p className="mapa2d-sub">Recibe programación de Secretaría y se despliega a Empresas, Municipios y Turismo</p>
+            <div className="mapa2d-rec-grid">
+              <div className="mapa2d-rec-stat g"><strong>{grupo.en_servicio || 0}</strong><span>En servicio</span></div>
+              <div className="mapa2d-rec-stat i"><strong>{grupo.disponibles || 0}</strong><span>Disponibles</span></div>
+              <div className="mapa2d-rec-stat a"><strong>{grupo.permiso || 0}</strong><span>Permiso / desc.</span></div>
+            </div>
+          </div>
+        </Nodo>
+
+        <Nodo className="mapa2d-empresas t-emeral" testid="mapa-2d-estacion-empresas" onClick={() => ir(empresas.destino || { tab: 'calendario' })}>
+          <Cabecera titulo="Empresas" badge="Sedes Ibagué" />
+          <div className="mapa2d-node-body">
+            {empresas.vacio || !empresas.items?.length ? (
+              <p className="mapa2d-empty">Sin actividades en esta ventana</p>
+            ) : (
+              <div className="mapa2d-mini">
+                {empresas.items.map((item) => {
+                  const badge = BADGE_SEDE[item.badge] || BADGE_SEDE.programado
+                  return (
+                    <div
+                      key={item.solicitud_id}
+                      className="mapa2d-row"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        ir({ tab: 'lista', solicitud: item.solicitud_id })
+                      }}
+                    >
+                      <span>{item.empresa} · {horarioSede(item)}</span>
+                      <span className={badge.cls}>{badge.label}</span>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </Nodo>
+
+        <Nodo className="mapa2d-municipios t-teal" testid="mapa-2d-estacion-municipios" onClick={() => ir(municipios.destino || { tab: 'calendario' })}>
+          <Cabecera titulo="Municipios" badge="Viajes Tolima" />
+          <div className="mapa2d-node-body">
+            <p className="mapa2d-sub">Desplazamientos operativos fuera de Ibagué</p>
+            {municipios.vacio || !municipios.items?.length ? (
+              <p className="mapa2d-empty">Sin actividades en esta ventana</p>
+            ) : (
+              <div className="mapa2d-pills">
+                {municipios.items.map((item) => (
+                  <span
+                    key={`municipio-${item.ciudad}`}
+                    className="mapa2d-muni teal"
                     onClick={(e) => {
                       e.stopPropagation()
-                      ir({ tab: 'lista', solicitud: item.solicitud_id })
+                      ir({ tab: 'calendario' })
                     }}
                   >
-                    <span>{item.empresa} · {horarioSede(item)}</span>
-                    <span className={badge.cls}>{badge.label}</span>
-                  </div>
-                )
-              })}
-            </div>
-          )}
+                    {etiquetaChip(item, ventana)}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
         </Nodo>
 
-        <Nodo className="mapa2d-municipios" testid="mapa-2d-estacion-municipios" onClick={() => ir(municipios.destino || { tab: 'calendario' })}>
-          <div className="mapa2d-node-head">
-            <span className="mapa2d-node-title">Ruta Paisaje Tolima</span>
-            <span className="mapa2d-step">5 · Municipios</span>
-          </div>
-          <p className="mapa2d-sub">Desplazamientos y turismo fuera de Ibagué</p>
-          {municipios.vacio || !municipios.items?.length ? (
-            <p className="mapa2d-empty">Sin actividades en esta ventana</p>
-          ) : (
-            <div className="mapa2d-pills">
-              {municipios.items.map((item) => (
-                <span
-                  key={`${item.tipo}-${item.ciudad}`}
-                  className={`mapa2d-muni ${item.tipo === 'turismo' ? 'rose' : 'teal'}`}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    ir({ tab: 'calendario' })
-                  }}
-                >
-                  {etiquetaMunicipio(item)}
-                </span>
-              ))}
-            </div>
-          )}
-        </Nodo>
-
-        <Nodo className="mapa2d-cotizaciones" testid="mapa-2d-estacion-cotizaciones" onClick={() => ir(cotizaciones.destino || { tab: 'cotizaciones' })}>
-          <div className="mapa2d-node-head">
-            <span className="mapa2d-node-title">Cotizaciones</span>
-            <span className="mapa2d-step">6 · Comercial</span>
-          </div>
-          <p className="mapa2d-sub">Eventos y servicios en propuesta</p>
-          <div className="mapa2d-mini">
-            <div className="mapa2d-row">
-              <span>Pendientes / borrador</span>
-              <span className="mapa2d-tag amber">{cotizaciones.pendientes || 0}</span>
-            </div>
-            <div className="mapa2d-row">
-              <span>Aprobadas recientes</span>
-              <span className="mapa2d-tag live">{cotizaciones.aprobadas_recientes || 0}</span>
-            </div>
+        <Nodo className="mapa2d-turismo t-rose" testid="mapa-2d-estacion-turismo" onClick={() => ir(turismo.destino || { tab: 'calendario' })}>
+          <Cabecera titulo="Destinos Turísticos" badge="Turismo" />
+          <div className="mapa2d-node-body">
+            <p className="mapa2d-sub">Parques, balnearios y experiencias de Turismo</p>
+            {turismo.vacio || !turismo.items?.length ? (
+              <p className="mapa2d-empty">Sin actividades en esta ventana</p>
+            ) : (
+              <div className="mapa2d-pills">
+                {turismo.items.map((item) => (
+                  <span
+                    key={`turismo-${item.ciudad}`}
+                    className="mapa2d-muni rose"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      ir({ tab: 'calendario' })
+                    }}
+                  >
+                    {etiquetaChip(item, ventana)}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         </Nodo>
 
         <div className="mapa2d-foot">
-        <div className="mapa2d-flujos" data-testid="mapa-2d-flujos">
-          <span
-            className="mapa2d-flujos-pill"
-            data-testid="mapa-2d-flujo-activo"
-            style={{ borderColor: TONO_COLOR[flujoActual?.tono] || 'var(--cf-border)' }}
-          >
-            <i
-              className="mapa2d-dot"
-              style={{ background: TONO_COLOR[flujoActual?.tono] || '#94A3B8' }}
-            />
-            {textoFlujo(flujoActual)}
-          </span>
-          <div className="mapa2d-flujos-acciones">
-            <button
-              type="button"
-              className="mapa2d-flujos-btn"
-              data-testid="mapa-2d-ver-flujo"
-              onClick={() => setVerLista((v) => !v)}
+          <div className="mapa2d-flujos" data-testid="mapa-2d-flujos">
+            <span
+              className="mapa2d-flujos-pill"
+              data-testid="mapa-2d-flujo-activo"
+              style={{ borderColor: TONO_COLOR[flujoActual?.tono] || 'var(--cf-border)' }}
             >
-              {verLista ? 'Ocultar' : 'Ver flujo'}
-            </button>
-            <button
-              type="button"
-              className="mapa2d-flujos-btn"
-              data-testid="mapa-2d-pausar-flujo"
-              onClick={() => setPausado((v) => !v)}
-            >
-              {pausado ? 'Reanudar' : 'Pausa'}
-            </button>
+              <i
+                className="mapa2d-dot"
+                style={{ background: TONO_COLOR[flujoActual?.tono] || '#94A3B8' }}
+              />
+              {textoFlujo(flujoActual)}
+            </span>
+            <div className="mapa2d-flujos-acciones">
+              <button
+                type="button"
+                className="mapa2d-flujos-btn"
+                data-testid="mapa-2d-ver-flujo"
+                onClick={() => setVerLista((v) => !v)}
+              >
+                {verLista ? 'Ocultar' : 'Ver flujo'}
+              </button>
+              <button
+                type="button"
+                className="mapa2d-flujos-btn"
+                data-testid="mapa-2d-pausar-flujo"
+                onClick={() => setPausado((v) => !v)}
+              >
+                {pausado ? 'Reanudar' : 'Pausa'}
+              </button>
+            </div>
+            {verLista && (
+              <ul className="mapa2d-flujos-lista" data-testid="mapa-2d-flujos-lista">
+                {flujos.length === 0 ? (
+                  <li>Sin movimientos recientes en esta ventana</li>
+                ) : flujos.map((flujo) => (
+                  <li key={flujo.id}>
+                    <i className="mapa2d-dot" style={{ background: TONO_COLOR[flujo.tono] || '#94A3B8' }} />
+                    {textoFlujo(flujo)}
+                    {flujo.detalle ? ` · ${flujo.detalle}` : ''}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-          {verLista && (
-            <ul className="mapa2d-flujos-lista" data-testid="mapa-2d-flujos-lista">
-              {flujos.length === 0 ? (
-                <li>Sin movimientos recientes en esta ventana</li>
-              ) : flujos.map((flujo) => (
-                <li key={flujo.id}>
-                  <i className="mapa2d-dot" style={{ background: TONO_COLOR[flujo.tono] || '#94A3B8' }} />
-                  {textoFlujo(flujo)}
-                  {flujo.detalle ? ` · ${flujo.detalle}` : ''}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
 
-        <div className="mapa2d-legend">
-          <div className="mapa2d-leg-items">
-            <span><i className="mapa2d-dot" style={{ background: '#16A34A' }} />En curso / normal</span>
-            <span><i className="mapa2d-dot" style={{ background: '#DC2626' }} />Alerta urgente</span>
-            <span><i className="mapa2d-dot" style={{ background: '#0D9488' }} />Viaje a municipio</span>
-            <span><i className="mapa2d-dot" style={{ background: '#E11D48' }} />Turismo</span>
-            <span><i className="mapa2d-dot" style={{ background: '#F59E0B' }} />Pendiente / permiso</span>
+          <div className="mapa2d-legend">
+            <div className="mapa2d-leg-items">
+              <span><i className="mapa2d-dot" style={{ background: '#2563EB' }} />Mercadeo</span>
+              <span><i className="mapa2d-dot" style={{ background: '#16A34A' }} />Secretaría</span>
+              <span><i className="mapa2d-dot" style={{ background: '#D97706' }} />Cotizaciones</span>
+              <span><i className="mapa2d-dot" style={{ background: '#4F46E5' }} />Grupo Recreadores</span>
+              <span><i className="mapa2d-dot" style={{ background: '#059669' }} />Empresas</span>
+              <span><i className="mapa2d-dot" style={{ background: '#0D9488' }} />Municipios</span>
+              <span><i className="mapa2d-dot" style={{ background: '#E11D48' }} />Destinos Turísticos</span>
+            </div>
+            <span>Flujo: Secretaría → Grupo Recreadores → Empresas / Municipios / Destinos Turísticos</span>
           </div>
-          <span>Cada estación es clicable y abre directo su vista o detalle · 0 KB de Three.js</span>
-        </div>
         </div>
       </div>
     </div>
