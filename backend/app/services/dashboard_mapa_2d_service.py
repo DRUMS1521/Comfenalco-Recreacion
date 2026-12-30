@@ -1,6 +1,6 @@
 """Mapa Operativo 2D de Inicio para Secretaría y Jefes.
 
-Una sola pasada sobre SQLite arma la barra de estado y las seis estaciones.
+Una sola pasada sobre SQLite arma la barra de estado y las siete estaciones.
 La zona horaria es siempre America/Bogota. No usa WebGL ni agregados 3D.
 """
 from __future__ import annotations
@@ -28,7 +28,9 @@ from app.core.origen_calendario import (
     ORIGEN_MUNICIPIO,
     ORIGEN_PERMISO,
     ORIGEN_TURISMO,
+    es_solicitud_turismo,
     es_viaje_municipio,
+    normalizar,
     origen_calendario,
 )
 from app.models.cotizacion_evento import CotizacionEvento
@@ -39,7 +41,36 @@ from app.services.solicitud_service import excluir_administrativas
 VENTANAS = ("ahora", "hoy", "7dias")
 LIMITE_SEDES = 4
 LIMITE_MUNICIPIOS = 8
+LIMITE_DESTINOS = 8
 LIMITE_FLUJOS = 8
+# Parques, balnearios y destinos del catálogo de Turismo. Prado entra aquí
+# aunque la solicitud no traiga la palabra Turismo.
+TOKENS_DESTINO_TURISTICO = (
+    "PRADO",
+    "REPRESA DE PRADO",
+    "CAIKE",
+    "PARQUE CAIKE",
+    "LAGOS CLUB",
+    "CENTRO VACACIONAL",
+    "PISCILAGO",
+    "PARQUE DEL CAFE",
+    "TOMOGO",
+    "CAFAM",
+    "GUATAPE",
+    "NORCASIA",
+    "RIO CLARO",
+    "IKARUS",
+    "FALAN",
+    "MURILLO",
+    "CASA AL REVES",
+    "CANON DEL COMBEIMA",
+    "TOLU",
+    "COVENAS",
+    "SANTA MARTA",
+    "PASADIA",
+    "BALNEARIO",
+    "CARMEN DE APICALA",
+)
 ESTADOS_COTIZACION_ABIERTA = ("por_cotizar", "cotizando", "en_vobo", "por_corregir")
 ESTADOS_EXCLUIDOS = (ESTADO_ELIMINADO, ESTADO_CANCELADO)
 ESTADOS_EN_AGENDA = (ESTADO_PROGRAMADO, ESTADO_FINALIZADO)
@@ -151,6 +182,46 @@ def _es_ibague(sol: Solicitud) -> bool:
     return not es_viaje_municipio(sol)
 
 
+def _texto_solicitud(sol: Solicitud) -> str:
+    partes = (
+        sol.empresa,
+        sol.ciudad,
+        sol.direccion,
+        sol.contacto,
+        sol.observaciones,
+        sol.tipo_servicio,
+        sol.area_solicitante,
+        getattr(sol, "user_cargo", None),
+        getattr(sol, "user_empresa", None),
+    )
+    return " ".join(normalizar(p) for p in partes if p)
+
+
+def _es_turismo_mapa(sol: Solicitud, creador: Optional[User] = None) -> bool:
+    """Turismo por origen, cargo/área, tipo o destino turístico conocido."""
+    if es_solicitud_turismo(sol, creador):
+        return True
+    if "TURISMO" in normalizar(sol.tipo_servicio):
+        return True
+    if "TURISMO" in normalizar(sol.area_solicitante):
+        return True
+    if "PASADIA" in normalizar(sol.tipo_servicio):
+        return True
+    texto = _texto_solicitud(sol)
+    return any(token in texto for token in TOKENS_DESTINO_TURISTICO)
+
+
+def _estacion_campo(sol: Solicitud, creador: Optional[User] = None) -> Optional[str]:
+    """Destino operativo: turismo, municipios o empresas. None si es permiso."""
+    if origen_calendario(sol, creador) == ORIGEN_PERMISO:
+        return None
+    if _es_turismo_mapa(sol, creador):
+        return "turismo"
+    if es_viaje_municipio(sol):
+        return "municipios"
+    return "empresas"
+
+
 def _badge_sede(sol: Solicitud, hoy_s: str, ahora_min: int) -> str:
     if _alerta_urgente(sol, hoy_s) or (
         sol.estado == ESTADO_PENDIENTE and not sol.recreador_id
@@ -232,10 +303,10 @@ def _es_deportes(sol: Solicitud) -> bool:
 
 
 def _origen_ruta(sol: Solicitud, creador: Optional[User]) -> Optional[str]:
-    origen = origen_calendario(sol, creador)
-    if origen in (ORIGEN_TURISMO, ORIGEN_MUNICIPIO):
-        return origen
-    if es_viaje_municipio(sol) and origen != ORIGEN_PERMISO:
+    destino = _estacion_campo(sol, creador)
+    if destino == "turismo":
+        return ORIGEN_TURISMO
+    if destino == "municipios":
         return ORIGEN_MUNICIPIO
     return None
 
@@ -363,10 +434,11 @@ def _armar_flujos_recientes(
             continue
 
         if accion == "recreador_desasignado" or _alerta_urgente(sol, hoy_s):
+            destino = _estacion_campo(sol, creador) or "empresas"
             agregar(ts, _flujo(
                 fid=f"hist-{fila.id}",
-                desde="torre",
-                hacia="sedes",
+                desde="grupo_recreadores",
+                hacia=destino,
                 direccion="saliente",
                 etiqueta="Alerta urgente sin recreador",
                 detalle=detalle,
@@ -376,30 +448,33 @@ def _armar_flujos_recientes(
             continue
 
         if accion in ACCIONES_DESPACHO:
-            if ruta:
-                tono = "rose" if ruta == ORIGEN_TURISMO else "teal"
-                etiqueta = "Turismo programado" if ruta == ORIGEN_TURISMO else "Desplazamiento a municipio"
-                agregar(ts, _flujo(
-                    fid=f"hist-{fila.id}",
-                    desde="torre",
-                    hacia="ruta",
-                    direccion="saliente",
-                    etiqueta=etiqueta,
-                    detalle=detalle,
-                    tono=tono,
-                    timestamp=stamp,
-                ), ("sol", sol.id, "ruta-salida"))
+            agregar(ts, _flujo(
+                fid=f"hist-{fila.id}-despacho",
+                desde="torre",
+                hacia="grupo_recreadores",
+                direccion="saliente",
+                etiqueta="Recreadores despachados",
+                detalle=detalle,
+                tono="indigo",
+                timestamp=stamp,
+            ), ("sol", sol.id, "despacho"))
+            destino = _estacion_campo(sol, creador) or "empresas"
+            if destino == "turismo":
+                tono, etiqueta = "rose", "Turismo programado"
+            elif destino == "municipios":
+                tono, etiqueta = "teal", "Desplazamiento a municipio"
             else:
-                agregar(ts, _flujo(
-                    fid=f"hist-{fila.id}",
-                    desde="torre",
-                    hacia="salida",
-                    direccion="saliente",
-                    etiqueta="Recreadores despachados",
-                    detalle=detalle,
-                    tono="emerald",
-                    timestamp=stamp,
-                ), ("sol", sol.id, "salida"))
+                tono, etiqueta = "emerald", "Actividad en empresa"
+            agregar(ts, _flujo(
+                fid=f"hist-{fila.id}",
+                desde="grupo_recreadores",
+                hacia=destino,
+                direccion="saliente",
+                etiqueta=etiqueta,
+                detalle=detalle,
+                tono=tono,
+                timestamp=stamp,
+            ), ("sol", sol.id, "campo"))
             continue
 
         if accion in ACCIONES_ENTRANTES:
@@ -408,7 +483,7 @@ def _armar_flujos_recientes(
                 etiqueta = "Solicitud de Turismo" if ruta == ORIGEN_TURISMO else "Solicitud de municipio"
                 agregar(ts, _flujo(
                     fid=f"hist-{fila.id}",
-                    desde="ruta",
+                    desde="mercadeo",
                     hacia="torre",
                     direccion="entrante",
                     etiqueta=etiqueta,
@@ -468,12 +543,14 @@ def _armar_flujos_recientes(
                 timestamp=stamp,
             ), ("sol", sol.id, "devuelta"))
 
+        destino_campo = _estacion_campo(sol, creador) or "empresas"
+
         if _alerta_urgente(sol, hoy_s):
             ts_alerta = sol.alerta_sin_recreador_en or ts_base
             agregar(ts_alerta, _flujo(
                 fid=f"sol-{sol.id}-alerta",
-                desde="torre",
-                hacia="sedes",
+                desde="grupo_recreadores",
+                hacia=destino_campo,
                 direccion="saliente",
                 etiqueta="Alerta urgente sin recreador",
                 detalle=detalle,
@@ -481,50 +558,63 @@ def _armar_flujos_recientes(
                 timestamp=_iso(_a_bogota(ts_alerta) or ahora_local, ahora_local),
             ), ("sol", sol.id, "alerta"))
 
-        if _en_curso(sol, hoy_s, ahora_min) and _es_ibague(sol):
+        if _en_curso(sol, hoy_s, ahora_min):
+            if destino_campo == "turismo":
+                etiqueta_curso, tono_curso = "Turismo en curso", "rose"
+            elif destino_campo == "municipios":
+                etiqueta_curso, tono_curso = "Desplazamiento en curso", "teal"
+            else:
+                etiqueta_curso, tono_curso = "Actividad en curso en Ibagué", "emerald"
             agregar(ahora_local, _flujo(
                 fid=f"sol-{sol.id}-curso",
-                desde="torre",
-                hacia="sedes",
+                desde="grupo_recreadores",
+                hacia=destino_campo,
                 direccion="saliente",
-                etiqueta="Actividad en curso en Ibagué",
+                etiqueta=etiqueta_curso,
                 detalle=detalle,
-                tono="emerald",
+                tono=tono_curso,
                 timestamp=_iso(ahora_local, ahora_local),
             ), ("sol", sol.id, "curso"))
 
         asignados = recreadores_map.get(sol.id, [])
-        if sol.estado == ESTADO_PROGRAMADO and ruta:
-            tono = "rose" if ruta == ORIGEN_TURISMO else "teal"
-            etiqueta = "Turismo programado" if ruta == ORIGEN_TURISMO else "Desplazamiento a municipio"
+        despachada = sol.estado == ESTADO_PROGRAMADO and (
+            bool(asignados) or destino_campo in ("municipios", "turismo")
+        )
+        if despachada:
             agregar(ts_base, _flujo(
-                fid=f"sol-{sol.id}-ruta",
+                fid=f"sol-{sol.id}-despacho",
                 desde="torre",
-                hacia="ruta",
+                hacia="grupo_recreadores",
+                direccion="saliente",
+                etiqueta="Recreadores despachados",
+                detalle=detalle,
+                tono="indigo",
+                timestamp=stamp,
+            ), ("sol", sol.id, "despacho"))
+        if despachada and not _en_curso(sol, hoy_s, ahora_min):
+            if destino_campo == "turismo":
+                tono, etiqueta = "rose", "Turismo programado"
+            elif destino_campo == "municipios":
+                tono, etiqueta = "teal", "Desplazamiento a municipio"
+            else:
+                tono, etiqueta = "emerald", "Actividad en empresa"
+            agregar(ts_base, _flujo(
+                fid=f"sol-{sol.id}-campo",
+                desde="grupo_recreadores",
+                hacia=destino_campo,
                 direccion="saliente",
                 etiqueta=etiqueta,
                 detalle=detalle,
                 tono=tono,
                 timestamp=stamp,
-            ), ("sol", sol.id, "ruta-salida"))
-        elif sol.estado == ESTADO_PROGRAMADO and asignados and _es_ibague(sol) and not _en_curso(sol, hoy_s, ahora_min):
-            agregar(ts_base, _flujo(
-                fid=f"sol-{sol.id}-salida",
-                desde="torre",
-                hacia="salida",
-                direccion="saliente",
-                etiqueta="Recreadores despachados",
-                detalle=detalle,
-                tono="emerald",
-                timestamp=stamp,
-            ), ("sol", sol.id, "salida"))
+            ), ("sol", sol.id, "campo"))
 
         if ruta and sol.estado in (ESTADO_VALIDACION, ESTADO_PENDIENTE, ESTADO_PROGRAMADO, *ESTADOS_DEVUELTOS):
             tono = "rose" if ruta == ORIGEN_TURISMO else "teal"
             etiqueta = "Solicitud de Turismo" if ruta == ORIGEN_TURISMO else "Solicitud de municipio"
             agregar(sol.created_at or ts_base, _flujo(
                 fid=f"sol-{sol.id}-ruta-in",
-                desde="ruta",
+                desde="mercadeo",
                 hacia="torre",
                 direccion="entrante",
                 etiqueta=etiqueta,
@@ -687,15 +777,16 @@ def get_dashboard_mapa_2d(
 
     sedes_candidatas = [
         s for s in (en_ventana if ventana == "ahora" else en_cola)
-        if _es_ibague(s)
-        and origen_calendario(s, creadores.get(s.user_id)) != ORIGEN_PERMISO
+        if _estacion_campo(s, creadores.get(s.user_id)) == "empresas"
         and s.estado in (ESTADO_PENDIENTE, ESTADO_PROGRAMADO, ESTADO_FINALIZADO, ESTADO_POR_CORREGIR)
     ]
     # Alertas de hoy en Ibagué también entran aunque la ventana sea "ahora".
     if ventana == "ahora":
         extras = [
             s for s in en_cola
-            if _es_ibague(s) and _alerta_urgente(s, hoy_s) and s not in sedes_candidatas
+            if _estacion_campo(s, creadores.get(s.user_id)) == "empresas"
+            and _alerta_urgente(s, hoy_s)
+            and s not in sedes_candidatas
         ]
         sedes_candidatas.extend(extras)
 
@@ -716,32 +807,30 @@ def get_dashboard_mapa_2d(
     serial_sedes.sort(key=_prioridad_sede)
     sedes = serial_sedes[:LIMITE_SEDES]
 
-    municipios_map: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    municipios_map: Dict[str, Dict[str, Any]] = {}
+    destinos_map: Dict[str, Dict[str, Any]] = {}
     fuente_muni = en_ventana if ventana == "ahora" else en_cola
     for sol in fuente_muni:
-        origen = origen_calendario(sol, creadores.get(sol.user_id))
-        if origen == ORIGEN_PERMISO:
+        creador = creadores.get(sol.user_id)
+        campo = _estacion_campo(sol, creador)
+        if campo not in ("municipios", "turismo"):
             continue
-        if origen not in (ORIGEN_MUNICIPIO, ORIGEN_TURISMO) and not es_viaje_municipio(sol):
-            continue
-        tipo = "turismo" if origen == ORIGEN_TURISMO else "municipio"
-        ciudad = (sol.ciudad or sol.empresa or "Municipio").strip() or "Municipio"
-        clave = (tipo, ciudad)
-        item = municipios_map.get(clave)
+        ciudad = (sol.ciudad or sol.empresa or ("Destino" if campo == "turismo" else "Municipio")).strip()
+        ciudad = ciudad or ("Destino" if campo == "turismo" else "Municipio")
+        destino_map = destinos_map if campo == "turismo" else municipios_map
+        item = destino_map.get(ciudad)
         if not item:
-            municipios_map[clave] = {
+            destino_map[ciudad] = {
                 "ciudad": ciudad,
-                "tipo": tipo,
+                "tipo": "turismo" if campo == "turismo" else "municipio",
                 "count": 1,
                 "solicitud_id": sol.id,
                 "fecha": sol.fecha_evento,
             }
         else:
             item["count"] += 1
-    municipios = sorted(
-        municipios_map.values(),
-        key=lambda m: (0 if m["tipo"] == "turismo" else 1, m["ciudad"]),
-    )[:LIMITE_MUNICIPIOS]
+    municipios = sorted(municipios_map.values(), key=lambda m: m["ciudad"])[:LIMITE_MUNICIPIOS]
+    destinos_turisticos = sorted(destinos_map.values(), key=lambda m: m["ciudad"])[:LIMITE_DESTINOS]
 
     cotizaciones = db.query(CotizacionEvento).all()
     pendientes_cot = sum(1 for c in cotizaciones if c.estado in ESTADOS_COTIZACION_ABIERTA)
@@ -803,7 +892,18 @@ def get_dashboard_mapa_2d(
                 "permiso": len(ids_con_permiso),
                 "destino": {"tab": "calendario"},
             },
+            "grupo_recreadores": {
+                "en_servicio": len(ids_en_servicio),
+                "disponibles": disponibles,
+                "permiso": len(ids_con_permiso),
+                "destino": {"tab": "calendario"},
+            },
             "sedes": {
+                "items": sedes,
+                "vacio": len(sedes) == 0,
+                "destino": {"tab": "calendario"},
+            },
+            "empresas": {
                 "items": sedes,
                 "vacio": len(sedes) == 0,
                 "destino": {"tab": "calendario"},
@@ -811,6 +911,11 @@ def get_dashboard_mapa_2d(
             "municipios": {
                 "items": municipios,
                 "vacio": len(municipios) == 0,
+                "destino": {"tab": "calendario"},
+            },
+            "destinos_turisticos": {
+                "items": destinos_turisticos,
+                "vacio": len(destinos_turisticos) == 0,
                 "destino": {"tab": "calendario"},
             },
             "cotizaciones": {

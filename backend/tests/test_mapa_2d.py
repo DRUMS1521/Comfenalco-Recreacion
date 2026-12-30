@@ -196,17 +196,22 @@ def test_estaciones_con_datos_reales(client, db, mundo):
     assert est["torre"]["en_agenda"] >= 1
     assert est["salida"]["en_servicio"] >= 1
     assert est["salida"]["permiso"] >= 1
+    assert est["grupo_recreadores"]["en_servicio"] == est["salida"]["en_servicio"]
     assert est["sedes"]["vacio"] is False
+    assert est["empresas"]["items"] == est["sedes"]["items"]
     empresas = [i["empresa"] for i in est["sedes"]["items"]]
     assert "Alpina S.A." in empresas or "Hotel Estelar Altamira" in empresas
     badges = {i["badge"] for i in est["sedes"]["items"]}
     assert "en_curso" in badges or "sin_recreador" in badges or "por_programar" in badges
-    tipos = {i["tipo"] for i in est["municipios"]["items"]}
-    ciudades = {i["ciudad"] for i in est["municipios"]["items"]}
-    assert "municipio" in tipos
-    assert "turismo" in tipos
-    assert "Espinal" in ciudades
-    assert "Prado" in ciudades
+    tipos_muni = {i["tipo"] for i in est["municipios"]["items"]}
+    ciudades_muni = {i["ciudad"] for i in est["municipios"]["items"]}
+    ciudades_tur = {i["ciudad"] for i in est["destinos_turisticos"]["items"]}
+    assert tipos_muni == {"municipio"} or "municipio" in tipos_muni
+    assert "turismo" not in tipos_muni
+    assert "Espinal" in ciudades_muni
+    assert "Prado" not in ciudades_muni
+    assert "Prado" in ciudades_tur
+    assert est["destinos_turisticos"]["vacio"] is False
     assert est["cotizaciones"]["pendientes"] >= 1
     assert est["cotizaciones"]["aprobadas_recientes"] >= 1
 
@@ -237,6 +242,9 @@ def test_ventana_vacia_no_rompe(client, db, mundo):
     assert data["estaciones"]["sedes"]["items"] == [] or isinstance(data["estaciones"]["sedes"]["items"], list)
     assert "vacio" in data["estaciones"]["sedes"]
     assert "vacio" in data["estaciones"]["municipios"]
+    assert "vacio" in data["estaciones"]["destinos_turisticos"]
+    assert "grupo_recreadores" in data["estaciones"]
+    assert "empresas" in data["estaciones"]
 
 
 def test_dashboard_3d_ya_no_existe(client, db, mundo):
@@ -346,9 +354,13 @@ def test_flujos_recientes_entrantes_y_salientes(client, db, mundo):
             "id", "desde", "hacia", "direccion", "etiqueta", "detalle", "tono", "timestamp",
         }
         assert item["direccion"] in ("entrante", "saliente")
-        assert item["tono"] in ("emerald", "amber", "rose", "teal", "danger")
-        assert item["desde"] in ("torre", "mercadeo", "ruta", "cotizaciones", "salida", "sedes")
-        assert item["hacia"] in ("torre", "mercadeo", "ruta", "cotizaciones", "salida", "sedes")
+        assert item["tono"] in ("emerald", "amber", "rose", "teal", "danger", "indigo")
+        estaciones = (
+            "torre", "mercadeo", "cotizaciones", "grupo_recreadores",
+            "empresas", "municipios", "turismo",
+        )
+        assert item["desde"] in estaciones
+        assert item["hacia"] in estaciones
 
     stamps = [item["timestamp"] for item in flujos]
     assert stamps == sorted(stamps, reverse=True)
@@ -404,10 +416,11 @@ def test_flujos_detectan_deportes_turismo_y_cotizaciones(client, db, mundo):
 
     flujos = _get(client, "superadmin", "hoy").json()["flujos_recientes"]
     assert any(f["etiqueta"] == "Deportes" and f["desde"] == "mercadeo" for f in flujos)
-    assert any(f["desde"] == "ruta" and f["hacia"] == "torre" and f["tono"] == "rose" for f in flujos)
+    assert any(f["etiqueta"] == "Solicitud de Turismo" and f["desde"] == "mercadeo" and f["hacia"] == "torre" for f in flujos)
     assert any(f["desde"] == "cotizaciones" and f["hacia"] == "torre" for f in flujos)
     assert any(f["desde"] == "torre" and f["hacia"] == "cotizaciones" for f in flujos)
-    assert any(f["desde"] == "torre" and f["hacia"] == "ruta" for f in flujos)
+    assert any(f["desde"] == "torre" and f["hacia"] == "grupo_recreadores" for f in flujos)
+    assert any(f["desde"] == "grupo_recreadores" and f["hacia"] == "turismo" for f in flujos)
 
 
 def test_flujos_respetan_tope_y_ventana_vacia(client, db, mundo):
@@ -425,3 +438,42 @@ def test_flujos_respetan_tope_y_ventana_vacia(client, db, mundo):
     vacio = _get(client, "admin", "ahora").json()
     assert isinstance(vacio["flujos_recientes"], list)
     assert len(vacio["flujos_recientes"]) <= 8
+
+
+def test_separa_municipios_y_destinos_turisticos(client, db, mundo):
+    _crear(
+        db, mundo["admin"].id, empresa="Alcaldía Espinal",
+        estado=ESTADO_PROGRAMADO, ciudad="Espinal",
+        hora_inicio="09:00", hora_fin="12:00", cantidad_recreadores=1,
+    )
+    _crear(
+        db, mundo["admin"].id, empresa="Pausa Activa Honda",
+        estado=ESTADO_PROGRAMADO, ciudad="Honda",
+        tipo_servicio="Pausa Activa",
+        hora_inicio="10:00", hora_fin="12:00", cantidad_recreadores=1,
+    )
+    _crear(
+        db, mundo["admin"].id, empresa="Comfenalco Tolima - Turismo",
+        estado=ESTADO_PROGRAMADO, ciudad="Prado",
+        direccion="turismo Comfenalco", contacto="Turismo Comfenalco Tolima",
+        hora_inicio="08:00", hora_fin="17:00", cantidad_recreadores=1,
+    )
+    _crear(
+        db, mundo["admin"].id, empresa="Pasadía Parque Caiké",
+        estado=ESTADO_PROGRAMADO, ciudad="Ibagué",
+        tipo_servicio="Pasadía",
+        direccion="Parque Caiké",
+        hora_inicio="08:00", hora_fin="16:00", cantidad_recreadores=1,
+    )
+    db.commit()
+
+    data = _get(client, "admin", "hoy").json()
+    ciudades_muni = {i["ciudad"] for i in data["estaciones"]["municipios"]["items"]}
+    ciudades_tur = {i["ciudad"] for i in data["estaciones"]["destinos_turisticos"]["items"]}
+    empresas = {i["empresa"] for i in data["estaciones"]["empresas"]["items"]}
+    assert "Espinal" in ciudades_muni
+    assert "Honda" in ciudades_muni
+    assert "Prado" not in ciudades_muni
+    assert "Prado" in ciudades_tur
+    assert "Ibagué" in ciudades_tur
+    assert "Pasadía Parque Caiké" not in empresas
