@@ -456,6 +456,7 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
           </div>
         </Nodo>
 
+        <div className="mapa2d-foot">
         <div className="mapa2d-flujos" data-testid="mapa-2d-flujos">
           <span
             className="mapa2d-flujos-pill"
@@ -510,6 +511,7 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
             <span><i className="mapa2d-dot" style={{ background: '#F59E0B' }} />Pendiente / permiso</span>
           </div>
           <span>Cada estación es clicable y abre directo su vista o detalle · 0 KB de Three.js</span>
+        </div>
         </div>
       </div>
     </div>

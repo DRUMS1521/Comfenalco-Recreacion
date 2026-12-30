@@ -1,7 +1,7 @@
 .mapa2d-page {
   background: var(--cf-bg);
   min-height: calc(100vh - 3.5rem);
-  padding: 18px 16px 28px;
+  padding: 12px 16px 16px;
   overflow-x: hidden;
 }
 
@@ -10,7 +10,7 @@
   justify-content: space-between;
   align-items: flex-end;
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .mapa2d-eyebrow {
@@ -69,7 +69,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .mapa2d-status-left {
@@ -112,7 +112,7 @@
 
 .mapa2d-stage {
   position: relative;
-  min-height: 760px;
+  min-height: 688px;
   background:
     radial-gradient(circle at 50% 48%, rgba(22, 163, 74, 0.06) 0%, rgba(248, 250, 252, 0) 58%),
     linear-gradient(var(--grid-stroke) 1px, transparent 1px),
@@ -299,16 +299,23 @@
   filter: drop-shadow(0 0 5px rgba(22, 163, 74, 0.55));
 }
 
-.mapa2d-flujos {
+.mapa2d-foot {
   position: absolute;
   left: 18px;
   right: 18px;
-  bottom: 62px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 2;
+}
+
+.mapa2d-flujos {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  z-index: 2;
 }
 
 .mapa2d-flujos-pill {
@@ -360,10 +367,10 @@
 }
 
 .mapa2d-legend {
-  position: absolute;
-  left: 18px;
-  bottom: 14px;
-  right: 18px;
+  position: relative;
+  left: auto;
+  bottom: auto;
+  right: auto;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -398,7 +405,7 @@
 .mapa2d-torre:hover { transform: translateX(-50%) translateY(-1px); }
 .mapa2d-salida { left: 26px; top: 305px; width: min(300px, 28%); }
 .mapa2d-municipios { right: 26px; top: 300px; width: min(315px, 28%); }
-.mapa2d-sedes { left: 50%; top: 418px; width: min(430px, 38%); transform: translateX(-50%); }
+.mapa2d-sedes { left: 50%; top: 368px; width: min(430px, 38%); transform: translateX(-50%); }
 .mapa2d-sedes:hover { transform: translateX(-50%) translateY(-1px); }
 
 html.dark .mapa2d-node.hub {
@@ -473,12 +480,15 @@ html.dark .mapa2d-pulso {
   .mapa2d-sedes { order: 4; }
   .mapa2d-municipios { order: 5; }
   .mapa2d-cotizaciones { order: 6; }
+  .mapa2d-foot {
+    display: contents;
+  }
   .mapa2d-flujos {
     position: relative;
     left: auto;
     right: auto;
     bottom: auto;
-    order: 7;
+    order: 0;
   }
   .mapa2d-flujos-pill {
     max-width: 100%;
