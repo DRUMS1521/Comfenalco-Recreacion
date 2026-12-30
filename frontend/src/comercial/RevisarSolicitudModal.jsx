@@ -5,6 +5,7 @@ import { formatHora } from '../utils/timeFormat'
 import { getErrorMessage } from '../utils/apiError'
 import { esSolicitantePersona, nombreVisibleSolicitud } from '../utils/tipoCliente'
 import TipoClienteBadge from '../components/TipoClienteBadge'
+import DeportesBadges from '../components/DeportesBadges'
 import ModalOverlay from '../components/ui/ModalOverlay'
 import { EstadoBadge } from './ui'
 import { ComparativaAntesAhora } from './HistorialReprogramacion'
@@ -154,6 +155,7 @@ export default function RevisarSolicitudModal({
                 </p>
                 <EstadoBadge estado={sol.estado} visible={sol.estado_visible} />
                 <TipoClienteBadge tipo={sol.tipo_cliente} />
+                <DeportesBadges solicitud={sol} />
               </div>
               <h2 id="revisar-solicitud-titulo" className="text-white font-bold text-base sm:text-lg mt-1.5 truncate">
                 {nombre}
@@ -196,17 +198,21 @@ export default function RevisarSolicitudModal({
               </section>
             )}
 
-            <Bloque title={esSolicitantePersona(sol) ? 'Solicitante' : 'Empresa'}>
-              <Dato label={esSolicitantePersona(sol) ? 'Nombre completo' : 'Empresa'}>{nombre}</Dato>
-              <Dato label={esSolicitantePersona(sol) ? 'Cédula / documento' : 'NIT / documento'}>
-                {documento || sol.cedula_cliente}
-              </Dato>
+            <Bloque title={sol.es_entre_areas ? 'Entre áreas' : (esSolicitantePersona(sol) ? 'Solicitante' : 'Empresa')}>
+              <Dato label={sol.es_entre_areas ? 'Solicitud' : (esSolicitantePersona(sol) ? 'Nombre completo' : 'Empresa')}>{nombre}</Dato>
+              {!sol.es_entre_areas && (
+                <Dato label={esSolicitantePersona(sol) ? 'Cédula / documento' : 'NIT / documento'}>
+                  {documento || sol.cedula_cliente}
+                </Dato>
+              )}
               <Dato label="Tipo de cliente">
-                {sol.tipo_cliente === 'afiliado' ? 'Afiliado'
-                  : sol.tipo_cliente === 'particular' ? 'Particular'
-                    : 'Empresarial'}
+                {sol.es_entre_areas ? 'Entre áreas (Comfenalco)'
+                  : sol.tipo_cliente === 'afiliado' ? 'Afiliado'
+                    : sol.tipo_cliente === 'particular' ? 'Particular'
+                      : 'Empresarial'}
               </Dato>
-              <Dato label="Promotor">{promotor}</Dato>
+              {!sol.es_entre_areas && <Dato label="Promotor">{promotor}</Dato>}
+              {sol.area_solicitante && <Dato label="Área solicitante">{sol.area_solicitante}</Dato>}
             </Bloque>
 
             <Bloque title="Información del evento">
@@ -217,21 +223,24 @@ export default function RevisarSolicitudModal({
               </Dato>
               <Dato label="Horario">{horario}{duracion ? ` (${duracion})` : ''}</Dato>
               <Dato label="Ciudad / municipio">{sol.ciudad}</Dato>
-              <Dato label="Dirección / lugar" full>{sol.direccion}</Dato>
+              <Dato label={sol.es_entre_areas ? 'Lugar / escenario' : 'Dirección / lugar'} full>{sol.direccion}</Dato>
             </Bloque>
 
             <Bloque title="Detalles del servicio">
               <Dato label="Tipo de servicio / actividad">{sol.tipo_servicio}</Dato>
-              <Dato label="Público / asistentes">
-                {[sol.tipo_publico, sol.cantidad_personas ? `${sol.cantidad_personas} personas` : null]
-                  .filter(Boolean)
-                  .join(' · ') || null}
+              <Dato label="Tipo de público">{sol.tipo_publico}</Dato>
+              <Dato label={sol.es_entre_areas ? 'Asistentes aprox.' : 'Público / asistentes'}>
+                {sol.es_entre_areas
+                  ? (sol.asistentes_aprox || sol.cantidad_personas || '—')
+                  : ([sol.tipo_publico, sol.cantidad_personas ? `${sol.cantidad_personas} personas` : null]
+                    .filter(Boolean)
+                    .join(' · ') || null)}
               </Dato>
               <Dato label="Recreadores solicitados">{sol.cantidad_recreadores}</Dato>
               <Dato label="Observaciones / comentarios" full>{sol.observaciones}</Dato>
             </Bloque>
 
-            <Bloque title="Contacto">
+            <Bloque title={sol.es_entre_areas ? 'Contacto en sitio' : 'Contacto'}>
               <Dato label="Nombre">{sol.contacto}</Dato>
               <Dato label="Teléfono / correo">{sol.telefono_email}</Dato>
               {sol.telefono_email_2 && <Dato label="Contacto adicional" full>{sol.telefono_email_2}</Dato>}

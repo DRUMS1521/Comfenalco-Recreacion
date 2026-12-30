@@ -215,6 +215,9 @@ def serializar_lote(
 def crear_lote(db: Session, data: SolicitudMasivaCreate, user: User) -> LoteResponse:
     if not _puede_crear_masiva(user):
         raise PermissionError("No autorizado para crear solicitudes masivas")
+    data.es_entre_areas = False
+    data.area_solicitante = None
+    data.asistentes_aprox = None
 
     tipo_cliente = (data.tipo_cliente or "empresarial").strip().lower()
     if tipo_cliente in TIPOS_CLIENTE_PERSONA:

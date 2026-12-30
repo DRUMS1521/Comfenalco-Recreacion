@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import useNotificaciones from '../contexts/NotificacionesContext'
 import { acentoDeTipo, recortarResumen, TOAST_MS } from '../utils/notificaciones'
+import DeportesBadges from './DeportesBadges'
 
 function ToastCard({ toast, onClose, onVer }) {
   const [pausado, setPausado] = useState(false)
@@ -36,6 +37,7 @@ function ToastCard({ toast, onClose, onVer }) {
             <span className="notif-id">#{toast.solicitud_id}</span>
           ) : null}
           <p className="notif-toast-title">{toast.titulo}</p>
+          <DeportesBadges notificacion={toast} />
         </div>
         <p className="notif-toast-msg">{recortarResumen(toast.mensaje, 120)}</p>
         <div className="notif-toast-actions">

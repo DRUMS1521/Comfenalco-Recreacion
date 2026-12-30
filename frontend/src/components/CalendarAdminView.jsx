@@ -4,6 +4,7 @@ import { formatHora } from '../utils/timeFormat'
 import { horarioRecreador, horasRecreador } from '../utils/horarioAjustado'
 import { nombreVisibleSolicitud } from '../utils/tipoCliente'
 import TipoClienteBadge from './TipoClienteBadge'
+import DeportesBadges from './DeportesBadges'
 import { acumularHorasSemana, formatHours, getMondayOfDate as getMondayOf, toYMD } from '../utils/hours'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
@@ -42,6 +43,7 @@ function EventCard({ sol, onClick, user = null }) {
         <BadgeFaltanRecreadores sol={sol} />
       </div>
       <TipoClienteBadge tipo={sol.tipo_cliente} />
+      <DeportesBadges solicitud={sol} />
       <p
         className={`truncate leading-tight text-[10px] ${apariencia.textoClaro ? '' : 'text-ink-500'}`}
         style={apariencia.textoClaro ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}
@@ -364,6 +366,7 @@ export default function CalendarAdminView({ onVerDetalle, fecha, onFechaChange, 
                   <p className="text-sm font-semibold text-orange-900 flex items-center gap-1.5 flex-wrap">
                     {nombreVisibleSolicitud(s)}
                     <TipoClienteBadge tipo={s.tipo_cliente} />
+                    <DeportesBadges solicitud={s} />
                   </p>
                   <p className="text-xs text-orange-600">{s.fecha_evento} · {s.hora_servicio} · {s.tipo_servicio}</p>
                 </div>

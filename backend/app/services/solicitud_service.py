@@ -120,6 +120,9 @@ def _enrich(
     data.enlace_publico_id = getattr(sol, "enlace_publico_id", None)
     data.solicitante_externo_nombre = getattr(sol, "solicitante_externo_nombre", None)
     data.solicitante_externo_area = getattr(sol, "solicitante_externo_area", None)
+    data.es_entre_areas = bool(getattr(sol, "es_entre_areas", False))
+    data.area_solicitante = getattr(sol, "area_solicitante", None)
+    data.asistentes_aprox = getattr(sol, "asistentes_aprox", None)
     if data.lote_id and db is not None:
         from app.models.lote import LoteSolicitud
         lote = db.query(LoteSolicitud).filter(LoteSolicitud.id == data.lote_id).first()
@@ -342,8 +345,34 @@ def create_solicitud(
 
     creador = db.query(User).filter(User.id == user_id).first()
 
-    from app.core.roles import puede_elegir_tipo_cliente
+    from app.core.entre_areas import AREA_DEPORTES, nombre_visible_entre_areas
+    from app.core.roles import es_coordinador_deportes, puede_elegir_tipo_cliente
     from app.schemas.solicitud import TIPOS_CLIENTE_PERSONA
+
+    if data.es_entre_areas and not es_coordinador_deportes(creador):
+        raise PermissionError(
+            "Solo el Coordinador de Deportes puede radicar solicitudes entre áreas"
+        )
+    if es_coordinador_deportes(creador):
+        data.area_solicitante = AREA_DEPORTES
+        if data.es_entre_areas:
+            data.empresa_id = None
+            data.sucursal_id = None
+            data.empresa = nombre_visible_entre_areas(AREA_DEPORTES, data.direccion)
+            if not (data.ciudad or "").strip():
+                data.ciudad = "Ibagué"
+            if data.asistentes_aprox:
+                data.cantidad_personas = data.asistentes_aprox
+            elif data.cantidad_personas is None:
+                data.cantidad_personas = 0
+        else:
+            data.es_entre_areas = False
+            data.asistentes_aprox = None
+    else:
+        data.es_entre_areas = False
+        data.area_solicitante = None
+        data.asistentes_aprox = None
+
     tipo_cliente = (data.tipo_cliente or "empresarial").strip().lower()
     if tipo_cliente in TIPOS_CLIENTE_PERSONA and not puede_elegir_tipo_cliente(creador):
         raise PermissionError(

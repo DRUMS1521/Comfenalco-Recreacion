@@ -81,6 +81,13 @@ def es_solicitante_area(user: Optional[User]) -> bool:
     return _cargo_limpio(user) in CARGOS_SOLICITANTES_AREA
 
 
+def es_coordinador_deportes(user: Optional[User]) -> bool:
+    """Coordinador de Deportes: solicitante de área con ese cargo exacto."""
+    if not es_solicitante_area(user):
+        return False
+    return _cargo_limpio(user) == CARGO_COORDINADOR_DEPORTES
+
+
 def es_cotizaciones_recreacion(user: Optional[User]) -> bool:
     if not es_solicitante_area(user):
         return False

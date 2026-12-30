@@ -3,6 +3,7 @@ import { formatHora } from '../utils/timeFormat'
 import { toYMD } from '../utils/hours'
 import { nombreVisibleSolicitud } from '../utils/tipoCliente'
 import TipoClienteBadge from './TipoClienteBadge'
+import DeportesBadges from './DeportesBadges'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
@@ -48,6 +49,7 @@ function EventChip({ evento, isAdmin, isSelected, user = null }) {
     >
       <span className="font-semibold truncate block">{empresa}</span>
       <TipoClienteBadge tipo={evento.tipo_cliente} />
+      <DeportesBadges solicitud={evento} />
       {!isSelected && (evento.alerta_sin_recreador && user ? <BadgeSinRecreadorUrgente sol={evento} user={user} /> : (apariencia.mostrarPillSinRecreador && <PillSinRecreador />))}
       {!isSelected && <BadgeFaltanRecreadores sol={evento} />}
       {isAdmin && recreador && (
@@ -287,6 +289,7 @@ export default function CalendarView({ isAdmin = false, onVerDetalle, fecha, onF
                         <p className="font-bold text-ink-800 text-sm flex items-center gap-1.5 flex-wrap">
                           {nombreVisibleSolicitud(s)}
                           <TipoClienteBadge tipo={s.tipo_cliente} />
+                          <DeportesBadges solicitud={s} />
                         </p>
                         <p className="text-primary-600 text-xs font-medium">{s.tipo_servicio}</p>
                       </div>

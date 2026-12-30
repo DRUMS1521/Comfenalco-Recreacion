@@ -207,6 +207,15 @@ def resumen_solicitud(sol: Solicitud) -> str:
     return f"#{sol.id} · {sol.empresa} · {_horario(sol)}"
 
 
+def _origen_deportes(sol: Solicitud) -> str:
+    area = (getattr(sol, "area_solicitante", None) or "").strip()
+    if area != "Deportes":
+        return ""
+    if getattr(sol, "es_entre_areas", False):
+        return " de Deportes · Entre áreas"
+    return " de Deportes"
+
+
 def es_urgente(sol: Solicitud) -> bool:
     try:
         fecha = date.fromisoformat(str(sol.fecha_evento))
@@ -458,11 +467,24 @@ def notificar_solicitud_creada(db: Session, sol: Solicitud, actor: Optional[User
             actor_id=actor_id,
         )
     elif sol.estado == "pendiente":
+        origen = _origen_deportes(sol)
+        titulo = (
+            f"Solicitud #{sol.id} de Deportes lista para programar"
+            if origen
+            else f"Solicitud #{sol.id} lista para programar"
+        )
+        if getattr(sol, "es_entre_areas", False) and origen:
+            titulo = f"Solicitud #{sol.id} de Deportes · Entre áreas lista para programar"
+        mensaje = (
+            f"{resumen}. Quedó lista para asignar recreador{origen}."
+            if origen
+            else f"{resumen}. Quedó lista para asignar recreador."
+        )
         notificar_usuarios(
             db, secretarias(db),
             tipo="nueva_solicitud",
-            titulo=f"Solicitud #{sol.id} lista para programar",
-            mensaje=f"{resumen}. Quedó lista para asignar recreador.",
+            titulo=titulo,
+            mensaje=mensaje,
             solicitud_id=sol.id,
             actor_id=actor_id,
         )

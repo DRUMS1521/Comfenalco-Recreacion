@@ -196,4 +196,29 @@ describe('SolicitudDetailModal', () => {
     expect(screen.getByTestId('solicitud-timeline')).toHaveTextContent('Programada')
     expect(api.get).toHaveBeenCalledWith('/solicitudes/22/historial')
   })
+
+  it('muestra etiquetas Deportes y Entre áreas con los campos internos', async () => {
+    render(
+      <SolicitudDetailModal
+        solicitud={{
+          ...solicitud,
+          empresa: 'Comfenalco · Entre áreas (Deportes) · Coliseo',
+          area_solicitante: 'Deportes',
+          es_entre_areas: true,
+          direccion: 'Coliseo',
+          tipo_publico: 'Juvenil',
+          asistentes_aprox: 20,
+          observaciones: 'Llevar petos',
+          contacto: 'Laura Deportes',
+        }}
+        onClose={() => {}}
+      />,
+    )
+    expect(screen.getByTestId('badge-deportes')).toHaveTextContent('Deportes')
+    expect(screen.getByTestId('badge-entre-areas')).toHaveTextContent('Entre áreas')
+    expect(screen.getByText('Lugar / escenario')).toBeInTheDocument()
+    expect(screen.getByText('Juvenil')).toBeInTheDocument()
+    expect(screen.getByText('Contacto en sitio')).toBeInTheDocument()
+    expect(screen.getByText('Llevar petos')).toBeInTheDocument()
+  })
 })

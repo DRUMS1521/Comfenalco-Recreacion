@@ -23,6 +23,14 @@ TIPOS_HORA_EXTRA_CLASIFICADA = ["diurnas", "dominicales", "festivas"]
 
 TIPOS_CLIENTE = ("empresarial", "afiliado", "particular")
 TIPOS_CLIENTE_PERSONA = ("afiliado", "particular")
+TIPOS_PUBLICO_ENTRE_AREAS = (
+    "Infantil",
+    "Juvenil",
+    "Adultos",
+    "Adulto mayor",
+    "Familiar / Mixto",
+)
+NOMBRE_ENTRE_AREAS_DEPORTES = "Comfenalco · Entre áreas (Deportes)"
 
 
 class RecreadorInfo(BaseModel):
@@ -44,8 +52,11 @@ class SolicitudCampos(BaseModel):
     hora_fin: str
     ciudad: str = ""
     direccion: str = ""
+    es_entre_areas: bool = False
+    area_solicitante: Optional[str] = None
+    asistentes_aprox: Optional[int] = None
     cantidad_recreadores: int
-    cantidad_personas: int
+    cantidad_personas: int = 0
     tipo_publico: str
     tipo_servicio: str
     contacto: str = ""
@@ -128,11 +139,63 @@ class SolicitudCampos(BaseModel):
             raise ValueError("La hora debe tener formato HH:MM") from exc
         return v
 
-    @validator("cantidad_recreadores", "cantidad_personas")
-    def must_be_positive(cls, v):
-        if v <= 0:
+    @validator("es_entre_areas", pre=True, always=True)
+    def entre_areas_bool(cls, v):
+        if v in (True, 1, "1", "true", "True", "si", "sí"):
+            return True
+        return False
+
+    @validator("area_solicitante", pre=True)
+    def area_limpia(cls, v):
+        if v is None:
+            return None
+        texto = str(v).strip()
+        return texto or None
+
+    @validator("asistentes_aprox", pre=True)
+    def asistentes_opcionales(cls, v):
+        if v is None or v == "":
+            return None
+        try:
+            numero = int(v)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Los asistentes aproximados deben ser un número") from exc
+        if numero < 0:
+            raise ValueError("Los asistentes aproximados no pueden ser negativos")
+        return numero or None
+
+    @validator("cantidad_recreadores")
+    def recreadores_positivos(cls, v):
+        if v is None or v <= 0:
             raise ValueError("Debe ser mayor a 0")
         return v
+
+    @validator("cantidad_personas", pre=True, always=True)
+    def personas_segun_modalidad(cls, v, values):
+        entre_areas = bool(values.get("es_entre_areas"))
+        if v is None or v == "":
+            if entre_areas:
+                return 0
+            raise ValueError("Debe ser mayor a 0")
+        try:
+            numero = int(v)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Debe ser mayor a 0") from exc
+        if entre_areas:
+            if numero < 0:
+                raise ValueError("Los asistentes aproximados no pueden ser negativos")
+            return numero
+        if numero <= 0:
+            raise ValueError("Debe ser mayor a 0")
+        return numero
+
+    @root_validator(skip_on_failure=True)
+    def personas_obligatorias_si_no_entre_areas(cls, values):
+        if values.get("es_entre_areas"):
+            return values
+        if not values.get("cantidad_personas") or int(values.get("cantidad_personas") or 0) <= 0:
+            raise ValueError("Debe ser mayor a 0")
+        return values
 
     @root_validator(skip_on_failure=True)
     def hora_fin_mayor(cls, values):
@@ -143,7 +206,37 @@ class SolicitudCampos(BaseModel):
         return values
 
     @root_validator(skip_on_failure=True)
+    def solicitud_entre_areas(cls, values):
+        if not values.get("es_entre_areas"):
+            return values
+        values["tipo_cliente"] = "empresarial"
+        values["empresa_id"] = None
+        values["sucursal_id"] = None
+        values["cedula_cliente"] = None
+        values["nombre_cliente"] = None
+        lugar = (values.get("direccion") or "").strip()
+        values["empresa"] = (
+            f"{NOMBRE_ENTRE_AREAS_DEPORTES} · {lugar}" if lugar else NOMBRE_ENTRE_AREAS_DEPORTES
+        )
+        publico = (values.get("tipo_publico") or "").strip()
+        if publico not in TIPOS_PUBLICO_ENTRE_AREAS:
+            raise ValueError(
+                "Tipo de público inválido. Opciones: Infantil, Juvenil, Adultos, "
+                "Adulto mayor, Familiar / Mixto"
+            )
+        asistentes = values.get("asistentes_aprox")
+        if asistentes:
+            values["cantidad_personas"] = asistentes
+        elif not values.get("cantidad_personas"):
+            values["cantidad_personas"] = 0
+        if not (values.get("ciudad") or "").strip():
+            values["ciudad"] = "Ibagué"
+        return values
+
+    @root_validator(skip_on_failure=True)
     def solicitante_segun_tipo(cls, values):
+        if values.get("es_entre_areas"):
+            return values
         tipo = values.get("tipo_cliente") or "empresarial"
         if tipo in TIPOS_CLIENTE_PERSONA:
             if not values.get("cedula_cliente"):
@@ -461,6 +554,9 @@ class SolicitudResponse(BaseModel):
     enlace_publico_id: Optional[int] = None
     solicitante_externo_nombre: Optional[str] = None
     solicitante_externo_area: Optional[str] = None
+    es_entre_areas: bool = False
+    area_solicitante: Optional[str] = None
+    asistentes_aprox: Optional[int] = None
     reprogramaciones: List[ReprogramacionOut] = []
     user_id: int
     user_username: Optional[str] = None

@@ -73,6 +73,9 @@ _COLUMNAS = [
     ("solicitudes", "alerta_sin_recreador", "BOOLEAN NOT NULL DEFAULT 0", "BOOLEAN NOT NULL DEFAULT FALSE"),
     ("solicitudes", "alerta_sin_recreador_motivo", "TEXT", "TEXT"),
     ("solicitudes", "alerta_sin_recreador_en", "DATETIME", "TIMESTAMPTZ"),
+    ("solicitudes", "es_entre_areas", "BOOLEAN NOT NULL DEFAULT 0", "BOOLEAN NOT NULL DEFAULT FALSE"),
+    ("solicitudes", "area_solicitante", "VARCHAR", "VARCHAR"),
+    ("solicitudes", "asistentes_aprox", "INTEGER", "INTEGER"),
 ]
 
 _INDICES = [
@@ -87,6 +90,7 @@ _INDICES = [
     ("idx_solicitudes_recreador_id", "solicitudes", "recreador_id"),
     ("idx_solicitudes_created_at", "solicitudes", "created_at"),
     ("ix_solicitudes_lote_id", "solicitudes", "lote_id"),
+    ("ix_solicitudes_area_solicitante", "solicitudes", "area_solicitante"),
     ("ix_solicitudes_enlace_publico_id", "solicitudes", "enlace_publico_id"),
     ("ix_solicitudes_origen_publico", "solicitudes", "origen_publico"),
     ("ix_solicitudes_alerta_sin_recreador", "solicitudes", "alerta_sin_recreador"),

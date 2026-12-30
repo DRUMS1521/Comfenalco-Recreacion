@@ -57,4 +57,16 @@ describe('nombreVisibleSolicitud', () => {
       'Alpina S.A.',
     )
   })
+
+  it('muestra un nombre claro para solicitudes entre áreas', () => {
+    assert.equal(
+      nombreVisibleSolicitud({
+        es_entre_areas: true,
+        area_solicitante: 'Deportes',
+        empresa: 'Comfenalco · Entre áreas (Deportes) · Parque Deportivo',
+        direccion: 'Parque Deportivo',
+      }),
+      'Comfenalco · Entre áreas (Deportes) · Parque Deportivo',
+    )
+  })
 })

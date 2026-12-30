@@ -21,6 +21,7 @@ import { hayFiltrosActivos as hayFiltrosSolicitudesActivos } from '../components
 import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 import { BotonActualizarSolicitudes } from '../components/ui/solicitudesHeaderButtons'
 import TipoClienteBadge from '../components/TipoClienteBadge'
+import DeportesBadges from '../components/DeportesBadges'
 import EnlaceExternoBadge from '../components/EnlaceExternoBadge'
 import { nombreVisibleSolicitud } from '../utils/tipoCliente'
 import ChipFiltroSolicitudes from '../components/ChipFiltroSolicitudes'
@@ -106,6 +107,7 @@ function SolicitudCard({ sol, isAdmin, onVerDetalle, onCambiarEstado, onFinaliza
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-semibold text-ink-800 text-sm">{nombreVisibleSolicitud(sol)}</span>
             <TipoClienteBadge tipo={sol.tipo_cliente} />
+            <DeportesBadges solicitud={sol} />
             <EnlaceExternoBadge solicitud={sol} />
             <EstadoBadge estado={sol.estado} />
           </div>

@@ -5,6 +5,7 @@ import HistorialReprogramacion from '../comercial/HistorialReprogramacion'
 import AbrirEnGoogleMaps from './AbrirEnGoogleMaps'
 import ModalOverlay from './ui/ModalOverlay'
 import TipoClienteBadge from './TipoClienteBadge'
+import DeportesBadges from './DeportesBadges'
 import EnlaceExternoBadge from './EnlaceExternoBadge'
 import { esSolicitantePersona, nombreVisibleSolicitud } from '../utils/tipoCliente'
 import api from '../services/api'
@@ -158,6 +159,7 @@ export default function SolicitudDetailModal({
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-white font-bold text-base truncate">{nombreVisibleSolicitud(sol)}</h2>
               <TipoClienteBadge tipo={sol.tipo_cliente} />
+              <DeportesBadges solicitud={sol} />
               <EnlaceExternoBadge solicitud={sol} />
               <span className={`text-[10px] uppercase tracking-wide px-2 py-0.5 font-semibold border-l-2 ${estado.cls}`}>
                 {estado.label}
@@ -203,7 +205,7 @@ export default function SolicitudDetailModal({
               <p className="sm:col-span-2 text-xs text-ink-500">{textoJornadaOperativa(sol)}</p>
             )}
             <Row label="Ciudad" value={sol.ciudad} />
-            <Row label="Dirección" value={sol.direccion} full />
+            <Row label={sol.es_entre_areas ? 'Lugar / escenario' : 'Dirección'} value={sol.direccion} full />
             <div className="sm:col-span-2">
               <AbrirEnGoogleMaps
                 latitud={sol.latitud}
@@ -218,11 +220,16 @@ export default function SolicitudDetailModal({
             <Row label="Tipo de servicio" value={sol.tipo_servicio} />
             <Row label="Tipo de público" value={sol.tipo_publico} />
             <Row label="Recreadores solicitados" value={`${sol.cantidad_recreadores}`} />
-            <Row label="Cantidad de personas" value={`${sol.cantidad_personas}`} />
+            <Row
+              label={sol.es_entre_areas ? 'Asistentes aprox.' : 'Cantidad de personas'}
+              value={sol.es_entre_areas
+                ? (sol.asistentes_aprox || sol.cantidad_personas || '—')
+                : `${sol.cantidad_personas}`}
+            />
             {sol.observaciones && <Row label="Observaciones" value={sol.observaciones} full />}
           </Section>
 
-          <Section title="Contacto">
+          <Section title={sol.es_entre_areas ? 'Contacto en sitio' : 'Contacto'}>
             <Row label="Persona de contacto" value={sol.contacto} />
             <Row label="Teléfono / Email" value={sol.telefono_email} />
             {sol.telefono_email_2 && <Row label="Contacto adicional" value={sol.telefono_email_2} />}

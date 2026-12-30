@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  esCoordinadorDeportes,
   esCotizacionesRecreacion,
   esSolicitanteArea,
   puedeVerCotizaciones,
@@ -22,5 +23,11 @@ describe('solicitantes de área', () => {
     assert.equal(puedeVerCotizaciones({ cargo: 'Coordinador de Deportes' }), false)
     assert.equal(puedeVerCotizaciones({ cargo: 'Turismo' }), false)
     assert.equal(puedeVerCotizaciones({ cargo: 'Escuelas Deportivas' }), false)
+  })
+
+  it('reconoce solo al Coordinador de Deportes para el formulario entre áreas', () => {
+    assert.equal(esCoordinadorDeportes({ cargo: 'Coordinador de Deportes' }), true)
+    assert.equal(esCoordinadorDeportes({ cargo: 'Turismo', is_solicitante_area: true }), false)
+    assert.equal(esCoordinadorDeportes({ cargo: 'Escuelas Deportivas' }), false)
   })
 })

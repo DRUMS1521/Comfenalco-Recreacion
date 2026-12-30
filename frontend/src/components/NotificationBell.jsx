@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Bell } from 'lucide-react'
 import useNotificaciones from '../contexts/NotificacionesContext'
 import { acentoDeTipo, tiempoRelativo } from '../utils/notificaciones'
+import DeportesBadges from './DeportesBadges'
 
 export default function NotificationBell({ variant = 'desktop' }) {
   const ctx = useNotificaciones()
@@ -124,6 +125,7 @@ export default function NotificationBell({ variant = 'desktop' }) {
                   <span className="notif-item-top">
                     {n.solicitud_id ? <span className="notif-id">#{n.solicitud_id}</span> : null}
                     <span className="notif-item-title">{n.titulo}</span>
+                    <DeportesBadges notificacion={n} />
                   </span>
                   <span className="notif-item-msg">{n.mensaje}</span>
                   <span className="notif-item-time">{tiempoRelativo(n.created_at)}</span>

@@ -8,6 +8,7 @@ export const CARGOS_SOLICITANTES_AREA = [
 ]
 
 export const CARGO_COTIZACIONES_RECREACION = 'Cotizaciones Recreación'
+export const CARGO_COORDINADOR_DEPORTES = 'Coordinador de Deportes'
 
 export function esSolicitanteArea(user) {
   if (!user) return false
@@ -21,6 +22,10 @@ export function esSolicitanteArea(user) {
 
 export function esCotizacionesRecreacion(user) {
   return esSolicitanteArea(user) && String(user?.cargo || '').trim() === CARGO_COTIZACIONES_RECREACION
+}
+
+export function esCoordinadorDeportes(user) {
+  return esSolicitanteArea(user) && String(user?.cargo || '').trim() === CARGO_COORDINADOR_DEPORTES
 }
 
 export function puedeVerCotizaciones(user) {
