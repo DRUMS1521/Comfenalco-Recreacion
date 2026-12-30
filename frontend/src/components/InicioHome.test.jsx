@@ -223,6 +223,35 @@ describe('InicioHome · Mapa 2D', () => {
     expect(window.localStorage.getItem('comfenalco.inicio.vista')).toBe('clasica')
   })
 
+  it('abre y cierra el dock al pulsar la cabecera y Pausa no lo altera', async () => {
+    window.localStorage.setItem('comfenalco.inicio.vista', 'mapa2d')
+    const user = userEvent.setup()
+    render(<InicioHome onNavigate={() => {}} />)
+    await screen.findByTestId('mapa-2d-dock-bar')
+    expect(screen.queryByTestId('mapa-2d-flujos-lista')).not.toBeInTheDocument()
+    expect(screen.getByTestId('mapa-2d-ver-flujo')).toHaveTextContent('Ver flujo')
+
+    await user.click(screen.getByTestId('mapa-2d-flujo-activo'))
+    expect(screen.getByTestId('mapa-2d-flujos-lista')).toBeInTheDocument()
+    expect(screen.getByTestId('mapa-2d-ver-flujo')).toHaveTextContent('Ocultar')
+
+    await user.click(screen.getByTestId('mapa-2d-dock-bar'))
+    expect(screen.queryByTestId('mapa-2d-flujos-lista')).not.toBeInTheDocument()
+    expect(screen.getByTestId('mapa-2d-ver-flujo')).toHaveTextContent('Ver flujo')
+
+    await user.click(screen.getByTestId('mapa-2d-pausar-flujo'))
+    expect(screen.getByTestId('mapa-2d-pausar-flujo')).toHaveTextContent('Reanudar')
+    expect(screen.queryByTestId('mapa-2d-flujos-lista')).not.toBeInTheDocument()
+    expect(screen.getByTestId('mapa-2d-ver-flujo')).toHaveTextContent('Ver flujo')
+
+    await user.click(screen.getByTestId('mapa-2d-flujo-activo'))
+    expect(screen.getByTestId('mapa-2d-flujos-lista')).toBeInTheDocument()
+    await user.click(screen.getByTestId('mapa-2d-pausar-flujo'))
+    expect(screen.getByTestId('mapa-2d-pausar-flujo')).toHaveTextContent('Pausa')
+    expect(screen.getByTestId('mapa-2d-flujos-lista')).toBeInTheDocument()
+    expect(screen.getByTestId('mapa-2d-ver-flujo')).toHaveTextContent('Ocultar')
+  })
+
   it('minimiza el dock de flujos con Ocultar y con Escape', async () => {
     window.localStorage.setItem('comfenalco.inicio.vista', 'mapa2d')
     const user = userEvent.setup()

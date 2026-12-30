@@ -856,7 +856,11 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
             className={`mapa2d-dock ${inspectorAbierto ? '' : 'con-margen-tommy'}`}
             data-testid="mapa-2d-flujos"
           >
-            <div className="mapa2d-dock-bar">
+            <div
+              className="mapa2d-dock-bar"
+              data-testid="mapa-2d-dock-bar"
+              onClick={() => setVerLista((abierto) => !abierto)}
+            >
               <div className="mapa2d-dock-left">
                 <i
                   className="mapa2d-dock-dot"
@@ -871,7 +875,10 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
                   data-testid="mapa-2d-ver-flujo"
                   aria-expanded={verLista}
                   aria-controls="mapa-2d-flujos-lista"
-                  onClick={() => setVerLista((abierto) => !abierto)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setVerLista((abierto) => !abierto)
+                  }}
                 >
                   {verLista ? 'Ocultar' : 'Ver flujo'}
                 </button>
@@ -879,7 +886,10 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
                   type="button"
                   className="mapa2d-dock-btn"
                   data-testid="mapa-2d-pausar-flujo"
-                  onClick={() => setPausado((v) => !v)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setPausado((v) => !v)
+                  }}
                 >
                   {pausado ? 'Reanudar' : 'Pausa'}
                 </button>

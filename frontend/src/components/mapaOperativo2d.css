@@ -464,6 +464,7 @@
   min-width: 0;
   position: relative;
   z-index: 2;
+  cursor: pointer;
 }
 
 .mapa2d-dock.con-margen-tommy {
