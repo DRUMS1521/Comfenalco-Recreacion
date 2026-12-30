@@ -662,6 +662,11 @@ describe('SolicitudModal — formulario en 3 pasos y autocompletado', () => {
     expect(screen.getByTestId('modalidad-deportes-empresa')).toHaveTextContent('Para empresa')
     expect(screen.getByTestId('modalidad-deportes-entre_areas')).toHaveTextContent('Entre áreas (Comfenalco)')
     expect(screen.queryByPlaceholderText(/Buscar empresa/)).toBeNull()
+    expect(screen.getByTestId('solicitud-modal-panel').className).toContain('max-w-lg')
+    expect(screen.getByTestId('solicitud-modal-panel').className).not.toContain('max-w-3xl')
+    expect(screen.getByTestId('selector-modalidad-deportes').className).toContain('grid-cols-1')
+    expect(screen.getByTestId('selector-modalidad-deportes').className).not.toContain('sm:grid-cols-2')
+    expect(screen.getByRole('button', { name: 'Cancelar' }).className).toContain('bg-[#DC2626]')
 
     await user.click(screen.getByTestId('modalidad-deportes-entre_areas'))
     expect(screen.getByTestId('form-entre-areas')).toBeInTheDocument()
@@ -671,6 +676,38 @@ describe('SolicitudModal — formulario en 3 pasos y autocompletado', () => {
     expect(screen.getByTestId('tipo-publico-entre-areas')).toBeInTheDocument()
     expect(screen.getByDisplayValue('Laura Deportes')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Crear solicitud' })).toBeInTheDocument()
+    expect(screen.getByTestId('solicitud-modal-panel').className).toContain('max-w-3xl')
+    expect(screen.getByTestId('solicitud-modal-panel').className).not.toContain('max-w-lg')
+  })
+
+  it('el selector de modalidad de Deportes usa ancho compacto y vuelve al formulario al elegir', async () => {
+    const user = userEvent.setup()
+    authState.user = {
+      username: 'deportes1',
+      full_name: 'Laura Deportes',
+      cargo: 'Coordinador de Deportes',
+      is_solicitante_area: true,
+    }
+    renderModal()
+    const panel = screen.getByTestId('solicitud-modal-panel')
+    expect(panel).toHaveAttribute('data-ancho', 'compacto')
+    expect(panel.className).toContain('max-w-lg')
+    expect(panel.className).not.toContain('max-w-3xl')
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Siguiente →' })).toBeNull()
+
+    await user.click(screen.getByTestId('modalidad-deportes-empresa'))
+    expect(panel).toHaveAttribute('data-ancho', 'formulario')
+    expect(panel.className).toContain('max-w-3xl')
+    expect(panel.className).not.toContain('max-w-lg')
+    expect(screen.getByPlaceholderText(/Buscar empresa/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Siguiente →' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Cambiar modalidad' }))
+    expect(panel).toHaveAttribute('data-ancho', 'compacto')
+    expect(panel.className).toContain('max-w-lg')
+    expect(panel.className).not.toContain('max-w-3xl')
+    expect(screen.getByTestId('selector-modalidad-deportes')).toBeInTheDocument()
   })
 
   it('Turismo no ve el selector Para empresa / Entre áreas', () => {
