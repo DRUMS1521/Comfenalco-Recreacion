@@ -747,6 +747,9 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
       : modoFechas === 'varias' && !esPersona
         ? `Crear ${fechasMasivas.length} solicitudes`
         : 'Crear solicitud'
+  const anchoPanel = selectorDeportesPendiente
+    ? 'max-w-lg'
+    : (modo === 'crear' && modoFechas === 'varias' && !esPersona ? 'max-w-4xl' : 'max-w-3xl')
 
   return (
     <ModalOverlay
@@ -756,8 +759,12 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
       className="items-center p-4 sm:p-6"
     >
       {({ requestClose }) => (
-      <div className={`modal-panel bg-white rounded-md border border-ink-200 w-full ${modo === 'crear' && modoFechas === 'varias' && !esPersona ? 'max-w-4xl' : 'max-w-3xl'} max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden`}>
-        <div className="bg-ink-900 border-b-2 border-[#16A34A] rounded-t-md px-4 py-3 sm:px-5 sm:py-4 shrink-0">
+      <div
+        className={`modal-panel bg-white rounded-md border border-ink-200 w-full ${anchoPanel} max-h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden`}
+        data-testid="solicitud-modal-panel"
+        data-ancho={selectorDeportesPendiente ? 'compacto' : 'formulario'}
+      >
+        <div className={`bg-ink-900 border-b-2 border-[#16A34A] rounded-t-md shrink-0 ${selectorDeportesPendiente ? 'px-4 py-3' : 'px-4 py-3 sm:px-5 sm:py-4'}`}>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-white font-bold text-base sm:text-lg">
@@ -787,9 +794,9 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
         </div>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 min-w-0 max-w-full flex-1 flex-col overflow-hidden" noValidate>
-          <div className="modal-panel-body overflow-y-auto overflow-x-hidden overscroll-contain flex-1 min-h-0 min-w-0 max-w-full p-4 sm:p-5">
+          <div className={`modal-panel-body overflow-y-auto overflow-x-hidden overscroll-contain flex-1 min-h-0 min-w-0 max-w-full ${selectorDeportesPendiente ? 'p-4' : 'p-4 sm:p-5'}`}>
           {selectorDeportesPendiente ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="selector-modalidad-deportes">
+            <div className="grid grid-cols-1 gap-2.5" data-testid="selector-modalidad-deportes">
               {[
                 {
                   id: 'empresa',
@@ -807,10 +814,10 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                   type="button"
                   data-testid={`modalidad-deportes-${opcion.id}`}
                   onClick={() => elegirModalidadDeportes(opcion.id)}
-                  className="rounded-xl border border-[#E5E7EB] bg-white p-4 text-left shadow-sm transition-colors hover:border-[#1A6B3A] hover:bg-[#F8FAFC] dark:border-slate-600 dark:bg-slate-900 dark:hover:border-emerald-400"
+                  className="w-full min-w-0 rounded-lg border border-[#D1D5DB] bg-white px-3.5 py-3 text-left shadow-sm transition-colors hover:border-[#1A6B3A] hover:bg-[#F0FDF4] dark:border-slate-500 dark:bg-slate-800 dark:hover:border-emerald-400 dark:hover:bg-slate-700"
                 >
                   <p className="text-sm font-bold text-[#0F172A] dark:text-slate-50">{opcion.titulo}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#64748B] dark:text-slate-300">{opcion.texto}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#475569] dark:text-slate-200">{opcion.texto}</p>
                 </button>
               ))}
             </div>
@@ -1342,7 +1349,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
             </div>
           )}
 
-          <div className="flex shrink-0 flex-row items-center justify-between gap-2 border-t border-ink-200 bg-white px-4 py-3 sm:px-5 dark:border-slate-600 dark:bg-slate-900">
+          <div className={`flex shrink-0 flex-row items-center justify-between gap-2 border-t border-ink-200 bg-white py-3 dark:border-slate-600 dark:bg-slate-900 ${selectorDeportesPendiente ? 'px-4' : 'px-4 sm:px-5'}`}>
             <button type="button" onClick={requestClose} disabled={loading} className={BTN_CANCEL}>
               Cancelar
             </button>
