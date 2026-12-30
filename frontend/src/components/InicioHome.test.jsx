@@ -42,6 +42,28 @@ const MAPA = {
     },
     cotizaciones: { pendientes: 3, aprobadas_recientes: 6, destino: { tab: 'cotizaciones' } },
   },
+  flujos_recientes: [
+    {
+      id: 'sol-1-comercial',
+      desde: 'mercadeo',
+      hacia: 'torre',
+      direccion: 'entrante',
+      etiqueta: 'Solicitud empresarial validada',
+      detalle: 'Alpina S.A.',
+      tono: 'emerald',
+      timestamp: '2026-12-30T11:20:00-05:00',
+    },
+    {
+      id: 'sol-2-devuelta',
+      desde: 'torre',
+      hacia: 'mercadeo',
+      direccion: 'saliente',
+      etiqueta: 'Devuelta por corregir',
+      detalle: 'Celsia Tolima',
+      tono: 'danger',
+      timestamp: '2026-12-30T11:18:00-05:00',
+    },
+  ],
 }
 
 const HOME = {
@@ -91,6 +113,26 @@ describe('InicioHome · Mapa 2D', () => {
     await user.click(screen.getByRole('button', { name: 'Vista Clásica' }))
     expect(await screen.findByTestId('home-dashboard')).toBeInTheDocument()
     expect(window.localStorage.getItem('comfenalco.inicio.vista')).toBe('clasica')
+  })
+
+  it('muestra el ticker de flujos y los pulsos direccionales', async () => {
+    const user = userEvent.setup()
+    render(<InicioHome onNavigate={() => {}} />)
+    expect(await screen.findByTestId('mapa-2d-flujos')).toBeInTheDocument()
+    expect(screen.getByTestId('mapa-2d-flujo-activo')).toHaveTextContent(
+      'Mercadeo → Secretaría · Solicitud empresarial validada',
+    )
+    const pulsos = screen.getAllByTestId('mapa-2d-pulso')
+    expect(pulsos.length).toBeGreaterThan(0)
+    expect(pulsos.some((nodo) => nodo.getAttribute('data-direccion') === 'entrante')).toBe(true)
+    expect(pulsos.some((nodo) => nodo.getAttribute('data-direccion') === 'saliente')).toBe(true)
+    await user.click(screen.getByTestId('mapa-2d-ver-flujo'))
+    expect(screen.getByTestId('mapa-2d-flujos-lista')).toHaveTextContent(
+      'Secretaría → Mercadeo · Devuelta por corregir',
+    )
+    await user.click(screen.getByTestId('mapa-2d-pausar-flujo'))
+    expect(screen.getByTestId('mapa-2d-pausar-flujo')).toHaveTextContent('Reanudar')
+    expect(screen.queryByTestId('mapa-2d-pulso')).not.toBeInTheDocument()
   })
 
   it('el recreador conserva el Inicio clásico sin switch', async () => {
