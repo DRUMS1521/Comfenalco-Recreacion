@@ -164,7 +164,7 @@ export default function PromotorDashboard() {
                 <button
                   key={sol.id}
                   onClick={() => setModalSol(sol)}
-                  className="w-full text-left px-4 sm:px-5 py-3.5 hover:bg-ink-50 transition-colors"
+                  className="w-full text-left px-4 sm:px-5 py-3.5 cursor-pointer hover:bg-ink-50 transition-colors"
                 >
                   <div className="flex items-start gap-3">
                     {/* Dot de estado */}

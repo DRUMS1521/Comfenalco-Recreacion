@@ -6,6 +6,11 @@ import { formatCelular } from '../utils/celular'
 import { formatHora } from '../utils/timeFormat'
 import { ESTADOS } from '../comercial/constants'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
+import {
+  CLASE_FILA_CLICKEABLE,
+  detenerPropagacion,
+  manejarTeclaFila,
+} from '../utils/filaClickeable'
 
 const PAGE_SIZE = 15
 
@@ -585,7 +590,15 @@ export default function EmpresaPanel360({
               {sucursales.map((suc) => {
                 const nActs = conteoPorSucursal[suc.id] || 0
                 return (
-                  <div key={suc.id} className={`px-4 sm:px-5 py-4 ${suc.activa ? 'bg-white' : 'bg-ink-50'}`}>
+                  <div
+                    key={suc.id}
+                    data-testid={`sucursal-fila-${suc.id}`}
+                    tabIndex={0}
+                    aria-label={`Editar sucursal ${suc.municipio}`}
+                    onClick={() => onEditarSucursal(suc)}
+                    onKeyDown={manejarTeclaFila(() => onEditarSucursal(suc))}
+                    className={`px-4 sm:px-5 py-4 ${CLASE_FILA_CLICKEABLE} ${suc.activa ? 'bg-white' : 'bg-ink-50'}`}
+                  >
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -602,7 +615,7 @@ export default function EmpresaPanel360({
                         <p className="text-xs font-semibold text-[#1A6B3A] mt-1">
                           {nActs} actividad{nActs !== 1 ? 'es' : ''} en esta sucursal
                         </p>
-                        <div className="mt-2">
+                        <div className="mt-2" onClick={detenerPropagacion()} onKeyDown={detenerPropagacion()}>
                           <AbrirEnGoogleMaps
                             latitud={suc.latitud}
                             longitud={suc.longitud}
@@ -614,14 +627,7 @@ export default function EmpresaPanel360({
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
-                          onClick={() => onEditarSucursal(suc)}
-                          className="btn-secondary btn-sm"
-                        >
-                          Editar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onCambioEstado(suc)}
+                          onClick={detenerPropagacion(() => onCambioEstado(suc))}
                           className={suc.activa ? 'btn-danger btn-sm' : 'btn-outline btn-sm'}
                         >
                           {suc.activa ? 'Desactivar' : 'Reactivar'}

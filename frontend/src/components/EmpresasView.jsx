@@ -305,7 +305,7 @@ export default function EmpresasView({ soloCrear = false }) {
               key={emp.id}
               type="button"
               onClick={() => seleccionar(emp)}
-              className={`w-full text-left px-3 py-3 flex items-start gap-3 border-l-4 transition-colors ${
+              className={`w-full text-left px-3 py-3 flex items-start gap-3 border-l-4 cursor-pointer transition-colors ${
                 activa
                   ? 'bg-[#ECFDF5] border-l-[#1A6B3A]'
                   : 'bg-white border-l-transparent hover:bg-ink-50'

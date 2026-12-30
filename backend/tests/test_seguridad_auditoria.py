@@ -187,6 +187,41 @@ def test_secret_key_obligatoria_en_produccion():
     validar_secret_key_produccion(secret="dev_secret_key_change_in_production", entorno="development")
 
 
+def test_crear_y_actualizar_usuario_con_password(client, mundo):
+    h = login(client, "superadmin")
+    creado = client.post(
+        "/users/",
+        json={
+            "username": "nuevo.ok",
+            "email": "nuevo.ok@t.com",
+            "password": "clave12",
+            "full_name": "Nuevo Ok",
+            "cargo": "Recreador",
+        },
+        headers=h,
+    )
+    assert creado.status_code == 201, creado.text
+    user_id = creado.json()["id"]
+    assert "password" not in creado.json()
+    assert "hashed_password" not in creado.json()
+
+    login_nuevo = client.post("/auth/login", json={"username": "nuevo.ok", "password": "clave12"})
+    assert login_nuevo.status_code == 200, login_nuevo.text
+
+    actualizado = client.patch(
+        f"/users/{user_id}",
+        json={"full_name": "Nuevo Actualizado", "password": "otraClave"},
+        headers=h,
+    )
+    assert actualizado.status_code == 200, actualizado.text
+    assert actualizado.json()["full_name"] == "Nuevo Actualizado"
+
+    login_viejo = client.post("/auth/login", json={"username": "nuevo.ok", "password": "clave12"})
+    assert login_viejo.status_code == 401
+    login_nuevo_clave = client.post("/auth/login", json={"username": "nuevo.ok", "password": "otraClave"})
+    assert login_nuevo_clave.status_code == 200, login_nuevo_clave.text
+
+
 def test_password_minima_en_creacion_y_cambio(client, mundo):
     h = login(client, "superadmin")
     corto = client.post(

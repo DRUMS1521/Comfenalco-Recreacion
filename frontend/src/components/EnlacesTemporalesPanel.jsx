@@ -9,6 +9,12 @@ import {
   formatearCaducidadBogota,
   urlPublicaEnlace,
 } from '../utils/enlacePublico'
+import {
+  CLASE_FILA_CLICKEABLE,
+  CLASE_TARJETA_CLICKEABLE,
+  detenerPropagacion,
+  manejarTeclaFila,
+} from '../utils/filaClickeable'
 
 const ESTADO_CLS = {
   Activo: 'border-[#BBF7D0] bg-[#ECFDF5] text-[#166534]',
@@ -40,6 +46,7 @@ export default function EnlacesTemporalesPanel({ onClose }) {
   const [error, setError] = useState('')
   const [revocarTarget, setRevocarTarget] = useState(null)
   const [revocando, setRevocando] = useState(false)
+  const [detalle, setDetalle] = useState(null)
 
   const cargar = async () => {
     setCargando(true)
@@ -226,7 +233,15 @@ export default function EnlacesTemporalesPanel({ onClose }) {
                   <div data-testid="lista-enlaces">
                   <div className="space-y-2 md:hidden" data-testid="lista-enlaces-movil">
                     {enlaces.map((enlace) => (
-                      <article key={enlace.id} className="rounded-xl border border-[#E5E7EB] bg-white p-3" data-testid={`enlace-card-${enlace.id}`}>
+                      <article
+                        key={enlace.id}
+                        className={`rounded-xl border border-[#E5E7EB] bg-white p-3 ${CLASE_TARJETA_CLICKEABLE}`}
+                        data-testid={`enlace-card-${enlace.id}`}
+                        tabIndex={0}
+                        aria-label={`Ver detalle de ${enlace.etiqueta || 'enlace temporal'}`}
+                        onClick={() => setDetalle(enlace)}
+                        onKeyDown={manejarTeclaFila(() => setDetalle(enlace))}
+                      >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="font-semibold text-sm text-[#0F172A]">{enlace.etiqueta || 'Sin etiqueta'}</p>
@@ -241,7 +256,7 @@ export default function EnlacesTemporalesPanel({ onClose }) {
                         <div className="mt-3 flex flex-wrap gap-1.5">
                           <button
                             type="button"
-                            onClick={() => copiar(enlace)}
+                            onClick={detenerPropagacion(() => copiar(enlace))}
                             className="rounded-md border border-[#1A6B3A] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#1A6B3A]"
                           >
                             Copiar enlace
@@ -249,7 +264,7 @@ export default function EnlacesTemporalesPanel({ onClose }) {
                           {enlace.estado === 'Activo' && (
                             <button
                               type="button"
-                              onClick={() => setRevocarTarget(enlace)}
+                              onClick={detenerPropagacion(() => setRevocarTarget(enlace))}
                               className="rounded-md bg-[#DC2626] hover:bg-[#B91C1C] px-2.5 py-1.5 text-[11px] font-semibold text-white"
                             >
                               Revocar
@@ -273,7 +288,15 @@ export default function EnlacesTemporalesPanel({ onClose }) {
                       </thead>
                       <tbody>
                         {enlaces.map((enlace) => (
-                          <tr key={enlace.id} className="border-t border-[#E5E7EB]" data-testid={`enlace-fila-${enlace.id}`}>
+                          <tr
+                            key={enlace.id}
+                            className={`border-t border-[#E5E7EB] ${CLASE_FILA_CLICKEABLE}`}
+                            data-testid={`enlace-fila-${enlace.id}`}
+                            tabIndex={0}
+                            aria-label={`Ver detalle de ${enlace.etiqueta || 'enlace temporal'}`}
+                            onClick={() => setDetalle(enlace)}
+                            onKeyDown={manejarTeclaFila(() => setDetalle(enlace))}
+                          >
                             <td className="px-3 py-2 text-[#0F172A]">{enlace.etiqueta || 'Sin etiqueta'}</td>
                             <td className="px-3 py-2 text-[#334155]">{enlace.creado_por_nombre}</td>
                             <td className="px-3 py-2 text-[#334155] whitespace-nowrap">{formatearCaducidadBogota(enlace.expires_at)}</td>
@@ -287,7 +310,7 @@ export default function EnlacesTemporalesPanel({ onClose }) {
                               <div className="flex flex-wrap gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() => copiar(enlace)}
+                                  onClick={detenerPropagacion(() => copiar(enlace))}
                                   className="rounded-md border border-[#1A6B3A] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1A6B3A]"
                                   data-testid={`btn-copiar-${enlace.id}`}
                                 >
@@ -296,7 +319,7 @@ export default function EnlacesTemporalesPanel({ onClose }) {
                                 {enlace.estado === 'Activo' && (
                                   <button
                                     type="button"
-                                    onClick={() => setRevocarTarget(enlace)}
+                                    onClick={detenerPropagacion(() => setRevocarTarget(enlace))}
                                     className="rounded-md bg-[#DC2626] hover:bg-[#B91C1C] px-2.5 py-1 text-[11px] font-semibold text-white"
                                     data-testid={`btn-revocar-${enlace.id}`}
                                   >
@@ -317,6 +340,52 @@ export default function EnlacesTemporalesPanel({ onClose }) {
           </div>
         )}
       </ModalOverlay>
+
+      {detalle && (
+        <ModalOverlay stacked onClose={() => setDetalle(null)} labelledBy="enlace-detalle-title">
+          {({ requestClose }) => (
+            <div className="bg-white rounded-md border border-[#E5E7EB] w-full max-w-md overflow-hidden" data-testid="enlace-detalle-modal">
+              <div className="bg-[#0F172A] border-b-2 border-[#1A6B3A] px-5 py-4 flex items-start justify-between gap-3">
+                <div>
+                  <h3 id="enlace-detalle-title" className="text-white font-bold">Detalle del enlace</h3>
+                  <p className="text-slate-300 text-xs mt-0.5">{detalle.etiqueta || 'Sin etiqueta'}</p>
+                </div>
+                <button type="button" onClick={requestClose} className="text-slate-300 hover:text-white p-1" aria-label="Cerrar">
+                  ×
+                </button>
+              </div>
+              <div className="px-5 py-4 space-y-2 text-sm text-[#334155]">
+                <p><span className="font-semibold text-[#0F172A]">Creador:</span> {detalle.creado_por_nombre || '—'}</p>
+                <p><span className="font-semibold text-[#0F172A]">Vence:</span> {formatearCaducidadBogota(detalle.expires_at)}</p>
+                <p><span className="font-semibold text-[#0F172A]">Solicitudes:</span> {detalle.solicitudes_count || 0}</p>
+                <p><span className="font-semibold text-[#0F172A]">Estado:</span> {detalle.estado}</p>
+                <p className="break-all text-xs font-mono text-[#475569]">{urlPublicaEnlace(detalle.token)}</p>
+              </div>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between bg-[#F8FAFC] border-t border-[#E5E7EB] px-5 py-3">
+                <button type="button" onClick={requestClose} className={BTN_CANCEL}>Cerrar</button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => copiar(detalle)}
+                    className="rounded-md border border-[#1A6B3A] bg-white px-3 py-2 text-sm font-semibold text-[#1A6B3A]"
+                  >
+                    Copiar enlace
+                  </button>
+                  {detalle.estado === 'Activo' && (
+                    <button
+                      type="button"
+                      onClick={() => { setRevocarTarget(detalle); setDetalle(null) }}
+                      className="rounded-md bg-[#DC2626] hover:bg-[#B91C1C] px-3 py-2 text-sm font-semibold text-white"
+                    >
+                      Revocar
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </ModalOverlay>
+      )}
 
       {revocarTarget && (
         <div className="modal-overlay modal-overlay-top" role="dialog" aria-modal="true" data-testid="revocar-enlace-modal">

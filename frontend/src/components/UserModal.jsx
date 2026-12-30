@@ -4,6 +4,11 @@ import { isFormDirty } from './ui/useModalDismiss'
 import { BTN_CANCEL } from './ui/btnCancel'
 import { parseCargo } from '../utils/userDirectory'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
+import CampoPassword from './ui/CampoPassword'
+import {
+  errorConfirmacionPassword,
+  errorPasswordMinima,
+} from '../utils/passwordConfirm'
 
 const CARGOS = [
   'Jefe de Recreación',
@@ -50,12 +55,13 @@ function formDesdeUsuario(user) {
     email: user?.email || '',
     full_name: user?.full_name || '',
     password: '',
+    password_confirm: '',
     cargo: cargoParaFormulario(user?.cargo),
     gestor_id: user?.gestor_id || '',
   }
 }
 
-export default function UserModal({ user, onClose, onSave, saving, gestores = [] }) {
+export default function UserModal({ user, onClose, onSave, saving, gestores = [], soloLectura = false }) {
   const isEdit = !!user
   const [form, setForm] = useState(() => formDesdeUsuario(user))
   const [initialForm] = useState(() => formDesdeUsuario(user))
@@ -64,8 +70,22 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
   const isDirty = isFormDirty(form, initialForm)
 
   useEffect(() => {
-    setTimeout(() => nameRef.current?.focus(), 100)
+    nameRef.current?.focus()
   }, [user])
+
+  const setCampo = (campo, valor) => {
+    setForm((prev) => ({ ...prev, [campo]: valor }))
+    setErrors((errs) => (errs[campo] ? { ...errs, [campo]: '' } : errs))
+  }
+
+  useEffect(() => {
+    if (!form.password && !form.password_confirm) {
+      setErrors((errs) => (errs.password_confirm === 'Las contraseñas no coinciden' ? { ...errs, password_confirm: '' } : errs))
+      return
+    }
+    const mismatch = errorConfirmacionPassword(form.password, form.password_confirm, { obligatorio: !isEdit })
+    setErrors((errs) => (errs.password_confirm === mismatch ? errs : { ...errs, password_confirm: mismatch }))
+  }, [form.password, form.password_confirm, isEdit])
 
   const validate = () => {
     const errs = {}
@@ -74,11 +94,18 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errs.email = 'Escribe un email válido, por ejemplo nombre@comfenalcotolima.com'
     if (!isEdit) {
       if (!form.username.trim()) errs.username = 'Indica el usuario'
-      if (!form.password) errs.password = 'Indica la contraseña'
-      else if (form.password.length < 6) errs.password = 'La contraseña debe tener mínimo 6 caracteres'
-    }
-    if (isEdit && form.password && form.password.length < 6) {
-      errs.password = 'La contraseña debe tener mínimo 6 caracteres'
+      const min = errorPasswordMinima(form.password, { obligatorio: true })
+      if (min) errs.password = min === 'Indica la contraseña' ? 'Indica la contraseña' : min
+      const conf = errorConfirmacionPassword(form.password, form.password_confirm, { obligatorio: true })
+      if (conf) errs.password_confirm = conf
+    } else {
+      const quiereCambiar = Boolean(form.password || form.password_confirm)
+      if (quiereCambiar) {
+        const min = errorPasswordMinima(form.password, { obligatorio: true })
+        if (min) errs.password = min === 'Indica la contraseña' ? 'Indica la nueva contraseña' : min
+        const conf = errorConfirmacionPassword(form.password, form.password_confirm, { obligatorio: true })
+        if (conf) errs.password_confirm = conf
+      }
     }
     if (!form.cargo) errs.cargo = 'Selecciona el cargo'
     setErrors(errs)
@@ -87,6 +114,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
 
   const handleSubmit = (e) => {
     e.preventDefault()
+    if (soloLectura) return
     if (!validate()) return
 
     if (isEdit) {
@@ -113,10 +141,9 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
   const cargoDesc = CARGO_DESCRIPCION[form.cargo] || ''
 
   return (
-    <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={saving}>
+    <ModalOverlay onClose={onClose} isDirty={isDirty} isSubmitting={saving} labelledBy="user-modal-title">
       {({ requestClose }) => (
-      <div className="modal-panel relative bg-white rounded-md border border-ink-200 w-full max-w-lg max-h-[90dvh] animate-in fade-in zoom-in duration-200 overflow-hidden overflow-x-hidden flex flex-col">
-        {/* Header */}
+      <div className="modal-panel relative bg-white rounded-md border border-ink-200 w-full max-w-lg max-h-[90dvh] animate-in fade-in zoom-in duration-200 overflow-hidden overflow-x-hidden flex flex-col" data-testid="user-modal">
         <div className="bg-ink-900 border-b-2 border-[#16A34A] px-6 py-4 shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -132,11 +159,11 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
                 </svg>
               </div>
               <div>
-                <h2 className="text-white font-bold text-lg">{isEdit ? 'Editar Usuario' : 'Nuevo Usuario'}</h2>
+                <h2 id="user-modal-title" className="text-white font-bold text-lg">{isEdit ? 'Editar Usuario' : 'Nuevo Usuario'}</h2>
                 <p className="text-ink-300 text-xs">{isEdit ? `Editando a ${user.full_name}` : 'Crear un nuevo miembro del equipo'}</p>
               </div>
             </div>
-            <button onClick={requestClose} className="text-ink-300 hover:text-white transition-colors p-1 rounded-md hover:bg-white/10">
+            <button type="button" onClick={requestClose} className="text-ink-300 hover:text-white transition-colors p-1 rounded-md hover:bg-white/10" aria-label="Cerrar">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
@@ -144,32 +171,37 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
           </div>
         </div>
 
-        {/* Form */}
         <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden" noValidate>
           <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-6">
+          {soloLectura && (
+            <p className="mb-4 rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs text-[#92400E]">
+              Esta es tu cuenta. Para cambiar tu contraseña usa «Cambiar mi clave» en el menú.
+            </p>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* Nombre completo */}
           <div className="sm:col-span-2">
-            <label className="field-label">Nombre completo *</label>
+            <label className="field-label" htmlFor="user-full-name">Nombre completo *</label>
             <input
+              id="user-full-name"
               ref={nameRef}
               type="text"
               value={form.full_name}
-              onChange={(e) => { setForm({ ...form, full_name: e.target.value }); if (errors.full_name) setErrors((p) => ({ ...p, full_name: '' })) }}
+              disabled={soloLectura}
+              onChange={(e) => setCampo('full_name', e.target.value)}
               placeholder="Ej: María García López"
               className={`field-input ${errors.full_name ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
             />
             {errors.full_name && <p className="text-red-700 text-xs mt-1">{errors.full_name}</p>}
           </div>
 
-          {/* Username (solo crear) */}
           {!isEdit && (
             <div>
-              <label className="field-label">Usuario *</label>
+              <label className="field-label" htmlFor="user-username">Usuario *</label>
               <input
+                id="user-username"
                 type="text"
                 value={form.username}
-                onChange={(e) => { setForm({ ...form, username: e.target.value.toLowerCase().replace(/\s/g, '.') }); if (errors.username) setErrors((p) => ({ ...p, username: '' })) }}
+                onChange={(e) => setCampo('username', e.target.value.toLowerCase().replace(/\s/g, '.'))}
                 placeholder="Ej: maria.garcia"
                 className={`field-input ${errors.username ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
               />
@@ -177,41 +209,28 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
             </div>
           )}
 
-          {/* Email */}
           <div className={isEdit ? 'sm:col-span-2' : ''}>
-            <label className="field-label">Email *</label>
+            <label className="field-label" htmlFor="user-email">Email *</label>
             <input
+              id="user-email"
               type="text"
               inputMode="email"
               value={form.email}
-              onChange={(e) => { setForm({ ...form, email: e.target.value }); if (errors.email) setErrors((p) => ({ ...p, email: '' })) }}
+              disabled={soloLectura}
+              onChange={(e) => setCampo('email', e.target.value)}
               placeholder="Ej: maria.garcia@comfenalcotolima.com"
               className={`field-input ${errors.email ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
             />
             {errors.email && <p className="text-red-700 text-xs mt-1">{errors.email}</p>}
           </div>
 
-          {/* Contraseña */}
           <div>
-            <label className="field-label">
-              Contraseña {isEdit ? '(dejar vacío para no cambiar)' : '*'}
-            </label>
-            <input
-              type="password"
-              value={form.password}
-              onChange={(e) => { setForm({ ...form, password: e.target.value }); if (errors.password) setErrors((p) => ({ ...p, password: '' })) }}
-              placeholder={isEdit ? '••••••••' : 'Mínimo 6 caracteres'}
-              className={`field-input ${errors.password ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
-            />
-            {errors.password && <p className="text-red-700 text-xs mt-1">{errors.password}</p>}
-          </div>
-
-          {/* Cargo */}
-          <div>
-            <label className="field-label">Cargo *</label>
+            <label className="field-label" htmlFor="user-cargo">Cargo *</label>
             <select
+              id="user-cargo"
               value={form.cargo}
-              onChange={(e) => { setForm({ ...form, cargo: e.target.value }); if (errors.cargo) setErrors((p) => ({ ...p, cargo: '' })) }}
+              disabled={soloLectura}
+              onChange={(e) => setCampo('cargo', e.target.value)}
               className={`field-select ${errors.cargo ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
             >
               {CARGOS.map((c) => (
@@ -222,10 +241,12 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
           </div>
           {form.cargo === 'Promotor Comercial' && (
             <div className="sm:col-span-2">
-              <label className="field-label">Gestor Comercial asignado</label>
+              <label className="field-label" htmlFor="user-gestor">Gestor Comercial asignado</label>
               <select
+                id="user-gestor"
                 value={form.gestor_id}
-                onChange={(e) => setForm({ ...form, gestor_id: e.target.value })}
+                disabled={soloLectura}
+                onChange={(e) => setCampo('gestor_id', e.target.value)}
                 className="field-select"
               >
                 <option value="">Sin asignar</option>
@@ -244,6 +265,36 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
               <p className="text-xs text-primary-800">{cargoDesc}</p>
             </div>
           )}
+
+          {!soloLectura && (
+            <div className="sm:col-span-2 space-y-3 rounded-md border border-[#E5E7EB] bg-[#F8FAFC] p-3" data-testid="user-password-section">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                {isEdit ? 'Cambiar contraseña (opcional)' : 'Contraseña de acceso'}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <CampoPassword
+                  id="user-password"
+                  label={isEdit ? 'Nueva contraseña' : 'Contraseña'}
+                  required={!isEdit}
+                  value={form.password}
+                  onChange={(e) => setCampo('password', e.target.value)}
+                  error={errors.password}
+                  placeholder={isEdit ? 'Dejar vacío para no cambiar' : 'Mínimo 6 caracteres'}
+                  testId="user-password"
+                />
+                <CampoPassword
+                  id="user-password-confirm"
+                  label={isEdit ? 'Confirmar nueva contraseña' : 'Confirmar contraseña'}
+                  required={!isEdit}
+                  value={form.password_confirm}
+                  onChange={(e) => setCampo('password_confirm', e.target.value)}
+                  error={errors.password_confirm}
+                  placeholder="Repite la contraseña"
+                  testId="user-password-confirm"
+                />
+              </div>
+            </div>
+          )}
           </div>
           </div>
 
@@ -252,6 +303,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
             <button type="button" onClick={requestClose} className={BTN_CANCEL}>
               Cancelar
             </button>
+            {!soloLectura && (
             <button type="submit" disabled={saving} className="btn-primary">
               {saving ? (
                 <>
@@ -267,6 +319,7 @@ export default function UserModal({ user, onClose, onSave, saving, gestores = []
                 </>
               )}
             </button>
+            )}
             </div>
           </div>
         </form>

@@ -62,4 +62,21 @@ describe('ConfirmModal — botones de cancelar y advertencia', () => {
     expect(clases(seguir)).not.toContain('bg-white')
     expect(clases(seguir)).toBe(BTN_KEEP)
   })
+
+  it('pinta el botón destructivo de confirmación en rojo sólido', () => {
+    render(
+      <ConfirmModal
+        title="Desactivar usuario"
+        message="¿Desactivar a Laura Gómez?"
+        confirmLabel="Desactivar"
+        tone="danger"
+        onConfirm={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    const desactivar = screen.getByRole('button', { name: 'Desactivar' })
+    expect(clases(desactivar)).toContain('btn-danger-solid')
+    expect(clases(desactivar)).not.toContain('bg-white')
+  })
 })

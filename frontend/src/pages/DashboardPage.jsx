@@ -90,7 +90,7 @@ function SolicitudCard({ sol, isAdmin, onVerDetalle, onCambiarEstado, onFinaliza
     <div className={`flex items-stretch divide-x divide-ink-100 ${sol.estado === 'eliminado' ? 'opacity-40' : ''}`}>
       <button
         onClick={() => onVerDetalle(sol)}
-        className="flex-1 text-left px-4 sm:px-5 py-3 hover:bg-primary-50/40 transition-colors duration-150 flex items-start gap-3"
+        className="flex-1 text-left px-4 sm:px-5 py-3 cursor-pointer hover:bg-primary-50/40 transition-colors duration-150 flex items-start gap-3"
       >
         <div className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${
           sol.estado === 'pendiente'    ? 'bg-yellow-400' :
@@ -127,7 +127,7 @@ function SolicitudCard({ sol, isAdmin, onVerDetalle, onCambiarEstado, onFinaliza
       </button>
 
       {isAdmin && (
-        <button onClick={() => onCambiarEstado(sol)} title="Cambiar estado"
+        <button onClick={(e) => { e.stopPropagation(); onCambiarEstado(sol) }} title="Cambiar estado"
           className="px-3 text-ink-300 hover:text-orange-500 hover:bg-orange-50 transition">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}

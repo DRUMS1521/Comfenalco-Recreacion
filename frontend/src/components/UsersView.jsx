@@ -4,8 +4,14 @@ import { notify } from '../utils/notify'
 import useAuth from '../hooks/useAuth'
 import ExecutivePageHeader from './ui/ExecutivePageHeader'
 import UserModal from './UserModal'
-import PasswordModal from './PasswordModal'
+import ConfirmModal from './ui/ConfirmModal'
 import ComfenalcoLoader from './ui/ComfenalcoLoader'
+import {
+  CLASE_FILA_CLICKEABLE,
+  CLASE_TARJETA_CLICKEABLE,
+  detenerPropagacion,
+  manejarTeclaFila,
+} from '../utils/filaClickeable'
 import {
   enriquecerUsuario,
   esPromotor,
@@ -41,7 +47,7 @@ function EstadoPill({ activo }) {
   )
 }
 
-function AccionesUsuario({ user, esYo, onEdit, onClave, onToggle }) {
+function AccionesUsuario({ user, esYo, onToggle }) {
   if (esYo) {
     return <span className="text-[11px] font-medium text-[#94A3B8]">Tu cuenta</span>
   }
@@ -49,21 +55,8 @@ function AccionesUsuario({ user, esYo, onEdit, onClave, onToggle }) {
     <div className="flex flex-wrap items-center gap-1.5">
       <button
         type="button"
-        onClick={() => onEdit(user)}
-        className="inline-flex items-center rounded-md border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#334155] hover:border-[#1A6B3A] hover:text-[#1A6B3A]"
-      >
-        Editar
-      </button>
-      <button
-        type="button"
-        onClick={() => onClave(user)}
-        className="inline-flex items-center rounded-md border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#334155] hover:border-[#1A6B3A] hover:text-[#1A6B3A]"
-      >
-        Clave
-      </button>
-      <button
-        type="button"
-        onClick={() => onToggle(user)}
+        onClick={detenerPropagacion(() => onToggle(user))}
+        data-testid={`btn-toggle-usuario-${user.id}`}
         className={`inline-flex items-center rounded-md border px-2.5 py-1.5 text-[11px] font-semibold ${
           user.is_active
             ? 'border-[#FECACA] bg-white text-[#B91C1C] hover:bg-[#FEF2F2]'
@@ -87,7 +80,8 @@ export default function UsersView() {
   const [filterEstado, setFilterEstado] = useState('activos')
   const [page, setPage] = useState(1)
   const [modalUser, setModalUser] = useState(undefined)
-  const [passwordUser, setPasswordUser] = useState(null)
+  const [toggleTarget, setToggleTarget] = useState(null)
+  const [toggling, setToggling] = useState(false)
   const [saving, setSaving] = useState(false)
 
   const fetchUsers = async ({ silent } = {}) => {
@@ -197,28 +191,18 @@ export default function UsersView() {
     }
   }
 
-  const handlePassword = async (payload) => {
-    if (!passwordUser) return
-    setSaving(true)
+  const handleToggleActive = async () => {
+    if (!toggleTarget) return
+    setToggling(true)
     try {
-      const { data } = await api.patch(`/users/${passwordUser.id}`, payload)
-      setUsers((prev) => prev.map((u) => u.id === data.id ? data : u))
-      notify.success(`Clave actualizada para ${data.full_name || data.username}`)
-      setPasswordUser(null)
-    } catch (err) {
-      notify.apiError(err, 'No se pudo actualizar la clave')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleToggleActive = async (user) => {
-    try {
-      const { data } = await api.patch(`/users/${user.id}/toggle-active`)
+      const { data } = await api.patch(`/users/${toggleTarget.id}/toggle-active`)
       setUsers((prev) => prev.map((u) => u.id === data.id ? data : u))
       notify.success(data.is_active ? `${data.full_name} activado` : `${data.full_name} desactivado`)
+      setToggleTarget(null)
     } catch (err) {
       notify.apiError(err, 'No se pudo cambiar el estado del usuario')
+    } finally {
+      setToggling(false)
     }
   }
 
@@ -429,7 +413,15 @@ export default function UsersView() {
                     const estilo = estiloRol(u.rolBase)
                     const esYo = currentUser?.username === u.username || currentUser?.id === u.id || currentUser?.user_id === u.id
                     return (
-                      <tr key={u.id} className={`hover:bg-[#F8FAFC] ${!u.is_active ? 'bg-[#FCFCFD]' : ''}`}>
+                      <tr
+                        key={u.id}
+                        data-testid={`usuario-fila-${u.id}`}
+                        tabIndex={0}
+                        aria-label={`Abrir usuario ${u.full_name || u.username}`}
+                        onClick={() => setModalUser(u)}
+                        onKeyDown={manejarTeclaFila(() => setModalUser(u))}
+                        className={`${CLASE_FILA_CLICKEABLE} ${!u.is_active ? 'bg-[#FCFCFD]' : ''}`}
+                      >
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 font-bold text-xs ${estilo.avatar}`}>
@@ -460,9 +452,7 @@ export default function UsersView() {
                           <AccionesUsuario
                             user={u}
                             esYo={esYo}
-                            onEdit={setModalUser}
-                            onClave={setPasswordUser}
-                            onToggle={handleToggleActive}
+                            onToggle={setToggleTarget}
                           />
                         </td>
                       </tr>
@@ -477,7 +467,15 @@ export default function UsersView() {
                 const estilo = estiloRol(u.rolBase)
                 const esYo = currentUser?.username === u.username || currentUser?.id === u.id || currentUser?.user_id === u.id
                 return (
-                  <article key={u.id} className="bg-white border border-[#E5E7EB] rounded-xl p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                  <article
+                    key={u.id}
+                    data-testid={`usuario-tarjeta-${u.id}`}
+                    tabIndex={0}
+                    aria-label={`Abrir usuario ${u.full_name || u.username}`}
+                    onClick={() => setModalUser(u)}
+                    onKeyDown={manejarTeclaFila(() => setModalUser(u))}
+                    className={`bg-white border border-[#E5E7EB] rounded-xl p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${CLASE_TARJETA_CLICKEABLE}`}
+                  >
                     <div className="flex items-start gap-3">
                       <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 font-bold text-xs ${estilo.avatar}`}>
                         {getInitials(u.full_name || u.username)}
@@ -506,9 +504,7 @@ export default function UsersView() {
                           <AccionesUsuario
                             user={u}
                             esYo={esYo}
-                            onEdit={setModalUser}
-                            onClave={setPasswordUser}
-                            onToggle={handleToggleActive}
+                            onToggle={setToggleTarget}
                           />
                         </div>
                       </div>
@@ -576,16 +572,29 @@ export default function UsersView() {
           onClose={() => setModalUser(undefined)}
           onSave={handleSave}
           saving={saving}
+          soloLectura={Boolean(
+            modalUser
+            && (currentUser?.username === modalUser.username
+              || currentUser?.id === modalUser.id
+              || currentUser?.user_id === modalUser.id)
+          )}
           gestores={users.filter((u) => u.cargo === 'Gestor Comercial' || u.is_gestor)}
         />
       )}
 
-      {passwordUser && (
-        <PasswordModal
-          user={passwordUser}
-          onClose={() => setPasswordUser(null)}
-          onSave={handlePassword}
-          saving={saving}
+      {toggleTarget && (
+        <ConfirmModal
+          title={toggleTarget.is_active ? 'Desactivar usuario' : 'Activar usuario'}
+          message={
+            toggleTarget.is_active
+              ? `¿Desactivar a ${toggleTarget.full_name || toggleTarget.username}? Dejará de poder ingresar hasta que lo reactives.`
+              : `¿Activar a ${toggleTarget.full_name || toggleTarget.username}? Recuperará el acceso a la plataforma.`
+          }
+          confirmLabel={toggleTarget.is_active ? 'Desactivar' : 'Activar'}
+          tone={toggleTarget.is_active ? 'danger' : 'primary'}
+          loading={toggling}
+          onConfirm={handleToggleActive}
+          onClose={() => { if (!toggling) setToggleTarget(null) }}
         />
       )}
     </div>

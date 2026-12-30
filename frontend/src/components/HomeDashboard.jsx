@@ -132,7 +132,18 @@ function TimelineItem({ item, destacado, enCurso, onOpen }) {
           <span className="mt-3 h-3 w-3 rounded-full bg-[#16A34A] ring-4 ring-[#16A34A]/20" />
           <span className="w-px flex-1 bg-[var(--cf-border)]" />
         </div>
-        <div className="mb-3 min-w-0 flex-1 rounded-2xl bg-[#14532D] p-4 text-white shadow-[0_12px_28px_-16px_rgba(20,83,45,0.9)]">
+        <div
+          className="mb-3 min-w-0 flex-1 cursor-pointer rounded-2xl bg-[#14532D] p-4 text-white shadow-[0_12px_28px_-16px_rgba(20,83,45,0.9)]"
+          role="button"
+          tabIndex={0}
+          onClick={() => onOpen(item)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              onOpen(item)
+            }
+          }}
+        >
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold tracking-wide">
             <span className="h-1.5 w-1.5 rounded-full bg-[#4ADE80]" />
             {enCurso ? 'EN CURSO · AHORA' : 'PRÓXIMO'}
@@ -155,7 +166,7 @@ function TimelineItem({ item, destacado, enCurso, onOpen }) {
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => onOpen(item)}
+              onClick={(e) => { e.stopPropagation(); onOpen(item) }}
               className="rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-[#14532D]"
             >
               Ver evento
@@ -170,6 +181,7 @@ function TimelineItem({ item, destacado, enCurso, onOpen }) {
                 })}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
                 className="rounded-md border border-white/30 px-3 py-1.5 text-xs font-semibold text-white"
               >
                 Cómo llegar
