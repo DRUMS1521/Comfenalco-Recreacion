@@ -12,7 +12,7 @@ const McpGuideView = lazy(() => import('../components/McpGuideView'))
 const JefeMercadeoView = lazy(() => import('./JefeMercadeoView'))
 const GestorComercialView = lazy(() => import('./GestorComercialView'))
 const PromotorComercialView = lazy(() => import('./PromotorComercialView'))
-const HomeDashboard = lazy(() => import('../components/HomeDashboard'))
+const InicioHome = lazy(() => import('../components/InicioHome'))
 const SolicitudModal = lazy(() => import('../components/SolicitudModal'))
 const EmpresasView = lazy(() => import('../components/EmpresasView'))
 const AsistenteChat = lazy(() => import('../components/AsistenteChat'))
@@ -64,7 +64,7 @@ export default function ComercialApp() {
         <main className="max-w-none px-0 py-0 pb-24">
           {vistaHome ? (
             <Suspense fallback={<LazyFallback label="Cargando inicio…" />}>
-              <HomeDashboard onNavigate={irDesdeInicio} />
+              <InicioHome onNavigate={irDesdeInicio} />
             </Suspense>
           ) : tab === 'mcp-guia' ? (
             <Suspense fallback={<LazyFallback label="Cargando guía MCP…" />}>

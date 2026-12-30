@@ -143,8 +143,8 @@ def puede_desasignar_recreador(user: Optional[User]) -> bool:
     return bool(user.is_admin or user.is_super_admin)
 
 
-def puede_ver_dashboard_3d(user: Optional[User]) -> bool:
-    """Mundo 3D de Inicio: solo Secretaría (`admin`) y Jefes (`super_admin`)."""
+def puede_ver_mapa_2d(user: Optional[User]) -> bool:
+    """Mapa Operativo 2D de Inicio: solo Secretaría (`admin`) y Jefes (`super_admin`)."""
     if not user:
         return False
     return bool(user.is_admin or user.is_super_admin)
