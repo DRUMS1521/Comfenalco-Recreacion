@@ -85,9 +85,23 @@ const HOME = {
   cumplimiento: { porcentaje: 0, metricas: [] },
 }
 
+function mockViewport(escritorio) {
+  window.matchMedia = vi.fn().mockImplementation((query) => ({
+    matches: query.includes('min-width: 768px') ? escritorio : false,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }))
+}
+
 describe('InicioHome · Mapa 2D', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    mockViewport(true)
     authState.user = { is_admin: true, is_super_admin: true, cargo: 'Jefe de Recreación' }
     apiGet.mockReset()
     apiGet.mockImplementation((url) => {
@@ -97,11 +111,19 @@ describe('InicioHome · Mapa 2D', () => {
     })
   })
 
-  it('muestra el switch Mapa 2D | Vista Clásica para Secretaría y Jefes', async () => {
+  it('en escritorio sin preferencia arranca en Vista Clásica y permite pasar a Mapa 2D', async () => {
+    const user = userEvent.setup()
     render(<InicioHome onNavigate={() => {}} />)
     expect(await screen.findByTestId('inicio-switch-vista')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Mapa 2D' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Vista Clásica' })).toBeInTheDocument()
+    const botones = screen.getByTestId('inicio-switch-vista').querySelectorAll('button')
+    expect(botones[0]).toHaveTextContent('Vista Clásica')
+    expect(botones[1]).toHaveTextContent('Mapa 2D')
+    expect(await screen.findByTestId('home-dashboard')).toBeInTheDocument()
+    expect(screen.queryByTestId('mapa-operativo-2d')).not.toBeInTheDocument()
+    expect(apiGet).toHaveBeenCalledWith('/dashboard/home', expect.anything())
+    expect(apiGet.mock.calls.some(([url]) => url === '/dashboard/mapa-2d')).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: 'Mapa 2D' }))
     expect(await screen.findByTestId('mapa-operativo-2d')).toBeInTheDocument()
     expect(screen.getByText('Mapa Operativo 2D — Comfenalco')).toBeInTheDocument()
     expect(screen.getByTestId('mapa-2d-estacion-grupo-recreadores')).toHaveTextContent('Grupo Recreadores')
@@ -109,9 +131,26 @@ describe('InicioHome · Mapa 2D', () => {
     expect(screen.getByTestId('mapa-2d-estacion-municipios')).toHaveTextContent('Municipios')
     expect(screen.getByTestId('mapa-2d-estacion-turismo')).toHaveTextContent('Destinos Turísticos')
     expect(screen.getByTestId('mapa-2d-estacion-torre')).toHaveTextContent('Torre de Control · Secretaría')
+    expect(window.localStorage.getItem('comfenalco.inicio.vista')).toBe('mapa2d')
+  })
+
+  it('en móvil no muestra el switch y siempre usa Vista Clásica aunque haya mapa2d guardado', async () => {
+    mockViewport(false)
+    window.localStorage.setItem('comfenalco.inicio.vista', 'mapa2d')
+    render(<InicioHome onNavigate={() => {}} />)
+    expect(await screen.findByTestId('home-dashboard')).toBeInTheDocument()
+    expect(screen.queryByTestId('inicio-switch-vista')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('mapa-operativo-2d')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mapa 2D' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Vista Clásica' })).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(apiGet).toHaveBeenCalledWith('/dashboard/home', expect.anything())
+    })
+    expect(apiGet.mock.calls.some(([url]) => url === '/dashboard/mapa-2d')).toBe(false)
   })
 
   it('navega al hacer clic en una estación', async () => {
+    window.localStorage.setItem('comfenalco.inicio.vista', 'mapa2d')
     const onNavigate = vi.fn()
     const user = userEvent.setup()
     render(<InicioHome onNavigate={onNavigate} />)
@@ -127,6 +166,7 @@ describe('InicioHome · Mapa 2D', () => {
   })
 
   it('cambia a Vista Clásica y guarda la preferencia', async () => {
+    window.localStorage.setItem('comfenalco.inicio.vista', 'mapa2d')
     const user = userEvent.setup()
     render(<InicioHome onNavigate={() => {}} />)
     await screen.findByTestId('mapa-operativo-2d')
@@ -136,6 +176,7 @@ describe('InicioHome · Mapa 2D', () => {
   })
 
   it('muestra el ticker de flujos y los pulsos direccionales', async () => {
+    window.localStorage.setItem('comfenalco.inicio.vista', 'mapa2d')
     const user = userEvent.setup()
     render(<InicioHome onNavigate={() => {}} />)
     expect(await screen.findByTestId('mapa-2d-flujos')).toBeInTheDocument()

@@ -6,6 +6,7 @@ import MapaOperativo2D from './MapaOperativo2D'
 import './mapaOperativo2d.css'
 
 const STORAGE_KEY = 'comfenalco.inicio.vista'
+const CONSULTA_ESCRITORIO = '(min-width: 768px)'
 
 function leerPreferencia() {
   try {
@@ -14,21 +15,43 @@ function leerPreferencia() {
   } catch {
     /* ignore */
   }
-  return 'mapa2d'
+  return 'clasica'
+}
+
+function leerEsEscritorio() {
+  if (typeof window === 'undefined' || !window.matchMedia) return true
+  return window.matchMedia(CONSULTA_ESCRITORIO).matches
+}
+
+function useEsEscritorio() {
+  const [esEscritorio, setEsEscritorio] = useState(leerEsEscritorio)
+
+  useEffect(() => {
+    const mq = window.matchMedia?.(CONSULTA_ESCRITORIO)
+    if (!mq) return undefined
+    const sync = () => setEsEscritorio(Boolean(mq.matches))
+    sync()
+    mq.addEventListener?.('change', sync)
+    return () => mq.removeEventListener?.('change', sync)
+  }, [])
+
+  return esEscritorio
 }
 
 export default function InicioHome({ onNavigate }) {
   const { user } = useAuth()
   const puedeMapa = puedeVerMapa2d(user)
-  const [vista, setVista] = useState(() => (puedeMapa ? leerPreferencia() : 'clasica'))
+  const esEscritorio = useEsEscritorio()
+  const puedeUsarMapa = puedeMapa && esEscritorio
+  const [vista, setVista] = useState(() => (puedeUsarMapa ? leerPreferencia() : 'clasica'))
 
   useEffect(() => {
-    if (!puedeMapa) {
+    if (!puedeUsarMapa) {
       setVista('clasica')
       return
     }
     setVista(leerPreferencia())
-  }, [puedeMapa])
+  }, [puedeUsarMapa])
 
   const cambiarVista = (siguiente) => {
     setVista(siguiente)
@@ -39,7 +62,7 @@ export default function InicioHome({ onNavigate }) {
     }
   }
 
-  if (!puedeMapa) {
+  if (!puedeMapa || !esEscritorio) {
     return <HomeDashboard onNavigate={onNavigate} />
   }
 
@@ -47,17 +70,17 @@ export default function InicioHome({ onNavigate }) {
     <div className="mapa2d-seg" data-testid="inicio-switch-vista">
       <button
         type="button"
-        className={vista === 'mapa2d' ? 'on' : ''}
-        onClick={() => cambiarVista('mapa2d')}
-      >
-        Mapa 2D
-      </button>
-      <button
-        type="button"
         className={vista === 'clasica' ? 'on' : ''}
         onClick={() => cambiarVista('clasica')}
       >
         Vista Clásica
+      </button>
+      <button
+        type="button"
+        className={vista === 'mapa2d' ? 'on' : ''}
+        onClick={() => cambiarVista('mapa2d')}
+      >
+        Mapa 2D
       </button>
     </div>
   )
