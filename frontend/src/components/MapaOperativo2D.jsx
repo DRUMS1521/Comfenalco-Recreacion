@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Building2,
   FileText,
@@ -427,6 +427,7 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
   const [verLista, setVerLista] = useState(false)
   const [reducirMovimiento, setReducirMovimiento] = useState(false)
   const [estacionSel, setEstacionSel] = useState(null)
+  const dockRef = useRef(null)
 
   const cargar = useCallback(async (silencioso = false) => {
     if (!silencioso) {
@@ -463,13 +464,29 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
   }, [])
 
   useEffect(() => {
-    if (!estacionSel) return undefined
+    if (!estacionSel && !verLista) return undefined
     const onKey = (e) => {
-      if (e.key === 'Escape') setEstacionSel(null)
+      if (e.key !== 'Escape') return
+      if (verLista) {
+        setVerLista(false)
+        return
+      }
+      setEstacionSel(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [estacionSel])
+  }, [estacionSel, verLista])
+
+  useEffect(() => {
+    if (!verLista) return undefined
+    const onPointerDown = (e) => {
+      if (dockRef.current && !dockRef.current.contains(e.target)) {
+        setVerLista(false)
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [verLista])
 
   const ir = (destino) => onNavigate?.(destino || {})
   const status = data?.status || {}
@@ -834,34 +851,46 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
             </div>
           </Nodo>
 
-          <div className={`mapa2d-dock ${inspectorAbierto ? '' : 'con-margen-tommy'}`} data-testid="mapa-2d-flujos">
-            <div className="mapa2d-dock-left">
-              <i
-                className="mapa2d-dock-dot"
-                style={{ background: TONO_COLOR[flujoActual?.tono] || '#EF4444' }}
-              />
-              <span data-testid="mapa-2d-flujo-activo">{textoFlujo(flujoActual)}</span>
-            </div>
-            <div className="mapa2d-dock-btns">
-              <button
-                type="button"
-                className="mapa2d-dock-btn"
-                data-testid="mapa-2d-ver-flujo"
-                onClick={() => setVerLista((v) => !v)}
-              >
-                {verLista ? 'Ocultar' : 'Ver flujo'}
-              </button>
-              <button
-                type="button"
-                className="mapa2d-dock-btn"
-                data-testid="mapa-2d-pausar-flujo"
-                onClick={() => setPausado((v) => !v)}
-              >
-                {pausado ? 'Reanudar' : 'Pausa'}
-              </button>
+          <div
+            ref={dockRef}
+            className={`mapa2d-dock ${inspectorAbierto ? '' : 'con-margen-tommy'}`}
+            data-testid="mapa-2d-flujos"
+          >
+            <div className="mapa2d-dock-bar">
+              <div className="mapa2d-dock-left">
+                <i
+                  className="mapa2d-dock-dot"
+                  style={{ background: TONO_COLOR[flujoActual?.tono] || '#EF4444' }}
+                />
+                <span data-testid="mapa-2d-flujo-activo">{textoFlujo(flujoActual)}</span>
+              </div>
+              <div className="mapa2d-dock-btns">
+                <button
+                  type="button"
+                  className="mapa2d-dock-btn"
+                  data-testid="mapa-2d-ver-flujo"
+                  aria-expanded={verLista}
+                  aria-controls="mapa-2d-flujos-lista"
+                  onClick={() => setVerLista((abierto) => !abierto)}
+                >
+                  {verLista ? 'Ocultar' : 'Ver flujo'}
+                </button>
+                <button
+                  type="button"
+                  className="mapa2d-dock-btn"
+                  data-testid="mapa-2d-pausar-flujo"
+                  onClick={() => setPausado((v) => !v)}
+                >
+                  {pausado ? 'Reanudar' : 'Pausa'}
+                </button>
+              </div>
             </div>
             {verLista && (
-              <ul className="mapa2d-flujos-lista" data-testid="mapa-2d-flujos-lista">
+              <ul
+                id="mapa-2d-flujos-lista"
+                className="mapa2d-flujos-lista max-h-40 overflow-y-auto"
+                data-testid="mapa-2d-flujos-lista"
+              >
                 {flujos.length === 0 ? (
                   <li>Sin movimientos recientes en esta ventana</li>
                 ) : flujos.map((flujo) => (

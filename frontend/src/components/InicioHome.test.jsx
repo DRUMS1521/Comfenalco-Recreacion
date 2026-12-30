@@ -223,6 +223,29 @@ describe('InicioHome · Mapa 2D', () => {
     expect(window.localStorage.getItem('comfenalco.inicio.vista')).toBe('clasica')
   })
 
+  it('minimiza el dock de flujos con Ocultar y con Escape', async () => {
+    window.localStorage.setItem('comfenalco.inicio.vista', 'mapa2d')
+    const user = userEvent.setup()
+    render(<InicioHome onNavigate={() => {}} />)
+    const boton = await screen.findByTestId('mapa-2d-ver-flujo')
+    expect(boton).toHaveTextContent('Ver flujo')
+    expect(screen.queryByTestId('mapa-2d-flujos-lista')).not.toBeInTheDocument()
+
+    await user.click(boton)
+    expect(screen.getByTestId('mapa-2d-flujos-lista')).toBeInTheDocument()
+    expect(screen.getByTestId('mapa-2d-ver-flujo')).toHaveTextContent('Ocultar')
+
+    await user.click(screen.getByTestId('mapa-2d-ver-flujo'))
+    expect(screen.queryByTestId('mapa-2d-flujos-lista')).not.toBeInTheDocument()
+    expect(screen.getByTestId('mapa-2d-ver-flujo')).toHaveTextContent('Ver flujo')
+
+    await user.click(screen.getByTestId('mapa-2d-ver-flujo'))
+    expect(screen.getByTestId('mapa-2d-flujos-lista')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByTestId('mapa-2d-flujos-lista')).not.toBeInTheDocument()
+    expect(screen.getByTestId('mapa-2d-ver-flujo')).toHaveTextContent('Ver flujo')
+  })
+
   it('muestra el ticker de flujos y los pulsos direccionales', async () => {
     window.localStorage.setItem('comfenalco.inicio.vista', 'mapa2d')
     const user = userEvent.setup()
