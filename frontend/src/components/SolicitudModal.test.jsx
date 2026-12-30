@@ -648,4 +648,40 @@ describe('SolicitudModal — formulario en 3 pasos y autocompletado', () => {
     await user.click(screen.getByTestId('paso-1'))
     expect(screen.getByPlaceholderText(/Buscar empresa/)).toBeInTheDocument()
   })
+
+  it('el Coordinador de Deportes elige modalidad y ve el formulario compacto entre áreas', async () => {
+    const user = userEvent.setup()
+    authState.user = {
+      username: 'deportes1',
+      full_name: 'Laura Deportes',
+      cargo: 'Coordinador de Deportes',
+      is_solicitante_area: true,
+    }
+    renderModal()
+    expect(screen.getByTestId('selector-modalidad-deportes')).toBeInTheDocument()
+    expect(screen.getByTestId('modalidad-deportes-empresa')).toHaveTextContent('Para empresa')
+    expect(screen.getByTestId('modalidad-deportes-entre_areas')).toHaveTextContent('Entre áreas (Comfenalco)')
+    expect(screen.queryByPlaceholderText(/Buscar empresa/)).toBeNull()
+
+    await user.click(screen.getByTestId('modalidad-deportes-entre_areas'))
+    expect(screen.getByTestId('form-entre-areas')).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText(/Buscar empresa/)).toBeNull()
+    expect(screen.queryByText(/NIT/)).toBeNull()
+    expect(screen.getByPlaceholderText('Parque Deportivo, Coliseo, Piscina...')).toBeInTheDocument()
+    expect(screen.getByTestId('tipo-publico-entre-areas')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('Laura Deportes')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Crear solicitud' })).toBeInTheDocument()
+  })
+
+  it('Turismo no ve el selector Para empresa / Entre áreas', () => {
+    authState.user = {
+      username: 'turismo1',
+      full_name: 'Área Turismo',
+      cargo: 'Turismo',
+      is_solicitante_area: true,
+    }
+    renderModal()
+    expect(screen.queryByTestId('selector-modalidad-deportes')).toBeNull()
+    expect(screen.getByTestId('solicitud-evento-interno')).toBeInTheDocument()
+  })
 })

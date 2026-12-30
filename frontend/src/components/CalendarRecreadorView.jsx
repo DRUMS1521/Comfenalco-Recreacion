@@ -4,6 +4,7 @@ import { getMondayOfDate as getMondayOf, horasDelDia, toYMD, LIMITE_HORAS } from
 import { horarioRecreador, horasRecreador } from '../utils/horarioAjustado'
 import { nombreVisibleSolicitud } from '../utils/tipoCliente'
 import TipoClienteBadge from './TipoClienteBadge'
+import DeportesBadges from './DeportesBadges'
 import useSolicitudesRango from '../hooks/useSolicitudesRango'
 import { SkeletonWeekGrid } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
@@ -47,6 +48,7 @@ function EventCard({ sol, today, onClick, onFinalizar }) {
           {apariencia.mostrarPillSinRecreador && <PillSinRecreador />}
         </div>
         <TipoClienteBadge tipo={sol.tipo_cliente} />
+        <DeportesBadges solicitud={sol} />
         <p
           className={`truncate leading-tight text-[11px] ${apariencia.textoClaro ? '' : 'text-ink-500'}`}
           style={apariencia.textoClaro ? { color: TEXTO_SECUNDARIO_CALENDARIO } : undefined}

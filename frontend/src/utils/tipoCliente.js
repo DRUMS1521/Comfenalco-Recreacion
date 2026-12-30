@@ -1,4 +1,5 @@
 import { nombreEmpresaSinNit } from './empresa.js'
+import { esSolicitudEntreAreas, nombreVisibleEntreAreas } from './entreAreas.js'
 
 export const CARGO_SECRETARIA = 'Secretaria de Recreación'
 export const CARGO_SECRETARIO = 'Secretario de Recreación'
@@ -32,6 +33,9 @@ export function etiquetaTipoCliente(tipo) {
 }
 
 export function nombreVisibleSolicitud(sol) {
+  if (esSolicitudEntreAreas(sol)) {
+    return nombreVisibleEntreAreas(sol)
+  }
   if (esSolicitantePersona(sol)) {
     return String(sol?.nombre_cliente || sol?.empresa || '').trim()
   }

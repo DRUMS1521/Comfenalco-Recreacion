@@ -24,6 +24,7 @@ import {
   togglePanelFiltros,
 } from './solicitudesFiltros'
 import TipoClienteBadge from './TipoClienteBadge'
+import DeportesBadges from './DeportesBadges'
 import EnlaceExternoBadge from './EnlaceExternoBadge'
 import EnlacesTemporalesPanel from './EnlacesTemporalesPanel'
 import { nombreVisibleSolicitud } from '../utils/tipoCliente'
@@ -200,6 +201,7 @@ function EmpresaServicio({ sol, user }) {
         <div className="flex items-center gap-1.5 min-w-0">
           <p className="font-semibold text-sm text-[#111827] truncate">{nombre}</p>
           <TipoClienteBadge tipo={sol.tipo_cliente} />
+          <DeportesBadges solicitud={sol} />
           <EnlaceExternoBadge solicitud={sol} />
           <BadgeSinRecreadorUrgente sol={sol} user={user} />
           <BadgeFaltanRecreadores sol={sol} />

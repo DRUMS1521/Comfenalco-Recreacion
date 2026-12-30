@@ -101,6 +101,11 @@ class Solicitud(Base):
     alerta_sin_recreador = Column(Boolean, nullable=False, default=False, server_default=false())
     alerta_sin_recreador_motivo = Column(Text, nullable=True)
     alerta_sin_recreador_en = Column(DateTime(timezone=True), nullable=True)
+    # Modalidad interna entre áreas de Comfenalco. Nullable / default False
+    # para no romper solicitudes históricas ni el resto de flujos.
+    es_entre_areas = Column(Boolean, nullable=False, default=False, server_default=false())
+    area_solicitante = Column(String, nullable=True, index=True)
+    asistentes_aprox = Column(Integer, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relación many-to-many con todos los recreadores asignados

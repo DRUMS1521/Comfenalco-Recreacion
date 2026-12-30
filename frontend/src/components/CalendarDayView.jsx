@@ -2,6 +2,7 @@ import { formatHora } from '../utils/timeFormat'
 import { horarioRecreador, textoJornadaOperativa } from '../utils/horarioAjustado'
 import { nombreVisibleSolicitud } from '../utils/tipoCliente'
 import TipoClienteBadge from './TipoClienteBadge'
+import DeportesBadges from './DeportesBadges'
 import {
   DIAS_CORTOS,
   addDays,
@@ -171,6 +172,7 @@ function TarjetaTimeline({
                   {nombreVisibleSolicitud(evento)}
                 </h4>
                 <TipoClienteBadge tipo={evento.tipo_cliente} />
+                <DeportesBadges solicitud={evento} />
                 {origen && ETIQUETA_CALENDARIO[origen] && (
                   <span className="cal-badge-origen rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide">
                     {ETIQUETA_CALENDARIO[origen]}

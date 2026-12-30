@@ -330,4 +330,34 @@ describe('SolicitudesAdminView', () => {
     expect(screen.getByRole('option', { name: 'Cancelada' })).toBeTruthy()
     expect(screen.queryByRole('tab', { name: /Por programar/ })).toBeNull()
   })
+
+  it('Secretaría ve las etiquetas Deportes y Entre áreas en la solicitud', async () => {
+    renderSolicitudes({
+      pagina: {
+        items: [{
+          id: 88,
+          empresa: 'Comfenalco · Entre áreas (Deportes) · Parque Deportivo',
+          tipo_servicio: 'Rumba Kids',
+          fecha_evento: '2026-12-22',
+          hora_inicio: '08:00',
+          hora_fin: '10:00',
+          ciudad: 'Ibagué',
+          direccion: 'Parque Deportivo',
+          estado: 'pendiente',
+          cantidad_recreadores: 2,
+          area_solicitante: 'Deportes',
+          es_entre_areas: true,
+          recreadores: [],
+        }],
+        total: 1,
+        page: 1,
+        page_size: 20,
+        total_pages: 1,
+      },
+    })
+    expect(await screen.findByTestId('solicitud-fila-88')).toHaveTextContent('Deportes')
+    expect(screen.getByTestId('solicitud-fila-88')).toHaveTextContent('Entre áreas')
+    expect(screen.getAllByTestId('badge-deportes').length).toBeGreaterThan(0)
+    expect(screen.getAllByTestId('badge-entre-areas').length).toBeGreaterThan(0)
+  })
 })

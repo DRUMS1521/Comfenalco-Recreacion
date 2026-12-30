@@ -11,10 +11,12 @@ import ComfenalcoLoader from './ui/ComfenalcoLoader'
 import useAuth from '../hooks/useAuth'
 import { puedeVerDetalleEmpresas } from '../utils/empresa'
 import { puedeElegirTipoCliente as usuarioPuedeElegirTipoCliente } from '../utils/tipoCliente'
-import { esSolicitanteArea } from '../utils/roles'
+import { esCoordinadorDeportes, esSolicitanteArea } from '../utils/roles'
 import { opcionesTipoServicio } from '../comercial/constants'
 import SolicitudMasivaPanel from './SolicitudMasivaPanel'
+import SolicitudEntreAreasForm from './SolicitudEntreAreasForm'
 import { MIN_FECHAS_LOTE } from '../utils/recurrenciaMasiva'
+import { NOMBRE_ENTRE_AREAS_DEPORTES } from '../utils/entreAreas'
 
 const TIPOS_PUBLICO = ['Infantil', 'Adultos', 'Adulto Mayor', 'Mixto', 'Juvenil', 'Empresarial']
 const TIPOS_CLIENTE = [
@@ -58,6 +60,7 @@ const initialForm = {
   observaciones: '',
   latitud: null,
   longitud: null,
+  asistentes_aprox: '',
 }
 
 function Field({ label, required, error, children }) {
@@ -260,10 +263,15 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
   const detalleEmpresas = puedeVerDetalleEmpresas(user)
   const puedeElegirTipoCliente = modo === 'crear' && usuarioPuedeElegirTipoCliente(user)
   const solicitanteArea = esSolicitanteArea(user)
+  const coordinadorDeportes = esCoordinadorDeportes(user)
   const esEdicion = modo !== 'crear'
   const [paso, setPaso] = useState(1)
   const [pasoMax, setPasoMax] = useState(esEdicion ? 3 : 1)
   const [eventoInterno, setEventoInterno] = useState(false)
+  const [modalidadDeportes, setModalidadDeportes] = useState(null)
+  const eligeModalidadDeportes = coordinadorDeportes && modo === 'crear'
+  const entreAreas = eligeModalidadDeportes && modalidadDeportes === 'entre_areas'
+  const selectorDeportesPendiente = eligeModalidadDeportes && !modalidadDeportes
   const [form, setForm] = useState(() => solicitud ? {
     tipo_cliente: solicitud.tipo_cliente || 'empresarial',
     cedula_cliente: solicitud.cedula_cliente || '',
@@ -286,6 +294,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     observaciones: solicitud.observaciones || '',
     latitud: solicitud.latitud ?? null,
     longitud: solicitud.longitud ?? null,
+    asistentes_aprox: solicitud.asistentes_aprox || '',
   } : initialForm)
   const [empresaSel, setEmpresaSel] = useState(null)
   const [errors, setErrors] = useState({})
@@ -320,11 +329,12 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     observaciones: solicitud.observaciones || '',
     latitud: solicitud.latitud ?? null,
     longitud: solicitud.longitud ?? null,
+    asistentes_aprox: solicitud.asistentes_aprox || '',
   } : initialForm))
   const idempotencyKey = useState(() => (
     globalThis.crypto?.randomUUID?.() || `sol-${Date.now()}-${Math.random().toString(16).slice(2)}`
   ))[0]
-  const isDirty = isFormDirty(form, baseline) || Boolean(nota.trim()) || modoFechas === 'varias' || fechasMasivas.length > 0
+  const isDirty = isFormDirty(form, baseline) || Boolean(nota.trim()) || modoFechas === 'varias' || fechasMasivas.length > 0 || Boolean(modalidadDeportes)
 
   useEffect(() => {
     if (solicitud?.tipo_cliente === 'afiliado' || solicitud?.tipo_cliente === 'particular') return
@@ -521,7 +531,32 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     setErrors((prev) => ({ ...prev, empresa: undefined, cedula_cliente: undefined, nombre_cliente: undefined, fechas: undefined }))
   }
 
+  const validateEntreAreas = () => {
+    const e = {}
+    if (!form.fecha_evento) e.fecha_evento = 'Indica la fecha del evento'
+    else {
+      const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+      if (form.fecha_evento < hoy) e.fecha_evento = 'La fecha del evento no puede ser anterior a hoy'
+    }
+    if (!form.hora_inicio) e.hora_inicio = 'Indica la hora de inicio'
+    if (!form.hora_fin) e.hora_fin = 'Indica la hora de finalización'
+    if (form.hora_inicio && form.hora_fin && form.hora_fin <= form.hora_inicio)
+      e.hora_fin = 'La hora de fin debe ser mayor a la de inicio'
+    if (!form.ciudad.trim()) e.ciudad = 'Indica la ciudad'
+    if (!form.direccion.trim()) e.direccion = 'Indica el lugar o escenario'
+    if (!form.cantidad_recreadores || Number(form.cantidad_recreadores) <= 0)
+      e.cantidad_recreadores = 'La cantidad de recreadores debe ser mayor a 0'
+    if (form.asistentes_aprox !== '' && Number(form.asistentes_aprox) < 0)
+      e.asistentes_aprox = 'Los asistentes no pueden ser negativos'
+    if (!form.tipo_publico) e.tipo_publico = 'Selecciona el tipo de público'
+    if (!form.tipo_servicio) e.tipo_servicio = 'Selecciona el tipo de actividad'
+    if (!form.contacto.trim()) e.contacto = 'Indica el contacto en sitio'
+    if (!form.telefono_email.trim()) e.telefono_email = 'Indica un teléfono de contacto'
+    return e
+  }
+
   const validate = () => {
+    if (entreAreas) return validateEntreAreas()
     const e = {}
     if (esPersona) {
       if (!form.cedula_cliente.trim()) e.cedula_cliente = 'Indica la cédula'
@@ -563,6 +598,27 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
     return Object.fromEntries(Object.entries(todos).filter(([campo]) => campos.includes(campo)))
   }
 
+  const elegirModalidadDeportes = (modalidad) => {
+    setModalidadDeportes(modalidad)
+    setErrors({})
+    setEmpresaSel(null)
+    setEventoInterno(false)
+    setPaso(1)
+    setPasoMax(1)
+    if (modalidad === 'entre_areas') {
+      const inicial = {
+        ...initialForm,
+        ciudad: 'Ibagué',
+        contacto: user?.full_name || '',
+      }
+      setForm(inicial)
+      setBaseline(inicial)
+    } else {
+      setForm(initialForm)
+      setBaseline(initialForm)
+    }
+  }
+
   const handleChange = (e) => {
     const { name, value } = e.target
     setForm((prev) => ({ ...prev, [name]: value }))
@@ -597,14 +653,14 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
 
   const handleSubmit = async (e) => {
     e?.preventDefault?.()
-    if (paso < 3) {
+    if (!entreAreas && paso < 3) {
       avanzar()
       return
     }
     const errs = validate()
     if (Object.keys(errs).length > 0) {
       setErrors(errs)
-      setPaso(primerPasoConError(errs))
+      if (!entreAreas) setPaso(primerPasoConError(errs))
       notify.error('Revisa los campos marcados antes de enviar')
       return
     }
@@ -614,14 +670,22 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
         ...form,
         tipo_cliente: tipoCliente,
         cantidad_recreadores: Number(form.cantidad_recreadores),
-        cantidad_personas: Number(form.cantidad_personas),
-        empresa: esPersona ? form.nombre_cliente.trim() : form.empresa,
-        empresa_id: esPersona ? null : (form.empresa_id || null),
-        sucursal_id: esPersona ? null : (form.sucursal_id || null),
+        cantidad_personas: entreAreas
+          ? (form.asistentes_aprox === '' ? 0 : Number(form.asistentes_aprox))
+          : Number(form.cantidad_personas),
+        empresa: entreAreas
+          ? `${NOMBRE_ENTRE_AREAS_DEPORTES}${form.direccion.trim() ? ` · ${form.direccion.trim()}` : ''}`
+          : (esPersona ? form.nombre_cliente.trim() : form.empresa),
+        empresa_id: entreAreas || esPersona ? null : (form.empresa_id || null),
+        sucursal_id: entreAreas || esPersona ? null : (form.sucursal_id || null),
         cedula_cliente: esPersona ? form.cedula_cliente.trim() : null,
         nombre_cliente: esPersona ? form.nombre_cliente.trim() : null,
         latitud: form.latitud,
         longitud: form.longitud,
+        es_entre_areas: Boolean(entreAreas),
+        asistentes_aprox: entreAreas && form.asistentes_aprox !== ''
+          ? Number(form.asistentes_aprox)
+          : null,
         actualizar_datos_empresa: Boolean(
           modo === 'crear'
           && !esPersona
@@ -704,7 +768,11 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                   ? `Motivo: ${solicitud?.motivo_devolucion || solicitud?.motivo_congelacion || 'Ajusta los datos y reenvía'}`
                   : modo === 'solucionar'
                     ? `Motivo de Recreación: ${solicitud?.motivo_devolucion || 'Ajusta y reenvía a Recreación'}`
-                    : `Paso ${paso} de 3 · ${PASOS[paso - 1].label}`}
+                    : selectorDeportesPendiente
+                      ? 'Elige si la solicitud es para una empresa o entre áreas de Comfenalco'
+                      : entreAreas
+                        ? 'Solicitud interna · Entre áreas (Comfenalco)'
+                        : `Paso ${paso} de 3 · ${PASOS[paso - 1].label}`}
               </p>
             </div>
             <button onClick={requestClose} className="text-ink-300 hover:text-white p-2 sm:p-1 -m-1 rounded-md hover:bg-white/10 transition-colors shrink-0">
@@ -713,11 +781,60 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               </svg>
             </button>
           </div>
-          <StepperSolicitud paso={paso} pasoMax={pasoMax} esEdicion={esEdicion} onIr={irAPaso} />
+          {!selectorDeportesPendiente && !entreAreas && (
+            <StepperSolicitud paso={paso} pasoMax={pasoMax} esEdicion={esEdicion} onIr={irAPaso} />
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 min-w-0 max-w-full flex-1 flex-col overflow-hidden" noValidate>
           <div className="modal-panel-body overflow-y-auto overflow-x-hidden overscroll-contain flex-1 min-h-0 min-w-0 max-w-full p-4 sm:p-5">
+          {selectorDeportesPendiente ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="selector-modalidad-deportes">
+              {[
+                {
+                  id: 'empresa',
+                  titulo: 'Para empresa',
+                  texto: 'Busca la empresa o sucursal, dirección y contacto del evento empresarial.',
+                },
+                {
+                  id: 'entre_areas',
+                  titulo: 'Entre áreas (Comfenalco)',
+                  texto: 'Solicitud interna de Deportes, sin NIT ni búsqueda comercial.',
+                },
+              ].map((opcion) => (
+                <button
+                  key={opcion.id}
+                  type="button"
+                  data-testid={`modalidad-deportes-${opcion.id}`}
+                  onClick={() => elegirModalidadDeportes(opcion.id)}
+                  className="rounded-xl border border-[#E5E7EB] bg-white p-4 text-left shadow-sm transition-colors hover:border-[#1A6B3A] hover:bg-[#F8FAFC] dark:border-slate-600 dark:bg-slate-900 dark:hover:border-emerald-400"
+                >
+                  <p className="text-sm font-bold text-[#0F172A] dark:text-slate-50">{opcion.titulo}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#64748B] dark:text-slate-300">{opcion.texto}</p>
+                </button>
+              ))}
+            </div>
+          ) : entreAreas ? (
+            <SolicitudEntreAreasForm
+              form={form}
+              errors={errors}
+              today={today}
+              inputCls={inputCls}
+              onChange={handleChange}
+              onCiudad={(ciudad) => {
+                setForm((prev) => ({ ...prev, ciudad }))
+                if (errors.ciudad) setErrors((prev) => ({ ...prev, ciudad: undefined }))
+              }}
+              onHoraInicio={(v) => {
+                setForm((prev) => ({ ...prev, hora_inicio: v }))
+                if (errors.hora_inicio) setErrors((prev) => ({ ...prev, hora_inicio: undefined }))
+              }}
+              onHoraFin={(v) => {
+                setForm((prev) => ({ ...prev, hora_fin: v }))
+                if (errors.hora_fin) setErrors((prev) => ({ ...prev, hora_fin: undefined }))
+              }}
+            />
+          ) : (
           <div className="grid min-w-0 max-w-full grid-cols-1 sm:grid-cols-2 gap-4">
 
             {paso === 1 && (
@@ -781,7 +898,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               </>
             ) : (
             <div className="sm:col-span-2">
-              {solicitanteArea && modo === 'crear' && (
+              {solicitanteArea && !coordinadorDeportes && modo === 'crear' && (
                 <label className="mb-3 flex items-start gap-2 text-sm text-ink-700">
                   <input
                     type="checkbox"
@@ -1201,9 +1318,10 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               </>
             )}
           </div>
+          )}
           </div>
 
-          {paso === 3 && (
+          {paso === 3 && !entreAreas && !selectorDeportesPendiente && (
             <div
               className="mx-4 mb-0 mt-0 shrink-0 rounded-md border border-[#D1D5DB] border-l-4 border-l-[#16A34A] bg-[#F8FAFC] px-3 py-2 text-xs sm:mx-5 sm:text-sm dark:border-slate-500 dark:border-l-[#22C55E] dark:bg-slate-800"
               data-testid="resumen-solicitud"
@@ -1229,7 +1347,23 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
               Cancelar
             </button>
             <div className="flex items-center gap-2">
-              {paso > 1 && (
+              {eligeModalidadDeportes && modalidadDeportes && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalidadDeportes(null)
+                    setForm(initialForm)
+                    setBaseline(initialForm)
+                    setErrors({})
+                    setPaso(1)
+                  }}
+                  disabled={loading}
+                  className="btn-secondary"
+                >
+                  Cambiar modalidad
+                </button>
+              )}
+              {!selectorDeportesPendiente && !entreAreas && paso > 1 && (
                 <button
                   type="button"
                   onClick={() => setPaso((actual) => Math.max(1, actual - 1))}
@@ -1239,11 +1373,7 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                   ← Atrás
                 </button>
               )}
-              {paso < 3 ? (
-                <button type="button" onClick={avanzar} disabled={loading} className="btn-primary">
-                  Siguiente →
-                </button>
-              ) : (
+              {selectorDeportesPendiente ? null : entreAreas || paso >= 3 ? (
                 <button
                   type="button"
                   disabled={loading}
@@ -1252,7 +1382,11 @@ export default function SolicitudModal({ onClose, onSuccess, solicitud = null, m
                 >
                   {loading ? (
                     <><ComfenalcoLoader size="sm" tone="onPrimary" />Enviando...</>
-                  ) : etiquetaEnvio}
+                  ) : (entreAreas ? 'Crear solicitud' : etiquetaEnvio)}
+                </button>
+              ) : (
+                <button type="button" onClick={avanzar} disabled={loading} className="btn-primary">
+                  Siguiente →
                 </button>
               )}
             </div>
