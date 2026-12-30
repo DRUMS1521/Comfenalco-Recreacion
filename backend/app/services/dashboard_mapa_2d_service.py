@@ -43,6 +43,7 @@ LIMITE_SEDES = 4
 LIMITE_MUNICIPIOS = 8
 LIMITE_DESTINOS = 8
 LIMITE_FLUJOS = 8
+LIMITE_INSPECTOR = 16
 # Parques, balnearios y destinos del catálogo de Turismo. Prado entra aquí
 # aunque la solicitud no traiga la palabra Turismo.
 TOKENS_DESTINO_TURISTICO = (
@@ -331,6 +332,43 @@ def _flujo(
         "detalle": detalle,
         "tono": tono,
         "timestamp": timestamp,
+    }
+
+
+def _serial_actividad(
+    sol: Solicitud,
+    recreadores_map: Dict[int, List[int]],
+    hoy_s: str,
+    ahora_min: int,
+) -> Dict[str, Any]:
+    asignados = recreadores_map.get(sol.id, [])
+    return {
+        "solicitud_id": sol.id,
+        "empresa": sol.empresa,
+        "ciudad": sol.ciudad,
+        "hora_inicio": sol.hora_inicio,
+        "hora_fin": sol.hora_fin,
+        "fecha": sol.fecha_evento,
+        "estado": sol.estado,
+        "badge": _badge_sede(sol, hoy_s, ahora_min),
+        "en_curso": _en_curso(sol, hoy_s, ahora_min),
+        "alerta_sin_recreador": _alerta_urgente(sol, hoy_s),
+        "recreadores": len(asignados),
+        "cantidad_recreadores": sol.cantidad_recreadores or 0,
+        "tipo_servicio": sol.tipo_servicio,
+        "area_solicitante": sol.area_solicitante,
+        "motivo_alerta": sol.alerta_sin_recreador_motivo,
+    }
+
+
+def _cable(volumen: int, etiqueta: str, sin_recreador: int = 0) -> Dict[str, Any]:
+    alerta = sin_recreador > 0
+    return {
+        "volumen": volumen,
+        "etiqueta": f"! {sin_recreador} sin recreador" if alerta else etiqueta,
+        "etiqueta_volumen": etiqueta,
+        "sin_recreador": sin_recreador,
+        "alerta": alerta,
     }
 
 
@@ -803,12 +841,18 @@ def get_dashboard_mapa_2d(
             "badge": _badge_sede(sol, hoy_s, ahora_min),
             "en_curso": _en_curso(sol, hoy_s, ahora_min),
             "alerta_sin_recreador": _alerta_urgente(sol, hoy_s),
+            "recreadores": len(recreadores_map.get(sol.id, [])),
+            "cantidad_recreadores": sol.cantidad_recreadores or 0,
         })
     serial_sedes.sort(key=_prioridad_sede)
     sedes = serial_sedes[:LIMITE_SEDES]
+    empresas_sin_recreador = sum(1 for item in serial_sedes if item.get("alerta_sin_recreador"))
+    empresas_total = len(serial_sedes)
 
     municipios_map: Dict[str, Dict[str, Any]] = {}
     destinos_map: Dict[str, Dict[str, Any]] = {}
+    sols_municipios: List[Solicitud] = []
+    sols_turismo: List[Solicitud] = []
     fuente_muni = en_ventana if ventana == "ahora" else en_cola
     for sol in fuente_muni:
         creador = creadores.get(sol.user_id)
@@ -818,6 +862,11 @@ def get_dashboard_mapa_2d(
         ciudad = (sol.ciudad or sol.empresa or ("Destino" if campo == "turismo" else "Municipio")).strip()
         ciudad = ciudad or ("Destino" if campo == "turismo" else "Municipio")
         destino_map = destinos_map if campo == "turismo" else municipios_map
+        if campo == "turismo":
+            sols_turismo.append(sol)
+        else:
+            sols_municipios.append(sol)
+        alerta = _alerta_urgente(sol, hoy_s)
         item = destino_map.get(ciudad)
         if not item:
             destino_map[ciudad] = {
@@ -826,11 +875,24 @@ def get_dashboard_mapa_2d(
                 "count": 1,
                 "solicitud_id": sol.id,
                 "fecha": sol.fecha_evento,
+                "sin_recreador": 1 if alerta else 0,
             }
         else:
             item["count"] += 1
+            if alerta:
+                item["sin_recreador"] = int(item.get("sin_recreador") or 0) + 1
     municipios = sorted(municipios_map.values(), key=lambda m: m["ciudad"])[:LIMITE_MUNICIPIOS]
     destinos_turisticos = sorted(destinos_map.values(), key=lambda m: m["ciudad"])[:LIMITE_DESTINOS]
+    municipios_sin_recreador = sum(1 for s in sols_municipios if _alerta_urgente(s, hoy_s))
+    turismo_sin_recreador = sum(1 for s in sols_turismo if _alerta_urgente(s, hoy_s))
+    municipios_total = sum(int(m.get("count") or 0) for m in municipios_map.values())
+    turismo_total = sum(int(m.get("count") or 0) for m in destinos_map.values())
+    despachados = sum(
+        1 for s in (en_ventana if ventana == "ahora" else en_cola)
+        if s.estado == ESTADO_PROGRAMADO and (
+            recreadores_map.get(s.id) or _estacion_campo(s, creadores.get(s.user_id)) in ("municipios", "turismo")
+        )
+    )
 
     cotizaciones = db.query(CotizacionEvento).all()
     pendientes_cot = sum(1 for c in cotizaciones if c.estado in ESTADOS_COTIZACION_ABIERTA)
@@ -854,7 +916,147 @@ def get_dashboard_mapa_2d(
         "hoy": "actividades hoy",
         "7dias": "actividades en 7 días",
     }[ventana]
+    sufijo_ventana = {"ahora": "ahora", "hoy": "hoy", "7dias": "7 días"}[ventana]
 
+    inspector_mercadeo = [
+        _serial_actividad(s, recreadores_map, hoy_s, ahora_min)
+        for s in radicadas[:LIMITE_INSPECTOR]
+    ]
+    inspector_torre_alertas = [
+        _serial_actividad(s, recreadores_map, hoy_s, ahora_min)
+        for s in en_cola if _alerta_urgente(s, hoy_s)
+    ][:LIMITE_INSPECTOR]
+    inspector_torre = [
+        _serial_actividad(s, recreadores_map, hoy_s, ahora_min)
+        for s in sorted(
+            [s for s in en_cola if s.estado == ESTADO_PENDIENTE or _alerta_urgente(s, hoy_s)],
+            key=lambda s: (0 if _alerta_urgente(s, hoy_s) else 1, s.hora_inicio or "", s.id),
+        )
+    ][:LIMITE_INSPECTOR]
+    inspector_empresas = [
+        _serial_actividad(s, recreadores_map, hoy_s, ahora_min)
+        for s in sorted(
+            sedes_candidatas,
+            key=lambda s: _prioridad_sede({
+                "badge": _badge_sede(s, hoy_s, ahora_min),
+                "fecha": s.fecha_evento,
+                "hora_inicio": s.hora_inicio,
+                "solicitud_id": s.id,
+            }),
+        )
+    ][:LIMITE_INSPECTOR]
+    inspector_municipios = [
+        _serial_actividad(s, recreadores_map, hoy_s, ahora_min)
+        for s in sorted(sols_municipios, key=lambda s: (s.ciudad or "", s.hora_inicio or "", s.id))
+    ][:LIMITE_INSPECTOR]
+    inspector_turismo = [
+        _serial_actividad(s, recreadores_map, hoy_s, ahora_min)
+        for s in sorted(sols_turismo, key=lambda s: (s.ciudad or "", s.hora_inicio or "", s.id))
+    ][:LIMITE_INSPECTOR]
+
+    inspector_cotizaciones = []
+    for cot in sorted(
+        cotizaciones,
+        key=lambda c: (0 if c.estado in ESTADOS_COTIZACION_ABIERTA else 1, c.empresa or ""),
+    ):
+        if cot.estado not in ESTADOS_COTIZACION_ABIERTA and cot.estado != "aprobada":
+            continue
+        inspector_cotizaciones.append({
+            "cotizacion_id": cot.id,
+            "empresa": cot.empresa,
+            "radicado": cot.radicado,
+            "estado": cot.estado,
+            "linea": cot.linea,
+            "fecha": cot.fecha_tentativa,
+            "pax": cot.pax,
+        })
+        if len(inspector_cotizaciones) >= LIMITE_INSPECTOR:
+            break
+
+    inspector_grupo = []
+    for rec in sorted(recreadores_activos, key=lambda u: (u.full_name or u.username or "")):
+        if rec.id in ids_en_servicio:
+            estado_rec = "en_servicio"
+        elif rec.id in ids_con_permiso:
+            estado_rec = "permiso"
+        else:
+            estado_rec = "disponible"
+        inspector_grupo.append({
+            "id": rec.id,
+            "nombre": rec.full_name or rec.username,
+            "estado": estado_rec,
+        })
+
+    cables = {
+        "mercadeo": _cable(len(radicadas), f"{len(radicadas)} →"),
+        "cotizaciones": _cable(
+            pendientes_cot or aprobadas_recientes,
+            f"{pendientes_cot or aprobadas_recientes} ↔",
+        ),
+        "grupo": _cable(despachados, f"{despachados} despachados ↓"),
+        "empresas": _cable(empresas_total, f"{empresas_total} {sufijo_ventana} ↓", empresas_sin_recreador),
+        "municipios": _cable(municipios_total, f"{municipios_total} viajes ↓", municipios_sin_recreador),
+        "turismo": _cable(turismo_total, f"{turismo_total} turismo ↓", turismo_sin_recreador),
+    }
+
+    inspector = {
+        "mercadeo": {
+            "titulo": "Mercadeo",
+            "subtitulo": f"{len(radicadas)} radicadas",
+            "alertas": [],
+            "items": inspector_mercadeo,
+            "abrir": {"tab": "lista"},
+            "abrir_label": "Abrir en Solicitudes →",
+        },
+        "torre": {
+            "titulo": "Torre de Control · Secretaría",
+            "subtitulo": f"{por_programar} por programar · {sin_recreador} sin recreador",
+            "alertas": inspector_torre_alertas,
+            "items": inspector_torre,
+            "abrir": {"tab": "lista", "estado": ESTADO_PENDIENTE},
+            "abrir_label": "Abrir en Solicitudes →",
+        },
+        "cotizaciones": {
+            "titulo": "Cotizaciones",
+            "subtitulo": f"{pendientes_cot} pendientes",
+            "alertas": [],
+            "items": inspector_cotizaciones,
+            "abrir": {"tab": "cotizaciones"},
+            "abrir_label": "Abrir en Cotizaciones →",
+        },
+        "grupo_recreadores": {
+            "titulo": "Grupo Recreadores",
+            "subtitulo": f"{len(ids_en_servicio)} en servicio · {disponibles} disponibles",
+            "alertas": inspector_torre_alertas,
+            "items": inspector_grupo,
+            "abrir": {"tab": "calendario"},
+            "abrir_label": "Abrir en Calendario →",
+        },
+        "empresas": {
+            "titulo": "Empresas · Ibagué",
+            "subtitulo": f"{empresas_total} {sufijo_ventana}",
+            "alertas": [i for i in inspector_empresas if i.get("alerta_sin_recreador")],
+            "items": inspector_empresas,
+            "abrir": {"tab": "lista"},
+            "abrir_label": "Abrir en Solicitudes →",
+        },
+        "municipios": {
+            "titulo": "Municipios",
+            "subtitulo": f"{municipios_total} viajes",
+            "alertas": [i for i in inspector_municipios if i.get("alerta_sin_recreador")],
+            "items": inspector_municipios,
+            "abrir": {"tab": "calendario"},
+            "abrir_label": "Abrir en Calendario →",
+        },
+        "destinos_turisticos": {
+            "titulo": "Destinos Turísticos",
+            "subtitulo": f"{turismo_total} {sufijo_ventana}",
+            "alertas": [i for i in inspector_turismo if i.get("alerta_sin_recreador")],
+            "items": inspector_turismo,
+            "abrir": {"tab": "calendario"},
+            "abrir_label": "Abrir en Calendario →",
+        },
+    }
     return {
         "updated_at": ahora_local.isoformat(),
         "hora_local": _hora_local_etiqueta(ahora_local),
@@ -901,21 +1103,29 @@ def get_dashboard_mapa_2d(
             "sedes": {
                 "items": sedes,
                 "vacio": len(sedes) == 0,
+                "total": empresas_total,
+                "sin_recreador": empresas_sin_recreador,
                 "destino": {"tab": "calendario"},
             },
             "empresas": {
                 "items": sedes,
                 "vacio": len(sedes) == 0,
+                "total": empresas_total,
+                "sin_recreador": empresas_sin_recreador,
                 "destino": {"tab": "calendario"},
             },
             "municipios": {
                 "items": municipios,
                 "vacio": len(municipios) == 0,
+                "total": municipios_total,
+                "sin_recreador": municipios_sin_recreador,
                 "destino": {"tab": "calendario"},
             },
             "destinos_turisticos": {
                 "items": destinos_turisticos,
                 "vacio": len(destinos_turisticos) == 0,
+                "total": turismo_total,
+                "sin_recreador": turismo_sin_recreador,
                 "destino": {"tab": "calendario"},
             },
             "cotizaciones": {
@@ -924,6 +1134,8 @@ def get_dashboard_mapa_2d(
                 "destino": {"tab": "cotizaciones"},
             },
         },
+        "cables": cables,
+        "inspector": inspector,
         "flujos_recientes": _armar_flujos_recientes(
             db,
             todas=todas,

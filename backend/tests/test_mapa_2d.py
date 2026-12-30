@@ -477,3 +477,40 @@ def test_separa_municipios_y_destinos_turisticos(client, db, mundo):
     assert "Prado" in ciudades_tur
     assert "Ibagué" in ciudades_tur
     assert "Pasadía Parque Caiké" not in empresas
+
+
+def test_cables_volumen_alertas_e_inspector(client, db, mundo):
+    _sembrar(db, mundo)
+    data = _get(client, "admin", "hoy").json()
+    cables = data["cables"]
+    inspector = data["inspector"]
+    est = data["estaciones"]
+
+    assert set(cables) >= {"mercadeo", "cotizaciones", "grupo", "empresas", "municipios", "turismo"}
+    assert cables["mercadeo"]["volumen"] == est["mercadeo"]["radicadas"]
+    assert cables["mercadeo"]["etiqueta"].endswith("→")
+    assert "↔" in cables["cotizaciones"]["etiqueta"]
+    assert "despachados" in cables["grupo"]["etiqueta"]
+    assert cables["empresas"]["sin_recreador"] >= 1
+    assert cables["empresas"]["alerta"] is True
+    assert cables["empresas"]["etiqueta"].startswith("!")
+    assert "sin recreador" in cables["empresas"]["etiqueta"]
+    assert est["empresas"]["sin_recreador"] == cables["empresas"]["sin_recreador"]
+    assert est["empresas"]["total"] >= 1
+    assert "sin_recreador" in est["municipios"]
+    assert "sin_recreador" in est["destinos_turisticos"]
+
+    assert inspector["empresas"]["alertas"]
+    assert any(item["empresa"] == "Hotel Estelar Altamira" for item in inspector["empresas"]["alertas"])
+    assert inspector["empresas"]["abrir_label"] == "Abrir en Solicitudes →"
+    assert inspector["cotizaciones"]["abrir_label"] == "Abrir en Cotizaciones →"
+    assert inspector["grupo_recreadores"]["abrir_label"] == "Abrir en Calendario →"
+    assert inspector["municipios"]["items"]
+    assert inspector["destinos_turisticos"]["items"]
+    assert inspector["grupo_recreadores"]["items"]
+    assert {item["estado"] for item in inspector["grupo_recreadores"]["items"]} <= {
+        "en_servicio", "disponible", "permiso",
+    }
+    # Compatibilidad: las claves históricas siguen presentes.
+    assert "flujos_recientes" in data
+    assert est["sedes"]["items"] == est["empresas"]["items"]
