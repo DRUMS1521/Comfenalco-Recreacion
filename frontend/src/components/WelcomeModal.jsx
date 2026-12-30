@@ -7,6 +7,17 @@ const MESES = [
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
 ]
 
+const PANEL_OSCURO = {
+  backgroundColor: '#0B1526',
+  backgroundImage: `
+    radial-gradient(ellipse 90% 70% at 12% 8%, rgba(22,163,74,0.28), transparent 58%),
+    radial-gradient(ellipse 80% 60% at 90% 100%, rgba(15,58,38,0.85), transparent 55%),
+    linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)
+  `,
+  backgroundSize: 'auto, auto, 28px 28px, 28px 28px',
+}
+
 function getInitials(name) {
   if (!name) return '?'
   return name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
@@ -93,7 +104,7 @@ function IconClock({ className = 'w-4 h-4' }) {
 
 function CloseButton({ onClick, tone = 'light' }) {
   const cls = tone === 'dark'
-    ? 'text-slate-400 hover:text-white hover:bg-white/10'
+    ? 'text-white/80 hover:text-white hover:bg-white/10'
     : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
   return (
     <button
@@ -142,6 +153,29 @@ function AttentionPill({ count }) {
       </p>
     </div>
   )
+}
+
+function AvatarInicial({ iniciales, size = 'md' }) {
+  const dim = size === 'lg' ? 'w-14 h-14 text-lg' : 'w-12 h-12 text-base'
+  const glow = size === 'lg'
+    ? '0 0 28px rgba(34,197,94,0.42)'
+    : '0 0 22px rgba(34,197,94,0.38)'
+  return (
+    <div
+      className={`${dim} rounded-2xl flex items-center justify-center shrink-0 text-white font-bold`}
+      style={{
+        background: 'linear-gradient(135deg, #22C55E 0%, #1A6B3A 100%)',
+        boxShadow: glow,
+      }}
+    >
+      {iniciales}
+    </div>
+  )
+}
+
+function resumenEstaEnCero(kpis, programadas) {
+  const kpisEnCero = kpis.every((kpi) => Number(kpi.value) === 0)
+  return kpisEnCero && Number(programadas || 0) === 0
 }
 
 export default function WelcomeModal({ user, solicitudes = [], resumen, onClose, onNavigate }) {
@@ -283,6 +317,8 @@ export default function WelcomeModal({ user, solicitudes = [], resumen, onClose,
     return []
   })()
 
+  const compacto = resumenEstaEnCero(kpis, data.programadas)
+
   return (
     <ModalOverlay
       onClose={onClose}
@@ -290,36 +326,61 @@ export default function WelcomeModal({ user, solicitudes = [], resumen, onClose,
       className="!bg-slate-950/70 backdrop-blur-md"
     >
       {({ requestClose }) => (
+        compacto ? (
+          <div
+            data-testid="welcome-modal"
+            data-compact="true"
+            style={{ animation: 'welcomeIn .4s cubic-bezier(.22,1,.36,1)', ...PANEL_OSCURO }}
+            className="welcome-modal-panel welcome-modal-panel--compact relative w-full max-w-[400px] rounded-[24px] overflow-hidden shadow-2xl text-white max-h-[calc(100dvh-1rem)]"
+          >
+            <div className="absolute top-3.5 right-3.5 z-10">
+              <CloseButton onClick={requestClose} tone="dark" />
+            </div>
+            <div className="px-6 pt-7 pb-6">
+              <AvatarInicial iniciales={iniciales} size="lg" />
+              <p className="text-slate-300 text-sm mt-5">{greeting()}</p>
+              <h2
+                id="welcome-modal-title"
+                className="text-white text-3xl font-extrabold tracking-tight leading-tight mt-1 truncate"
+              >
+                {nombreCorto}
+              </h2>
+              <span className="inline-flex self-start items-center gap-1.5 mt-3 px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-wide text-emerald-300 bg-emerald-500/15 border border-emerald-400/25">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34D399]" />
+                {rol}
+              </span>
+              <p className="mt-4 flex items-center gap-2 text-sm text-slate-300">
+                <IconCalendar className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span className="min-w-0">{fecha}</span>
+              </p>
+              <div className="mt-5">
+                <AttentionPill count={0} />
+              </div>
+              <button
+                type="button"
+                onClick={requestClose}
+                className="mt-5 w-full bg-[#1A6B3A] hover:bg-[#155930] text-white font-semibold rounded-xl py-3.5 shadow-md transition-colors"
+              >
+                Continuar al panel →
+              </button>
+            </div>
+          </div>
+        ) : (
         <div
+          data-testid="welcome-modal"
+          data-compact="false"
           style={{ animation: 'welcomeIn .4s cubic-bezier(.22,1,.36,1)' }}
-          className="w-full max-w-[740px] rounded-[24px] overflow-hidden shadow-2xl bg-white max-h-[calc(100dvh-1rem)] flex flex-col sm:flex-row"
+          className="welcome-modal-panel w-full max-w-[740px] rounded-[24px] overflow-hidden shadow-2xl bg-white max-h-[calc(100dvh-1rem)] flex flex-col sm:flex-row"
         >
           {/* Panel izquierdo / cabecera móvil */}
           <aside
             className="relative sm:w-[41%] shrink-0 text-white overflow-hidden"
-            style={{
-              backgroundColor: '#0B1526',
-              backgroundImage: `
-                radial-gradient(ellipse 90% 70% at 12% 8%, rgba(22,163,74,0.28), transparent 58%),
-                radial-gradient(ellipse 80% 60% at 90% 100%, rgba(15,58,38,0.85), transparent 55%),
-                linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)
-              `,
-              backgroundSize: 'auto, auto, 28px 28px, 28px 28px',
-            }}
+            style={PANEL_OSCURO}
           >
             {/* Móvil: cabecera compacta */}
             <div className="sm:hidden px-4 pt-4 pb-3.5">
               <div className="flex items-start gap-3">
-                <div
-                  className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 text-white font-bold text-base"
-                  style={{
-                    background: 'linear-gradient(135deg, #22C55E 0%, #1A6B3A 100%)',
-                    boxShadow: '0 0 22px rgba(34,197,94,0.38)',
-                  }}
-                >
-                  {iniciales}
-                </div>
+                <AvatarInicial iniciales={iniciales} />
                 <div className="flex-1 min-w-0 pt-0.5">
                   <p className="text-slate-300 text-sm leading-none">{greeting()}</p>
                   <p className="text-white text-2xl font-extrabold tracking-tight leading-tight mt-1 truncate">
@@ -343,15 +404,7 @@ export default function WelcomeModal({ user, solicitudes = [], resumen, onClose,
 
             {/* Escritorio: panel completo */}
             <div className="hidden sm:flex h-full flex-col px-6 py-7 min-h-[460px]">
-              <div
-                className="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-bold text-lg"
-                style={{
-                  background: 'linear-gradient(135deg, #22C55E 0%, #1A6B3A 100%)',
-                  boxShadow: '0 0 28px rgba(34,197,94,0.42)',
-                }}
-              >
-                {iniciales}
-              </div>
+              <AvatarInicial iniciales={iniciales} size="lg" />
               <p className="text-slate-300 text-sm mt-5">{greeting()}</p>
               <p className="text-white text-3xl font-extrabold tracking-tight leading-tight mt-1">
                 {nombreCorto}
@@ -423,6 +476,7 @@ export default function WelcomeModal({ user, solicitudes = [], resumen, onClose,
             </button>
           </section>
         </div>
+        )
       )}
     </ModalOverlay>
   )

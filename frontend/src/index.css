@@ -987,3 +987,17 @@ html.dark .welcome-kpi-action {
     transition: border-color 0.18s ease, box-shadow 0.18s ease;
   }
 }
+
+/* Tarjeta compacta del modal de bienvenida cuando no hay pendientes. */
+.welcome-modal-panel--compact {
+  background-color: #0B1526;
+  color: #ffffff;
+}
+html.dark .modal-overlay > .welcome-modal-panel--compact {
+  background-color: #0B1526 !important;
+  color: #ffffff !important;
+  border-color: transparent;
+}
+html.dark .welcome-modal-panel--compact h2 {
+  color: #ffffff;
+}
