@@ -4,6 +4,7 @@ import ViaticoDetailModal from './ViaticoDetailModal'
 import { SkeletonTable } from './ui/Skeleton'
 import { getErrorMessage } from '../utils/apiError'
 import ExecutivePageHeader from './ui/ExecutivePageHeader'
+import { CLASE_FILA_CLICKEABLE, manejarTeclaFila } from '../utils/filaClickeable'
 
 const PER_PAGE = 10
 
@@ -163,7 +164,10 @@ export default function ViaticosView() {
                   <tr
                     key={`${v.codigo}-${idx}`}
                     onClick={() => setDetalle(v)}
-                    className="hover:bg-ink-50 transition-colors cursor-pointer"
+                    onKeyDown={manejarTeclaFila(() => setDetalle(v))}
+                    tabIndex={0}
+                    aria-label={`Ver detalle de viático ${v.codigo}`}
+                    className={CLASE_FILA_CLICKEABLE}
                   >
                     <td className="px-5 py-3.5 text-ink-500 text-xs font-mono">{v.codigo}</td>
                     <td className="px-5 py-3.5">

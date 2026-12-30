@@ -5,6 +5,12 @@ import ModalOverlay from './ui/ModalOverlay'
 import { BTN_CANCEL } from './ui/btnCancel'
 import { getErrorMessage } from '../utils/apiError'
 import ExecutivePageHeader from './ui/ExecutivePageHeader'
+import ConfirmModal from './ui/ConfirmModal'
+import {
+  CLASE_FILA_CLICKEABLE,
+  detenerPropagacion,
+  manejarTeclaFila,
+} from '../utils/filaClickeable'
 
 function fmtFecha(valor) {
   if (!valor) return '—'
@@ -27,6 +33,11 @@ export default function McpAdminView() {
   const [crearAbierto, setCrearAbierto] = useState(false)
   const [secreto, setSecreto] = useState(null)
   const [guardando, setGuardando] = useState(false)
+  const [tokenDetalle, setTokenDetalle] = useState(null)
+  const [auditDetalle, setAuditDetalle] = useState(null)
+  const [rotarTarget, setRotarTarget] = useState(null)
+  const [revocarTarget, setRevocarTarget] = useState(null)
+  const [accionando, setAccionando] = useState(false)
 
   const cargar = useCallback(async () => {
     try {
@@ -61,22 +72,34 @@ export default function McpAdminView() {
     }
   }
 
-  const rotar = async (id) => {
+  const rotar = async () => {
+    if (!rotarTarget) return
+    setAccionando(true)
     try {
-      const r = await api.post(`/mcp-admin/tokens/${id}/rotate`)
+      const r = await api.post(`/mcp-admin/tokens/${rotarTarget.id}/rotate`)
       setSecreto(r.data)
+      setRotarTarget(null)
+      setTokenDetalle(null)
       await cargar()
     } catch (e) {
       setError(getErrorMessage(e, 'No se pudo rotar el token'))
+    } finally {
+      setAccionando(false)
     }
   }
 
-  const revocar = async (id) => {
+  const revocar = async () => {
+    if (!revocarTarget) return
+    setAccionando(true)
     try {
-      await api.delete(`/mcp-admin/tokens/${id}`)
+      await api.delete(`/mcp-admin/tokens/${revocarTarget.id}`)
+      setRevocarTarget(null)
+      setTokenDetalle(null)
       await cargar()
     } catch (e) {
       setError(getErrorMessage(e, 'No se pudo revocar el token'))
+    } finally {
+      setAccionando(false)
     }
   }
 
@@ -193,7 +216,14 @@ export default function McpAdminView() {
                   </tr>
                 )}
                 {tokens.map((t) => (
-                  <tr key={t.id} className="border-b border-ink-50">
+                  <tr
+                    key={t.id}
+                    className={`border-b border-ink-50 ${CLASE_FILA_CLICKEABLE}`}
+                    tabIndex={0}
+                    aria-label={`Ver detalle del token ${t.name}`}
+                    onClick={() => setTokenDetalle(t)}
+                    onKeyDown={manejarTeclaFila(() => setTokenDetalle(t))}
+                  >
                     <td className="py-2 pr-3 font-medium text-ink-800">{t.name}</td>
                     <td className="py-2 pr-3">{t.user_name || '—'}</td>
                     <td className="py-2 pr-3">{t.role_label}</td>
@@ -204,8 +234,8 @@ export default function McpAdminView() {
                     <td className="py-2 whitespace-nowrap">
                       {t.estado === 'activo' && (
                         <>
-                          <button type="button" className="text-[#1A6B3A] font-semibold mr-2" onClick={() => rotar(t.id)}>Rotar</button>
-                          <button type="button" className="text-red-600 font-semibold" onClick={() => revocar(t.id)}>Revocar</button>
+                          <button type="button" className="text-[#1A6B3A] font-semibold mr-2" onClick={detenerPropagacion(() => setRotarTarget(t))}>Rotar</button>
+                          <button type="button" className="text-red-600 font-semibold" onClick={detenerPropagacion(() => setRevocarTarget(t))}>Revocar</button>
                         </>
                       )}
                     </td>
@@ -236,7 +266,14 @@ export default function McpAdminView() {
                   </tr>
                 )}
                 {(data?.auditoria || []).map((a) => (
-                  <tr key={a.id} className="border-b border-ink-50">
+                  <tr
+                    key={a.id}
+                    className={`border-b border-ink-50 ${CLASE_FILA_CLICKEABLE}`}
+                    tabIndex={0}
+                    aria-label={`Ver detalle de ${a.tool_name}`}
+                    onClick={() => setAuditDetalle(a)}
+                    onKeyDown={manejarTeclaFila(() => setAuditDetalle(a))}
+                  >
                     <td className="py-2 pr-3 whitespace-nowrap">{fmtFecha(a.created_at)}</td>
                     <td className="py-2 pr-3">{a.role || '—'}</td>
                     <td className="py-2 pr-3">{a.user_name || a.actor_email || '—'}</td>
@@ -276,6 +313,82 @@ export default function McpAdminView() {
         <TokenSecretoModal
           data={secreto}
           onClose={() => setSecreto(null)}
+        />
+      )}
+
+      {tokenDetalle && (
+        <ModalOverlay onClose={() => setTokenDetalle(null)} labelledBy="mcp-token-detalle-title">
+          {({ requestClose }) => (
+            <div className="bg-white rounded-md border border-[#E5E7EB] w-full max-w-lg overflow-hidden" data-testid="mcp-token-detalle">
+              <div className="bg-[#0F172A] px-5 py-4">
+                <h2 id="mcp-token-detalle-title" className="text-white font-bold text-lg">Detalle del token</h2>
+                <p className="text-slate-300 text-xs mt-0.5">{tokenDetalle.name}</p>
+              </div>
+              <div className="px-5 py-4 space-y-2 text-sm text-[#334155]">
+                <p><span className="font-semibold text-[#0F172A]">Usuario:</span> {tokenDetalle.user_name || '—'}</p>
+                <p><span className="font-semibold text-[#0F172A]">Rol:</span> {tokenDetalle.role_label}</p>
+                <p><span className="font-semibold text-[#0F172A]">Prefijo:</span> {tokenDetalle.token_prefix}…</p>
+                <p><span className="font-semibold text-[#0F172A]">Estado:</span> {tokenDetalle.estado}</p>
+                <p><span className="font-semibold text-[#0F172A]">Último uso:</span> {fmtFecha(tokenDetalle.last_used_at)}</p>
+                <p><span className="font-semibold text-[#0F172A]">Llamadas:</span> {tokenDetalle.usage_count}</p>
+              </div>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between bg-[#F8FAFC] border-t border-[#E5E7EB] px-5 py-3">
+                <button type="button" className={BTN_CANCEL} onClick={requestClose}>Cerrar</button>
+                {tokenDetalle.estado === 'activo' && (
+                  <div className="flex gap-2">
+                    <button type="button" className="btn-secondary" onClick={() => setRotarTarget(tokenDetalle)}>Rotar</button>
+                    <button type="button" className="btn-danger-solid" onClick={() => setRevocarTarget(tokenDetalle)}>Revocar</button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </ModalOverlay>
+      )}
+
+      {auditDetalle && (
+        <ModalOverlay onClose={() => setAuditDetalle(null)} labelledBy="mcp-audit-detalle-title">
+          {({ requestClose }) => (
+            <div className="bg-white rounded-md border border-[#E5E7EB] w-full max-w-lg overflow-hidden" data-testid="mcp-audit-detalle">
+              <div className="bg-[#0F172A] px-5 py-4">
+                <h2 id="mcp-audit-detalle-title" className="text-white font-bold text-lg">Detalle de auditoría</h2>
+              </div>
+              <div className="px-5 py-4 space-y-2 text-sm text-[#334155]">
+                <p><span className="font-semibold text-[#0F172A]">Fecha:</span> {fmtFecha(auditDetalle.created_at)}</p>
+                <p><span className="font-semibold text-[#0F172A]">Rol:</span> {auditDetalle.role || '—'}</p>
+                <p><span className="font-semibold text-[#0F172A]">Usuario:</span> {auditDetalle.user_name || auditDetalle.actor_email || '—'}</p>
+                <p><span className="font-semibold text-[#0F172A]">Herramienta:</span> {auditDetalle.tool_name}</p>
+                <p><span className="font-semibold text-[#0F172A]">Estado:</span> {auditDetalle.status}</p>
+              </div>
+              <div className="bg-[#F8FAFC] border-t border-[#E5E7EB] px-5 py-3">
+                <button type="button" className={BTN_CANCEL} onClick={requestClose}>Cerrar</button>
+              </div>
+            </div>
+          )}
+        </ModalOverlay>
+      )}
+
+      {rotarTarget && (
+        <ConfirmModal
+          title="Rotar token MCP"
+          message={`¿Rotar el token ${rotarTarget.name}? El secreto actual dejará de funcionar.`}
+          confirmLabel="Rotar"
+          tone="danger"
+          loading={accionando}
+          onConfirm={rotar}
+          onClose={() => { if (!accionando) setRotarTarget(null) }}
+        />
+      )}
+
+      {revocarTarget && (
+        <ConfirmModal
+          title="Revocar token MCP"
+          message={`¿Revocar el token ${revocarTarget.name}? Esta acción no se puede deshacer.`}
+          confirmLabel="Revocar"
+          tone="danger"
+          loading={accionando}
+          onConfirm={revocar}
+          onClose={() => { if (!accionando) setRevocarTarget(null) }}
         />
       )}
     </div>

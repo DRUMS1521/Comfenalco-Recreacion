@@ -171,7 +171,7 @@ export default function HorasExtraRecreadorView() {
                 <button
                   key={fecha}
                   onClick={() => setDiaSeleccionado(fecha)}
-                  className="w-full text-left px-5 py-3.5 hover:bg-ink-50 transition-colors flex items-center justify-between gap-3"
+                  className="w-full text-left px-5 py-3.5 cursor-pointer hover:bg-ink-50 transition-colors flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="flex -space-x-0.5 shrink-0">

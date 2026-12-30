@@ -18,6 +18,11 @@ import ExecutivePageHeader from '../components/ui/ExecutivePageHeader'
 import LoteMasivaCard from '../components/LoteMasivaCard'
 import { agruparSolicitudesLote } from '../utils/agruparLotes'
 import ChipFiltroSolicitudes, { claseAcentoEstado } from '../components/ChipFiltroSolicitudes'
+import {
+  CLASE_TARJETA_CLICKEABLE,
+  detenerPropagacion,
+  manejarTeclaFila,
+} from '../utils/filaClickeable'
 
 const EmpresasView = lazy(() => import('../components/EmpresasView'))
 const CalendarioComercial = lazy(() => import('./CalendarioComercial'))
@@ -296,13 +301,18 @@ export default function JefeMercadeoView({ tab, setTab }) {
                       ) : (
                       <div
                         key={s.id}
-                        className={`w-full text-left rounded-md p-3 ${
+                        data-testid={`jefe-solicitud-${s.id}`}
+                        tabIndex={0}
+                        aria-label={`Ver detalle de ${s.empresa}`}
+                        onClick={() => setDetalle(s)}
+                        onKeyDown={manejarTeclaFila(() => setDetalle(s))}
+                        className={`w-full text-left rounded-md p-3 ${CLASE_TARJETA_CLICKEABLE} ${
                           ['en reprogramacion comercial', 'reprogramacion por aprobar'].includes(s.estado)
                             ? 'border border-[#FDE68A] dark:border-amber-400/35 border-l-4 border-l-[#D97706] dark:border-l-amber-500 bg-[#FFFBEB] dark:bg-amber-500/15'
-                            : `border border-ink-100 hover:bg-ink-50 ${claseAcentoEstado(s.estado)}`
+                            : `border border-ink-100 ${claseAcentoEstado(s.estado)}`
                         }`}
                       >
-                        <button type="button" onClick={() => setDetalle(s)} className="w-full text-left">
+                        <div>
                           <div className="flex items-center justify-between gap-2">
                             <p className={`font-semibold ${['en reprogramacion comercial', 'reprogramacion por aprobar'].includes(s.estado) ? 'text-[#78350F] dark:text-amber-200' : 'text-ink-800'}`}>{s.empresa}</p>
                             {['en reprogramacion comercial', 'reprogramacion por aprobar'].includes(s.estado) ? (
@@ -317,9 +327,9 @@ export default function JefeMercadeoView({ tab, setTab }) {
                           {s.estado === 'cancelado' && s.motivo_cancelacion && (
                             <p className="text-[11px] text-[#334155] mt-1">Motivo: {s.motivo_cancelacion}</p>
                           )}
-                        </button>
+                        </div>
                         {puedeReprogramarSolicitud(s) && (
-                          <button className="btn-outline btn-sm mt-2" onClick={() => setReprogramar(s)}>Reprogramar</button>
+                          <button type="button" className="btn-outline btn-sm mt-2" onClick={detenerPropagacion(() => setReprogramar(s))}>Reprogramar</button>
                         )}
                         {s.reprogramaciones?.length > 0 && (
                           <div className="mt-2"><HistorialReprogramacion items={s.reprogramaciones} compact /></div>

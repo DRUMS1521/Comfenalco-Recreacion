@@ -33,7 +33,7 @@ function EventCard({ sol, onClick, user = null }) {
       data-testid="cronograma-evento"
       data-origen={apariencia.origen || 'normal'}
       data-cal-tipo={apariencia.tipo}
-      className={`cronograma-evento-card w-full min-w-0 max-w-full overflow-hidden whitespace-normal break-words text-left rounded-md px-2 py-1.5 text-[11px] transition-colors mb-1 last:mb-0 ${apariencia.className}`}
+      className={`cronograma-evento-card w-full min-w-0 max-w-full overflow-hidden whitespace-normal break-words text-left rounded-md px-2 py-1.5 text-[11px] cursor-pointer transition-colors mb-1 last:mb-0 ${apariencia.className}`}
       style={apariencia.style}
     >
       <div className="flex items-start justify-between gap-1">

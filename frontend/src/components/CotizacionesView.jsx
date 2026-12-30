@@ -417,7 +417,7 @@ export default function CotizacionesView({ cotizacionInicialId = null, busquedaI
                   key={row.id}
                   type="button"
                   onClick={() => setSelId(row.id)}
-                  className={`w-full text-left rounded-xl border bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
+                  className={`w-full text-left rounded-xl border bg-white p-3 cursor-pointer shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
                     selId === row.id ? 'border-[#1A6B3A] ring-1 ring-[#1A6B3A]/20' : 'border-[#E5E7EB]'
                   }`}
                 >

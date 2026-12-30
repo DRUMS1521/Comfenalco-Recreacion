@@ -10,6 +10,7 @@ import AlertBanner from './ui/AlertBanner'
 import { SkeletonList } from './ui/Skeleton'
 import CalendarioRangoPopover from './historial/CalendarioRangoPopover'
 import ExecutivePageHeader from './ui/ExecutivePageHeader'
+import { CLASE_FILA_CLICKEABLE, CLASE_TARJETA_CLICKEABLE, manejarTeclaFila } from '../utils/filaClickeable'
 
 const PAGE_SIZE = 25
 
@@ -501,8 +502,11 @@ export default function HistorialSolicitudesView({ vistaEstado, navegar }) {
                     <tr
                       key={sol.id}
                       data-testid={`historial-fila-${sol.id}`}
-                      className="hover:bg-[#F8FAFC] cursor-pointer"
+                      className={CLASE_FILA_CLICKEABLE}
+                      tabIndex={0}
+                      aria-label={`Ver detalle de solicitud ${sol.id}`}
                       onClick={() => abrir(sol.id)}
+                      onKeyDown={manejarTeclaFila(() => abrir(sol.id))}
                     >
                       <td className="px-4 py-3">
                         <span className="inline-flex rounded-md bg-[#ECFDF5] text-[#166534] border border-[#BBF7D0] px-2 py-0.5 text-xs font-bold">
@@ -530,7 +534,7 @@ export default function HistorialSolicitudesView({ vistaEstado, navegar }) {
                   type="button"
                   data-testid={`historial-tarjeta-${sol.id}`}
                   onClick={() => abrir(sol.id)}
-                  className="w-full text-left bg-white border border-[#E5E7EB] rounded-xl p-3"
+                  className={`w-full text-left bg-white border border-[#E5E7EB] rounded-xl p-3 ${CLASE_TARJETA_CLICKEABLE}`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex rounded-md bg-[#ECFDF5] text-[#166534] border border-[#BBF7D0] px-2 py-0.5 text-xs font-bold">

@@ -21,7 +21,7 @@ export default function ConfirmModal({
     : (esEtiquetaCancelar(cancelLabel) ? BTN_CANCEL : 'btn-secondary')
   const confirmCls = esEtiquetaCancelar(confirmLabel)
     ? BTN_CANCEL
-    : (tone === 'danger' ? 'btn-danger' : 'btn-primary')
+    : (tone === 'danger' ? 'btn-danger-solid' : 'btn-primary')
   const { requestClose, overlayProps } = useModalDismiss({
     onClose,
     isDirty: false,

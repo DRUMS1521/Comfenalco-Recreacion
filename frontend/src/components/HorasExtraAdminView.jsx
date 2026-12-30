@@ -7,6 +7,12 @@ import { SkeletonTable } from './ui/Skeleton'
 import AlertBanner from './ui/AlertBanner'
 import { getErrorMessage } from '../utils/apiError'
 import ExecutivePageHeader from './ui/ExecutivePageHeader'
+import ConfirmModal from './ui/ConfirmModal'
+import {
+  CLASE_FILA_CLICKEABLE,
+  detenerPropagacion,
+  manejarTeclaFila,
+} from '../utils/filaClickeable'
 
 const MESES_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
@@ -25,6 +31,8 @@ export default function HorasExtraAdminView() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [modalRegistro, setModalRegistro] = useState(undefined) // undefined=cerrado, null=crear, {...}=editar
+  const [eliminarTarget, setEliminarTarget] = useState(null)
+  const [eliminando, setEliminando] = useState(false)
 
   const domingo = new Date(weekStart)
   domingo.setDate(weekStart.getDate() + 6)
@@ -62,13 +70,18 @@ export default function HorasExtraAdminView() {
   const nextWeek = () => { const d = new Date(weekStart); d.setDate(d.getDate() + 7); setWeekStart(d) }
   const goToday = () => setWeekStart(getMondayOfDate(new Date()))
 
-  const handleDelete = async (id) => {
+  const handleDelete = async () => {
+    if (!eliminarTarget) return
+    setEliminando(true)
     try {
-      await api.delete(`/horas-extra/manuales/${id}`)
+      await api.delete(`/horas-extra/manuales/${eliminarTarget.id}`)
       notify.success('Registro eliminado')
+      setEliminarTarget(null)
       fetchAll()
     } catch (err) {
       notify.apiError(err, 'No se pudo eliminar el registro')
+    } finally {
+      setEliminando(false)
     }
   }
 
@@ -163,7 +176,15 @@ export default function HorasExtraAdminView() {
         ) : (
           <div className="divide-y divide-ink-100">
             {manuales.map((m) => (
-              <div key={m.id} className="px-5 py-3.5 flex items-center justify-between gap-3">
+              <div
+                key={m.id}
+                data-testid={`hora-extra-fila-${m.id}`}
+                tabIndex={0}
+                aria-label={`Editar horas extra de ${m.recreador_nombre}`}
+                onClick={() => setModalRegistro(m)}
+                onKeyDown={manejarTeclaFila(() => setModalRegistro(m))}
+                className={`px-5 py-3.5 flex items-center justify-between gap-3 ${CLASE_FILA_CLICKEABLE}`}
+              >
                 <div className="flex items-center gap-3 min-w-0">
                   <span className={`badge-corp ${TIPO_CLS[m.tipo]}`}>{TIPO_LABEL[m.tipo]}</span>
                   <div className="min-w-0">
@@ -172,13 +193,12 @@ export default function HorasExtraAdminView() {
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <button onClick={() => setModalRegistro(m)} title="Editar" className="btn-ghost p-2 rounded-md hover:bg-primary-50">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                    </svg>
-                  </button>
-                  <button onClick={() => handleDelete(m.id)} title="Eliminar" className="p-2 rounded-md text-ink-400 hover:text-red-700 hover:bg-red-50 transition-colors">
+                  <button
+                    type="button"
+                    onClick={detenerPropagacion(() => setEliminarTarget(m))}
+                    title="Eliminar"
+                    className="p-2 rounded-md text-ink-400 hover:text-red-700 hover:bg-red-50 transition-colors"
+                  >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                         d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -199,6 +219,18 @@ export default function HorasExtraAdminView() {
           recreadores={recreadores}
           onClose={() => setModalRegistro(undefined)}
           onSaved={fetchAll}
+        />
+      )}
+
+      {eliminarTarget && (
+        <ConfirmModal
+          title="Eliminar registro"
+          message={`¿Eliminar las horas extra de ${eliminarTarget.recreador_nombre} del ${eliminarTarget.fecha}? Esta acción no se puede deshacer.`}
+          confirmLabel="Eliminar"
+          tone="danger"
+          loading={eliminando}
+          onConfirm={handleDelete}
+          onClose={() => { if (!eliminando) setEliminarTarget(null) }}
         />
       )}
     </div>

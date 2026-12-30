@@ -118,7 +118,7 @@ def _sembrar(db, mundo):
         extra = _crear(
             db, mundo["admin"].id, empresa=nombre,
             estado=ESTADO_PROGRAMADO, fecha_evento=HOY_S,
-            hora_inicio=f"{10 + i:02d}:00", hora_fin=f"{11 + i:02d}:00",
+            hora_inicio=f"00:{10 + i:02d}", hora_fin="23:50",
             cantidad_recreadores=1,
         )
         _asignar(db, extra, mundo["rec2"])
