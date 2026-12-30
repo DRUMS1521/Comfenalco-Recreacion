@@ -19,6 +19,71 @@ const BADGE_SEDE = {
   programado: { label: 'Programado', cls: 'mapa2d-tag live' },
 }
 
+const TONO_COLOR = {
+  emerald: '#16A34A',
+  amber: '#D97706',
+  rose: '#E11D48',
+  teal: '#0D9488',
+  danger: '#DC2626',
+}
+
+const NOMBRE_ESTACION = {
+  mercadeo: 'Mercadeo',
+  torre: 'Secretaría',
+  salida: 'Salida',
+  sedes: 'Sedes',
+  ruta: 'Ruta',
+  cotizaciones: 'Cotizaciones',
+}
+
+const RUTAS = {
+  mercadeo: {
+    haciaTorre: 'M 325 130 C 400 130, 415 210, 465 230',
+    desdeTorre: 'M 465 230 C 415 210, 400 130, 325 130',
+    base: 'M 325 130 C 400 130, 415 210, 465 230',
+    stroke: '#16A34A',
+    width: 2.5,
+    dash: '6 5',
+    opacity: 0.65,
+  },
+  salida: {
+    haciaTorre: 'M 325 395 C 400 395, 420 315, 465 295',
+    desdeTorre: 'M 465 295 C 420 315, 400 395, 325 395',
+    base: 'M 325 395 C 400 395, 420 315, 465 295',
+    stroke: '#0F172A',
+    width: 2.2,
+    dash: '5 5',
+    opacity: 0.35,
+  },
+  cotizaciones: {
+    haciaTorre: 'M 975 135 C 935 135, 915 190, 855 215',
+    desdeTorre: 'M 855 215 C 915 190, 935 135, 975 135',
+    base: 'M 855 215 C 915 190, 935 135, 975 135',
+    stroke: '#D97706',
+    width: 2.2,
+    dash: '6 5',
+    opacity: 0.6,
+  },
+  sedes: {
+    haciaTorre: 'M 660 445 C 660 420, 660 410, 660 365',
+    desdeTorre: 'M 660 365 C 660 410, 660 420, 660 445',
+    base: 'M 660 365 C 660 410, 660 420, 660 445',
+    stroke: '#16A34A',
+    width: 3,
+    dash: undefined,
+    opacity: 0.7,
+  },
+  ruta: {
+    haciaTorre: 'M 975 400 C 935 390, 920 320, 855 295',
+    desdeTorre: 'M 855 295 C 920 320, 935 390, 975 400',
+    base: 'M 855 295 C 920 320, 935 390, 975 400',
+    stroke: '#0D9488',
+    width: 2.8,
+    dash: undefined,
+    opacity: 0.75,
+  },
+}
+
 function horarioSede(item) {
   const inicio = item.hora_inicio ? formatHora(item.hora_inicio) : ''
   const fin = item.hora_fin ? formatHora(item.hora_fin) : ''
@@ -30,6 +95,38 @@ function etiquetaMunicipio(item) {
   if (item.tipo === 'turismo') return `Turismo · ${item.ciudad}`
   if (item.count > 1) return `${item.ciudad} · ${item.count}`
   return item.ciudad
+}
+
+function estacionExtremo(flujo) {
+  if (flujo?.desde === 'torre') return flujo.hacia
+  if (flujo?.hacia === 'torre') return flujo.desde
+  return flujo?.direccion === 'entrante' ? flujo.desde : flujo?.hacia
+}
+
+function pathDeFlujo(flujo) {
+  const ruta = RUTAS[estacionExtremo(flujo)]
+  if (!ruta) return null
+  return flujo.direccion === 'entrante' ? ruta.haciaTorre : ruta.desdeTorre
+}
+
+function textoFlujo(flujo) {
+  if (!flujo) return 'Sin movimientos recientes'
+  const origen = NOMBRE_ESTACION[flujo.desde] || flujo.desde
+  const destino = NOMBRE_ESTACION[flujo.hacia] || flujo.hacia
+  return `${origen} → ${destino} · ${flujo.etiqueta}`
+}
+
+function pulsosActivos(flujos) {
+  const vistos = new Set()
+  const out = []
+  for (const flujo of flujos || []) {
+    const estacion = estacionExtremo(flujo)
+    const clave = `${estacion}:${flujo.direccion}`
+    if (!estacion || vistos.has(clave) || !pathDeFlujo(flujo)) continue
+    vistos.add(clave)
+    out.push(flujo)
+  }
+  return out
 }
 
 function Nodo({ className = '', testid, onClick, children }) {
@@ -57,21 +154,44 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [flujoIdx, setFlujoIdx] = useState(0)
+  const [pausado, setPausado] = useState(false)
+  const [verLista, setVerLista] = useState(false)
+  const [reducirMovimiento, setReducirMovimiento] = useState(false)
 
-  const cargar = useCallback(async () => {
-    setLoading(true)
-    setError(null)
+  const cargar = useCallback(async (silencioso = false) => {
+    if (!silencioso) {
+      setLoading(true)
+      setError(null)
+    }
     try {
       const { data: payload } = await api.get('/dashboard/mapa-2d', { params: { window: ventana } })
       setData(payload)
     } catch (e) {
-      setError(getErrorMessage(e, 'No se pudo cargar el mapa operativo'))
+      if (!silencioso) setError(getErrorMessage(e, 'No se pudo cargar el mapa operativo'))
     } finally {
-      setLoading(false)
+      if (!silencioso) setLoading(false)
     }
   }, [ventana])
 
   useEffect(() => { cargar() }, [cargar])
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (document.hidden) return
+      cargar(true)
+    }, 30000)
+    return () => window.clearInterval(id)
+  }, [cargar])
+
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    if (!mq) return undefined
+    const sync = () => setReducirMovimiento(Boolean(mq.matches))
+    sync()
+    mq.addEventListener?.('change', sync)
+    return () => mq.removeEventListener?.('change', sync)
+  }, [])
 
   const ir = (destino) => onNavigate?.(destino || {})
   const status = data?.status || {}
@@ -82,8 +202,24 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
   const sedes = est.sedes || { items: [], vacio: true }
   const municipios = est.municipios || { items: [], vacio: true }
   const cotizaciones = est.cotizaciones || {}
+  const flujos = data?.flujos_recientes || []
 
   const horaVivo = useMemo(() => data?.hora_local || '', [data])
+  const pulsos = useMemo(() => pulsosActivos(flujos), [flujos])
+  const flujoActual = flujos.length ? flujos[flujoIdx % flujos.length] : null
+  const animar = !pausado && !reducirMovimiento
+
+  useEffect(() => {
+    setFlujoIdx(0)
+  }, [ventana, flujos.length])
+
+  useEffect(() => {
+    if (!animar || flujos.length < 2) return undefined
+    const id = window.setInterval(() => {
+      setFlujoIdx((i) => (i + 1) % flujos.length)
+    }, 4200)
+    return () => window.clearInterval(id)
+  }, [animar, flujos.length])
 
   if (loading && !data) {
     return (
@@ -150,11 +286,40 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
 
       <div className="mapa2d-stage">
         <svg className="mapa2d-routes" viewBox="0 0 1320 650" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M 325 130 C 400 130, 415 210, 465 230" fill="none" stroke="#16A34A" strokeWidth="2.5" strokeDasharray="6 5" opacity="0.65" />
-          <path d="M 325 395 C 400 395, 420 315, 465 295" fill="none" stroke="#0F172A" strokeWidth="2.2" strokeDasharray="5 5" opacity="0.35" />
-          <path d="M 855 215 C 915 190, 935 135, 975 135" fill="none" stroke="#D97706" strokeWidth="2.2" strokeDasharray="6 5" opacity="0.6" />
-          <path d="M 660 365 C 660 410, 660 420, 660 445" fill="none" stroke="#16A34A" strokeWidth="3" opacity="0.7" />
-          <path d="M 855 295 C 920 320, 935 390, 975 400" fill="none" stroke="#0D9488" strokeWidth="2.8" opacity="0.75" />
+          {Object.entries(RUTAS).map(([clave, ruta]) => (
+            <path
+              key={clave}
+              id={`mapa2d-path-${clave}`}
+              d={ruta.base}
+              fill="none"
+              stroke={ruta.stroke}
+              strokeWidth={ruta.width}
+              strokeDasharray={ruta.dash}
+              opacity={ruta.opacity}
+            />
+          ))}
+          {animar && pulsos.map((flujo, i) => {
+            const d = pathDeFlujo(flujo)
+            const color = TONO_COLOR[flujo.tono] || TONO_COLOR.emerald
+            return (
+              <circle
+                key={`${flujo.id}-${flujo.direccion}`}
+                r="5.5"
+                fill={color}
+                className="mapa2d-pulso"
+                data-testid="mapa-2d-pulso"
+                data-direccion={flujo.direccion}
+                data-tono={flujo.tono}
+              >
+                <animateMotion
+                  dur={`${2.6 + (i % 3) * 0.35}s`}
+                  repeatCount="indefinite"
+                  path={d}
+                  rotate="auto"
+                />
+              </circle>
+            )
+          })}
         </svg>
 
         <Nodo className="mapa2d-mercadeo" testid="mapa-2d-estacion-mercadeo" onClick={() => ir(mercadeo.destino || { tab: 'lista' })}>
@@ -291,6 +456,52 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
           </div>
         </Nodo>
 
+        <div className="mapa2d-foot">
+        <div className="mapa2d-flujos" data-testid="mapa-2d-flujos">
+          <span
+            className="mapa2d-flujos-pill"
+            data-testid="mapa-2d-flujo-activo"
+            style={{ borderColor: TONO_COLOR[flujoActual?.tono] || 'var(--cf-border)' }}
+          >
+            <i
+              className="mapa2d-dot"
+              style={{ background: TONO_COLOR[flujoActual?.tono] || '#94A3B8' }}
+            />
+            {textoFlujo(flujoActual)}
+          </span>
+          <div className="mapa2d-flujos-acciones">
+            <button
+              type="button"
+              className="mapa2d-flujos-btn"
+              data-testid="mapa-2d-ver-flujo"
+              onClick={() => setVerLista((v) => !v)}
+            >
+              {verLista ? 'Ocultar' : 'Ver flujo'}
+            </button>
+            <button
+              type="button"
+              className="mapa2d-flujos-btn"
+              data-testid="mapa-2d-pausar-flujo"
+              onClick={() => setPausado((v) => !v)}
+            >
+              {pausado ? 'Reanudar' : 'Pausa'}
+            </button>
+          </div>
+          {verLista && (
+            <ul className="mapa2d-flujos-lista" data-testid="mapa-2d-flujos-lista">
+              {flujos.length === 0 ? (
+                <li>Sin movimientos recientes en esta ventana</li>
+              ) : flujos.map((flujo) => (
+                <li key={flujo.id}>
+                  <i className="mapa2d-dot" style={{ background: TONO_COLOR[flujo.tono] || '#94A3B8' }} />
+                  {textoFlujo(flujo)}
+                  {flujo.detalle ? ` · ${flujo.detalle}` : ''}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
         <div className="mapa2d-legend">
           <div className="mapa2d-leg-items">
             <span><i className="mapa2d-dot" style={{ background: '#16A34A' }} />En curso / normal</span>
@@ -300,6 +511,7 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
             <span><i className="mapa2d-dot" style={{ background: '#F59E0B' }} />Pendiente / permiso</span>
           </div>
           <span>Cada estación es clicable y abre directo su vista o detalle · 0 KB de Three.js</span>
+        </div>
         </div>
       </div>
     </div>

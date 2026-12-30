@@ -7,11 +7,13 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Sequence, Tuple
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session, noload
 
 from app.core.estados import (
     ESTADO_CANCELADO,
+    ESTADO_DEVUELTA_RECREACION,
     ESTADO_ELIMINADO,
     ESTADO_FINALIZADO,
     ESTADO_PENDIENTE,
@@ -30,16 +32,37 @@ from app.core.origen_calendario import (
     origen_calendario,
 )
 from app.models.cotizacion_evento import CotizacionEvento
-from app.models.solicitud import Solicitud, solicitud_recreadores
+from app.models.solicitud import Solicitud, SolicitudHistorial, solicitud_recreadores
 from app.models.user import User
 from app.services.solicitud_service import excluir_administrativas
 
 VENTANAS = ("ahora", "hoy", "7dias")
 LIMITE_SEDES = 4
 LIMITE_MUNICIPIOS = 8
+LIMITE_FLUJOS = 8
 ESTADOS_COTIZACION_ABIERTA = ("por_cotizar", "cotizando", "en_vobo", "por_corregir")
 ESTADOS_EXCLUIDOS = (ESTADO_ELIMINADO, ESTADO_CANCELADO)
 ESTADOS_EN_AGENDA = (ESTADO_PROGRAMADO, ESTADO_FINALIZADO)
+ESTADOS_DEVUELTOS = (ESTADO_POR_CORREGIR, ESTADO_DEVUELTA_RECREACION)
+ZONA_BOGOTA = ZoneInfo("America/Bogota")
+ZONA_UTC = ZoneInfo("UTC")
+ACCIONES_ENTRANTES = {
+    "creada",
+    "radicada",
+    "radicada_enlace",
+    "confirmada_gestor",
+    "aprobada",
+    "solucionada_gestor",
+    "reenviada_promotor",
+    "corregida",
+}
+ACCIONES_DEVUELTAS = {
+    "devuelta",
+    "devuelta_recreacion",
+    "devuelta_gestor",
+    "devuelta_al_promotor",
+}
+ACCIONES_DESPACHO = {"asignada", "recreadores_modificados"}
 
 
 def _ymd(valor) -> str:
@@ -163,6 +186,424 @@ def _hora_local_etiqueta(ahora_local: datetime) -> str:
     sufijo = "a. m." if hora < 12 else "p. m."
     hora12 = hora % 12 or 12
     return f"{hora12}:{minuto:02d} {sufijo}"
+
+
+def _a_bogota(valor: Any) -> Optional[datetime]:
+    if valor is None:
+        return None
+    if isinstance(valor, str):
+        try:
+            valor = datetime.fromisoformat(valor.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if not isinstance(valor, datetime):
+        return None
+    if valor.tzinfo is None:
+        # SQLite guarda naive; se ancla a UTC y se pasa a America/Bogota.
+        return valor.replace(tzinfo=ZONA_UTC).astimezone(ZONA_BOGOTA)
+    return valor.astimezone(ZONA_BOGOTA)
+
+
+def _iso(valor: Optional[datetime], fallback: datetime) -> str:
+    local = valor or fallback
+    if local.tzinfo is None:
+        local = local.replace(tzinfo=ZONA_BOGOTA)
+    return local.isoformat()
+
+
+def _ts_en_ventana(ts: Optional[datetime], ventana: str, ahora_local: datetime, hoy) -> bool:
+    if ts is None:
+        return False
+    local = _a_bogota(ts)
+    if local is None:
+        return False
+    if ventana == "ahora":
+        delta = ahora_local - local
+        return timedelta(minutes=-5) <= delta <= timedelta(hours=4)
+    if ventana == "hoy":
+        return local.date() == hoy
+    return (hoy - timedelta(days=6)) <= local.date() <= hoy
+
+
+def _es_deportes(sol: Solicitud) -> bool:
+    if bool(sol.es_entre_areas):
+        return True
+    return (sol.area_solicitante or "").strip() == "Deportes"
+
+
+def _origen_ruta(sol: Solicitud, creador: Optional[User]) -> Optional[str]:
+    origen = origen_calendario(sol, creador)
+    if origen in (ORIGEN_TURISMO, ORIGEN_MUNICIPIO):
+        return origen
+    if es_viaje_municipio(sol) and origen != ORIGEN_PERMISO:
+        return ORIGEN_MUNICIPIO
+    return None
+
+
+def _flujo(
+    *,
+    fid: str,
+    desde: str,
+    hacia: str,
+    direccion: str,
+    etiqueta: str,
+    detalle: str,
+    tono: str,
+    timestamp: str,
+) -> Dict[str, Any]:
+    return {
+        "id": fid,
+        "desde": desde,
+        "hacia": hacia,
+        "direccion": direccion,
+        "etiqueta": etiqueta,
+        "detalle": detalle,
+        "tono": tono,
+        "timestamp": timestamp,
+    }
+
+
+def _detalle_solicitud(sol: Solicitud) -> str:
+    empresa = (sol.empresa or "Solicitud").strip() or "Solicitud"
+    ciudad = (sol.ciudad or "").strip()
+    if ciudad and ciudad.lower() not in empresa.lower():
+        return f"{empresa} · {ciudad}"
+    return empresa
+
+
+def _solicitud_visible_en_flujos(
+    sol: Solicitud,
+    ventana: str,
+    hoy_s: str,
+    hasta_s: str,
+    ahora_min: int,
+    ahora_local: datetime,
+    hoy,
+) -> bool:
+    if ventana == "ahora":
+        return (
+            _en_curso(sol, hoy_s, ahora_min)
+            or _alerta_urgente(sol, hoy_s)
+            or _ts_en_ventana(sol.created_at, "ahora", ahora_local, hoy)
+            or _ts_en_ventana(sol.fecha_validacion_comercial, "ahora", ahora_local, hoy)
+            or _ts_en_ventana(sol.alerta_sin_recreador_en, "ahora", ahora_local, hoy)
+        )
+    if _en_ventana(sol, ventana, hoy_s, hasta_s, ahora_min):
+        return True
+    return _ts_en_ventana(sol.created_at, ventana, ahora_local, hoy)
+
+
+def _armar_flujos_recientes(
+    db: Session,
+    *,
+    todas: Sequence[Solicitud],
+    creadores: Dict[int, User],
+    recreadores_map: Dict[int, List[int]],
+    cotizaciones: Sequence[CotizacionEvento],
+    ventana: str,
+    ahora_local: datetime,
+    hoy,
+    hoy_s: str,
+    hasta_s: str,
+    ahora_min: int,
+) -> List[Dict[str, Any]]:
+    candidatos: List[Tuple[datetime, Dict[str, Any]]] = []
+    vistos = set()
+
+    def agregar(ts: Optional[datetime], item: Dict[str, Any], clave: Tuple) -> None:
+        if clave in vistos:
+            return
+        local = _a_bogota(ts) or ahora_local
+        vistos.add(clave)
+        candidatos.append((local, item))
+
+    sols_por_id = {s.id: s for s in todas}
+    ids = list(sols_por_id)
+    historial: List[SolicitudHistorial] = []
+    if ids:
+        historial = (
+            db.query(SolicitudHistorial)
+            .filter(SolicitudHistorial.solicitud_id.in_(ids))
+            .order_by(SolicitudHistorial.created_at.desc())
+            .limit(80)
+            .all()
+        )
+
+    for fila in historial:
+        sol = sols_por_id.get(fila.solicitud_id)
+        if not sol or sol.estado in ESTADOS_EXCLUIDOS:
+            continue
+        creador = creadores.get(sol.user_id)
+        origen = origen_calendario(sol, creador)
+        if origen == ORIGEN_PERMISO:
+            continue
+        ts = fila.created_at
+        visible = _solicitud_visible_en_flujos(
+            sol, ventana, hoy_s, hasta_s, ahora_min, ahora_local, hoy
+        ) or _ts_en_ventana(ts, ventana, ahora_local, hoy)
+        if not visible:
+            continue
+
+        accion = (fila.accion or "").strip()
+        ruta = _origen_ruta(sol, creador)
+        detalle = _detalle_solicitud(sol)
+        stamp = _iso(_a_bogota(ts), ahora_local)
+
+        if accion in ACCIONES_DEVUELTAS or (fila.estado_nuevo in ESTADOS_DEVUELTOS):
+            agregar(ts, _flujo(
+                fid=f"hist-{fila.id}",
+                desde="torre",
+                hacia="mercadeo",
+                direccion="saliente",
+                etiqueta="Devuelta por corregir",
+                detalle=detalle,
+                tono="danger",
+                timestamp=stamp,
+            ), ("sol", sol.id, "devuelta"))
+            continue
+
+        if accion == "recreador_desasignado" or _alerta_urgente(sol, hoy_s):
+            agregar(ts, _flujo(
+                fid=f"hist-{fila.id}",
+                desde="torre",
+                hacia="sedes",
+                direccion="saliente",
+                etiqueta="Alerta urgente sin recreador",
+                detalle=detalle,
+                tono="danger",
+                timestamp=stamp,
+            ), ("sol", sol.id, "alerta"))
+            continue
+
+        if accion in ACCIONES_DESPACHO:
+            if ruta:
+                tono = "rose" if ruta == ORIGEN_TURISMO else "teal"
+                etiqueta = "Turismo programado" if ruta == ORIGEN_TURISMO else "Desplazamiento a municipio"
+                agregar(ts, _flujo(
+                    fid=f"hist-{fila.id}",
+                    desde="torre",
+                    hacia="ruta",
+                    direccion="saliente",
+                    etiqueta=etiqueta,
+                    detalle=detalle,
+                    tono=tono,
+                    timestamp=stamp,
+                ), ("sol", sol.id, "ruta-salida"))
+            else:
+                agregar(ts, _flujo(
+                    fid=f"hist-{fila.id}",
+                    desde="torre",
+                    hacia="salida",
+                    direccion="saliente",
+                    etiqueta="Recreadores despachados",
+                    detalle=detalle,
+                    tono="emerald",
+                    timestamp=stamp,
+                ), ("sol", sol.id, "salida"))
+            continue
+
+        if accion in ACCIONES_ENTRANTES:
+            if ruta:
+                tono = "rose" if ruta == ORIGEN_TURISMO else "teal"
+                etiqueta = "Solicitud de Turismo" if ruta == ORIGEN_TURISMO else "Solicitud de municipio"
+                agregar(ts, _flujo(
+                    fid=f"hist-{fila.id}",
+                    desde="ruta",
+                    hacia="torre",
+                    direccion="entrante",
+                    etiqueta=etiqueta,
+                    detalle=detalle,
+                    tono=tono,
+                    timestamp=stamp,
+                ), ("sol", sol.id, "ruta-entrada"))
+            elif _es_deportes(sol):
+                agregar(ts, _flujo(
+                    fid=f"hist-{fila.id}",
+                    desde="mercadeo",
+                    hacia="torre",
+                    direccion="entrante",
+                    etiqueta="Deportes",
+                    detalle=detalle,
+                    tono="emerald",
+                    timestamp=stamp,
+                ), ("sol", sol.id, "deportes"))
+            else:
+                validada = accion in {"confirmada_gestor", "aprobada"} or sol.estado != ESTADO_VALIDACION
+                agregar(ts, _flujo(
+                    fid=f"hist-{fila.id}",
+                    desde="mercadeo",
+                    hacia="torre",
+                    direccion="entrante",
+                    etiqueta="Solicitud empresarial validada" if validada else "Solicitud comercial radicada",
+                    detalle=detalle,
+                    tono="emerald" if validada else "amber",
+                    timestamp=stamp,
+                ), ("sol", sol.id, "comercial"))
+
+    for sol in todas:
+        if sol.estado in ESTADOS_EXCLUIDOS:
+            continue
+        creador = creadores.get(sol.user_id)
+        if origen_calendario(sol, creador) == ORIGEN_PERMISO:
+            continue
+        if not _solicitud_visible_en_flujos(
+            sol, ventana, hoy_s, hasta_s, ahora_min, ahora_local, hoy
+        ):
+            continue
+
+        ruta = _origen_ruta(sol, creador)
+        detalle = _detalle_solicitud(sol)
+        ts_base = sol.fecha_validacion_comercial or sol.created_at or ahora_local
+        stamp = _iso(_a_bogota(ts_base) or ahora_local, ahora_local)
+
+        if sol.estado in ESTADOS_DEVUELTOS:
+            agregar(ts_base, _flujo(
+                fid=f"sol-{sol.id}-devuelta",
+                desde="torre",
+                hacia="mercadeo",
+                direccion="saliente",
+                etiqueta="Devuelta por corregir",
+                detalle=detalle,
+                tono="danger",
+                timestamp=stamp,
+            ), ("sol", sol.id, "devuelta"))
+
+        if _alerta_urgente(sol, hoy_s):
+            ts_alerta = sol.alerta_sin_recreador_en or ts_base
+            agregar(ts_alerta, _flujo(
+                fid=f"sol-{sol.id}-alerta",
+                desde="torre",
+                hacia="sedes",
+                direccion="saliente",
+                etiqueta="Alerta urgente sin recreador",
+                detalle=detalle,
+                tono="danger",
+                timestamp=_iso(_a_bogota(ts_alerta) or ahora_local, ahora_local),
+            ), ("sol", sol.id, "alerta"))
+
+        if _en_curso(sol, hoy_s, ahora_min) and _es_ibague(sol):
+            agregar(ahora_local, _flujo(
+                fid=f"sol-{sol.id}-curso",
+                desde="torre",
+                hacia="sedes",
+                direccion="saliente",
+                etiqueta="Actividad en curso en Ibagué",
+                detalle=detalle,
+                tono="emerald",
+                timestamp=_iso(ahora_local, ahora_local),
+            ), ("sol", sol.id, "curso"))
+
+        asignados = recreadores_map.get(sol.id, [])
+        if sol.estado == ESTADO_PROGRAMADO and ruta:
+            tono = "rose" if ruta == ORIGEN_TURISMO else "teal"
+            etiqueta = "Turismo programado" if ruta == ORIGEN_TURISMO else "Desplazamiento a municipio"
+            agregar(ts_base, _flujo(
+                fid=f"sol-{sol.id}-ruta",
+                desde="torre",
+                hacia="ruta",
+                direccion="saliente",
+                etiqueta=etiqueta,
+                detalle=detalle,
+                tono=tono,
+                timestamp=stamp,
+            ), ("sol", sol.id, "ruta-salida"))
+        elif sol.estado == ESTADO_PROGRAMADO and asignados and _es_ibague(sol) and not _en_curso(sol, hoy_s, ahora_min):
+            agregar(ts_base, _flujo(
+                fid=f"sol-{sol.id}-salida",
+                desde="torre",
+                hacia="salida",
+                direccion="saliente",
+                etiqueta="Recreadores despachados",
+                detalle=detalle,
+                tono="emerald",
+                timestamp=stamp,
+            ), ("sol", sol.id, "salida"))
+
+        if ruta and sol.estado in (ESTADO_VALIDACION, ESTADO_PENDIENTE, ESTADO_PROGRAMADO, *ESTADOS_DEVUELTOS):
+            tono = "rose" if ruta == ORIGEN_TURISMO else "teal"
+            etiqueta = "Solicitud de Turismo" if ruta == ORIGEN_TURISMO else "Solicitud de municipio"
+            agregar(sol.created_at or ts_base, _flujo(
+                fid=f"sol-{sol.id}-ruta-in",
+                desde="ruta",
+                hacia="torre",
+                direccion="entrante",
+                etiqueta=etiqueta,
+                detalle=detalle,
+                tono=tono,
+                timestamp=_iso(_a_bogota(sol.created_at) or ahora_local, ahora_local),
+            ), ("sol", sol.id, "ruta-entrada"))
+        elif _es_deportes(sol):
+            agregar(sol.created_at or ts_base, _flujo(
+                fid=f"sol-{sol.id}-deportes",
+                desde="mercadeo",
+                hacia="torre",
+                direccion="entrante",
+                etiqueta="Deportes",
+                detalle=detalle,
+                tono="emerald",
+                timestamp=_iso(_a_bogota(sol.created_at) or ahora_local, ahora_local),
+            ), ("sol", sol.id, "deportes"))
+        elif sol.estado in (ESTADO_VALIDACION, ESTADO_PENDIENTE) or sol.estado in ESTADOS_VALIDADOS_COMERCIALMENTE:
+            if sol.estado == ESTADO_PROGRAMADO and asignados:
+                pass
+            else:
+                validada = sol.estado != ESTADO_VALIDACION
+                agregar(ts_base, _flujo(
+                    fid=f"sol-{sol.id}-comercial",
+                    desde="mercadeo",
+                    hacia="torre",
+                    direccion="entrante",
+                    etiqueta="Solicitud empresarial validada" if validada else "Solicitud comercial radicada",
+                    detalle=detalle,
+                    tono="emerald" if validada else "amber",
+                    timestamp=stamp,
+                ), ("sol", sol.id, "comercial"))
+
+    for cot in cotizaciones:
+        ts_cot = cot.fecha_aprobacion or cot.updated_at or cot.fecha_solicitud or cot.created_at
+        fecha_tent = cot.fecha_tentativa or ""
+        en_ventana_cot = _ts_en_ventana(ts_cot, ventana, ahora_local, hoy)
+        if ventana == "hoy":
+            en_ventana_cot = en_ventana_cot or fecha_tent == hoy_s
+        elif ventana == "7dias":
+            en_ventana_cot = en_ventana_cot or (hoy_s <= fecha_tent <= hasta_s)
+        elif ventana == "ahora":
+            en_ventana_cot = en_ventana_cot or cot.estado in ESTADOS_COTIZACION_ABIERTA
+        if not en_ventana_cot and cot.estado not in ESTADOS_COTIZACION_ABIERTA and cot.estado != "aprobada":
+            continue
+        if cot.estado == "aprobada" and not en_ventana_cot:
+            # Aprobadas recientes (7 días) siguen visibles como en la estación.
+            local = _a_bogota(ts_cot)
+            if local is None or local < (ahora_local - timedelta(days=7)):
+                if ts_cot is not None and getattr(ts_cot, "tzinfo", True) is not None:
+                    continue
+        detalle = (cot.empresa or cot.radicado or "Cotización").strip()
+        stamp = _iso(_a_bogota(ts_cot) or ahora_local, ahora_local)
+        if cot.estado == "aprobada":
+            agregar(ts_cot, _flujo(
+                fid=f"cot-{cot.id}-aprobada",
+                desde="cotizaciones",
+                hacia="torre",
+                direccion="entrante",
+                etiqueta="Cotización aprobada lista para programar",
+                detalle=detalle,
+                tono="amber",
+                timestamp=stamp,
+            ), ("cot", cot.id, "aprobada"))
+        elif cot.estado in ESTADOS_COTIZACION_ABIERTA:
+            agregar(ts_cot, _flujo(
+                fid=f"cot-{cot.id}-pendiente",
+                desde="torre",
+                hacia="cotizaciones",
+                direccion="saliente",
+                etiqueta="Cotización pendiente / en seguimiento",
+                detalle=detalle,
+                tono="amber",
+                timestamp=stamp,
+            ), ("cot", cot.id, "pendiente"))
+
+    candidatos.sort(key=lambda par: par[0], reverse=True)
+    return [item for _, item in candidatos[:LIMITE_FLUJOS]]
 
 
 def get_dashboard_mapa_2d(
@@ -378,4 +819,17 @@ def get_dashboard_mapa_2d(
                 "destino": {"tab": "cotizaciones"},
             },
         },
+        "flujos_recientes": _armar_flujos_recientes(
+            db,
+            todas=todas,
+            creadores=creadores,
+            recreadores_map=recreadores_map,
+            cotizaciones=cotizaciones,
+            ventana=ventana,
+            ahora_local=ahora_local,
+            hoy=hoy,
+            hoy_s=hoy_s,
+            hasta_s=hasta_s,
+            ahora_min=ahora_min,
+        ),
     }

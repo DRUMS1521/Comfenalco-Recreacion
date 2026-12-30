@@ -4,11 +4,12 @@ from zoneinfo import ZoneInfo
 
 from app.core.estados import (
     ESTADO_PENDIENTE,
+    ESTADO_POR_CORREGIR,
     ESTADO_PROGRAMADO,
     ESTADO_VALIDACION,
 )
 from app.models.cotizacion_evento import CotizacionEvento
-from app.models.solicitud import Solicitud
+from app.models.solicitud import Solicitud, SolicitudHistorial
 from tests.conftest import login
 
 BOGOTA = ZoneInfo("America/Bogota")
@@ -176,6 +177,7 @@ def test_admin_y_superadmin_acceden(client, db, mundo):
         assert "T" in data["updated_at"]
         assert "estaciones" in data
         assert "status" in data
+        assert isinstance(data["flujos_recientes"], list)
 
 
 def test_estaciones_con_datos_reales(client, db, mundo):
@@ -241,3 +243,185 @@ def test_dashboard_3d_ya_no_existe(client, db, mundo):
     headers = login(client, "admin")
     r = client.get("/dashboard/3d", headers=headers)
     assert r.status_code == 404
+
+
+def _historial(db, sol, accion, cuando, estado_nuevo=None):
+    db.add(SolicitudHistorial(
+        solicitud_id=sol.id,
+        accion=accion,
+        usuario_nombre="Secretaría",
+        usuario_rol="admin",
+        estado_nuevo=estado_nuevo or sol.estado,
+        created_at=cuando,
+    ))
+    db.flush()
+
+
+def test_flujos_recientes_entrantes_y_salientes(client, db, mundo):
+    ahora = datetime.now(BOGOTA)
+    comercial = _crear(
+        db, mundo["p1"].id, empresa="Banco Agrario",
+        estado=ESTADO_PENDIENTE, fecha_validacion_comercial=ahora,
+    )
+    _historial(db, comercial, "confirmada_gestor", ahora - timedelta(minutes=2), ESTADO_PENDIENTE)
+
+    deportes = _crear(
+        db, mundo["admin"].id, empresa="Comfenalco · Entre áreas (Deportes)",
+        estado=ESTADO_PENDIENTE, es_entre_areas=True, area_solicitante="Deportes",
+    )
+    _historial(db, deportes, "creada", ahora - timedelta(minutes=4), ESTADO_PENDIENTE)
+
+    turismo = _crear(
+        db, mundo["admin"].id, empresa="Comfenalco Tolima - Turismo",
+        estado=ESTADO_PENDIENTE, ciudad="Prado",
+        direccion="turismo Comfenalco", contacto="Turismo Comfenalco Tolima",
+    )
+    _historial(db, turismo, "radicada", ahora - timedelta(minutes=6), ESTADO_PENDIENTE)
+
+    municipio = _crear(
+        db, mundo["admin"].id, empresa="Alcaldía Espinal",
+        estado=ESTADO_PROGRAMADO, ciudad="Espinal", cantidad_recreadores=1,
+    )
+    _asignar(db, municipio, mundo["rec2"])
+    _historial(db, municipio, "asignada", ahora - timedelta(minutes=8), ESTADO_PROGRAMADO)
+
+    devuelta = _crear(
+        db, mundo["p1"].id, empresa="Celsia Tolima",
+        estado=ESTADO_POR_CORREGIR, motivo_devolucion="Falta dirección",
+    )
+    _historial(db, devuelta, "devuelta_recreacion", ahora - timedelta(minutes=1), ESTADO_POR_CORREGIR)
+
+    despacho = _crear(
+        db, mundo["admin"].id, empresa="Alpina S.A.",
+        estado=ESTADO_PROGRAMADO, hora_inicio="18:00", hora_fin="19:00",
+        cantidad_recreadores=1,
+    )
+    _asignar(db, despacho, mundo["rec1"])
+    _historial(db, despacho, "asignada", ahora - timedelta(minutes=3), ESTADO_PROGRAMADO)
+
+    en_curso = _crear(
+        db, mundo["admin"].id, empresa="Hotel Estelar",
+        estado=ESTADO_PROGRAMADO, hora_inicio="00:00", hora_fin="23:59",
+        cantidad_recreadores=1,
+    )
+    _asignar(db, en_curso, mundo["rec1"])
+
+    alerta = _crear(
+        db, mundo["admin"].id, empresa="Alerta sede",
+        estado=ESTADO_PENDIENTE, alerta_sin_recreador=True,
+        alerta_sin_recreador_en=ahora - timedelta(minutes=5),
+    )
+
+    db.add(CotizacionEvento(
+        radicado="R-FLUJO-1",
+        consecutivo=911,
+        linea="eventos",
+        estado="por_cotizar",
+        empresa="Celsia Tolima",
+        pax=40,
+        fecha_tentativa=HOY_S,
+        promotor_id=mundo["p1"].id,
+        fecha_solicitud=ahora - timedelta(minutes=7),
+    ))
+    db.add(CotizacionEvento(
+        radicado="R-FLUJO-2",
+        consecutivo=912,
+        linea="turismo",
+        estado="aprobada",
+        empresa="Gobernación del Tolima",
+        pax=20,
+        fecha_tentativa=HOY_S,
+        promotor_id=mundo["p1"].id,
+        fecha_solicitud=ahora - timedelta(hours=2),
+        fecha_aprobacion=ahora - timedelta(minutes=9),
+    ))
+    db.commit()
+
+    data = _get(client, "admin", "hoy").json()
+    flujos = data["flujos_recientes"]
+    assert isinstance(flujos, list)
+    assert 1 <= len(flujos) <= 8
+    for item in flujos:
+        assert set(item) >= {
+            "id", "desde", "hacia", "direccion", "etiqueta", "detalle", "tono", "timestamp",
+        }
+        assert item["direccion"] in ("entrante", "saliente")
+        assert item["tono"] in ("emerald", "amber", "rose", "teal", "danger")
+        assert item["desde"] in ("torre", "mercadeo", "ruta", "cotizaciones", "salida", "sedes")
+        assert item["hacia"] in ("torre", "mercadeo", "ruta", "cotizaciones", "salida", "sedes")
+
+    stamps = [item["timestamp"] for item in flujos]
+    assert stamps == sorted(stamps, reverse=True)
+
+    pares = {(f["desde"], f["hacia"], f["direccion"]) for f in flujos}
+    assert ("mercadeo", "torre", "entrante") in pares
+    assert ("torre", "mercadeo", "saliente") in pares
+    assert any(f["direccion"] == "entrante" and f["hacia"] == "torre" for f in flujos)
+    assert any(f["direccion"] == "saliente" and f["desde"] == "torre" for f in flujos)
+
+    etiquetas = " ".join(f["etiqueta"] for f in flujos)
+    assert "Devuelta por corregir" in etiquetas or any(
+        f["desde"] == "torre" and f["hacia"] == "mercadeo" for f in flujos
+    )
+
+
+def test_flujos_detectan_deportes_turismo_y_cotizaciones(client, db, mundo):
+    ahora = datetime.now(BOGOTA)
+    _crear(
+        db, mundo["admin"].id, empresa="Comfenalco · Entre áreas (Deportes)",
+        estado=ESTADO_PENDIENTE, es_entre_areas=True, area_solicitante="Deportes",
+    )
+    _crear(
+        db, mundo["admin"].id, empresa="Comfenalco Tolima - Turismo",
+        estado=ESTADO_PROGRAMADO, ciudad="Prado",
+        direccion="turismo Comfenalco", contacto="Turismo Comfenalco Tolima",
+        cantidad_recreadores=1,
+    )
+    db.add(CotizacionEvento(
+        radicado="R-FLUJO-3",
+        consecutivo=913,
+        linea="eventos",
+        estado="aprobada",
+        empresa="Gobernación del Tolima",
+        pax=20,
+        fecha_tentativa=HOY_S,
+        promotor_id=mundo["p1"].id,
+        fecha_solicitud=ahora,
+        fecha_aprobacion=ahora,
+    ))
+    db.add(CotizacionEvento(
+        radicado="R-FLUJO-4",
+        consecutivo=914,
+        linea="eventos",
+        estado="cotizando",
+        empresa="Celsia Tolima",
+        pax=12,
+        fecha_tentativa=HOY_S,
+        promotor_id=mundo["p1"].id,
+        fecha_solicitud=ahora,
+    ))
+    db.commit()
+
+    flujos = _get(client, "superadmin", "hoy").json()["flujos_recientes"]
+    assert any(f["etiqueta"] == "Deportes" and f["desde"] == "mercadeo" for f in flujos)
+    assert any(f["desde"] == "ruta" and f["hacia"] == "torre" and f["tono"] == "rose" for f in flujos)
+    assert any(f["desde"] == "cotizaciones" and f["hacia"] == "torre" for f in flujos)
+    assert any(f["desde"] == "torre" and f["hacia"] == "cotizaciones" for f in flujos)
+    assert any(f["desde"] == "torre" and f["hacia"] == "ruta" for f in flujos)
+
+
+def test_flujos_respetan_tope_y_ventana_vacia(client, db, mundo):
+    ahora = datetime.now(BOGOTA)
+    for i in range(12):
+        sol = _crear(
+            db, mundo["admin"].id, empresa=f"Empresa {i}",
+            estado=ESTADO_PENDIENTE, hora_inicio="08:00", hora_fin="09:00",
+        )
+        _historial(db, sol, "confirmada_gestor", ahora - timedelta(minutes=i), ESTADO_PENDIENTE)
+    db.commit()
+
+    hoy = _get(client, "admin", "hoy").json()["flujos_recientes"]
+    assert len(hoy) <= 8
+    vacio = _get(client, "admin", "ahora").json()
+    assert isinstance(vacio["flujos_recientes"], list)
+    assert len(vacio["flujos_recientes"]) <= 8
