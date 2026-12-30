@@ -64,9 +64,9 @@ const RUTAS = {
     marker: 'url(#mapa2d-arr-amber)',
   },
   grupo: {
-    haciaTorre: 'M 660 268 L 660 206',
-    desdeTorre: 'M 660 206 L 660 268',
-    base: 'M 660 206 L 660 268',
+    haciaTorre: 'M 660 248 L 660 188',
+    desdeTorre: 'M 660 188 L 660 248',
+    base: 'M 660 188 L 660 248',
     stroke: '#4F46E5',
     width: 3.2,
     dash: undefined,
@@ -74,9 +74,9 @@ const RUTAS = {
     marker: 'url(#mapa2d-arr-indigo)',
   },
   empresas: {
-    haciaTorre: 'M 228 478 C 260 428, 420 424, 518 404',
-    desdeTorre: 'M 518 404 C 420 424, 260 428, 228 478',
-    base: 'M 518 404 C 420 424, 260 428, 228 478',
+    haciaTorre: 'M 228 430 C 260 392, 420 388, 518 368',
+    desdeTorre: 'M 518 368 C 420 388, 260 392, 228 430',
+    base: 'M 518 368 C 420 388, 260 392, 228 430',
     stroke: '#059669',
     width: 3,
     dash: undefined,
@@ -84,9 +84,9 @@ const RUTAS = {
     marker: 'url(#mapa2d-arr-emeral)',
   },
   municipios: {
-    haciaTorre: 'M 660 478 L 660 420',
-    desdeTorre: 'M 660 420 L 660 478',
-    base: 'M 660 420 L 660 478',
+    haciaTorre: 'M 660 430 L 660 378',
+    desdeTorre: 'M 660 378 L 660 430',
+    base: 'M 660 378 L 660 430',
     stroke: '#0D9488',
     width: 3,
     dash: undefined,
@@ -94,9 +94,9 @@ const RUTAS = {
     marker: 'url(#mapa2d-arr-teal)',
   },
   turismo: {
-    haciaTorre: 'M 1092 478 C 1060 428, 900 424, 802 404',
-    desdeTorre: 'M 802 404 C 900 424, 1060 428, 1092 478',
-    base: 'M 802 404 C 900 424, 1060 428, 1092 478',
+    haciaTorre: 'M 1092 430 C 1060 392, 900 388, 802 368',
+    desdeTorre: 'M 802 368 C 900 388, 1060 392, 1092 430',
+    base: 'M 802 368 C 900 388, 1060 392, 1092 430',
     stroke: '#E11D48',
     width: 3,
     dash: undefined,
@@ -326,7 +326,7 @@ export default function MapaOperativo2D({ onNavigate, switchVista }) {
       </div>
 
       <div className="mapa2d-stage">
-        <svg className="mapa2d-routes" viewBox="0 0 1320 760" preserveAspectRatio="none" aria-hidden="true">
+        <svg className="mapa2d-routes" viewBox="0 0 1320 704" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <marker id="mapa2d-arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
               <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
