@@ -41,6 +41,11 @@ export function puedeVerCotizaciones(user) {
   )
 }
 
+export function puedeVerMapa2d(user) {
+  if (!user) return false
+  return Boolean(user.is_admin || user.is_super_admin)
+}
+
 export function puedeOperarCotizacionesInternas(user) {
   if (!user) return false
   return Boolean(
